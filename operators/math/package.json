@@ -1,7 +1,16 @@
 {
   "name": "@mixion/operators-math",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
-  "description": "Math operators for flows",
-  "type": "module"
+  "description": "Operators for numbers in flows",
+  "type": "module",
+  "exports": "./index.ts",
+  "dependencies": {
+    "@mixion/sdk": "workspace:*"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Math",
+    "operators": "./index.ts"
+  }
 }

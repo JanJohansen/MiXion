@@ -1,0 +1,20 @@
+{
+  "name": "@mixion/ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vue components and styles that our web apps share",
+  "type": "module",
+  "exports": {
+    "./lists": "./src/lists.ts",
+    "./text": "./src/text.ts",
+    "./style.css": "./src/style.css",
+    "./*.vue": "./src/*.vue"
+  },
+  "dependencies": {
+    "@mixion/core": "workspace:*",
+    "@mixion/sdk": "workspace:*"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  }
+}

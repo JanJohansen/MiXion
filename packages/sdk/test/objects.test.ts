@@ -465,3 +465,85 @@ test("a listener that fails does not stop the others", async () => {
   expect(last).toBe(true);
   expect(warnings.splice(0).join()).toContain("broken");
 });
+
+test("an event listener is not called when the owner goes offline", async () => {
+  const broker = createBroker();
+  const [owner, user] = [connect(broker, "owner"), connect(broker, "user")];
+  const lamp = await owner.share("Lamp@1", { key: "lamp" });
+  const events: unknown[] = [];
+  user.object("owner/lamp", "Lamp@1").events.overheated.subscribe((data) => events.push(data));
+  await settle();
+  lamp.events.overheated.emit({ temperature: 90 });
+  await settle();
+  owner.disconnect();
+  await settle();
+  expect(events).toEqual([{ temperature: 90 }]);
+});
+
+test("a link does not send null for an out that has never been set", async () => {
+  const broker = createBroker();
+  const hub = connect(broker, "owner");
+  const [from, to] = [
+    await hub.share("Switchable@1", { key: "from" }),
+    await hub.share("Switchable@1", { key: "to", ins: { on: true } }),
+  ];
+  await hub.link(from.outs.on, to.ins.on);
+  await settle();
+  expect(to.ins.on.value).toBe(true);
+  from.outs.on.set(false);
+  await settle();
+  expect(to.ins.on.value).toBe(false);
+  from.outs.on.set(null); // Somebody has decided this one.
+  await settle();
+  expect(to.ins.on.value).toBe(null);
+});
+
+test("removing an object through any handle runs its clean-up", async () => {
+  const hub = connect(createBroker(), "owner");
+  let removed = 0;
+  await hub.offer("Lamp@1", {}, () => () => removed++);
+  const lamp = await hub.create("Lamp@1", { key: "a" });
+  await lamp.remove();
+  expect(removed).toBe(1);
+  await hub.create("Lamp@1", { key: "a" }); // The id is free again.
+  await hub.object("owner/a").remove();
+  expect(removed).toBe(2);
+});
+
+test("an in with several links knows about a source that is offline", async () => {
+  const broker = createBroker({ removeAfterMs: 5 });
+  const [sensor, hub] = [connect(broker, "sensor"), connect(broker, "owner")];
+  const type = await hub.defineType({
+    name: "acme.All",
+    version: 1,
+    ins: { input: { type: "boolean", multi: true } },
+  });
+  const a = await sensor.share("Switchable@1", { key: "a" });
+  await hub.share("Switchable@1", { key: "keep" });
+  const first = await hub.share(type, { key: "first" });
+  await hub.link(a.outs.on, first.ins.input); // keeps "sensor/a" known while it is offline
+  sensor.close();
+  await settle();
+  const all = await hub.share(type, { key: "all" });
+  let updates = 0;
+  all.ins.input.onUpdate(() => updates++);
+  await hub.link("sensor/a#outs.on", all.ins.input);
+  await settle();
+  expect([...all.ins.input.sources]).toEqual([["sensor/a#outs.on", { value: null, stale: true }]]);
+  expect(updates).toBe(1);
+});
+
+test("a value that arrives before there is a listener is not lost", async () => {
+  const broker = createBroker();
+  const [owner, user] = [connect(broker, "owner"), connect(broker, "user")];
+  const lamp = await owner.share("Lamp@1", { key: "lamp", ins: { brightness: 50 } });
+  await user.object(lamp.id).ins.on!.set(true);
+  const heard: unknown[] = [];
+  lamp.ins.on.onChange((on, { by }) => heard.push(`${on} by ${by.device}`));
+  lamp.ins.on.onChange(() => heard.push("second"));
+  lamp.ins.brightness.onChange((value) => heard.push(value));
+  await settle();
+  expect(heard).toEqual(["true by user"]);
+  await user.object(lamp.id).ins.on!.set(false);
+  expect(heard).toEqual(["true by user", "false by user", "second"]);
+});

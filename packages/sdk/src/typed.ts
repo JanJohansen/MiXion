@@ -70,6 +70,11 @@ type ParentSection<I, K extends string> = I extends unknown
     : Section<DefinitionOf<I>, K>
   : never;
 
+/** The values of all ins, or all outs, of a type. */
+export type PortValues<D, K extends "ins" | "outs"> = {
+  [N in keyof Section<D, K>]: ValueOf<Section<D, K>[N]>;
+};
+
 // --- Ports ---
 
 export interface ValueInfo {
@@ -141,8 +146,13 @@ export interface OwnedIn<T> extends RemoteIn<T> {
   readonly stale: boolean;
   /** For ins with `multi`: the latest value from each link. */
   readonly sources: ReadonlyMap<string, { value: T | null; stale: boolean }>;
-  /** Calls `listener` each time the value changes, but not with the value it has now. */
+  /**
+   * Calls `listener` each time the value changes, but not with the value it has now. A change
+   * that came before the first listener is not lost: that listener is told about it.
+   */
   onChange(listener: (value: T | null, cause: Cause) => void): Stop;
+  /** Calls `listener` when anything is different: the value, `stale` or `sources`. */
+  onUpdate(listener: () => void): Stop;
 }
 
 export interface OwnedOut<T> extends Readable<T>, Demand {

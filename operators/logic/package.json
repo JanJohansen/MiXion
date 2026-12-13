@@ -1,7 +1,16 @@
 {
   "name": "@mixion/operators-logic",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Logic operators for flows",
-  "type": "module"
+  "type": "module",
+  "exports": "./index.ts",
+  "dependencies": {
+    "@mixion/sdk": "workspace:*"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Logic",
+    "operators": "./index.ts"
+  }
 }

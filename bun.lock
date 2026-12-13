@@ -20,6 +20,7 @@
       "dependencies": {
         "@mixion/core": "workspace:*",
         "@mixion/sdk": "workspace:*",
+        "@mixion/ui": "workspace:*",
         "vue": "^3.5.47",
       },
       "devDependencies": {
@@ -29,7 +30,20 @@
     },
     "apps/flow": {
       "name": "@mixion/flow",
-      "version": "0.0.0",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/core": "workspace:*",
+        "@mixion/sdk": "workspace:*",
+        "@mixion/ui": "workspace:*",
+        "vue": "^3.5.47",
+      },
+      "devDependencies": {
+        "@mixion/operators-logic": "workspace:*",
+        "@mixion/operators-math": "workspace:*",
+        "@mixion/operators-time": "workspace:*",
+        "@vitejs/plugin-vue": "^6.1.1",
+        "vite": "^8.4.2",
+      },
     },
     "apps/recorder": {
       "name": "@mixion/recorder",
@@ -49,15 +63,24 @@
     },
     "operators/logic": {
       "name": "@mixion/operators-logic",
-      "version": "0.0.0",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/sdk": "workspace:*",
+      },
     },
     "operators/math": {
       "name": "@mixion/operators-math",
-      "version": "0.0.0",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/sdk": "workspace:*",
+      },
     },
     "operators/time": {
       "name": "@mixion/operators-time",
-      "version": "0.0.0",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/sdk": "workspace:*",
+      },
     },
     "packages/core": {
       "name": "@mixion/core",
@@ -101,6 +124,17 @@
       "optionalPeers": [
         "vue",
       ],
+    },
+    "packages/ui": {
+      "name": "@mixion/ui",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/core": "workspace:*",
+        "@mixion/sdk": "workspace:*",
+      },
+      "peerDependencies": {
+        "vue": "^3.5.0",
+      },
     },
     "scripts/vue-check": {
       "name": "@mixion/vue-check",
@@ -163,6 +197,8 @@
     "@mixion/recorder": ["@mixion/recorder@workspace:apps/recorder"],
 
     "@mixion/sdk": ["@mixion/sdk@workspace:packages/sdk"],
+
+    "@mixion/ui": ["@mixion/ui@workspace:packages/ui"],
 
     "@mixion/vue-check": ["@mixion/vue-check@workspace:scripts/vue-check"],
 

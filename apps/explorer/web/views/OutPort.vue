@@ -2,7 +2,7 @@
 import type { Json, Port } from "@mixion/core";
 import type { RemoteObject } from "@mixion/sdk";
 import { useValue } from "@mixion/sdk/vue";
-import ValueView from "../values/ValueView.vue";
+import ValueView from "@mixion/ui/ValueView.vue";
 
 const props = defineProps<{ object: RemoteObject; name: string; type: Port }>();
 const { value, stale } = useValue<Json>(() => props.object.port(`outs.${props.name}`), { maxHz: 20 });

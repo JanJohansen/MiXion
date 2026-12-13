@@ -2,8 +2,8 @@
 import type { Entry, EventPort, Gap, Json } from "@mixion/core";
 import type { RemoteObject } from "@mixion/sdk";
 import { onScopeDispose, shallowRef } from "vue";
-import { formatTime } from "../logic";
-import ValueView from "../values/ValueView.vue";
+import { formatTime } from "./text";
+import ValueView from "./ValueView.vue";
 
 const props = defineProps<{ object: RemoteObject; name: string; type: EventPort }>();
 

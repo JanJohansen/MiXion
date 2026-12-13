@@ -1,7 +1,7 @@
 // The standard types. Their names are reserved (DESIGN 4.5).
 //
 // Changing one of these affects every client, so types are added when a step in the plan
-// needs them. `Flow@1` comes with the flow server.
+// needs them.
 
 import type { TypeDef } from "./types";
 
@@ -14,6 +14,40 @@ const PERMISSIONS = {
     create: { type: "list", items: "string", default: [] },
     record: { type: "boolean", default: false },
     admin: { type: "boolean", default: false },
+  },
+} as const;
+
+/** What a flow consists of. Nodes and links are maps, so that a change is sent as a patch. */
+const FLOW = {
+  type: "struct",
+  fields: {
+    nodes: {
+      type: "map",
+      default: {},
+      items: {
+        type: "struct",
+        fields: {
+          object: { type: "string", default: "", description: "The id of an object that exists" },
+          create: { type: "string", default: "", description: "Or the type of one to create" },
+          name: { type: "string", default: "" },
+          /** Any value can be wrong while somebody is editing. It is checked when deploying. */
+          ins: { type: "map", items: "any", default: {}, description: "Values for a created object" },
+        },
+      },
+    },
+    links: {
+      type: "map",
+      default: {},
+      items: {
+        type: "struct",
+        fields: {
+          from: { type: "string", description: 'A node and its out or event, such as "motion.active"' },
+          to: { type: "string", description: 'A node and its in or call, such as "delay.input"' },
+          exclusive: { type: "boolean", default: false },
+        },
+      },
+    },
+    layout: { type: "map", default: {}, items: { type: "list", items: "number" } },
   },
 } as const;
 
@@ -152,6 +186,62 @@ export const STANDARD_TYPES = [
         result: { key: "string" },
       },
       newKey: { args: { uid: "string" }, result: { key: "string" } },
+    },
+  },
+  {
+    name: "Flow",
+    version: 1,
+    description: "Nodes and links that together do a job",
+    ins: {
+      draft: { ...FLOW, default: { nodes: {}, links: {}, layout: {} } },
+      autostart: { type: "boolean", default: true },
+    },
+    outs: {
+      active: FLOW,
+      status: { type: "enum", options: ["stopped", "starting", "running", "problem"] },
+      problems: {
+        type: "map",
+        items: "string",
+        description: 'By place, such as "nodes.lamp", or "draft.links.l1" if it prevents a deploy',
+      },
+    },
+    calls: {
+      deploy: { description: "Check the draft, and run it instead of the active flow" },
+      start: {},
+      stop: {},
+    },
+  },
+  {
+    name: "Functions",
+    version: 1,
+    description: "Operators whose code is written by the user. Only administrators can see it",
+    tags: ["system"],
+    outs: {
+      functions: {
+        type: "map",
+        items: {
+          type: "struct",
+          fields: {
+            type: { type: "string", description: "The type with its newest version" },
+            ins: { type: "map", items: "any" },
+            outs: { type: "map", items: "any" },
+            code: "string",
+            error: { type: "string", default: "", description: "Why it failed the last time it ran" },
+          },
+        },
+      },
+    },
+    calls: {
+      save: {
+        args: {
+          name: "string",
+          ins: { type: "map", items: "any" },
+          outs: { type: "map", items: "any" },
+          code: "string",
+        },
+        result: { type: "string" },
+      },
+      remove: { args: { name: "string" } },
     },
   },
 ] as const satisfies readonly TypeDef[];

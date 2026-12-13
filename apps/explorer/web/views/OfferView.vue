@@ -2,10 +2,10 @@
 // Creates an object from an offer.
 import { isStream, type Json } from "@mixion/core";
 import { computed, ref, shallowRef } from "vue";
-import { describeType } from "../logic";
+import { describeType } from "@mixion/ui/text";
 import { routeTo } from "../route";
 import { useStore } from "../store";
-import ValueControl from "../values/ValueControl.vue";
+import ValueControl from "@mixion/ui/ValueControl.vue";
 
 const props = defineProps<{ id: string }>();
 const { hub, offers, types } = useStore();

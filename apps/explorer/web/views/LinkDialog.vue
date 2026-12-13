@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Chooses the other end of a link, among the ports that fit.
 import { computed, onMounted, ref } from "vue";
-import { type Candidate, candidates, type LinkEnd, matchesText } from "../logic";
+import { matchesText } from "@mixion/ui/text";
+import { type Candidate, candidates, type LinkEnd } from "../logic";
 import { useStore } from "../store";
 
 const props = defineProps<{ end: LinkEnd }>();

@@ -2,9 +2,9 @@
 import type { CallPort, Json } from "@mixion/core";
 import type { RemoteObject } from "@mixion/sdk";
 import { computed, ref, shallowRef } from "vue";
-import { initialValue } from "../logic";
-import ValueControl from "../values/ValueControl.vue";
-import ValueView from "../values/ValueView.vue";
+import { initialValue } from "./text";
+import ValueControl from "./ValueControl.vue";
+import ValueView from "./ValueView.vue";
 
 const props = defineProps<{ object: RemoteObject; name: string; type: CallPort; online: boolean }>();
 

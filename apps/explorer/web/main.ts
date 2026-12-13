@@ -1,6 +1,7 @@
 import { createHub, findHub } from "@mixion/sdk";
 import { mixion } from "@mixion/sdk/vue";
 import { createApp } from "vue";
+import { listsKey } from "@mixion/ui/lists";
 import App from "./App.vue";
 import { createStore, storeKey } from "./store";
 
@@ -12,4 +13,5 @@ const hub = createHub({
   name: system ? `Explorer on ${system}` : "Explorer",
   wants: { read: ["*"], control: ["*"], create: ["*"] },
 });
-createApp(App).use(mixion(hub)).provide(storeKey, createStore(hub)).mount(document.body);
+const store = createStore(hub);
+createApp(App).use(mixion(hub)).provide(storeKey, store).provide(listsKey, store.lists).mount(document.body);

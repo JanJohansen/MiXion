@@ -2,13 +2,12 @@
 // Shows a value of any type.
 import type { Json, PortType } from "@mixion/core";
 import { computed } from "vue";
-import { describeType, formatNumber, formatTime } from "../logic";
-import { routeTo } from "../route";
-import { useStore } from "../store";
+import { useLists } from "./lists";
+import { describeType, formatNumber, formatTime } from "./text";
 
 const props = defineProps<{ type: PortType; value: Json | undefined }>();
 
-const { objects } = useStore();
+const { objects, urlOf } = useLists();
 const kind = computed(() => props.type.type);
 const number = computed(() => {
   const { type, value } = props;
@@ -46,7 +45,7 @@ const MANY = 8;
   <span v-else-if="kind === 'color'" class="color">
     <i :style="{ background: String(value) }" /> {{ value }}
   </span>
-  <a v-else-if="kind === 'ref'" :href="routeTo('object', String(value))">
+  <a v-else-if="kind === 'ref'" :href="urlOf?.(String(value))">
     {{ objects.get(String(value))?.descriptor.name ?? value }}
   </a>
   <template v-else-if="kind === 'struct' || kind === 'list' || kind === 'map'">

@@ -1,0 +1,241 @@
+<script setup lang="ts">
+// The editor of one flow: the palette, the diagram and what is selected.
+import { useValue } from "@mixion/sdk/vue";
+import { computed, onScopeDispose, ref, useTemplateRef, watch } from "vue";
+import type { FlowContent } from "../shared/flow";
+import Canvas, { type Selection } from "./Canvas.vue";
+import Inspector from "./Inspector.vue";
+import { addNode, type Change, isDeployed, type Point, removeItems } from "./logic";
+import Palette, { type PaletteItem } from "./Palette.vue";
+import { type FlowObject, useDraft, useStore } from "./store";
+
+const props = defineProps<{ flow: FlowObject; name: string; online: boolean }>();
+
+const { around } = useStore();
+const { draft, isLoaded, problem, change, undo, redo, canUndo, canRedo } = useDraft(props.flow);
+const { value: active } = useValue<FlowContent>(props.flow.outs.active);
+const { value: status } = useValue(props.flow.outs.status);
+const { value: problems } = useValue<Record<string, string>>(props.flow.outs.problems);
+const { value: autostart } = useValue<boolean>(props.flow.ins.autostart);
+
+const isRunning = computed(() => status.value !== null && status.value !== "stopped");
+const isUpToDate = computed(() => isDeployed(draft.value, active.value));
+const isEmpty = computed(() => Object.keys(draft.value.nodes ?? {}).length === 0);
+const STATUS_TEXT = { stopped: "Stopped", starting: "Starting…", running: "Running", problem: "Runs with problems" };
+
+const NOTHING: Selection = { nodes: [], links: [] };
+const selection = ref<Selection>(NOTHING);
+// Somebody else may have removed it.
+watch(draft, ({ nodes = {}, links = {} }) => {
+  const kept = {
+    nodes: selection.value.nodes.filter((id) => nodes[id]),
+    links: selection.value.links.filter((id) => links[id]),
+  };
+  const isSame = kept.nodes.length === selection.value.nodes.length && kept.links.length === selection.value.links.length;
+  if (!isSame) selection.value = kept;
+});
+
+const message = ref("");
+const canvas = useTemplateRef("canvas");
+const edit = (given: Change) => {
+  message.value = "";
+  void change(given);
+};
+function add(item: PaletteItem, place: Point = canvas.value!.middle()) {
+  const { id, change } = addNode(draft.value, item.node, item.label, place, around);
+  edit(change);
+  selection.value = { nodes: [id], links: [] };
+}
+function remove() {
+  const { nodes, links } = selection.value;
+  selection.value = NOTHING;
+  edit(removeItems(draft.value, nodes, links));
+}
+
+const isBusy = ref(false);
+async function run(name: "deploy" | "start" | "stop") {
+  isBusy.value = true;
+  message.value = "";
+  try {
+    await props.flow.calls[name]();
+  } catch (error) {
+    message.value = (error as Error).message;
+  } finally {
+    isBusy.value = false;
+  }
+}
+
+function onKey(event: KeyboardEvent) {
+  const isTyping = (event.target as Element).closest("input, textarea, select, dialog");
+  if (isTyping) return;
+  const isCommand = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+  if (key === "delete" || key === "backspace") remove();
+  else if (isCommand && (key === "y" || (key === "z" && event.shiftKey))) void redo();
+  else if (isCommand && key === "z") void undo();
+  else return;
+  event.preventDefault();
+}
+window.addEventListener("keydown", onKey);
+onScopeDispose(() => window.removeEventListener("keydown", onKey));
+
+/** "draft.links.l1" selects the link. */
+function show(place: string) {
+  const [kind, id = ""] = place.replace("draft.", "").split(".");
+  selection.value = kind === "nodes" ? { nodes: [id], links: [] } : { nodes: [], links: [id] };
+}
+</script>
+
+<template>
+  <div class="editor">
+    <header class="bar">
+      <h1>{{ name }}</h1>
+      <span class="status" :class="status">{{ status ? STATUS_TEXT[status] : "" }}</span>
+      <span v-if="active && !isUpToDate" class="chip warn">changes not deployed</span>
+      <span class="space" />
+      <button type="button" :disabled="!canUndo" title="Ctrl+Z" @click="undo">Undo</button>
+      <button type="button" :disabled="!canRedo" title="Ctrl+Y" @click="redo">Redo</button>
+      <button v-if="isRunning" type="button" :disabled="isBusy || !online" @click="run('stop')">Stop</button>
+      <button v-else-if="active" type="button" :disabled="isBusy || !online" @click="run('start')">Start</button>
+      <button
+        type="button"
+        class="main"
+        :disabled="isBusy || !online || (isEmpty && !active) || (isUpToDate && isRunning)"
+        @click="run('deploy')"
+      >
+        Deploy
+      </button>
+    </header>
+    <p v-if="!online" class="note" role="status">The flow server is not running, so nothing can be changed.</p>
+    <p v-if="problem || message" class="note problem" role="alert">{{ problem || message }}</p>
+
+    <Palette class="palette" @add="add"><slot name="palette" /></Palette>
+    <Canvas
+      v-if="isLoaded"
+      ref="canvas"
+      class="canvas"
+      :flow
+      :draft
+      :active
+      :is-running
+      :problems="problems ?? {}"
+      :selection
+      @change="edit"
+      @select="selection = $event"
+      @add="add"
+      @message="message = $event"
+    />
+    <Inspector class="inspector" :flow :draft :problems="problems ?? {}" :selection @change="edit" @remove="remove">
+      <h2>Flow</h2>
+      <label>
+        <input
+          type="checkbox"
+          :checked="autostart ?? true"
+          :disabled="!online"
+          @change="flow.ins.autostart.set(($event.target as HTMLInputElement).checked)"
+        />
+        Start by itself when MiXion starts
+      </label>
+      <section v-if="problems && Object.keys(problems).length > 0">
+        <h3>Problems</h3>
+        <ul>
+          <li v-for="(text, place) in problems" :key="place">
+            <button type="button" class="quiet" @click="show(String(place))">
+              {{ String(place).replace(/^(draft\.)?(nodes|links)\./, "") }}
+            </button>
+            <span class="problem">{{ text }}</span>
+            <small v-if="!String(place).startsWith('draft.')" class="dim"> (in the active flow)</small>
+          </li>
+        </ul>
+      </section>
+      <p v-else class="dim">Select a node or a link to see and change it.</p>
+      <template #function="{ type }"><slot name="function" :type /></template>
+    </Inspector>
+  </div>
+</template>
+
+<style scoped>
+.editor {
+  display: grid;
+  grid-template: auto auto auto minmax(0, 1fr) / 13.5rem minmax(0, 1fr) 20rem;
+  min-height: 0;
+}
+.bar {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.6rem;
+  align-items: center;
+  padding: 0.55rem 1rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.bar h1 {
+  font-size: 1.1rem;
+}
+.space {
+  flex: 1;
+}
+.status {
+  color: var(--dim);
+}
+.status.running {
+  color: var(--good);
+}
+.status.problem {
+  color: var(--bad);
+}
+.note {
+  grid-column: 1 / -1;
+  padding: 0.5rem 1rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.palette,
+.canvas,
+.inspector {
+  grid-row: 4;
+}
+.palette {
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+.inspector {
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+section {
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+h3 {
+  font-size: 0.95rem;
+}
+ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+li button {
+  padding: 0;
+  margin-right: 0.4rem;
+}
+@media (max-width: 60rem) {
+  .editor {
+    grid-template: auto auto auto 55vh auto / minmax(0, 1fr);
+  }
+  .palette {
+    grid-row: 5;
+    max-height: 40vh;
+    border: 0;
+  }
+  .inspector {
+    grid-row: 6;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+</style>

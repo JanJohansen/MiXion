@@ -176,6 +176,10 @@ export abstract class Client {
     return this.#request(message, ++this.#lastId);
   }
 
+  async removeObject(id: string): Promise<void> {
+    await this.request({ op: "remove", object: id });
+  }
+
   /** Resolves with the first answer. `stop` ends it, and tells the hub if it is a subscription. */
   declare(declaration: Declaration): { result: Promise<Result>; stop: () => void } {
     const active = declaration as ActiveDeclaration;

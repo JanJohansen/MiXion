@@ -2,6 +2,7 @@
 
 import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { FOLDERS } from "./plugins";
 
 const SKIP = new Set(["node_modules", "dist"]);
 
@@ -11,7 +12,7 @@ export function createPlugin(root: string, id: string): string {
     throw new Error("The name must be lower-case letters, digits and -, starting with a letter");
   }
   const folder = join(root, "plugins", id);
-  for (const parent of ["plugins", "apps"]) {
+  for (const parent of FOLDERS) {
     if (existsSync(join(root, parent, id))) throw new Error(`There is already a folder ${parent}/${id}`);
   }
   cpSync(join(root, "templates", "plugin"), folder, {

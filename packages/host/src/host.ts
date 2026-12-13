@@ -1,7 +1,7 @@
 // Runs plugins and serves their web apps (DESIGN 14.2).
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createHub, type Hub, type TypeDef } from "@mixion/sdk";
 import { Approvals } from "./approvals";
 import { findPlugins, needsBuild, type Plugin } from "./plugins";
@@ -70,26 +70,39 @@ const HOST_TYPE = {
   calls: { restart: { args: { plugin: "string" }, description: "Restart the program of a plugin" } },
 } as const satisfies TypeDef;
 
+interface PluginState {
+  title: string;
+  program: ProcessStatus | "unapproved" | "none";
+  restarts: number;
+  app?: string;
+}
+
 export async function startHost(options: HostOptions): Promise<Host> {
   const { root, hubUrl, port = 7400, log = console.log } = options;
   const plugins = findPlugins(root, log);
-  for (const plugin of plugins) await build(plugin, root, log);
+  const approvals = new Approvals(options.data);
+  // Nothing of the others is used: building runs their code, and their web apps would have the
+  // same permissions as the browser.
+  const approved = plugins.filter((plugin) => plugin.isOwn || approvals.covers(plugin));
+  for (const plugin of approved) await build(plugin, root, log);
 
-  const server = serveWeb({ listenOn: "127.0.0.1", port, hubUrl }, plugins);
+  const server = serveWeb({ listenOn: "127.0.0.1", port, hubUrl }, approved);
   const url = `http://localhost:${server.port}`;
-  const outside = options.network ? openNetwork(options.network, plugins, log) : null;
+  const outside = options.network ? openNetwork(options.network, approved, log) : null;
 
   const state = new Map(
-    plugins.map(({ id, title, web, server }) => [
-      id,
-      {
-        title,
-        program: (server ? "stopped" : "none") as ProcessStatus | "unapproved" | "none",
-        restarts: 0,
-        ...(web && { app: `${url}/apps/${id}/` }),
-      },
-    ]),
+    plugins.map((plugin) => {
+      const { id, title, web, server } = plugin;
+      const isApproved = approved.includes(plugin);
+      const program = !isApproved ? "unapproved" : server ? "stopped" : "none";
+      const app = web && isApproved ? { app: `${url}/apps/${id}/` } : {};
+      return [id, { title, program, restarts: 0, ...app } as PluginState] as const;
+    }),
   );
+  for (const { id, title } of plugins.filter((plugin) => !approved.includes(plugin))) {
+    log(`${title} has not been approved. See what it asks for: bun mixion plugin approve ${id}`);
+  }
+  const operators = approved.flatMap(({ id, operators }) => (operators ? { plugin: id, file: operators } : []));
   let publish = (): void => {};
   let onCrash = (_plugin: string, _exitCode: number): void => {};
 
@@ -100,7 +113,16 @@ export async function startHost(options: HostOptions): Promise<Host> {
       name: id,
       command: [process.execPath, join(import.meta.dir, "run-plugin.ts"), server],
       cwd: folder,
-      env: { MIXION_URL: hubUrl, MIXION_UID: uidOf(id), MIXION_NAME: title, MIXION_KEY: key },
+      env: {
+        MIXION_URL: hubUrl,
+        MIXION_UID: uidOf(id),
+        MIXION_NAME: title,
+        MIXION_KEY: key,
+        /** A folder where the program can keep its files. */
+        MIXION_DATA: join(resolve(options.data), "plugins", id),
+        /** For the flow server. */
+        MIXION_OPERATORS: JSON.stringify(operators),
+      },
       ...(options.firstDelayMs !== undefined && { firstDelayMs: options.firstDelayMs }),
       onOutput: (line) => log(`[${id}] ${line}`),
       onStatus: (program, restarts, exitCode) => {
@@ -115,19 +137,12 @@ export async function startHost(options: HostOptions): Promise<Host> {
   };
 
   const hub = createHub({ url: hubUrl, uid: HOST_UID, name: "Host", key: options.hubKey, onWarning: log });
-  const approvals = new Approvals(options.data);
   void (async () => {
-    for (const plugin of plugins) {
+    for (const plugin of approved) {
       if (!plugin.server) continue;
       const key = await keyFor(plugin, hub, approvals);
       if (isStopping) return;
-      if (key) {
-        startProgram(plugin, plugin.server, key);
-        continue;
-      }
-      state.set(plugin.id, { ...state.get(plugin.id)!, program: "unapproved" });
-      publish();
-      log(`${plugin.title} has not been approved. See what it asks for: bun mixion plugin approve ${plugin.id}`);
+      startProgram(plugin, plugin.server, key);
     }
   })().catch((error) => log(`The plugins could not be started: ${error.message}`));
   void (async () => {
@@ -156,13 +171,9 @@ export async function startHost(options: HostOptions): Promise<Host> {
   };
 }
 
-/** Null if the plugin wants more than somebody has approved. */
-async function keyFor(plugin: Plugin, hub: Hub, approvals: Approvals): Promise<string | null> {
+async function keyFor(plugin: Plugin, hub: Hub, approvals: Approvals): Promise<string> {
   const { id, title: name, permissions } = plugin;
-  if (!approvals.covers(plugin)) {
-    if (!plugin.isOwn) return null;
-    approvals.approve(plugin);
-  }
+  if (!approvals.covers(plugin)) approvals.approve(plugin); // One of our own, perhaps a new version.
   const { calls, outs } = hub.object("hub/devices", "Devices@1");
   const uid = uidOf(id);
   // An administrator may have changed the permissions since, so they are only set once.
@@ -200,7 +211,7 @@ function openNetwork(options: HostNetworkOptions, plugins: Plugin[], log: (text:
 }
 
 async function build(plugin: Plugin, root: string, log: (text: string) => void): Promise<void> {
-  const shared = ["core", "sdk"].map((name) => join(root, "packages", name, "src"));
+  const shared = ["core", "sdk", "ui"].map((name) => join(root, "packages", name, "src"));
   if (!needsBuild(plugin, shared)) return;
   log(`Building ${plugin.title}`);
   const result = Bun.spawnSync([process.execPath, "run", "build"], { cwd: plugin.folder });

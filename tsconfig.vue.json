@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.json",
   // env.d.ts is left out, since it would hide the real types of components.
-  "include": ["examples/**/*", "apps/**/*", "templates/**/*"],
+  "include": ["packages/ui/**/*", "examples/**/*", "apps/**/*", "templates/**/*"],
   "exclude": ["**/node_modules", "**/dist"]
 }

@@ -1,0 +1,138 @@
+import { expect, test } from "bun:test";
+import type { Operator } from "@mixion/sdk/operator";
+import { tryOperator, waitFor } from "@mixion/sdk/testing";
+import operators from "..";
+
+const find = (name: string): Operator => operators.find(({ type }) => type.name === `logic.${name}`)!;
+
+/** The ins, and the out that they give. */
+const CASES: [string, Record<string, unknown>, unknown][] = [
+  ["Constant", { value: 21.5 }, { value: 21.5 }],
+  ["Constant", {}, { value: null }],
+  ["Not", { input: true }, { output: false }],
+  ["Not", { input: false }, { output: true }],
+  ["Not", {}, { output: null }],
+  ["Equals", { a: 1, b: 1 }, { output: true }],
+  ["Equals", { a: 1, b: "1" }, { output: false }],
+  ["Equals", { a: { x: 1, y: [2] }, b: { y: [2], x: 1 } }, { output: true }],
+  ["Equals", { a: 1 }, { output: null }],
+  ["Select", { condition: true, yes: "a", no: "b" }, { output: "a" }],
+  ["Select", { condition: false, yes: "a", no: "b" }, { output: "b" }],
+  // The value that is not chosen is not needed.
+  ["Select", { condition: true, yes: "a" }, { output: "a" }],
+  ["Select", { yes: "a", no: "b" }, { output: null }],
+  ["Convert", { input: "21.5" }, { number: 21.5, text: "21.5", boolean: null }],
+  ["Convert", { input: "On" }, { number: null, text: "On", boolean: true }],
+  ["Convert", { input: 0 }, { number: 0, text: "0", boolean: false }],
+  ["Convert", { input: true }, { number: 1, text: "true", boolean: true }],
+  ["Convert", { input: "" }, { number: null, text: "", boolean: null }],
+  ["Convert", { input: { a: 1 } }, { number: null, text: '{"a":1}', boolean: null }],
+];
+
+for (const [name, ins, outs] of CASES) {
+  test(`${name} ${JSON.stringify(ins)} gives ${JSON.stringify(outs)}`, async () => {
+    const { node, stop } = await tryOperator(find(name), ins);
+    for (const [out, value] of Object.entries(outs as object)) {
+      expect(await node.outs[out]!.get()).toEqual(value);
+    }
+    await stop();
+  });
+}
+
+async function shareSwitches(hub: Awaited<ReturnType<typeof tryOperator>>["source"], ...keys: string[]) {
+  return Promise.all(keys.map((key) => hub.share("Switchable@1", { key })));
+}
+
+test("And and Or use every link, and wait until all have a value", async () => {
+  for (const [name, results] of [
+    ["And", [null, false, true, true]],
+    ["Or", [null, true, true, true]],
+  ] as const) {
+    const { node, source, stop } = await tryOperator(find(name));
+    const [a, b] = await shareSwitches(source, "a", "b");
+    a!.outs.on.set(true);
+    await source.link(a!.outs.on, node.ins.input!);
+    await waitFor(node.outs.output!, true);
+    const second = await source.link(b!.outs.on, node.ins.input!);
+    await waitFor(node.outs.output!, results[0]);
+    b!.outs.on.set(false);
+    await waitFor(node.outs.output!, results[1]);
+    b!.outs.on.set(true);
+    await waitFor(node.outs.output!, results[2]);
+    b!.outs.on.set(false);
+    await second.remove();
+    await waitFor(node.outs.output!, results[3]);
+    await stop();
+  }
+});
+
+test("an out is stale when the source of an in is", async () => {
+  const { node, source, stop } = await tryOperator(find("Not"));
+  const [a] = await shareSwitches(source, "a");
+  a!.outs.on.set(true);
+  await source.link(a!.outs.on, node.ins.input!);
+  await waitFor(node.outs.output!, false);
+  a!.outs.on.set(true, { stale: true });
+  await waitFor(node.outs.output!, false, { stale: true });
+  a!.outs.on.set(true);
+  await waitFor(node.outs.output!, false);
+  await stop();
+});
+
+test("Select is not stale because of the value that it does not use", async () => {
+  const { node, source, stop } = await tryOperator(find("Select"), { condition: true, yes: true });
+  const [a] = await shareSwitches(source, "a");
+  a!.outs.on.set(false, { stale: true });
+  await source.link(a!.outs.on, node.ins.no!);
+  await waitFor(node.ins.no!, false, { stale: true });
+  await waitFor(node.outs.output!, true);
+  await node.ins.condition!.set(false);
+  await waitFor(node.outs.output!, false, { stale: true });
+  await stop();
+});
+
+test("Fallback replaces a value that has been stale for a time, until it is back", async () => {
+  const { node, source, stop } = await tryOperator(find("Fallback"), { fallback: false, after: 0.1 });
+  const [a] = await shareSwitches(source, "a");
+  a!.outs.on.set(true);
+  await source.link(a!.outs.on, node.ins.value!);
+  await waitFor(node.outs.value!, true);
+  a!.outs.on.set(true, { stale: true });
+  await waitFor(node.outs.value!, true, { stale: true });
+  await waitFor(node.outs.value!, false);
+  a!.outs.on.set(true);
+  await waitFor(node.outs.value!, true);
+  await Bun.sleep(150);
+  expect(await node.outs.value!.get()).toBe(true);
+  await stop();
+});
+
+test("Fallback also helps if there never was a value", async () => {
+  const { node, stop } = await tryOperator(find("Fallback"), { fallback: 5, after: 0.05 });
+  await waitFor(node.outs.value!, 5);
+  await stop();
+});
+
+test("OnChange reports changes, but not the first value", async () => {
+  const { node, stop } = await tryOperator(find("OnChange"));
+  const events: string[] = [];
+  node.events.changed!.subscribe(({ value }) => events.push(`changed ${value}`));
+  node.events.turnedOn!.subscribe(() => events.push("on"));
+  node.events.turnedOff!.subscribe(() => events.push("off"));
+  await node.ins.input!.set(false);
+  await node.ins.input!.set(true);
+  await node.ins.input!.set(true);
+  await node.ins.input!.set(false);
+  await node.ins.input!.set(7);
+  await Bun.sleep(5);
+  expect(events).toEqual(["changed true", "on", "changed false", "off", "changed 7"]);
+  await stop();
+});
+
+test("Log remembers earlier values", async () => {
+  const { node, stop } = await tryOperator(find("Log"));
+  for (const value of [1, "two", { three: 3 }]) await node.ins.input!.set(value);
+  const { entries } = await node.ins.input!.history({ last: 10 });
+  expect(entries.map((entry) => "value" in entry && entry.value)).toEqual([1, "two", { three: 3 }]);
+  await stop();
+});

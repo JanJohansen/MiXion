@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { checkValue, EVERYTHING, type LinkInfo, NOTHING, parsePortType, TypeRegistry } from "@mixion/core";
-import { candidates, describePermissions, describeType, groupByDevice, initialValue, matchesText } from "../web/logic";
+import { describeType, groupByDevice, initialValue, matchesText } from "@mixion/ui/text";
+import { candidates, describePermissions } from "../web/logic";
 import { parseRoute, routeTo } from "../web/route";
 
 test("only ports that fit are candidates for a link, and taken ones cannot be chosen", () => {

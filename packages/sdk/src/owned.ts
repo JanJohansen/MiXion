@@ -32,6 +32,10 @@ export interface ShareOptions extends Partial<Omit<ShareMessage, "created">> {
   ins?: Record<string, unknown>;
   /** How many entries of history to keep in memory, by port: { "events.line": 1000 }. */
   keep?: Record<string, number>;
+  /** It was made from an offer before this program restarted, so others may remove it. */
+  created?: boolean;
+  /** Called when it has been removed, but not when the connection is lost. */
+  onRemove?: () => void;
 }
 
 type SetMessage = Extract<HubMessage, { op: "set" }>;
@@ -107,6 +111,9 @@ export class ValuePort extends SourcePort {
   #value: Json;
   #isStale = false;
   readonly #listeners = new Set<(value: any, cause: Cause) => void>();
+  readonly #updateListeners = new Set<() => void>();
+  /** A change that arrived before anybody listened. */
+  #unheard: Cause | null = null;
   readonly sources = new Map<string, { value: Json; stale: boolean }>();
 
   constructor(
@@ -144,11 +151,23 @@ export class ValuePort extends SourcePort {
 
   onChange(listener: (value: any, cause: Cause) => void): () => void {
     this.#listeners.add(listener);
+    const unheard = this.#unheard;
+    this.#unheard = null;
+    if (unheard) {
+      queueMicrotask(() => {
+        if (this.#listeners.has(listener)) this.#tell(new Set([listener]), this.#value, unheard);
+      });
+    }
     return () => this.#listeners.delete(listener);
   }
 
+  onUpdate(listener: () => void): () => void {
+    this.#updateListeners.add(listener);
+    return () => this.#updateListeners.delete(listener);
+  }
+
   /** Somebody has set this in, by hand or through a link. */
-  receive(message: SetMessage): void {
+  receive(message: SetMessage, isInitial = false): void {
     let value: Json;
     if ("patch" in message) {
       value = this.#patched(message.patch);
@@ -160,20 +179,25 @@ export class ValuePort extends SourcePort {
     const { by, source, stale = false } = message;
     const isMulti = this.type.multi === true && source !== undefined;
     if (isMulti) this.sources.set(source, { value, stale });
-    if (this.#commit(value, stale) || isMulti) {
-      this.#tell(value, { by, ...(source && { source }), stale });
-    }
+    const wasStale = this.#isStale;
+    const isChanged = this.#commit(value, stale) || isMulti;
+    const cause = { by, ...(source && { source }), stale };
+    if (isChanged) this.#tell(this.#listeners, value, cause);
+    if (isChanged && this.#listeners.size === 0 && !isInitial) this.#unheard = cause;
+    if (isChanged || wasStale !== stale) this.#tell(this.#updateListeners);
   }
 
   receiveStale(source: string, stale: boolean): void {
-    const entry = this.sources.get(source);
-    if (entry) entry.stale = stale;
+    // A source that has been offline since the link was made is known, but has no value.
+    if (this.type.multi) this.sources.set(source, { value: null, ...this.sources.get(source), stale });
     this.#commit(this.#value, stale);
+    this.#tell(this.#updateListeners);
   }
 
   receiveUnlinked(source: string): void {
     this.sources.delete(source);
     this.#commit(this.#value, false);
+    this.#tell(this.#updateListeners);
   }
 
   protected sendCurrent(sub: number): void {
@@ -213,10 +237,10 @@ export class ValuePort extends SourcePort {
     return true;
   }
 
-  #tell(value: Json, cause: Cause): void {
-    for (const listener of [...this.#listeners]) {
+  #tell<A extends unknown[]>(listeners: ReadonlySet<(...args: A) => void>, ...args: A): void {
+    for (const listener of [...listeners]) {
       try {
-        listener(value, cause);
+        listener(...args);
       } catch (error) {
         this.client.onWarning(`A listener to ${this.ref} failed: ${(error as Error).stack}`);
       }
@@ -248,7 +272,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
     client: Client,
     id: string,
     readonly definition: ResolvedType,
-    readonly options: ShareOptions & { key: string; created?: boolean },
+    readonly options: ShareOptions & { key: string },
   ) {
     super(client, {
       id,
@@ -264,20 +288,16 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
       missing: [],
     });
     for (const [name, value] of Object.entries(options.ins ?? {})) {
-      this.#value(`ins.${name}`).receive({
-        op: "set",
-        id: 0,
-        object: id,
-        port: `ins.${name}`,
-        value: value as Json,
-        by: { device: client.uid },
-      });
+      const port = `ins.${name}`;
+      const by = { device: client.uid };
+      this.#value(port).receive({ op: "set", id: 0, object: id, port, value: value as Json, by }, true);
     }
     for (const port of Object.keys(options.keep ?? {})) this.#source(port);
+    this.onRemove = options.onRemove ?? null;
   }
 
   async share(): Promise<void> {
-    const { ins: _, keep: __, ...options } = this.options;
+    const { ins: _, keep: __, onRemove: ___, ...options } = this.options;
     const { result, stop } = this.client.declare({
       subject: this.id,
       build: () => ({ op: "share", type: this.type, ...options }),
@@ -294,7 +314,8 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
     this.#stopSharing = null;
     this.onRemove?.();
     this.goOffline();
-    if (this.client.status === "online") await super.remove();
+    if (this.client.status !== "online") return;
+    await this.client.request({ op: "remove", object: this.id });
   }
 
   goOffline(): void {

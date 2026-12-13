@@ -63,7 +63,7 @@ export class Hub extends Client {
   readonly offers: Watchable<Offer> = this.#watchable("offers", (found) => found.offer!);
   readonly links: Watchable<LinkInfo> = this.#watchable("links", (found) => found.link!);
   readonly #owned = new Map<string, OwnedObjectHandle>();
-  readonly #factories = new Map<string, Factory<any>>();
+  readonly #factories = new Map<string, { create: Factory<any>; options: ShareOptions }>();
 
   constructor(credentials: Credentials, transport: Transport, onWarning: (text: string) => void) {
     super(credentials, transport, onWarning);
@@ -99,10 +99,10 @@ export class Hub extends Client {
   /** Promises to create objects of a type for others. `factory` is called once for each. */
   async offer<const T extends TypeName>(
     type: T,
-    options: { label?: string; category?: string },
+    { keep, ...options }: { label?: string; category?: string } & Pick<ShareOptions, "keep">,
     factory: Factory<DefinitionOf<T>>,
   ): Promise<{ remove(): Promise<void> }> {
-    this.#factories.set(type, factory as Factory<any>);
+    this.#factories.set(type, { create: factory as Factory<any>, options: { ...(keep && { keep }) } });
     const { result, stop } = this.declare({
       subject: `offer ${type}`,
       build: () => ({ op: "offer", type, ...options }),
@@ -120,7 +120,7 @@ export class Hub extends Client {
   /** Asks somebody who offers the type to create an object. */
   async create<const T extends TypeName>(
     type: T,
-    options: Omit<ShareOptions, "keep" | "scope"> = {},
+    options: Omit<ShareOptions, "keep" | "scope" | "created" | "onRemove"> = {},
   ): Promise<RemoteObject<DefinitionOf<T>>> {
     const message = { op: "create", type, ...options } as const;
     const { object } = await this.request(message as Parameters<Client["request"]>[0]);
@@ -136,7 +136,7 @@ export class Hub extends Client {
   }
 
   /** The handle for an object whose id is known. It works once the object is online. */
-  object<const T extends TypeName>(id: string, type?: T): RemoteObject<DefinitionOf<T>> {
+  object<const T extends TypeName = string & {}>(id: string, type?: T): RemoteObject<DefinitionOf<T>> {
     const descriptor: Descriptor = {
       id,
       type: type ?? "",
@@ -164,6 +164,13 @@ export class Hub extends Client {
     await this.request({ op: "unlink", link: id });
   }
 
+  /** Objects of this program must also stop what they do. */
+  override async removeObject(id: string): Promise<void> {
+    const owned = this.#owned.get(id);
+    if (owned) return owned.remove();
+    await super.removeObject(id);
+  }
+
   protected handle(message: HubMessage): Result | void | Promise<Result | void> {
     if (message.op === "create") return this.#onCreate(message);
     if (message.op === "stop") {
@@ -174,15 +181,17 @@ export class Hub extends Client {
       throw new MixionError("not_implemented", `The message "${message.op}" is not known`);
     }
     const object = this.#owned.get(message.object as string);
-    if (!object) throw new MixionError("not_found", `There is no object ${message.object}`);
-    return object.handle(message);
+    if (object) return object.handle(message);
+    // The object was removed while the message was on its way. Only these need an answer.
+    if (!["set", "call", "history", "remove"].includes(message.op)) return;
+    throw new MixionError("not_found", `There is no object ${message.object}`);
   }
 
   protected onConnectionLost(): void {
     for (const object of this.#owned.values()) object.goOffline();
   }
 
-  async #createOwned(type: string, options: ShareOptions & { created?: boolean }) {
+  async #createOwned(type: string, options: ShareOptions) {
     const key = options.key ?? `tmp-${randomId()}`;
     const definition = await this.describe(type);
     return new OwnedObjectHandle(this, `${this.uid}/${key}`, definition, { ...options, key });
@@ -210,9 +219,9 @@ export class Hub extends Client {
     const { op: _, id: __, type, by, ...options } = message;
     const factory = this.#factories.get(type);
     if (!factory) throw new MixionError("not_found", `${this.uid} does not offer ${type}`);
-    const object = await this.#createOwned(type, { ...options, created: true });
+    const object = await this.#createOwned(type, { ...factory.options, ...options, created: true });
     // The factory runs first, so that everything is in place when others see the object.
-    const cleanUp = await factory(object as unknown as OwnedObject<any>, { by });
+    const cleanUp = await factory.create(object as unknown as OwnedObject<any>, { by });
     if (cleanUp) object.onRemove = cleanUp;
     try {
       await this.#share(object);

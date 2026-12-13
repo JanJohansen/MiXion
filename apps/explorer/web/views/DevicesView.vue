@@ -2,7 +2,8 @@
 // Approves devices, and changes what they may do.
 import { joinPermissions, type Permissions } from "@mixion/core";
 import { computed, ref } from "vue";
-import { describePermissions, formatTime } from "../logic";
+import { formatTime } from "@mixion/ui/text";
+import { describePermissions } from "../logic";
 import { type DeviceRequest, useStore } from "../store";
 import PermissionForm from "./PermissionForm.vue";
 

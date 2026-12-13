@@ -7,15 +7,18 @@ import { parsePermissions, type Permissions } from "@mixion/core";
 /** The plugin format that this Host understands. */
 const API_VERSION = 1;
 
-/** Our own apps, and plugins from other repositories. */
-const FOLDERS = ["apps", "plugins"];
+/** Our own apps and operators. They need no approval. */
+const OWN_FOLDERS = ["apps", "operators"];
+/** Plugins from other repositories. */
+const OTHER_FOLDER = "plugins";
+export const FOLDERS = [...OWN_FOLDERS, OTHER_FOLDER];
 
 export interface Plugin {
   /** The name of its folder, which is also a part of its address: /apps/explorer/ */
   id: string;
   title: string;
   folder: string;
-  /** True for our own apps, which need no approval. */
+  /** True for what belongs to MiXion, which needs no approval. */
   isOwn: boolean;
   /** What its background program wants to do. */
   permissions: Permissions;
@@ -23,6 +26,8 @@ export interface Plugin {
   server?: string;
   /** The folder with the finished web app. */
   web?: string;
+  /** A file with operators, which run in the flow server. */
+  operators?: string;
   /** Set if the web app can be built with `bun run build`. */
   canBuild: boolean;
 }
@@ -33,12 +38,13 @@ export function findPlugins(root: string, onProblem: (text: string) => void): Pl
   for (const parent of FOLDERS) {
     if (!existsSync(join(root, parent))) continue;
     for (const id of readdirSync(join(root, parent))) {
+      if (id.startsWith(".")) continue;
       const folder = join(root, parent, id);
       if (!existsSync(join(folder, "package.json"))) continue;
       try {
         const found = readPlugin(id, folder);
         if (!found) continue;
-        const plugin = { ...found, isOwn: parent === "apps" };
+        const plugin = { ...found, isOwn: parent !== OTHER_FOLDER };
         if (plugins.has(id)) throw new Error("there is another plugin with this name");
         plugins.set(id, plugin);
       } catch (error) {
@@ -49,7 +55,8 @@ export function findPlugins(root: string, onProblem: (text: string) => void): Pl
   return [...plugins.values()];
 }
 
-function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | null {
+/** Null if the folder does not contain a plugin. */
+export function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | null {
   const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
   const { mixion } = manifest;
   if (mixion === undefined) return null; // Not a plugin, or not yet.
@@ -59,7 +66,7 @@ function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | null {
   if (mixion.api !== API_VERSION) {
     throw new Error(`it needs plugin format ${mixion.api}, and this Host has ${API_VERSION}`);
   }
-  const path = (key: "server" | "web") => {
+  const path = (key: "server" | "web" | "operators") => {
     if (mixion[key] === undefined) return {};
     const full = resolve(folder, String(mixion[key]));
     if (!full.startsWith(folder + sep)) throw new Error(`"${key}" is outside the plugin`);
@@ -73,6 +80,7 @@ function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | null {
     canBuild: manifest.scripts?.build !== undefined,
     ...path("server"),
     ...path("web"),
+    ...path("operators"),
   };
 }
 

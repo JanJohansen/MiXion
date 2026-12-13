@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
 import { computed, ref } from "vue";
-import { groupByDevice, matchesText } from "./logic";
+import { groupByDevice, matchesText } from "@mixion/ui/text";
 import { route, routeTo, type Section } from "./route";
 import { useStore } from "./store";
 import DevicesView from "./views/DevicesView.vue";

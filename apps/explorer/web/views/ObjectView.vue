@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { isStream, type PortKind, type ResolvedType } from "@mixion/core";
 import { computed, ref, shallowRef, watch } from "vue";
-import { describeType } from "../logic";
+import { describeType } from "@mixion/ui/text";
 import { route, routeTo } from "../route";
 import { useStore } from "../store";
-import CallPort from "./CallPort.vue";
-import EventPort from "./EventPort.vue";
-import InPort from "./InPort.vue";
+import CallPort from "@mixion/ui/CallPort.vue";
+import EventPort from "@mixion/ui/EventPort.vue";
+import InPort from "@mixion/ui/InPort.vue";
 import OutPort from "./OutPort.vue";
 import PortRow from "./PortRow.vue";
 

@@ -3,12 +3,12 @@ import type { Json, Port } from "@mixion/core";
 import type { RemoteObject } from "@mixion/sdk";
 import { useValue } from "@mixion/sdk/vue";
 import { computed, ref, shallowRef } from "vue";
-import { useStore } from "../store";
-import ValueControl from "../values/ValueControl.vue";
+import { useLists } from "./lists";
+import ValueControl from "./ValueControl.vue";
 
 const props = defineProps<{ object: RemoteObject; name: string; type: Port; online: boolean }>();
 
-const { linksByPort } = useStore();
+const { linksByPort } = useLists();
 const port = computed(() => props.object.port(`ins.${props.name}`));
 const { value, stale } = useValue<Json>(() => port.value);
 const isExclusive = computed(

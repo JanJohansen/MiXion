@@ -1,5 +1,6 @@
 // bun mixion start                    starts the hub, the Host and all plugins
 // bun mixion plugin new <name>        makes a plugin from the template
+// bun mixion plugin add <git url>     installs a plugin from another repository
 // bun mixion plugin approve <name>    lets a plugin do what it asks for
 
 import { randomBytes } from "node:crypto";
@@ -7,14 +8,16 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { startHost } from "./host";
-import { Approvals, describePermissions } from "./approvals";
+import { addPlugin } from "./add-plugin";
+import { Approvals, describePlugin } from "./approvals";
 import { createPlugin } from "./new-plugin";
-import { findPlugins } from "./plugins";
+import { findPlugins, type Plugin } from "./plugins";
 import { Supervisor } from "./supervisor";
 
 const ROOT = resolve(import.meta.dir, "../../..");
 const USAGE = `bun mixion start [--port 7400] [--hub-port 7420] [--data data] [--setup]
 bun mixion plugin new <name>
+bun mixion plugin add <git url>[#version] [--name name]
 bun mixion plugin approve <name>
 
 --setup gives a new setup code, for example if the administrator's browser has been lost.
@@ -35,6 +38,7 @@ const { values, positionals } = parseArgs({
     key: { type: "string" },
     "https-port": { type: "string", default: "7401" },
     "hub-network-port": { type: "string", default: "7421" },
+    name: { type: "string" },
   },
 });
 
@@ -42,6 +46,7 @@ const [command, ...rest] = positionals;
 try {
   if (command === "start") await start();
   else if (command === "plugin" && rest[0] === "new" && rest[1]) newPlugin(rest[1]);
+  else if (command === "plugin" && rest[0] === "add" && rest[1]) await installPlugin(rest[1]);
   else if (command === "plugin" && rest[0] === "approve" && rest[1]) approvePlugin(rest[1]);
   else {
     console.log(USAGE);
@@ -126,10 +131,19 @@ function newPlugin(name: string): void {
 function approvePlugin(name: string): void {
   const plugin = findPlugins(ROOT, console.error).find(({ id }) => id === name);
   if (!plugin) throw new Error(`There is no plugin "${name}"`);
-  console.log(`${plugin.title} (${relative(process.cwd(), plugin.folder)}) asks for:`);
-  for (const line of describePermissions(plugin.permissions)) console.log(`  ${line}`);
-  console.log("Its program can also use the files and the network of this machine.");
-  if (!confirm("Approve it?")) return;
+  if (!askAbout(plugin)) return;
   new Approvals(values.data).approve(plugin);
   console.log("Approved. It starts the next time you run: bun mixion start");
+}
+
+async function installPlugin(address: string): Promise<void> {
+  const plugin = await addPlugin({ root: ROOT, address, name: values.name, approve: askAbout, log: console.log });
+  if (!plugin) return console.log("It was not installed.");
+  new Approvals(values.data).approve(plugin);
+  console.log(`Installed in ${relative(process.cwd(), plugin.folder)}. It starts the next time you run: bun mixion start`);
+}
+
+function askAbout(plugin: Plugin): boolean {
+  for (const line of describePlugin(plugin)) console.log(line);
+  return confirm("Only approve plugins that you trust. Approve it?");
 }

@@ -8,6 +8,8 @@ import type { Plugin } from "./plugins";
 
 interface Approval {
   permissions: Permissions;
+  /** Its operators may run in the flow server. */
+  operators?: boolean;
   /** The hub has not heard about it yet. */
   isNew: boolean;
 }
@@ -19,17 +21,20 @@ export class Approvals {
     this.#file = join(folder, "plugins.json");
   }
 
-  covers({ id, permissions }: Plugin): boolean {
+  /** True if the plugin may be used, with everything that it asks for now. */
+  covers({ id, permissions, operators }: Plugin): boolean {
     const approval = this.#read()[id];
-    return approval !== undefined && isNothing(permissionsBeyond(permissions, approval.permissions));
+    if (!approval || (operators && !approval.operators)) return false;
+    return isNothing(permissionsBeyond(permissions, approval.permissions));
   }
 
   isNew(id: string): boolean {
     return this.#read()[id]?.isNew ?? true;
   }
 
-  approve({ id, permissions }: Plugin): void {
-    this.#write({ ...this.#read(), [id]: { permissions, isNew: true } });
+  approve({ id, permissions, operators }: Plugin): void {
+    const approval = { permissions, isNew: true, ...(operators && { operators: true }) };
+    this.#write({ ...this.#read(), [id]: approval });
   }
 
   markUsed(id: string): void {
@@ -60,6 +65,19 @@ const TEXTS = {
   control: "control",
   create: "create",
 } as const;
+
+/** What somebody should know before they approve a plugin. */
+export function describePlugin({ title, permissions, server, web, operators }: Plugin): string[] {
+  return [
+    `${title} asks to:`,
+    ...describePermissions(permissions).map((line) => `  ${line}`),
+    "It contains:",
+    ...(server ? ["  a program, which can also use the files and the network of this machine"] : []),
+    ...(web ? ["  a web app, which can do everything that the browser showing it may do"] : []),
+    ...(operators ? ["  operators for flows, which can do everything that the flow server can"] : []),
+    ...(server || web || operators ? [] : ["  nothing that runs"]),
+  ];
+}
 
 export function describePermissions(permissions: Permissions): string[] {
   const lines = ACTIONS.filter((action) => permissions[action].length > 0).map(

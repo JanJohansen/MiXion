@@ -59,6 +59,9 @@ export class Link implements Receiver {
     const target = this.context.target(this.target.object);
     const type = this.context.typeOf(this.to);
     if (!target || !type) return;
+    // An out that has never been set has nothing to say. Otherwise, a lamp would lose its value
+    // each time a flow starts. An in with several links must know about all of them.
+    if (feed.value === null && feed.seq === 0 && !this.isMulti) return;
 
     const problem = checkValue(type, feed.value);
     if (problem) {

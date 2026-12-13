@@ -1,13 +1,23 @@
 // Step 4 of docs/PLAN.md: the Host and the plugin format.
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { type HubServer, startHub } from "@mixion/hub";
 import { NOTHING } from "@mixion/core";
 import { createHub, type Hub, memoryKey } from "@mixion/sdk";
-import { Approvals, createPlugin, findPlugins, type Host, startHost } from "../src";
+import { addPlugin, Approvals, createPlugin, findPlugins, type Host, startHost } from "../src";
 import { findFile } from "../src/web";
 
 const HUB_KEY = "the key of the Host";
@@ -204,6 +214,111 @@ test(
   },
   40_000,
 );
+
+test("nothing in a plugin is used before it is approved", async () => {
+  const manifest = { scripts: { build: "bun build.ts" }, mixion: { api: 1, web: "./web", operators: "./ops.ts" } };
+  write("plugins/radio/package.json", manifest);
+  write("plugins/radio/build.ts", `require("fs").writeFileSync("ran", "")`);
+  write("plugins/radio/web/index.html", "radio");
+  write("operators/own/package.json", { mixion: { api: 1, operators: "./index.ts" } });
+  write("apps/show/package.json", { mixion: { api: 1, server: "./index.ts", permissions: { share: ["*"] } } });
+  write(
+    "apps/show/index.ts",
+    `import { createHub } from "@mixion/sdk";
+     const hub = createHub({ url: process.env.MIXION_URL, uid: process.env.MIXION_UID, key: process.env.MIXION_KEY });
+     const type = await hub.defineType({ name: "x.Show", version: 1, outs: { operators: "any", data: "string" } });
+     const show = await hub.share(type, { key: "show" });
+     show.outs.operators.set(JSON.parse(process.env.MIXION_OPERATORS));
+     show.outs.data.set(process.env.MIXION_DATA);`,
+  );
+  const shown = async () => {
+    const shows = user.discover("x.Show");
+    await until(() => shows.objects[0]?.online);
+    const { operators, data } = shows.objects[0]!.outs;
+    const files = ((await operators!.get()) as { plugin: string; file: string }[]).map(({ plugin }) => plugin);
+    expect(await data!.get()).toBe(join(root, "data", "plugins", "show"));
+    shows.stop();
+    return files;
+  };
+  let { url } = await start();
+  expect((await fetch(`${url}/apps/radio/`)).status).toBe(404);
+  expect(await shown()).toEqual(["own"]);
+  expect(existsSync(join(root, "plugins/radio/ran"))).toBeFalse();
+  expect(log.join()).toContain("bun mixion plugin approve radio");
+  await host!.stop();
+
+  approve("radio");
+  ({ url } = await start());
+  expect(await (await fetch(`${url}/apps/radio/`)).text()).toBe("radio");
+  expect(await shown()).toEqual(["own", "radio"]);
+  await host!.stop();
+
+  // Operators that come with a later version must be approved too.
+  const [radio] = findPlugins(root, () => {}).filter(({ id }) => id === "radio");
+  const approvals = new Approvals(join(root, "other"));
+  approvals.approve({ ...radio!, operators: undefined } as never);
+  expect(approvals.covers(radio!)).toBeFalse();
+}, 40_000);
+
+/** A repository with two versions of a plugin, and something newer that has not been released. */
+function makeRepository(): { address: string; git: (...args: string[]) => void } {
+  const address = join(root, "elsewhere", "mixion-plugin-radio.git");
+  const git = (...args: string[]) => {
+    const identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
+    const { exitCode, stderr } = Bun.spawnSync(["git", ...identity, ...args], { cwd: address });
+    if (exitCode !== 0) throw new Error(String(stderr));
+  };
+  const release = (title: string, tag?: string) => {
+    write("elsewhere/mixion-plugin-radio.git/package.json", {
+      name: "radio",
+      scripts: { postinstall: "bun ran.ts" },
+      mixion: { api: 1, title, operators: "./index.ts" },
+    });
+    git("add", ".");
+    git("commit", "--quiet", "-m", title);
+    if (tag) git("tag", tag);
+  };
+  mkdirSync(address, { recursive: true });
+  git("init", "--quiet", "--initial-branch=main");
+  write("elsewhere/mixion-plugin-radio.git/ran.ts", `require("fs").writeFileSync("ran", "")`);
+  release("Radio 9", "v0.9.0");
+  release("Radio 10", "v0.10.0");
+  release("Radio next");
+  return { address, git };
+}
+
+test("a plugin is installed from another repository, at a fixed version", async () => {
+  const { address } = makeRepository();
+  const add = (options: { address?: string; name?: string; approve?: () => boolean } = {}) =>
+    addPlugin({ root, address, approve: () => true, log: (text) => log.push(text), ...options });
+  const inPlugins = () => readdirSync(join(root, "plugins"));
+  const titleOf = (id: string) => JSON.parse(readFileSync(join(root, "plugins", id, "package.json"), "utf8")).mixion.title;
+
+  let hadRun = true;
+  const refuse = () => {
+    hadRun = readdirSync(join(root, "plugins", ".radio")).some((file) => ["ran", "node_modules"].includes(file));
+    return false;
+  };
+  expect(await add({ approve: refuse })).toBeNull();
+  expect(hadRun).toBeFalse();
+  expect(inPlugins()).toEqual([]);
+
+  expect(await add()).toMatchObject({ id: "radio", title: "Radio 10", isOwn: false });
+  expect(inPlugins()).toEqual(["radio"]);
+  expect(findPlugins(root, (text) => log.push(text)).map(({ title }) => title)).toEqual(["Radio 10"]);
+  expect(add()).rejects.toThrow("already a folder plugins/radio");
+
+  await add({ address: `${address}#v0.9.0`, name: "old" });
+  expect(titleOf("old")).toBe("Radio 9");
+  await add({ address: `${address}#main`, name: "next" });
+  expect(titleOf("next")).toBe("Radio next");
+
+  expect(await add({ address: `${address}#v7`, name: "x" }).catch(String)).toContain('no version "v7"');
+  expect(await add({ address: `${address}#--help`, name: "x" }).catch(String)).toContain('no version "--help"');
+  expect(await add({ address: "--upload-pack=x", name: "x" }).catch(String)).toContain("git clone failed");
+  expect(await add({ name: "../up" }).catch(String)).toContain("cannot be the name");
+  expect(inPlugins().sort()).toEqual(["next", "old", "radio"]);
+}, 60_000);
 
 test("a plugin with mistakes is reported, and the others are used", () => {
   write("plugins/ok/package.json", { mixion: { api: 1, web: "./web" } });

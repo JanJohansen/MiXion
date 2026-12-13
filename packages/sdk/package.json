@@ -7,6 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./find": "./src/find.ts",
+    "./operator": "./src/operator.ts",
+    "./testing": "./src/testing.ts",
     "./vue": "./src/vue.ts"
   },
   "dependencies": {

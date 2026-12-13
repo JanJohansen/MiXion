@@ -133,7 +133,9 @@ export class RemotePort {
     const subscription = maxHz
       ? new PortSubscription(this.client, this.object, this.port, maxHz)
       : this.#subscription;
-    return subscription.add({ onValue: listener, onStale: listener, onEvent: listener });
+    // An event has no value that could be stale.
+    const isEvent = this.port.startsWith("events.");
+    return subscription.add(isEvent ? { onEvent: listener } : { onValue: listener, onStale: listener });
   }
 
   get(): Promise<any> {
@@ -320,7 +322,7 @@ export class RemoteObjectHandle {
   }
 
   async remove(): Promise<void> {
-    await this.client.request({ op: "remove", object: this.id });
+    await this.client.removeObject(this.id);
   }
 }
 

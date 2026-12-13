@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type Field, PORT_KINDS } from "@mixion/core";
 import { computed } from "vue";
-import { describeType } from "../logic";
+import { describeType } from "@mixion/ui/text";
 import { routeTo } from "../route";
 import { useStore } from "../store";
 

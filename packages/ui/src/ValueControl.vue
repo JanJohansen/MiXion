@@ -2,19 +2,20 @@
 // A control for a value of any type, chosen from the type (DESIGN 5.1).
 import { checkValue, type Json, type PortType } from "@mixion/core";
 import { computed, ref, watch } from "vue";
-import { toLocalInput } from "../logic";
-import { useStore } from "../store";
+import { useLists } from "./lists";
+import { toLocalInput } from "./text";
 
 const props = defineProps<{ type: PortType; value: Json | undefined; disabled?: boolean; label: string }>();
 const emit = defineEmits<{ change: [value: Json] }>();
 
-const { objects } = useStore();
-const isRange = computed(
-  () =>
-    (props.type.type === "number" || props.type.type === "integer") &&
-    props.type.min !== undefined &&
-    props.type.max !== undefined,
-);
+const { objects } = useLists();
+/** A slider is of no use if each pixel is many values. */
+const MOST_FOR_SLIDER = 10_000;
+const isRange = computed(() => {
+  if (props.type.type !== "number" && props.type.type !== "integer") return false;
+  const { min = -Infinity, max = Infinity } = props.type;
+  return max - min <= MOST_FOR_SLIDER;
+});
 const step = computed(() => {
   if (props.type.type === "integer") return props.type.step ?? 1;
   return props.type.type === "number" ? (props.type.step ?? "any") : "any";

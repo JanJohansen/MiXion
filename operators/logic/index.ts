@@ -1,0 +1,192 @@
+import { defineOperator } from "@mixion/sdk/operator";
+
+const category = "Logic";
+
+const Constant = defineOperator(
+  {
+    name: "logic.Constant",
+    version: 1,
+    description: "Always has the same value",
+    ins: { value: "$T" },
+    outs: { value: "$T" },
+  },
+  { label: "Constant", category, compute: ({ value }) => ({ value }) },
+);
+
+const Not = defineOperator(
+  {
+    name: "logic.Not",
+    version: 1,
+    description: "Off when the input is on, and on when it is off",
+    ins: { input: "boolean" },
+    outs: { output: "boolean" },
+  },
+  { label: "Not", category, compute: ({ input }) => ({ output: !input }) },
+);
+
+const And = defineOperator(
+  {
+    name: "logic.And",
+    version: 1,
+    description: "On when everything linked to it is on",
+    ins: { input: { type: "boolean", multi: true } },
+    outs: { output: "boolean" },
+  },
+  { label: "And", category, compute: ({ input }) => ({ output: input.every(Boolean) }) },
+);
+
+const Or = defineOperator(
+  {
+    name: "logic.Or",
+    version: 1,
+    description: "On when something linked to it is on",
+    ins: { input: { type: "boolean", multi: true } },
+    outs: { output: "boolean" },
+  },
+  { label: "Or", category, compute: ({ input }) => ({ output: input.some(Boolean) }) },
+);
+
+const Equals = defineOperator(
+  {
+    name: "logic.Equals",
+    version: 1,
+    description: "On when both values are the same",
+    ins: { a: "$T", b: "$T" },
+    outs: { output: "boolean" },
+  },
+  { label: "Equals", category, compute: ({ a, b }) => ({ output: toKey(a) === toKey(b) }) },
+);
+
+const Select = defineOperator(
+  {
+    name: "logic.Select",
+    version: 1,
+    description: "Chooses between two values",
+    ins: { condition: "boolean", yes: "$T", no: "$T" },
+    outs: { output: "$T" },
+  },
+  { label: "Select", category, compute: (ins) => ({ output: ins.condition ? ins.yes : ins.no }) },
+);
+
+const Fallback = defineOperator(
+  {
+    name: "logic.Fallback",
+    version: 1,
+    description: "Replaces a value that has been missing or stale for a time",
+    ins: {
+      value: "$T",
+      fallback: "$T",
+      after: { type: "number", unit: "s", min: 0, max: 2_000_000, default: 30 },
+    },
+    outs: { value: "$T" },
+  },
+  {
+    label: "Fallback",
+    category,
+    run({ ins, outs }) {
+      let missingSince: number | null = null;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const update = () => {
+        clearTimeout(timer);
+        const { value, stale } = ins.value;
+        if (value !== null && !stale) {
+          missingSince = null;
+          return outs.value.set(value);
+        }
+        missingSince ??= Date.now();
+        const remaining = missingSince + ins.after.value! * 1000 - Date.now();
+        if (remaining <= 0) return outs.value.set(ins.fallback.value, { stale: ins.fallback.stale });
+        outs.value.set(value, { stale });
+        timer = setTimeout(update, remaining);
+      };
+      for (const port of [ins.value, ins.fallback, ins.after]) port.onUpdate(update);
+      update();
+      return () => clearTimeout(timer);
+    },
+  },
+);
+
+const OnChange = defineOperator(
+  {
+    name: "logic.OnChange",
+    version: 1,
+    description: "Turns a new value into an event, which can start a call",
+    ins: { input: "$T" },
+    events: {
+      changed: { description: "The value is different", data: { value: "$T" } },
+      turnedOn: { description: "The value has become true" },
+      turnedOff: { description: "The value has become false" },
+    },
+  },
+  {
+    label: "On change",
+    category,
+    run({ ins, events }) {
+      let previous = ins.input.value;
+      ins.input.onChange((value) => {
+        // The first value after a start is not a change.
+        const isFirst = previous === null;
+        previous = value;
+        if (isFirst || value === null) return;
+        events.changed.emit({ value });
+        if (value === true) events.turnedOn.emit();
+        if (value === false) events.turnedOff.emit();
+      });
+    },
+  },
+);
+
+const Convert = defineOperator(
+  {
+    name: "logic.Convert",
+    version: 1,
+    description: "The value as a number, a text, and on or off. Not set if that is not possible",
+    ins: { input: "any" },
+    outs: { number: "number", text: "string", boolean: "boolean" },
+  },
+  {
+    label: "Convert",
+    category,
+    compute: ({ input }) => ({ number: toNumber(input), text: toText(input), boolean: toBoolean(input) }),
+  },
+);
+
+const Log = defineOperator(
+  {
+    name: "logic.Log",
+    version: 1,
+    description: "Remembers the latest 1000 values",
+    ins: { input: "any" },
+  },
+  { label: "Log", category, keep: { "ins.input": 1000 }, run: () => {} },
+);
+
+/** The same text for equal values, whatever the order of the fields. */
+function toKey(value: unknown): string {
+  return JSON.stringify(value, (_, item) =>
+    typeof item === "object" && item !== null && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : item,
+  );
+}
+
+function toNumber(value: unknown): number | null {
+  if (typeof value === "boolean") return value ? 1 : 0;
+  if (typeof value === "number") return value;
+  if (typeof value !== "string" || value.trim() === "") return null;
+  return Number.isFinite(Number(value)) ? Number(value) : null;
+}
+
+function toText(value: unknown): string {
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+function toBoolean(value: unknown): boolean | null {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value !== 0;
+  const word = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (["true", "on", "yes", "1"].includes(word)) return true;
+  return ["false", "off", "no", "0"].includes(word) ? false : null;
+}
+
+export default [Constant, And, Or, Not, Equals, Select, Fallback, OnChange, Convert, Log];

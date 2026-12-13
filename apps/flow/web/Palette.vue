@@ -1,0 +1,112 @@
+<script setup lang="ts">
+// Everything that can be put into a flow: what others offer to create, and all live objects.
+import { groupByDevice, matchesText } from "@mixion/ui/text";
+import { computed, ref } from "vue";
+import type { FlowNode } from "../shared/flow";
+import { useStore } from "./store";
+
+export interface PaletteItem {
+  id: string;
+  label: string;
+  hint: string;
+  node: FlowNode;
+}
+const emit = defineEmits<{ add: [item: PaletteItem] }>();
+
+/** Flows cannot be nodes yet, and the flow server may not use the others. */
+const HIDDEN = ["Flow@1", "Devices@1", "Functions@1"];
+
+const { lists, around } = useStore();
+const search = ref("");
+
+const groups = computed(() => {
+  const operators = new Map<string, PaletteItem[]>();
+  for (const { id, type, label, category } of lists.offers.value.values()) {
+    if (HIDDEN.includes(type)) continue;
+    const { description: hint = type } = around.type(type) ?? {};
+    const item = { id, label, hint, node: { create: type } };
+    operators.set(category || "Other", [...(operators.get(category || "Other") ?? []), item]);
+  }
+  const devices = [...lists.objects.value.values()].filter(
+    ({ descriptor }) => !descriptor.internal && !HIDDEN.some((type) => descriptor.lineage.includes(type)),
+  );
+  const isShown = (group: string) => (item: PaletteItem) => matchesText(search.value, item.label, item.hint, group);
+  return [
+    ...[...operators].sort(([a], [b]) => a.localeCompare(b)).map(([title, items]) => ({ title, items })),
+    ...groupByDevice(devices).map(({ device, items }) => ({
+      title: device,
+      items: items.map(({ descriptor: { id, name, type } }) => ({
+        id,
+        label: name,
+        hint: type,
+        node: { object: id },
+      })),
+    })),
+  ]
+    .map(({ title, items }) => ({ title, items: items.filter(isShown(title)) }))
+    .filter(({ items }) => items.length > 0);
+});
+
+function drag(event: DragEvent, item: PaletteItem) {
+  event.dataTransfer?.setData("application/x-mixion-node", JSON.stringify(item));
+}
+</script>
+
+<template>
+  <aside aria-label="Palette">
+    <input v-model="search" type="search" placeholder="Find a node" aria-label="Find a node" />
+    <div class="list">
+      <section v-for="{ title, items } in groups" :key="title">
+        <h2>{{ title }}</h2>
+        <button
+          v-for="item in items"
+          :key="item.id"
+          type="button"
+          draggable="true"
+          :title="item.hint"
+          @dragstart="drag($event, item)"
+          @click="emit('add', item)"
+        >
+          {{ item.label }}
+        </button>
+      </section>
+      <p v-if="groups.length === 0" class="dim">Nothing matches the search.</p>
+    </div>
+    <slot />
+  </aside>
+</template>
+
+<style scoped>
+aside {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  padding: 0.75rem;
+}
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+h2 {
+  margin: 0.7rem 0 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--dim);
+}
+section:first-child h2 {
+  margin-top: 0;
+}
+section button {
+  display: block;
+  width: 100%;
+  margin-bottom: 0.25rem;
+  padding: 0.25rem 0.6rem;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: grab;
+}
+</style>

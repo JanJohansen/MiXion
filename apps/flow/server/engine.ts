@@ -1,0 +1,359 @@
+// Makes the running flows happen. It compares what they need with what there is, and makes,
+// changes or removes only what differs. The same comparison handles a deploy, a device that comes
+// back and a hub that has restarted, and it leaves the timers in unchanged nodes alone.
+
+import type { Json, LinkInfo, ResolvedType } from "@mixion/core";
+import type { Hub } from "@mixion/sdk";
+import { findPort, type FlowContent, splitEnd } from "../shared/flow";
+import type { World } from "./world";
+
+/** Waits a moment, since changes often come together. */
+const DELAY_MS = 20;
+/** While something is wrong, try again now and then, also if nothing has changed. */
+const RETRY_MS = 10_000;
+const RETRY_FAILURE_MS = 1000;
+/** How long to wait for the first value of a slow device, before its value is used. */
+const FIRST_VALUE_MS = 500;
+
+type Problems = Record<string, string>;
+type Flows = ReadonlyMap<string, FlowContent>;
+/** The first problem of a node or link counts, since the others often follow from it. */
+type Report = (flow: string, place: string, text: string) => void;
+
+interface RunningFlow {
+  content: FlowContent;
+  /** By place: { "links.l1": "…" }. Null until everything has been tried once. */
+  problems: Problems | null;
+}
+
+/** An object that was made for a node. */
+interface Created {
+  id: string;
+  type: string;
+  /** What each in was last set to, as JSON, or LINKED. */
+  ins: Map<string, string>;
+}
+const LINKED = "linked";
+
+interface WantedLink {
+  from: string;
+  to: string;
+  exclusive: boolean;
+  /** 0 if the values come from a device, and more for each operator on the way. */
+  level: number;
+  /** Where it is in the flows. Two flows can want the same link. */
+  places: { flow: string; place: string }[];
+}
+
+export class Engine {
+  readonly #flows = new Map<string, RunningFlow>();
+  /** By flow and node: "evening.delay". */
+  readonly #created = new Map<string, Created>();
+  readonly #linkErrors = new Map<string, string>();
+  readonly #listeners = new Set<(flow: string) => void>();
+  #waiting: (() => void)[] = [];
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  #retryTimer: ReturnType<typeof setTimeout> | undefined;
+  #isBusy = false;
+  #isDirty = false;
+  #isCleanedUp = false;
+  #isClosed = false;
+
+  constructor(
+    readonly hub: Hub,
+    readonly world: World,
+  ) {
+    world.onChange(() => this.#schedule());
+  }
+
+  /** Called when the problems of a flow are different. */
+  onChange(listener: (flow: string) => void): void {
+    this.#listeners.add(listener);
+  }
+
+  /** Null until everything in the flow has been tried once. */
+  problemsOf(flow: string): Problems | null {
+    return this.#flows.get(flow)?.problems ?? null;
+  }
+
+  /** Starts a flow, or replaces what it does. Resolves when everything has been tried once. */
+  async run(flow: string, content: FlowContent): Promise<void> {
+    this.#flows.set(flow, { content, problems: null });
+    await this.#applied();
+  }
+
+  async stop(flow: string): Promise<void> {
+    if (!this.#flows.delete(flow)) return;
+    await this.#applied();
+  }
+
+  close(): void {
+    this.#isClosed = true;
+    clearTimeout(this.#timer);
+    clearTimeout(this.#retryTimer);
+  }
+
+  #applied(): Promise<void> {
+    const applied = new Promise<void>((resolve) => this.#waiting.push(resolve));
+    this.#schedule(0);
+    return applied;
+  }
+
+  #schedule(delay = DELAY_MS): void {
+    this.#isDirty = true;
+    if (this.#isBusy || this.#isClosed) return;
+    clearTimeout(this.#timer);
+    this.#timer = setTimeout(() => void this.#work(), delay);
+  }
+
+  async #work(): Promise<void> {
+    if (!this.world.isReady) return; // The world tells when it is.
+    this.#isBusy = true;
+    this.#isDirty = false;
+    clearTimeout(this.#retryTimer);
+    const waiting = this.#waiting.splice(0);
+    let hasFailed = false;
+    try {
+      await this.#apply();
+      for (const resolve of waiting) resolve();
+    } catch (error) {
+      // Normally because the connection was lost in the middle.
+      if (this.hub.status === "online") this.hub.onWarning(`The flows: ${(error as Error).stack}`);
+      this.#waiting.unshift(...waiting);
+      hasFailed = true;
+    }
+    this.#isBusy = false;
+    if (this.#isDirty || hasFailed) this.#schedule(hasFailed ? RETRY_FAILURE_MS : DELAY_MS);
+    const isWrong = [...this.#flows.values()].some(({ problems }) => Object.keys(problems ?? {}).length > 0);
+    if (isWrong && !this.#isClosed) this.#retryTimer = setTimeout(() => this.#schedule(), RETRY_MS);
+  }
+
+  async #apply(): Promise<void> {
+    if (!this.#isCleanedUp) await this.#cleanUp();
+    this.#isCleanedUp = true;
+
+    // Flows can be started and stopped while this runs, and are then looked at again.
+    const flows: Flows = new Map([...this.#flows].map(([flow, { content }]) => [flow, content]));
+    const problems = new Map<string, Problems>([...flows.keys()].map((flow) => [flow, {}]));
+    const report: Report = (flow, place, text) => {
+      problems.get(flow)![place] ??= text;
+    };
+
+    await this.#removeObjects(flows);
+    await this.#createObjects(flows, report);
+    const links = this.#wantedLinks(flows, report);
+    await this.#removeLinks(links);
+    await this.#setIns(flows, report);
+    await this.#makeLinks(links);
+
+    for (const [key, { places, from, to }] of links) {
+      const existing = this.#findLink(from, to);
+      const text = existing ? existing.problem?.message : this.#linkErrors.get(key);
+      // The node tells already if its device is offline.
+      const isOffline = [from, to].some((ref) => !this.world.objects.get(objectIn(ref))?.online);
+      if (text && !isOffline) for (const { flow, place } of places) report(flow, place, text);
+    }
+    for (const [flow, found] of problems) {
+      const running = this.#flows.get(flow);
+      if (!running || running.content !== flows.get(flow)) continue;
+      const isSame = JSON.stringify(running.problems) === JSON.stringify(found);
+      running.problems = found;
+      if (!isSame) for (const listener of this.#listeners) listener(flow);
+    }
+  }
+
+  /** What an earlier run of this program left behind. Its operators have forgotten everything. */
+  async #cleanUp(): Promise<void> {
+    for (const { id } of this.#ownLinks()) await this.hub.unlink(id);
+    for (const { id, parent, created, online } of [...this.world.objects.values()]) {
+      const isLeftOver = created && online && !this.#isOwn(id) && parent && this.#isOwn(parent);
+      if (isLeftOver) await this.hub.removeObject(id).catch(() => {});
+    }
+  }
+
+  // --- Objects ---
+
+  async #removeObjects(flows: Flows): Promise<void> {
+    for (const [key, { id, type }] of [...this.#created]) {
+      const { node: flow, name: node } = splitEnd(key);
+      const isWanted = flows.get(flow)?.nodes?.[node]?.create === type;
+      const known = this.world.objects.get(id);
+      // Our own objects are only offline while there is no connection.
+      const exists = known !== undefined && (known.online || this.#isOwn(id));
+      if (isWanted && exists) continue;
+      this.#created.delete(key);
+      if (exists) await this.hub.removeObject(id).catch((error) => this.hub.onWarning(error.message));
+    }
+  }
+
+  async #createObjects(flows: Flows, report: Report): Promise<void> {
+    for (const [flow, content] of flows) {
+      const linked = linkedIns(content);
+      for (const [id, { create, name, ins = {} }] of Object.entries(content.nodes ?? {})) {
+        const key = `${flow}.${id}`;
+        if (!create || this.#created.has(key)) continue;
+        const given = Object.entries(ins).filter(([port]) => !linked.has(`${id}.${port}`));
+        try {
+          const object = await this.hub.create(create, {
+            key,
+            name: name || id,
+            parent: `${this.hub.uid}/${flow}`,
+            internal: true,
+            ins: Object.fromEntries(given),
+          });
+          const set = new Map(given.map(([port, value]) => [port, JSON.stringify(value)]));
+          this.#created.set(key, { id: object.id, type: create, ins: set });
+        } catch (error) {
+          if (this.hub.status !== "online") throw error;
+          report(flow, `nodes.${id}`, `It could not be created: ${(error as Error).message}`);
+        }
+      }
+    }
+  }
+
+  /** Settings that were changed by a deploy, and ins that have lost their link. */
+  async #setIns(flows: Flows, report: Report): Promise<void> {
+    for (const [key, created] of this.#created) {
+      const { node: flow, name: node } = splitEnd(key);
+      const content = flows.get(flow);
+      const type = this.world.type(created.type);
+      if (!content || !type) continue;
+      const linked = linkedIns(content);
+      const given = content.nodes?.[node]?.ins ?? {};
+      for (const port of Object.keys(type.ins)) {
+        const value = (given[port] ?? null) as Json;
+        const wanted = linked.has(`${node}.${port}`) ? LINKED : JSON.stringify(value);
+        if (wanted === (created.ins.get(port) ?? "null")) continue;
+        try {
+          if (wanted !== LINKED) await this.hub.object(created.id).port(`ins.${port}`).set(value);
+          created.ins.set(port, wanted);
+        } catch (error) {
+          if (this.hub.status !== "online") throw error;
+          report(flow, `nodes.${node}`, (error as Error).message);
+        }
+      }
+    }
+  }
+
+  #isOwn(object: string): boolean {
+    return object.startsWith(`${this.hub.uid}/`);
+  }
+
+  // --- Links ---
+
+  #ownLinks(): LinkInfo[] {
+    return [...this.world.links.values()].filter(({ createdBy }) => createdBy.device === this.hub.uid);
+  }
+
+  #findLink(from: string, to: string): LinkInfo | undefined {
+    return this.#ownLinks().find((link) => link.from === from && link.to === to);
+  }
+
+  #wantedLinks(flows: Flows, report: Report): Map<string, WantedLink> {
+    const wanted = new Map<string, WantedLink>();
+    for (const [flow, content] of flows) {
+      const { nodes = {}, links = {} } = content;
+      const objects = new Map<string, { id: string; type: ResolvedType }>();
+      for (const [node, { object }] of Object.entries(nodes)) {
+        const id = object || this.#created.get(`${flow}.${node}`)?.id;
+        const known = id ? this.world.objects.get(id) : undefined;
+        const type = known && this.world.type(known.type);
+        if (known && type) objects.set(node, { id: known.id, type });
+        if (id && !known?.online && !this.#isOwn(id)) {
+          report(flow, `nodes.${node}`, known ? "It is offline" : `There is no object ${id}`);
+        }
+      }
+      const levelOf = levels(content);
+      for (const [id, { from, to, exclusive = false }] of Object.entries(links)) {
+        const refOf = (end: string, side: "from" | "to") => {
+          const { node, name } = splitEnd(end);
+          const object = objects.get(node);
+          if (!object) return undefined; // The node has a problem already.
+          const port = findPort(object.type, name, side);
+          if (!port) report(flow, `links.${id}`, `${object.type.id} has no "${name}"`);
+          return port && `${object.id}#${port}`;
+        };
+        const [source, target] = [refOf(from, "from"), refOf(to, "to")];
+        if (!source || !target) continue;
+        const key = `${source} ${target}`;
+        const isToDevice = !nodes[splitEnd(to).node]?.create;
+        const level = isToDevice ? Infinity : levelOf(splitEnd(from).node);
+        const link = wanted.get(key) ?? { from: source, to: target, exclusive, level, places: [] };
+        link.places.push({ flow, place: `links.${id}` });
+        wanted.set(key, link);
+      }
+    }
+    return wanted;
+  }
+
+  async #removeLinks(wanted: ReadonlyMap<string, WantedLink>): Promise<void> {
+    for (const { id, from, to, exclusive } of this.#ownLinks()) {
+      if (wanted.get(`${from} ${to}`)?.exclusive === exclusive) continue;
+      await this.hub.unlink(id).catch((error) => this.hub.onWarning(error.message));
+    }
+  }
+
+  /**
+   * Starts at the sensors, and ends at the devices that are controlled. Each operator has its
+   * first values before something is linked to it. Otherwise, a lamp could flash when a flow
+   * starts, because an And has heard from only one of its links.
+   */
+  async #makeLinks(wanted: ReadonlyMap<string, WantedLink>): Promise<void> {
+    this.#linkErrors.clear();
+    const missing = [...wanted.values()].filter(({ from, to }) => !this.#findLink(from, to));
+    const steps = [...new Set(missing.map(({ level }) => level))].sort((a, b) => a - b);
+    for (const step of steps) {
+      const links = missing.filter(({ level }) => level === step);
+      for (const { from, to, exclusive } of links) {
+        try {
+          await this.hub.link(from, to, { exclusive });
+        } catch (error) {
+          if (this.hub.status !== "online") throw error;
+          this.#linkErrors.set(`${from} ${to}`, (error as Error).message);
+        }
+      }
+      if (step !== steps.at(-1)) await Promise.all(links.map(({ from }) => this.#firstValue(from)));
+    }
+  }
+
+  /** The hub gives the value to the link first, and then to us. */
+  async #firstValue(ref: string): Promise<void> {
+    const [object = "", port = ""] = ref.split("#");
+    if (!port.startsWith("outs.")) return;
+    let stop = (): void => {};
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, FIRST_VALUE_MS);
+      stop = this.hub
+        .object(object)
+        .port(port as `outs.${string}`)
+        .subscribe(() => resolve());
+    });
+    clearTimeout(timer);
+    stop();
+  }
+}
+
+const objectIn = (ref: string) => ref.slice(0, ref.lastIndexOf("#"));
+
+/** The ins that have a link, such as "delay.input". */
+function linkedIns({ links = {} }: FlowContent): Set<string> {
+  return new Set(Object.values(links).map(({ to }) => to));
+}
+
+/** 0 for a device, and for an operator one more than the furthest node that is linked to it. */
+function levels({ nodes = {}, links = {} }: FlowContent): (node: string) => number {
+  const known = new Map<string, number>();
+  const levelOf = (node: string): number => {
+    const level = known.get(node);
+    if (level !== undefined) return level;
+    known.set(node, 0); // Ends a loop.
+    const sources = Object.values(links)
+      .filter(({ to }) => splitEnd(to).node === node)
+      .map(({ from }) => levelOf(splitEnd(from).node));
+    const result = nodes[node]?.create ? 1 + Math.max(0, ...sources) : 0;
+    known.set(node, result);
+    return result;
+  };
+  return levelOf;
+}

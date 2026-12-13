@@ -1,0 +1,133 @@
+// What all parts of the editor use.
+
+import { applyPatch, diff, isEqual, type Json } from "@mixion/core";
+import type { DefinitionOf, Hub, RemoteObject } from "@mixion/sdk";
+import { useValue } from "@mixion/sdk/vue";
+import { createLists, type ObjectItem } from "@mixion/ui/lists";
+import { computed, inject, type InjectionKey, onScopeDispose, ref, shallowRef, watch } from "vue";
+import { EMPTY_FLOW, type FlowContent, type FlowNode, type Surroundings } from "../shared/flow";
+import type { Change } from "./logic";
+
+export type FlowObject = RemoteObject<DefinitionOf<"Flow@1">>;
+
+export function createStore(hub: Hub) {
+  const lists = createLists(hub, { urlOf: (id) => `../explorer/#/object/${id}` });
+  const { objects, types, offers } = lists;
+  const offered = computed(() => new Set([...offers.value.values()].map(({ type }) => type)));
+  // Reads the lists each time, so that Vue sees what a component depends on.
+  const around: Surroundings = {
+    type: (id) => types.value.get(id),
+    typeOfObject: (id) => objects.value.get(id)?.descriptor.type,
+    isOffered: (type) => offered.value.has(type),
+    isA: lists.isA,
+  };
+  const flows = computed(() =>
+    [...objects.value.values()]
+      .filter(({ descriptor }) => descriptor.lineage.includes("Flow@1"))
+      .sort((a, b) => a.descriptor.name.localeCompare(b.descriptor.name)),
+  );
+  return { hub, lists, around, flows };
+}
+
+export type Store = ReturnType<typeof createStore>;
+export const storeKey: InjectionKey<Store> = Symbol("store");
+
+export function useStore(): Store {
+  return inject(storeKey)!;
+}
+
+const MOST_UNDO = 100;
+/** The hub may hold back a value for a moment, to limit the rate. */
+const CATCH_UP_MS = 500;
+
+/**
+ * The draft of a flow, for one editor. A change is shown at once, and replaced by what the flow
+ * server has when it has answered. Others can edit the same draft.
+ */
+export function useDraft(flow: FlowObject) {
+  const { value: remote } = useValue<FlowContent>(flow.ins.draft);
+  const draft = shallowRef<FlowContent>(EMPTY_FLOW);
+  const isLoaded = ref(false);
+  const problem = ref("");
+  let pending = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const undoable = shallowRef<Change[]>([]);
+  const redoable = shallowRef<Change[]>([]);
+
+  const update = () => {
+    if (pending > 0 || !remote.value) return;
+    isLoaded.value = true;
+    if (!isEqual(draft.value, remote.value)) draft.value = remote.value;
+  };
+  watch(remote, update, { immediate: true });
+  onScopeDispose(() => clearTimeout(timer));
+
+  /** Returns the change that brings back what was there. */
+  async function apply(change: Change): Promise<Change | null> {
+    const before = draft.value as Json;
+    const after = applyPatch(before, change as Json);
+    const back = diff(after, before) as Change | undefined;
+    if (!back) return null;
+    draft.value = after as FlowContent;
+    problem.value = "";
+    pending++;
+    try {
+      await flow.ins.draft.patch(change);
+    } catch (error) {
+      problem.value = `The change was not saved: ${(error as Error).message}`;
+    } finally {
+      pending--;
+      clearTimeout(timer);
+      if (isEqual(draft.value, remote.value)) update();
+      else timer = setTimeout(update, problem.value ? 0 : CATCH_UP_MS);
+    }
+    return back;
+  }
+
+  const remember = async (change: Change, list: typeof undoable) => {
+    const back = apply(change);
+    const given = await back;
+    if (given) list.value = [...list.value, given].slice(-MOST_UNDO);
+  };
+  const repeat = async (from: typeof undoable, to: typeof undoable) => {
+    const change = from.value.at(-1);
+    if (!change) return;
+    from.value = from.value.slice(0, -1);
+    await remember(change, to);
+  };
+  return {
+    draft,
+    isLoaded,
+    problem,
+    change: async (change: Change) => {
+      redoable.value = [];
+      await remember(change, undoable);
+    },
+    undo: () => repeat(undoable, redoable),
+    redo: () => repeat(redoable, undoable),
+    canUndo: computed(() => undoable.value.length > 0),
+    canRedo: computed(() => redoable.value.length > 0),
+  };
+}
+
+export type Draft = ReturnType<typeof useDraft>;
+
+/** What a node is called, unless nothing is known about it. */
+export function titleOf(store: Store, node: FlowNode, item: ObjectItem | undefined): string | undefined {
+  if (node.name) return node.name;
+  if (node.object) return item?.descriptor.name;
+  return [...store.lists.offers.value.values()].find(({ type }) => type === node.create)?.label;
+}
+
+/** The object behind a node: a device, or what the flow server has created for it. */
+export function objectOf(store: Store, flow: FlowObject, content: FlowContent, id: string): ObjectItem | undefined {
+  const { objects } = store.lists;
+  const node = content.nodes?.[id];
+  if (node?.object) return objects.value.get(node.object);
+  const ending = `/${flow.id.slice(flow.id.indexOf("/") + 1)}.${id}`;
+  for (const item of objects.value.values()) {
+    const { parent, type } = item.descriptor;
+    if (parent === flow.id && type === node?.create && item.descriptor.id.endsWith(ending)) return item;
+  }
+  return undefined;
+}

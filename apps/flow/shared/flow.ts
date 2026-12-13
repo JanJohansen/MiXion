@@ -1,0 +1,165 @@
+// What a flow consists of, and how it is checked. The flow server decides, and the editor uses
+// the same rules to show problems while somebody is drawing (DESIGN 11.3).
+
+import { checkValue, type IsA, isStream, LinkTypes, type ResolvedType } from "@mixion/core";
+import type { DefinitionOf, ValueOf } from "@mixion/sdk";
+
+type FlowType = DefinitionOf<"Flow@1">;
+export type FlowContent = ValueOf<FlowType["ins"]["draft"]>;
+export type FlowNode = NonNullable<FlowContent["nodes"]>[string];
+export type FlowLink = NonNullable<FlowContent["links"]>[string];
+
+export const EMPTY_FLOW: FlowContent = { nodes: {}, links: {}, layout: {} };
+
+/** A node's id is a part of the text "motion.active" and of the id "flow/evening.motion". */
+const NODE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** A loop is allowed if it passes through an operator with this tag, such as Delay. */
+const DELAY_TAG = "delay";
+
+/** What the check needs to know about everything outside the flow. */
+export interface Surroundings {
+  type(id: string): ResolvedType | undefined;
+  /** The type of an object, or undefined if nobody has heard of it. */
+  typeOfObject(id: string): string | undefined;
+  isOffered(type: string): boolean;
+  isA: IsA;
+}
+
+/** Splits "motion.active" into the node and the port. */
+export function splitEnd(end: string): { node: string; name: string } {
+  const at = end.indexOf(".");
+  return { node: end.slice(0, at), name: end.slice(at + 1) };
+}
+
+export function typeOfNode(node: FlowNode, around: Surroundings): ResolvedType | undefined {
+  return around.type(node.object ? (around.typeOfObject(node.object) ?? "") : (node.create ?? ""));
+}
+
+/** "active" becomes "outs.active" or "events.active". An out and an event never share a name. */
+export function findPort(type: ResolvedType, name: string, side: "from" | "to"): string | undefined {
+  const kinds = side === "from" ? (["outs", "events"] as const) : (["ins", "calls"] as const);
+  const kind = kinds.find((kind) => Object.hasOwn(type[kind], name));
+  return kind && `${kind}.${name}`;
+}
+
+/** One end of a link. A text tells what is wrong, and null that the device is not known yet. */
+function endOf(flow: FlowContent, end: string, side: "from" | "to", around: Surroundings) {
+  const { node: id, name } = splitEnd(end);
+  const node = flow.nodes?.[id];
+  if (!node) return `There is no node "${id}"`;
+  const type = typeOfNode(node, around);
+  if (!type) return null;
+  const port = findPort(type, name, side);
+  if (!port) return `${type.id} has no ${side === "from" ? "out or event" : "in or call"} "${name}"`;
+  return { object: id, type, port };
+}
+
+/** What the type variables in a flow stand for, as decided by its links. */
+export function linkTypesOf(flow: FlowContent, around: Surroundings): LinkTypes {
+  const types = new LinkTypes(around.isA);
+  for (const [id, link] of Object.entries(flow.links ?? {})) {
+    const from = endOf(flow, link.from, "from", around);
+    const to = endOf(flow, link.to, "to", around);
+    if (from && to && typeof from !== "string" && typeof to !== "string") types.link(id, from, to);
+  }
+  return types;
+}
+
+/** Everything that prevents a flow from being deployed, by place: { "links.l1": "…" }. */
+export function checkFlow(flow: FlowContent, around: Surroundings): Record<string, string> {
+  const problems: Record<string, string> = {};
+  const { nodes = {}, links = {} } = flow;
+  for (const [id, node] of Object.entries(nodes)) {
+    const found = problemWithNode(id, node, around);
+    if (found) problems[`nodes.${id}`] = found;
+  }
+
+  const types = new LinkTypes(around.isA);
+  /** The sources of each in or call, by its place. */
+  const linked = new Map<string, string[]>();
+  for (const [id, link] of Object.entries(links)) {
+    const found = problemWithLink(id, link);
+    if (found) problems[`links.${id}`] = found;
+  }
+
+  for (const [id, node] of Object.entries(nodes)) {
+    const type = typeOfNode(node, around);
+    if (!type || !node.create) continue;
+    for (const [name, value] of Object.entries(node.ins ?? {})) {
+      if (linked.has(`${id}.${name}`)) continue; // The link decides instead.
+      const port = types.typeOf({ object: id, type, port: `ins.${name}` });
+      const problem = port ? checkValue(port, value) : { path: "", message: `is not an in of ${type.id}` };
+      if (!problem) continue;
+      const place = [name, problem.path].filter(Boolean).join(".");
+      problems[`nodes.${id}`] ??= `${place} ${problem.message}`;
+    }
+  }
+  for (const id of nodesInLoops(flow, around)) {
+    problems[`nodes.${id}`] ??= "It is part of a loop. Put a Delay in the loop";
+  }
+  return problems;
+
+  function problemWithLink(id: string, link: FlowLink): string | null {
+    const from = endOf(flow, link.from, "from", around);
+    const to = endOf(flow, link.to, "to", around);
+    for (const end of [from, to]) if (typeof end === "string") return end;
+
+    // Two nodes can show the same device.
+    const { node, name } = splitEnd(link.to);
+    const target = `${nodes[node]!.object || node}.${name}`;
+    const others = linked.get(target) ?? [];
+    linked.set(target, [...others, link.from]);
+    if (others.includes(link.from)) return `${link.from} is linked to ${link.to} already`;
+    if (!from || !to || typeof from === "string" || typeof to === "string") return null;
+
+    const isMulti = to.port.startsWith("calls.") || to.type.ins[name]?.multi;
+    if (others.length > 0 && !isMulti) return `${link.to} has another link already`;
+    const ends = [from.type.outs[splitEnd(link.from).name], to.type.ins[name]];
+    if (ends.some((port) => port && isStream(port))) return "Streams are not supported yet";
+    const problem = types.link(id, from, to);
+    if (!problem) return null;
+    const detail = [problem.path, problem.message].filter(Boolean).join(" ");
+    return `${link.from} does not fit ${link.to}: ${detail}`;
+  }
+}
+
+function problemWithNode(id: string, node: FlowNode, around: Surroundings): string | null {
+  if (!NODE_ID.test(id)) return "Its id must be letters, digits, _ and -";
+  if (!node.object === !node.create) return 'It needs either "object" or "create"';
+  if (node.object) {
+    const hasIns = Object.keys(node.ins ?? {}).length > 0;
+    return hasIns ? "Only created nodes have settings. Use a Constant to set a value" : null;
+  }
+  if (!around.type(node.create!)) return `The type ${node.create} is not known`;
+  return around.isOffered(node.create!) ? null : `Nobody offers to create ${node.create}`;
+}
+
+/**
+ * Only created nodes count. A device with both a sensor and a switch is often linked to itself,
+ * as in a thermostat, and that does not run in circles.
+ */
+function nodesInLoops({ nodes = {}, links = {} }: FlowContent, around: Surroundings): string[] {
+  const next = new Map<string, string[]>();
+  const counts = (id: string) => {
+    const node = nodes[id];
+    return node?.create && !typeOfNode(node, around)?.tags.includes(DELAY_TAG);
+  };
+  for (const { from, to } of Object.values(links)) {
+    const [a, b] = [splitEnd(from).node, splitEnd(to).node];
+    if (counts(a) && counts(b)) next.set(a, [...(next.get(a) ?? []), b]);
+  }
+  const reachesItself = (start: string) => {
+    const seen = new Set<string>();
+    const waiting = [...next.get(start)!];
+    while (waiting.length > 0) {
+      const id = waiting.pop()!;
+      if (id === start) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      waiting.push(...(next.get(id) ?? []));
+    }
+    return false;
+  };
+  return [...next.keys()].filter(reachesItself);
+}

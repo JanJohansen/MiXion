@@ -41,7 +41,7 @@ export const EVERYTHING: Permissions = {
 };
 
 /** Objects of these types need `admin`, whatever the lists say. */
-const ADMIN_TYPES = new Set(["Devices"]);
+const ADMIN_TYPES = new Set(["Devices", "Functions"]);
 
 /** What the rules need to know about types. */
 export interface TypeFacts {
@@ -65,7 +65,11 @@ export function isPermitted(
   lineage: readonly TypeId[],
   types: TypeFacts,
 ): boolean {
-  if (lineage.some((id) => ADMIN_TYPES.has(nameOf(id)))) return permissions.admin;
+  if (lineage.some((id) => ADMIN_TYPES.has(nameOf(id)))) {
+    // A program that shares one does not have to be an administrator, but "*" is not enough.
+    const isNamed = action === "share" && permissions.share.includes(nameOf(lineage[0]!));
+    return permissions.admin || isNamed;
+  }
   if (action === "share") return missingToShare(permissions, lineage, types).length === 0;
   const patterns = permissions[action];
   if (patterns.includes("*")) return true;

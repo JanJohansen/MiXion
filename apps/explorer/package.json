@@ -11,6 +11,7 @@
   "dependencies": {
     "@mixion/core": "workspace:*",
     "@mixion/sdk": "workspace:*",
+    "@mixion/ui": "workspace:*",
     "vue": "^3.5.47"
   },
   "devDependencies": {
