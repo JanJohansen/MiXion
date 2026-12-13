@@ -1,0 +1,106 @@
+[
+  {
+    "name": "6.4 everything, oldest first",
+    "entries": [["a", 1, 1000, 20], ["a", 2, 2000, 21], ["b", 1, 3000, 22]],
+    "query": {},
+    "result": [["a", 1, 1000, 20], ["a", 2, 2000, 21], ["b", 1, 3000, 22]]
+  },
+  {
+    "name": "6.4 the latest entries",
+    "entries": [["a", 1, 1000, 20], ["a", 2, 2000, 21], ["a", 3, 3000, 22]],
+    "query": { "last": 2 },
+    "result": [["a", 2, 2000, 21], ["a", 3, 3000, 22]]
+  },
+  {
+    "name": "6.4 more than there are",
+    "entries": [["a", 1, 1000, 20]],
+    "query": { "last": 100 },
+    "result": [["a", 1, 1000, 20]]
+  },
+  {
+    "name": "6.4 the latest none",
+    "entries": [["a", 1, 1000, 20]],
+    "query": { "last": 0 },
+    "result": []
+  },
+  {
+    "name": "6.4 a period has its first millisecond, but not its last",
+    "entries": [["a", 1, 1000, 20], ["a", 2, 2000, 21], ["a", 3, 3000, 22]],
+    "query": { "from": 1000, "to": 3000 },
+    "result": [["a", 1, 1000, 20], ["a", 2, 2000, 21]]
+  },
+  {
+    "name": "6.4 the latest before a time, which is the value at that time",
+    "entries": [["a", 1, 1000, 20], ["a", 2, 2000, 21], ["a", 3, 3000, 22]],
+    "query": { "to": 2500, "last": 1 },
+    "result": [["a", 2, 2000, 21]]
+  },
+  {
+    "name": "6.4 entries in the same millisecond keep their order",
+    "entries": [["a", 1, 1000, 20], ["a", 2, 1000, 21], ["a", 3, 1000, 22]],
+    "query": { "last": 2 },
+    "result": [["a", 2, 1000, 21], ["a", 3, 1000, 22]]
+  },
+  {
+    "name": "6.4 a gap between two periods",
+    "entries": [["a", 1, 1000, 20], ["a", 5, 4000, 21]],
+    "periods": [[1000, 2000], [4000, null]],
+    "query": {},
+    "result": [["a", 1, 1000, 20], { "gap": true, "from": 2000, "to": 4000 }, ["a", 5, 4000, 21]]
+  },
+  {
+    "name": "6.4 a gap lasts until now if nothing is recorded any more",
+    "entries": [["a", 1, 1000, 20]],
+    "periods": [[1000, 2000]],
+    "now": 9000,
+    "query": { "last": 10 },
+    "result": [["a", 1, 1000, 20], { "gap": true, "from": 2000, "to": 9000 }]
+  },
+  {
+    "name": "6.4 the latest entries come without the gaps before them",
+    "entries": [["a", 1, 1000, 20], ["a", 5, 4000, 21]],
+    "periods": [[1000, 2000], [4000, null]],
+    "query": { "last": 1 },
+    "result": [["a", 5, 4000, 21]]
+  },
+  {
+    "name": "6.4 with fewer entries in a period than asked for, all its gaps are told",
+    "entries": [["a", 1, 1000, 20], ["a", 5, 4000, 21]],
+    "periods": [[1000, 2000], [4000, null]],
+    "query": { "from": 1500, "to": 5000, "last": 10 },
+    "result": [{ "gap": true, "from": 2000, "to": 4000 }, ["a", 5, 4000, 21]]
+  },
+  {
+    "name": "6.4 gaps are cut off at the ends of the period",
+    "entries": [["a", 1, 1000, 20], ["a", 5, 8000, 21]],
+    "periods": [[1000, 2000], [8000, null]],
+    "query": { "from": 3000, "to": 5000 },
+    "result": [{ "gap": true, "from": 3000, "to": 5000 }]
+  },
+  {
+    "name": "6.4 the time before recording began is a gap",
+    "entries": [["a", 1, 4000, 20]],
+    "periods": [[4000, null]],
+    "query": { "from": 1000 },
+    "result": [{ "gap": true, "from": 1000, "to": 4000 }, ["a", 1, 4000, 20]]
+  },
+  {
+    "name": "6.4 the future is not a gap",
+    "entries": [["a", 1, 1000, 20]],
+    "periods": [[1000, null]],
+    "now": 5000,
+    "query": { "from": 1000, "to": 9000 },
+    "result": [["a", 1, 1000, 20]]
+  },
+  {
+    "name": "6.4 several gaps in a row",
+    "entries": [["a", 1, 1000, 20]],
+    "periods": [[1000, 2000], [3000, 4000], [6000, null]],
+    "query": {},
+    "result": [
+      ["a", 1, 1000, 20],
+      { "gap": true, "from": 2000, "to": 3000 },
+      { "gap": true, "from": 4000, "to": 6000 }
+    ]
+  }
+]

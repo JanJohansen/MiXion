@@ -1,6 +1,6 @@
 // Texts and first values that are worked out from types.
 
-import { isVariable, type Json, type PortType } from "@mixion/core";
+import { isVariable, type Json, type PortType, type ResolvedType } from "@mixion/core";
 
 /** A short text for a type, such as "number 0–100 %" or "list of Lamp@1". */
 export function describeType(type: PortType): string {
@@ -36,6 +36,15 @@ export function describeType(type: PortType): string {
     default:
       return type.type;
   }
+}
+
+/** The type of what an in, out or event gives. Nothing for calls, and for ports that are not there. */
+export function portTypeOf(type: ResolvedType, port: string): PortType | undefined {
+  const at = port.indexOf(".");
+  const [kind, name] = [port.slice(0, at), port.slice(at + 1)];
+  if (kind === "ins" || kind === "outs") return type[kind][name];
+  const event = kind === "events" ? type.events[name] : undefined;
+  return event && { type: "struct", fields: event.data ?? {} };
 }
 
 /** A value to begin with when somebody fills in a form. */

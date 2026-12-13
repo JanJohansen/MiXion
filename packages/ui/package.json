@@ -7,6 +7,8 @@
   "exports": {
     "./connect": "./src/connect.ts",
     "./lists": "./src/lists.ts",
+    "./recorder": "./src/recorder.ts",
+    "./recording": "./src/recording.ts",
     "./text": "./src/text.ts",
     "./style.css": "./src/style.css",
     "./*.vue": "./src/*.vue"

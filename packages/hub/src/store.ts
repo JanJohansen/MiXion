@@ -1,5 +1,5 @@
-// What the hub remembers across restarts: links, persistent objects, the objects and types that
-// they involve, and the devices that have been approved.
+// What the hub remembers across restarts: links, persistent objects, objects with recorded
+// history, the objects and types that they involve, and the devices that have been approved.
 
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
@@ -7,8 +7,8 @@ import { dirname } from "node:path";
 import { NOTHING, type StoredState, type StoredValues } from "@mixion/core";
 import type { StoredDevice } from "./devices";
 
-const TABLES = ["types", "objects", "links"] as const;
-const SCHEMA_VERSION = 3;
+const TABLES = ["types", "objects", "links", "recorded"] as const;
+const SCHEMA_VERSION = 4;
 
 export class Store {
   readonly #db: Database;
@@ -37,7 +37,7 @@ export class Store {
       );
     const rows = this.#db.query("SELECT object, data FROM object_values").all() as { object: string; data: string }[];
     const values = Object.fromEntries(rows.map(({ object, data }) => [object, JSON.parse(data) as StoredValues]));
-    return { types: read("types"), objects: read("objects"), links: read("links"), values };
+    return { types: read("types"), objects: read("objects"), links: read("links"), recorded: read("recorded"), values };
   }
 
   /** Replaces everything but the values. There are few links, and they seldom change. */
@@ -46,7 +46,7 @@ export class Store {
       for (const table of TABLES) {
         this.#db.run(`DELETE FROM ${table}`);
         const insert = this.#db.prepare(`INSERT INTO ${table} (position, data) VALUES (?, ?)`);
-        state[table].forEach((item, position) => insert.run(position, JSON.stringify(item)));
+        (state[table] ?? []).forEach((item, position) => insert.run(position, JSON.stringify(item)));
         insert.finalize(); // Otherwise the file stays open after close().
       }
     })();

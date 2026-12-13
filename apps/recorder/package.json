@@ -1,7 +1,35 @@
 {
   "name": "@mixion/recorder",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
-  "description": "Stores history for selected ports",
-  "type": "module"
+  "description": "Stores the history of selected ports, and shows it",
+  "type": "module",
+  "scripts": {
+    "dev": "vite web",
+    "build": "vite build web"
+  },
+  "dependencies": {
+    "@mixion/core": "workspace:*",
+    "@mixion/sdk": "workspace:*",
+    "@mixion/ui": "workspace:*",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@mixion/hub": "workspace:*",
+    "@mixion/protocol-tests": "workspace:*",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "vite": "^8.4.2"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Recorder",
+    "icon": "./icon.svg",
+    "server": "./server/index.ts",
+    "web": "./web/dist",
+    "permissions": {
+      "share": ["Recorder"],
+      "read": ["*"],
+      "record": true
+    }
+  }
 }

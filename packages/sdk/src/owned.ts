@@ -23,10 +23,9 @@ import {
   updateFor,
 } from "@mixion/core";
 import type { Client } from "./client";
+import { readEntries } from "./history";
 import { callHandle, RemoteObjectHandle, RemotePort } from "./remote";
 import type { Cause } from "./typed";
-
-const HISTORY_PAGE = 500;
 
 export interface ShareOptions extends Partial<Omit<ShareMessage, "created">> {
   /** Starting values for ins. */
@@ -97,15 +96,9 @@ abstract class SourcePort extends RemotePort {
     if (this.#entries.length > this.keep) this.#entries.shift();
   }
 
-  readHistory({ last, from, to, cursor }: HistoryQuery): HistoryPage {
+  readHistory(query: HistoryQuery): HistoryPage {
     if (this.keep === 0) throw new MixionError("no_history", `${this.ref} has no history`);
-    let entries = this.#entries;
-    if (cursor) entries = entries.filter((entry) => entry.seq >= Number(cursor));
-    else if (last !== undefined) entries = last > 0 ? entries.slice(-last) : [];
-    if (from !== undefined) entries = entries.filter((entry) => entry.time >= from);
-    if (to !== undefined) entries = entries.filter((entry) => entry.time < to);
-    const next = entries[HISTORY_PAGE];
-    return { entries: entries.slice(0, HISTORY_PAGE), next: next ? String(next.seq) : "" };
+    return readEntries(this.#entries, query);
   }
 }
 
@@ -299,6 +292,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
       internal: options.internal ?? false,
       created: options.created ?? false,
       persist: options.persist ?? false,
+      recorded: [],
       missing: [],
     });
     for (const [name, value] of Object.entries(options.ins ?? {})) {

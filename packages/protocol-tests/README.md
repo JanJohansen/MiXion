@@ -33,6 +33,14 @@ Links between objects, including events, calls and type variables. All cases use
 - `unlink`: remove the link with this name
 - `expect`: the type that ports have at this point. Compare all keys except `label`, `description` and `multi`. A variable that is still free is written `"$T"`.
 
+## history.json
+
+What a client that answers for history returns for `query`. An entry is written as a list: `run`, `seq`, `time` and `value`. `entries` is what it has, oldest first.
+
+`periods`, if present, tells when it recorded: the start, and the end or `null` if it still does. A client that does not know this, because it only has what happened while it was running, skips those cases. `now` is the time of the request, and 10000 if it is not given.
+
+The result must be the same with any size of page. The pages are then read with the same query and the `cursor` from the page before, and put together.
+
 ## updates.json
 
 `patch` turns `before` into `after`. Applying it must give exactly `after`, and must also work for a client that gets the patch from somebody else. A client that sends changes may send another patch with the same effect, or the whole value.

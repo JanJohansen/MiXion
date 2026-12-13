@@ -296,6 +296,66 @@ export const STANDARD_TYPES = [
     },
   },
   {
+    name: "Recorder",
+    version: 1,
+    description: "Stores the history of selected ports",
+    tags: ["system"],
+    ins: {
+      rules: {
+        type: "map",
+        default: {},
+        description: "What to record. If several rules select a port, it gets the most that any of them gives",
+        items: {
+          type: "struct",
+          fields: {
+            select: {
+              type: "struct",
+              description: "One port of an object, or of every object with a type and labels",
+              fields: {
+                port: { type: "string", description: 'Such as "outs.temperature"' },
+                object: { type: "string", default: "" },
+                type: { type: "string", default: "", description: "Also includes the types that extend it" },
+                labels: { type: "map", items: "string", default: {} },
+              },
+            },
+            minInterval: {
+              type: "number",
+              min: 0,
+              max: 86400,
+              unit: "s",
+              default: 0,
+              description: "The shortest time between two values. Every event is stored",
+            },
+            keepDays: { type: "integer", min: 1, max: 36500, unit: "days", default: 30 },
+          },
+        },
+      },
+    },
+    outs: {
+      rules: {
+        type: "map",
+        default: {},
+        description: "What has become of each rule",
+        items: {
+          type: "struct",
+          fields: {
+            ports: { type: "integer", description: "How many ports it selects" },
+            problem: { type: "string", default: "" },
+            createdBy: { type: "struct", fields: { device: "string", user: { type: "string", default: "" } } },
+          },
+        },
+      },
+      ports: { type: "integer", persist: false, description: "How many ports are being recorded" },
+      size: { type: "number", unit: "MB", persist: false, description: "How much space the history takes" },
+    },
+    calls: {
+      forget: {
+        description: "Delete the history of a port. If a rule selects the port, it starts again from now",
+        args: { object: "string", port: "string" },
+      },
+    },
+  },
+  {
     name: "Functions",
     version: 1,
     description: "Function blocks and scripts, with their code. They need the permission `code`",

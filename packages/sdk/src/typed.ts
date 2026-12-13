@@ -93,6 +93,16 @@ export interface Cause {
   stale: boolean;
 }
 
+export interface SubscribeOptions {
+  /** The highest number of updates per second. The latest value always arrives. */
+  maxHz?: number;
+  /**
+   * The owner has started to send, also after it has been away. `seq` is the number of its latest
+   * value or event, so anybody who has that one already has missed nothing.
+   */
+  onStart?: (run: string, seq: number) => void;
+}
+
 export interface FollowOptions {
   /** How many earlier entries to start with. */
   last?: number;
@@ -112,7 +122,7 @@ export interface Readable<T> extends Recorded<T> {
   /** Calls `listener` with the current value, and again each time it changes or becomes stale. */
   subscribe(
     listener: (value: T | null, info: ValueInfo) => void,
-    options?: { maxHz?: number },
+    options?: SubscribeOptions,
   ): Stop;
   /** Reads the value once. */
   get(): Promise<T | null>;
@@ -128,7 +138,7 @@ export interface RemoteIn<T> extends Readable<T> {
 export type RemoteOut<T> = Readable<T>;
 
 export interface RemoteEvent<T> extends Recorded<T> {
-  subscribe(listener: (data: T, info: ValueInfo) => void): Stop;
+  subscribe(listener: (data: T, info: ValueInfo) => void, options?: Omit<SubscribeOptions, "maxHz">): Stop;
 }
 
 export interface RemoteCall<A, R> {

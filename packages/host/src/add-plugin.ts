@@ -83,7 +83,7 @@ async function commitOf(folder: string, version: string): Promise<string> {
   throw new Error(`There is no version "${version}"`);
 }
 
-async function run(command: string[], cwd: string): Promise<string> {
+export async function run(command: string[], cwd: string): Promise<string> {
   const { GIT_DIR: _, GIT_WORK_TREE: __, ...env } = process.env;
   const child = Bun.spawn(command, { cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   const [output, errors] = await Promise.all([

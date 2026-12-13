@@ -15,6 +15,9 @@
     "@mixion/core": "workspace:*",
     "multicast-dns": "^7.2.5"
   },
+  "devDependencies": {
+    "@mixion/protocol-tests": "workspace:*"
+  },
   "peerDependencies": {
     "vue": "^3.5.0"
   },

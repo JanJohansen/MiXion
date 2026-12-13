@@ -78,14 +78,23 @@ export interface Gate {
 /** Persistent objects also remember who made them, if it was not their owner. */
 export type StoredObject = Descriptor & { createdBy?: Identity };
 
+/** One client, such as the Recorder, has the history of these ports of an object. */
+export interface StoredRecording {
+  object: string;
+  by: string;
+  ports: string[];
+}
+
 /**
- * What must survive a restart (DESIGN 13): links, persistent objects, and the objects and types
- * that they involve.
+ * What must survive a restart (DESIGN 13): links, persistent objects, objects with recorded
+ * history, and the objects and types that they involve.
  */
 export interface StoredState {
   types: Definition[];
   objects: StoredObject[];
   links: StoredLink[];
+  /** Whose history somebody keeps. */
+  recorded?: StoredRecording[];
   /** By object. `snapshot()` leaves them out, since `storedValues()` gives them one by one. */
   values?: Record<string, StoredValues>;
 }
@@ -118,6 +127,13 @@ interface ObjectEntry {
   createdBy?: Identity;
 }
 
+/** A client that answers for the history of some ports of an object. */
+interface Recording {
+  ports: string[];
+  /** Null while the client is away. */
+  session: Session | null;
+}
+
 type SendFound = (op: "added" | "changed" | "removed", found: Found) => void;
 
 /** One client's subscription to one port. */
@@ -140,6 +156,8 @@ export class Broker {
   readonly #objects = new Map<string, ObjectEntry>();
   readonly #offers = new Map<string, { offer: Offer; session: Session }>();
   readonly #links = new Map<string, Link>();
+  /** By object, and then by the uid of the client that has the history. */
+  readonly #recordings = new Map<string, Map<string, Recording>>();
   readonly #feeds = new Map<string, Feed>();
   readonly #discoveries = new Set<Discovery>();
   readonly #watchers = new Set<Watcher>();
@@ -208,6 +226,9 @@ export class Broker {
       if (owner !== session) continue;
       this.#offers.delete(id);
       this.#notify("offers", id, null);
+    }
+    for (const recordings of this.#recordings.values()) {
+      for (const recording of recordings.values()) if (recording.session === session) recording.session = null;
     }
     for (const entry of [...this.#objects.values()]) {
       if (entry.session === session) this.#goOffline(entry);
@@ -359,6 +380,7 @@ export class Broker {
       internal: message.internal === true,
       created: message.created === true,
       persist,
+      recorded: this.#recordedPorts(id),
       missing: this.#missing(type, session),
     };
     const entry: ObjectEntry = existing ?? { descriptor, session, removeTimer: null };
@@ -498,7 +520,7 @@ export class Broker {
   #goOffline(entry: ObjectEntry): void {
     entry.session = null;
     entry.descriptor = { ...entry.descriptor, online: false, offlineSince: Date.now() };
-    if (entry.keeper || this.#linksOf(entry.descriptor.id).length > 0) this.#storedChange();
+    if (entry.keeper || this.#isInUse(entry.descriptor.id)) this.#storedChange();
     this.#announce(entry.descriptor);
     for (const feed of this.#feeds.values()) {
       if (feed.object === entry.descriptor.id) feed.goOffline();
@@ -510,22 +532,26 @@ export class Broker {
   }
 
   /**
-   * An offline object stays listed as long as it has links, so that editors can show it, and
-   * until somebody removes it if it is persistent.
+   * An offline object stays listed as long as it has links or recorded history, so that editors
+   * can show it, and until somebody removes it if it is persistent.
    */
   #forgetIfUnused(entry: ObjectEntry): void {
     if (entry.session || entry.removeTimer !== null || entry.descriptor.persist) return;
-    if (this.#linksOf(entry.descriptor.id).length === 0) this.#forget(entry);
+    if (!this.#isInUse(entry.descriptor.id)) this.#forget(entry);
+  }
+
+  #isInUse(id: string): boolean {
+    return this.#recordings.has(id) || this.#linksOf(id).length > 0;
   }
 
   #forget(entry: ObjectEntry): void {
     const { id } = entry.descriptor;
     clearTimeout(entry.removeTimer);
     this.#objects.delete(id);
-    if (entry.keeper) {
-      this.#dropKeeper(entry);
-      this.#storedChange();
-    }
+    const wasSaved = entry.keeper || this.#recordings.has(id);
+    this.#recordings.delete(id);
+    this.#dropKeeper(entry);
+    if (wasSaved) this.#storedChange();
     for (const feed of this.#feeds.values()) {
       if (feed.object === id) feed.goOffline();
     }
@@ -809,17 +835,71 @@ export class Broker {
     this.#require(session.identity, "read", descriptor);
     const type = this.types.get(descriptor.type)!;
     this.#requirePort(type, port, ["ins", "outs", "events"]);
-    const { last, from, to, cursor } = message;
-    const { entries, next } = await this.#owner(object).request({
+    const recorder = this.#recorderOf(descriptor, port);
+    if (recorder) {
+      try {
+        return await this.#readHistory(recorder, object, port, message);
+      } catch (error) {
+        if (!(error instanceof MixionError) || error.code !== "no_history") throw error;
+      }
+    }
+    if (!recorder && !descriptor.online && descriptor.recorded.includes(port)) {
+      const [by] = [...this.#recordings.get(object)!].find(([, { ports }]) => ports.includes(port))!;
+      throw new MixionError("offline", `${by} has the history of ${object}, but is offline`);
+    }
+    return this.#readHistory(this.#owner(object), object, port, message);
+  }
+
+  async #readHistory(from: Session, object: string, port: string, query: PlainObject): Promise<PlainObject> {
+    const { last, from: start, to, cursor } = query;
+    const { entries, next } = await from.request({
       op: "history",
       object,
       port,
       ...(typeof last === "number" && { last }),
-      ...(typeof from === "number" && { from }),
+      ...(typeof start === "number" && { from: start }),
       ...(typeof to === "number" && { to }),
       ...(typeof cursor === "string" && { cursor }),
     });
     return { entries: entries ?? [], next: next ?? "" };
+  }
+
+  /** The client has the history of these ports, and answers for it from now on (DESIGN 6.4). */
+  provideHistory(session: Session, message: PlainObject): void {
+    const id = text(message, "object");
+    const ports = [...new Set(texts(message, "ports"))].sort();
+    if (!this.permissionsOf(session.identity).record) {
+      throw new MixionError("denied", `${session.uid} may not record the history of others`);
+    }
+    const entry = this.#object(id);
+    this.#require(session.identity, "read", entry.descriptor);
+    const type = this.types.get(entry.descriptor.type)!;
+    const recordings = this.#recordings.get(id) ?? new Map<string, Recording>();
+    const before = recordings.get(session.uid)?.ports ?? [];
+    // A port that has gone from the type may still have history.
+    for (const port of ports) if (!before.includes(port)) this.#requirePort(type, port, ["ins", "outs", "events"]);
+    if (ports.length > 0) recordings.set(session.uid, { ports, session });
+    else recordings.delete(session.uid);
+    if (recordings.size > 0) this.#recordings.set(id, recordings);
+    else this.#recordings.delete(id);
+    if (isEqual(before, ports)) return;
+    entry.descriptor = { ...entry.descriptor, recorded: this.#recordedPorts(id) };
+    this.#announce(entry.descriptor);
+    this.#storedChange();
+    this.#forgetIfUnused(entry);
+  }
+
+  #recordedPorts(id: string): string[] {
+    return [...new Set([...(this.#recordings.get(id)?.values() ?? [])].flatMap(({ ports }) => ports))].sort();
+  }
+
+  /** It must still have the permissions. If there are several, the first one answers. */
+  #recorderOf(object: Descriptor, port: string): Session | undefined {
+    for (const { ports, session } of this.#recordings.get(object.id)?.values() ?? []) {
+      if (!session || !ports.includes(port)) continue;
+      if (this.permissionsOf(session.identity).record && this.#may(session.identity, "read", object)) return session;
+    }
+    return undefined;
   }
 
   /** Something about a port that the hub subscribes to, from its owner. */
@@ -1048,7 +1128,7 @@ export class Broker {
   snapshot(): StoredState {
     const links = [...this.#links.values()].map((link) => link.stored);
     const ids = new Set(links.flatMap(({ from, to }) => [from, to].map((ref) => splitPortRef(ref).object)));
-    for (const [id, { keeper }] of this.#objects) if (keeper) ids.add(id);
+    for (const [id, { keeper }] of this.#objects) if (keeper || this.#recordings.has(id)) ids.add(id);
     const entries = [...ids].flatMap((id) => this.#objects.get(id) ?? []);
     const objects = entries.map(({ descriptor, createdBy }) => ({ ...descriptor, ...(createdBy && { createdBy }) }));
     // The standard types come with the hub, and may have changed when it starts again.
@@ -1057,6 +1137,9 @@ export class Broker {
       types: this.types.list().flatMap(({ id }) => (types.has(id) ? this.types.definition(id)! : [])),
       objects: objects.map((object) => ({ ...object, online: false })),
       links,
+      recorded: [...this.#recordings].flatMap(([object, recordings]) =>
+        [...recordings].map(([by, { ports }]) => ({ object, by, ports })),
+      ),
     };
   }
 
@@ -1064,7 +1147,7 @@ export class Broker {
     this.#options.onStoredChange?.();
   }
 
-  #restore({ types, objects, links, values = {} }: StoredState): void {
+  #restore({ types, objects, links, recorded = [], values = {} }: StoredState): void {
     for (const def of types) {
       // Older files have them.
       if (this.types.isStandard(`${def.name}@${def.version}`)) continue;
@@ -1077,14 +1160,19 @@ export class Broker {
     for (const { createdBy, ...given } of objects) {
       if (!this.types.get(given.type)) continue;
       // Older files lack some of this. If the hub ended first, nobody knows when the owner did.
-      const { persist = false, offlineSince } = given;
-      const descriptor = { ...given, persist, offlineSince: offlineSince ?? Date.now() };
+      const { persist = false, recorded = [], offlineSince } = given;
+      const descriptor = { ...given, persist, recorded, offlineSince: offlineSince ?? Date.now() };
       const { id } = descriptor;
       const entry: ObjectEntry = { descriptor, session: null, removeTimer: null, ...(createdBy && { createdBy }) };
       this.#objects.set(id, entry);
       if (!descriptor.persist) continue;
       entry.keeper = new Keeper(values[id] ?? {}, () => this.#options.onValuesChange?.(id));
       this.#refreshKeeper(entry);
+    }
+    for (const { object, by, ports } of recorded) {
+      if (!this.#objects.has(object)) continue;
+      const recordings = this.#recordings.get(object) ?? new Map<string, Recording>();
+      this.#recordings.set(object, recordings.set(by, { ports, session: null }));
     }
     for (const stored of links) {
       const link = new Link(stored, this.#isMulti(stored.to), this.#linkContext);
@@ -1381,6 +1469,9 @@ export class Session implements Outlet, Target {
         return broker.call(this, message).then((value) => ({ value }));
       case "history":
         return broker.history(this, message);
+      case "history.provide":
+        broker.provideHistory(this, message);
+        return {};
       case "link":
         return { link: broker.link(this.identity, message).info };
       case "unlink":

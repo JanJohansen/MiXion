@@ -2,6 +2,8 @@
 // bun mixion plugin new <name>        makes a plugin from the template
 // bun mixion plugin add <git url>     installs a plugin from another repository
 // bun mixion plugin approve <name>    lets a plugin do what it asks for
+// bun mixion backup [folder]          copies everything that is stored
+// bun mixion restore <folder>         puts it back
 
 import { randomBytes } from "node:crypto";
 import { join, relative, resolve } from "node:path";
@@ -10,6 +12,7 @@ import { parseArgs } from "node:util";
 import { type Host, startHost } from "./host";
 import { addPlugin } from "./add-plugin";
 import { Approvals, describePlugin } from "./approvals";
+import { backUp, restore, timeText } from "./backup";
 import { createPlugin } from "./new-plugin";
 import { findPlugins, type Plugin } from "./plugins";
 import { Supervisor } from "./supervisor";
@@ -21,6 +24,8 @@ const USAGE = `bun mixion start [--port 7400] [--hub-port 7420] [--data data] [-
 bun mixion plugin new <name>
 bun mixion plugin add <git url>[#version] [--name name]
 bun mixion plugin approve <name>
+bun mixion backup [folder] [--data data]
+bun mixion restore <folder> [--data data] [--replace]
 
 --setup gives a new setup code, for example if the administrator's browser has been lost.
 
@@ -35,6 +40,7 @@ const { values, positionals } = parseArgs({
     "hub-port": { type: "string", default: "7420" },
     data: { type: "string", default: join(ROOT, "data") },
     setup: { type: "boolean", default: false },
+    replace: { type: "boolean", default: false },
     hostname: { type: "string" },
     cert: { type: "string" },
     key: { type: "string" },
@@ -50,6 +56,8 @@ try {
   else if (command === "plugin" && rest[0] === "new" && rest[1]) newPlugin(rest[1]);
   else if (command === "plugin" && rest[0] === "add" && rest[1]) await installPlugin(rest[1]);
   else if (command === "plugin" && rest[0] === "approve" && rest[1]) approvePlugin(rest[1]);
+  else if (command === "backup") await makeBackup(rest[0]);
+  else if (command === "restore" && rest[0]) await restoreBackup(rest[0]);
   else {
     console.log(USAGE);
     process.exit(command ? 1 : 0);
@@ -170,6 +178,25 @@ async function installPlugin(address: string): Promise<void> {
   if (!plugin) return console.log("It was not installed.");
   new Approvals(values.data).approve(plugin);
   console.log(`Installed in ${relative(process.cwd(), plugin.folder)}. It starts the next time you run: bun mixion start`);
+}
+
+async function makeBackup(given?: string): Promise<void> {
+  const folder = resolve(given ?? join(ROOT, "backups", timeText()));
+  console.log(`Copying ${values.data}`);
+  for (const note of await backUp({ root: ROOT, data: values.data, folder })) console.log(`Note: ${note}`);
+  console.log(`\nThe backup is in ${folder}`);
+  console.log("It contains the keys of devices, and the passwords that plugins have. Keep it where nobody else can read it.");
+  if (!given) console.log("It is on the same disk as MiXion. Copy it to another one, or give a folder there.");
+  console.log(`To use it: bun mixion restore "${folder}"`);
+}
+
+async function restoreBackup(folder: string): Promise<void> {
+  const ports = [Number(values.port), Number(values["hub-port"])];
+  const options = { root: ROOT, data: values.data, folder: resolve(folder), replace: values.replace, ports };
+  const notes = await restore(options);
+  console.log(`Restored in ${resolve(values.data)}. Start MiXion with: bun mixion start`);
+  console.log("On another machine, add --setup the first time, since this browser is not known there.");
+  for (const note of notes) console.log(`Note: ${note}`);
 }
 
 function askAbout(plugin: Plugin): boolean {

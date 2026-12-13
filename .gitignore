@@ -8,3 +8,4 @@ dist/
 # Plugins from other repositories (DESIGN 14.3)
 /plugins/
 /data/
+/backups/

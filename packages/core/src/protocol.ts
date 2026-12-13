@@ -35,6 +35,8 @@ export interface Descriptor {
   created: boolean;
   /** The hub saves the object and its values (DESIGN 7.3). */
   persist: boolean;
+  /** Ports whose history somebody keeps, such as the Recorder (DESIGN 6.4). */
+  recorded: string[];
   /** Ports that the type has, but this object lacks because its program is older. */
   missing: string[];
 }
@@ -75,9 +77,12 @@ export interface Gap {
 }
 
 export interface HistoryQuery {
+  /** Only the latest entries in the period. */
   last?: number;
+  /** The first millisecond of the period, and the first one after it. */
   from?: number;
   to?: number;
+  /** From the page before. The rest of the query must be the same. */
   cursor?: string;
 }
 
@@ -160,6 +165,8 @@ export type ClientMessage =
   | { op: "watch"; id: number; topic: WatchTopic }
   | ({ op: "set"; id: number; object: string; port: string } & Update)
   | { op: "call"; id: number; object: string; call: string; args?: Json }
+  /** This client answers for the history of these ports. An empty list ends it. */
+  | { op: "history.provide"; id: number; object: string; ports: string[] }
   | { op: "link"; id: number; from: string; to: string; exclusive?: boolean }
   | { op: "unlink"; id: number; link: string };
 

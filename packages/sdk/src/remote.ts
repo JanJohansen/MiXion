@@ -13,7 +13,7 @@ import {
   type ResolvedType,
 } from "@mixion/core";
 import type { Client } from "./client";
-import type { FollowOptions, ValueInfo } from "./typed";
+import type { FollowOptions, SubscribeOptions, ValueInfo } from "./typed";
 
 /** What a subscription to one port reports. */
 interface PortListener {
@@ -128,14 +128,17 @@ export class RemotePort {
 
   subscribe(
     listener: (value: any, info: ValueInfo) => void,
-    { maxHz }: { maxHz?: number } = {},
+    { maxHz, onStart }: SubscribeOptions = {},
   ): () => void {
     const subscription = maxHz
       ? new PortSubscription(this.client, this.object, this.port, maxHz)
       : this.#subscription;
     // An event has no value that could be stale.
     const isEvent = this.port.startsWith("events.");
-    return subscription.add(isEvent ? { onEvent: listener } : { onValue: listener, onStale: listener });
+    return subscription.add({
+      ...(isEvent ? { onEvent: listener } : { onValue: listener, onStale: listener }),
+      ...(onStart && { onStart }),
+    });
   }
 
   get(): Promise<any> {
@@ -196,14 +199,22 @@ export class RemotePort {
     let position: Omit<Entry, "value"> | null = null;
     let held: Entry[] | null = null;
     let round = 0;
+    /** The end of the last gap. Whoever has the history may tell about the same one again. */
+    let gapEnd = 0;
+
+    const skip = (gap: Gap) => {
+      if (gap.to <= Math.max(gapEnd, position?.time ?? 0)) return;
+      gapEnd = gap.to;
+      queue.push(gap);
+    };
 
     const deliver = (entry: Entry) => {
       const isSameRun = entry.run === position?.run;
       const expected = isSameRun ? position!.seq + 1 : 1;
       if (isSameRun && entry.seq < expected) return;
       // Values can be combined, but the numbers of events have no holes unless some are lost.
-      if (isEvent && position && entry.seq > expected) {
-        queue.push({ gap: true, from: position.time, to: entry.time });
+      if (isEvent && position && entry.seq > expected && gapEnd <= position.time) {
+        skip({ gap: true, from: position.time, to: entry.time });
       }
       queue.push(entry);
       position = entry;
@@ -220,7 +231,7 @@ export class RemotePort {
           const page = await this.history(cursor ? { ...query, cursor } : query);
           if (current !== round) return;
           for (const entry of page.entries) {
-            if ("gap" in entry) queue.push(entry);
+            if ("gap" in entry) skip(entry);
             else deliver(entry);
           }
           cursor = page.next;

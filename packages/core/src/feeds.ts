@@ -201,6 +201,7 @@ export class Subscriber implements Receiver {
     this.#sent = feed.value;
     this.#sentRun = feed.run;
     this.#sentStale = isStale;
-    if (this.minInterval > 0) this.#sentAt = Date.now();
+    // The first real value must not wait because the port had none until now.
+    if (this.minInterval > 0 && seq > 0) this.#sentAt = Date.now();
   }
 }

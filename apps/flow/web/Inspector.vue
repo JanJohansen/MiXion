@@ -4,6 +4,7 @@ import { applyPatch, diff, type Json, type PortType } from "@mixion/core";
 import { describeType } from "@mixion/ui/text";
 import CallPort from "@mixion/ui/CallPort.vue";
 import EventPort from "@mixion/ui/EventPort.vue";
+import HistoryButton from "@mixion/ui/HistoryButton.vue";
 import InPort from "@mixion/ui/InPort.vue";
 import { computed } from "vue";
 import { type FlowContent, followingIns, linkTypesOf, splitEnd, typeOfNode } from "../shared/flow";
@@ -149,11 +150,17 @@ const changeLink = (exclusive: boolean) =>
         <dl>
           <template v-for="(port, name) in node.type.outs" :key="name">
             <dt>{{ port.label ?? name }}</dt>
-            <dd><PortValue :object="node.item.object" :port="{ name: String(name), port: `outs.${name}`, type: port }" /></dd>
+            <dd>
+              <PortValue :object="node.item.object" :port="{ name: String(name), port: `outs.${name}`, type: port }" />
+              <HistoryButton :item="node.item" :type="node.type" :port="`outs.${name}`" />
+            </dd>
           </template>
         </dl>
         <div v-for="(event, name) in node.type.events" :key="`${node.item.descriptor.id} ${name}`">
-          <h4>{{ event.label ?? name }}</h4>
+          <h4>
+            {{ event.label ?? name }}
+            <HistoryButton :item="node.item" :type="node.type" :port="`events.${name}`" />
+          </h4>
           <EventPort :object="node.item.object" :name="String(name)" :type="event" />
         </div>
         <div v-for="(call, name) in node.type.calls" :key="`${node.item.descriptor.id} call ${name}`">
@@ -251,6 +258,9 @@ dt {
   color: var(--dim);
 }
 dd {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
   margin: 0;
 }
 p a {

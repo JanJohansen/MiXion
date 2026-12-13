@@ -381,6 +381,8 @@ for await (const entry of log.events.line.follow({ last: 100 })) {
 
 The Recorder is only a role: any client with the `record` permission can fill it, so it can be replaced by another database later. Home Assistant answers for its own entities only. If you want to keep those for longer than Home Assistant does, let the Recorder record them too.
 
+A client that fills the role tells the hub which ports it has history for (`history.provide`, 13.2). If it answers `no_history`, the owner is asked. Discovery shows these ports as `recorded` (7.1), so an editor knows where there is a graph to show.
+
 The client does not need to know which one it was. The request goes to the hub, which checks that the client has `read` permission for the port before passing it on. The Recorder can therefore not be used to get around permissions.
 
 **What an entry looks like**
@@ -394,6 +396,13 @@ Values are always returned whole, not as changes. A period in which nothing was 
 ```json
 { "gap": true, "from": 1765627200000, "to": 1765630800000 }
 ```
+
+**Periods**
+
+- `from` is the first millisecond of a period, and `to` is the first one after it.
+- `last` gives the latest entries in the period. `{ last: 1, to }` is therefore the value that was true at that time, which a graph needs where it begins.
+- Gaps are cut off at the ends of the period, and the time after now is never a gap.
+- Pages are small, so that a large answer does not delay other traffic. The next page is read with the same query and its `cursor`.
 
 **`follow`** joins history and live data without losing or repeating anything. Reading the history first and subscribing afterwards could miss entries in between. The SDK therefore:
 
@@ -425,9 +434,14 @@ What to record is described by rules. A rule selects one port, or every port tha
 
 - The rules are a `map` in on the Recorder, so any editor can change them. The flow editor and Explorer can offer "Record this port" as a simple choice that adds a rule.
 - `minInterval` is in seconds and applies to values only. Every event is stored.
-- Limits matter: 100 ports recorded once a second give 8.6 million entries a day.
+- If several rules select a port, it gets the longest time and the shortest interval of them.
+- A rule for a type does not select the nodes inside flows, which are internal objects. They can be recorded one by one.
+- Limits matter: 100 ports recorded once a second give 8.6 million entries a day, which is about 200 MB.
+- When a rule is removed, what it has recorded is kept until its days have passed. `forget` deletes the history of a port at once.
+- The value that still holds when its days have passed is kept, since it is true until the next one.
 - Recording counts as a subscription, so a recorded sensor keeps sending even when nobody is watching.
-- The Recorder has only what happened while it was running.
+- The Recorder has only what happened while it was running. A gap is the time for which it does not know the value: while it was stopped, or the port was offline or stale. If it comes back and the port still has the same `run` and `seq`, nothing was missed, and there is no gap.
+- Its type is `Recorder@1`. The out `rules` tells for each rule how many ports it selects, who made it, and if there is a problem. `ports` and `size` tell how much it does.
 - Averages per hour or day, for graphs over long periods, come later.
 
 ## 7. Objects
@@ -461,6 +475,7 @@ This is all that discovery sends:
 - **Internal:** left out of discovery unless the query asks for it. Used for operators inside a flow, so a search for switches does not return hundreds of them.
 - **Created:** the object was made from an offer (7.2).
 - **Persist:** the hub saves the object (7.3).
+- **Recorded:** the ports whose history somebody keeps (6.4).
 - **Disconnects:** the object is marked offline at once, with the time in `offlineSince`, and removed after 10 seconds. If the hub itself crashed, the time is when it started again, since nobody knows better. If it has links or recorded history, or is persistent, it stays listed as offline. An editor can then still show it, and its history can be read.
 
 ### 7.2 Offers: creating objects on request
@@ -934,6 +949,7 @@ One message per line here:
 
 - Both sides send requests with an `id` of their own, and get a `result` or an `error` with the same `id`.
 - `subscribe`, `discover` and `watch` start a subscription. Messages that belong to it have the `id` of that request as `sub`, and `stop` ends it.
+- `history.provide` tells that the client answers for the history of these ports, which needs `record`. It replaces what the client said before about the object, and an empty list ends it. The hub remembers it, so that the object stays listed when both are offline.
 - The hub passes `subscribe`, `stop`, `set`, `call`, `create`, `history` and `remove` on to the owner of the object. `set`, `call` and `create` then also have `by`, which tells who is behind them, and `source` if a link did it.
 - `stored` gives the saved values of a persistent object to its owner, such as `{"ins.draft":{}}`. The owner asks before it shares the object. The hub saves what it gets from its own subscription to the ports.
 - `rename` gives an object another name or other labels, and is only for its owner. Its id, links and subscriptions stay the same.
@@ -964,6 +980,14 @@ Each stream quality has one channel number across the whole hub, so the same byt
 ### 13.5 The hub as an object
 
 The hub shares itself as `Hub@1`. Its outs show connected clients, traffic, warnings and version, and its event `audit` reports who approved a device, changed a permission, made a link, or controlled something. The Explorer can show this without special code, and the Recorder can store it.
+
+### 13.6 Backup
+
+`bun mixion backup [folder]` copies everything that is stored: the hub, flows, approvals, settings, the files of plugins, and the history. It can be done while MiXion runs. The backup is a folder with the same files as the data folder. `bun mixion restore <folder>` puts it back, also on another machine, and never overwrites anything.
+
+- A backup contains the passwords in the settings of plugins and what proves who a device is, so it must be kept safe.
+- The code of plugins from other repositories is not in it. The backup knows their addresses and versions, and `restore` tells how to install them again.
+- On another machine, the browser is not known. `--setup` gives a new setup code.
 
 ## 14. Plugins and the Host
 

@@ -2,6 +2,7 @@
 // One port of an object: its name, its links, and a place for its value or control.
 import type { PortKind, ResolvedType } from "@mixion/core";
 import { computed, ref } from "vue";
+import HistoryButton from "@mixion/ui/HistoryButton.vue";
 import { useStore } from "../store";
 import LinkDialog from "./LinkDialog.vue";
 import LinkLine from "./LinkLine.vue";
@@ -16,10 +17,11 @@ const props = defineProps<{
   canLink: boolean;
 }>();
 
-const { linksByPort } = useStore();
+const { linksByPort, objects } = useStore();
 const isLinking = ref(false);
 const port = computed(() => `${props.kind}.${props.name}`);
 const info = computed(() => props.type[props.kind][props.name]!);
+const item = computed(() => objects.value.get(props.object));
 const links = computed(() => linksByPort.value.get(`${props.object}#${port.value}`) ?? []);
 </script>
 
@@ -41,9 +43,10 @@ const links = computed(() => linksByPort.value.get(`${props.object}#${port.value
         :side="kind === 'outs' || kind === 'events' ? 'from' : 'to'"
       />
     </div>
-    <button v-if="canLink && !isMissing" type="button" class="quiet" @click="isLinking = true">
-      Link…
-    </button>
+    <div v-if="!isMissing" class="actions">
+      <HistoryButton v-if="item" :item :type :port />
+      <button v-if="canLink" type="button" class="quiet" @click="isLinking = true">Link…</button>
+    </div>
     <LinkDialog v-if="isLinking" :end="{ object, type, port }" @close="isLinking = false" />
   </div>
 </template>
@@ -73,6 +76,10 @@ const links = computed(() => linksByPort.value.get(`${props.object}#${port.value
 }
 .description {
   font-size: 0.9rem;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
 }
 .missing {
   opacity: 0.6;

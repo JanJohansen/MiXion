@@ -61,7 +61,19 @@
     },
     "apps/recorder": {
       "name": "@mixion/recorder",
-      "version": "0.0.0",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/core": "workspace:*",
+        "@mixion/sdk": "workspace:*",
+        "@mixion/ui": "workspace:*",
+        "vue": "^3.5.47",
+      },
+      "devDependencies": {
+        "@mixion/hub": "workspace:*",
+        "@mixion/protocol-tests": "workspace:*",
+        "@vitejs/plugin-vue": "^6.1.1",
+        "vite": "^8.4.2",
+      },
     },
     "connectors/energinet": {
       "name": "@mixion/connector-energinet",
@@ -146,6 +158,9 @@
       "dependencies": {
         "@mixion/core": "workspace:*",
         "multicast-dns": "^7.2.5",
+      },
+      "devDependencies": {
+        "@mixion/protocol-tests": "workspace:*",
       },
       "peerDependencies": {
         "vue": "^3.5.0",

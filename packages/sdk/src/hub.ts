@@ -4,6 +4,8 @@ import {
   Broker,
   type Descriptor,
   type DiscoverQuery,
+  type HistoryPage,
+  type HistoryQuery,
   type HubMessage,
   type LinkInfo,
   MixionError,
@@ -54,6 +56,13 @@ type Factory<D> = (
   cause: Pick<Cause, "by">,
 ) => void | (() => void) | Promise<void | (() => void)>;
 
+/** Answers for ports of others. The error `no_history` lets the owner answer instead. */
+type HistoryReader = (
+  object: string,
+  port: string,
+  query: HistoryQuery,
+) => HistoryPage | Promise<HistoryPage>;
+
 interface Watchable<T> {
   /** Calls `onFound` for everything there is, and again for what is added or changed. */
   watch(onFound: (item: T) => void, onRemoved?: (item: T) => void): () => void;
@@ -64,6 +73,9 @@ export class Hub extends Client {
   readonly offers: Watchable<Offer> = this.#watchable("offers", (found) => found.offer!);
   readonly links: Watchable<LinkInfo> = this.#watchable("links", (found) => found.link!);
   readonly #owned = new Map<string, OwnedObjectHandle>();
+  #historyReader: HistoryReader | null = null;
+  /** Ends what this program has said about the history of an object. */
+  readonly #provided = new Map<string, () => void>();
   readonly #factories = new Map<string, { create: Factory<any>; options: ShareOptions }>();
 
   constructor(credentials: Credentials, transport: Transport, onWarning: (text: string) => void) {
@@ -154,6 +166,7 @@ export class Hub extends Client {
       internal: false,
       created: false,
       persist: false,
+      recorded: [],
       missing: [],
     };
     return new RemoteObjectHandle(this, descriptor) as unknown as RemoteObject<DefinitionOf<T>>;
@@ -168,6 +181,24 @@ export class Hub extends Client {
 
   async unlink(id: string): Promise<void> {
     await this.request({ op: "unlink", link: id });
+  }
+
+  /**
+   * Answers for the history of ports that others own, which needs the permission `record`. The
+   * result is a function that tells the hub which ports of an object this program has. It is told
+   * again after a lost connection. With no ports, this program has nothing more about the object.
+   */
+  provideHistory(read: HistoryReader): (object: string, ports: string[]) => Promise<void> {
+    this.#historyReader = read;
+    return async (object, ports) => {
+      this.#provided.get(object)?.();
+      const { result, stop } = this.declare({ build: () => ({ op: "history.provide", object, ports }) });
+      this.#provided.set(object, stop);
+      await result;
+      if (ports.length > 0 || this.#provided.get(object) !== stop) return;
+      stop();
+      this.#provided.delete(object);
+    };
   }
 
   /** Objects of this program must also stop what they do. */
@@ -187,6 +218,11 @@ export class Hub extends Client {
       throw new MixionError("not_implemented", `The message "${message.op}" is not known`);
     }
     const object = this.#owned.get(message.object as string);
+    if (message.op === "history" && this.#provided.has(message.object) && this.#historyReader) {
+      const { object: id, port, last, from, to, cursor } = message;
+      const query = { last, from, to, cursor } as HistoryQuery;
+      return Promise.resolve(this.#historyReader(id, port, query)).then((page) => ({ ...page }));
+    }
     if (object) return object.handle(message);
     // The object was removed while the message was on its way. Only these need an answer.
     if (!["set", "call", "history", "remove"].includes(message.op)) return;

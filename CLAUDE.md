@@ -21,6 +21,7 @@ agree on a change to the document first. Do not quietly build something else.
 - `bun mixion plugin new <name>`: a new plugin from the template, in `plugins/`
 - `bun mixion plugin add <git url>`: a plugin from another repository, also in `plugins/`
 - `bun mixion plugin approve <name>`: lets a plugin have the permissions in its package.json, as in Administration
+- `bun mixion backup [folder]` and `bun mixion restore <folder>`: everything that is stored
 - `bun run demo`: the demo in `examples/demo`
 - `bun examples/new-type.ts`, `bun examples/lamp.ts <name>`, `bun examples/motion.ts <name>` and
   `bun examples/buttons.ts <name>`: objects to look at in the Explorer, or to use in a flow
