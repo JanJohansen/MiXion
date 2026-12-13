@@ -4,14 +4,21 @@ import { existsSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import type { Plugin } from "./plugins";
 
-// Until there is approval, nothing is reachable from other machines (PLAN, step 5).
-const HOSTNAME = "127.0.0.1";
+export interface WebOptions {
+  /** The address to listen on: this machine only, or the network. */
+  listenOn: "127.0.0.1" | "0.0.0.0";
+  port: number;
+  /** The address of the hub, for the pages. */
+  hubUrl: string;
+  tls?: { cert: string; key: string };
+}
 
-export function serveWeb(port: number, hubUrl: string, plugins: Plugin[]) {
+export function serveWeb({ listenOn, port, hubUrl, tls }: WebOptions, plugins: Plugin[]) {
   const apps = new Map(plugins.filter(({ web }) => web).map((plugin) => [plugin.id, plugin]));
   return Bun.serve({
-    hostname: HOSTNAME,
+    hostname: listenOn,
     port,
+    ...(tls && { tls }),
     fetch(request) {
       const { pathname } = new URL(request.url);
       if (pathname === "/") return page(startPage([...apps.values()]));

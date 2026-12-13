@@ -2,14 +2,14 @@
 
 import { ref } from "vue";
 
-export type Section = "object" | "type" | "offer" | "link";
+export type Section = "object" | "type" | "offer" | "link" | "device";
 
 export interface Route {
   section: Section;
   id: string;
 }
 
-const SECTIONS: Section[] = ["object", "type", "offer", "link"];
+const SECTIONS: Section[] = ["object", "type", "offer", "link", "device"];
 
 export function parseRoute(hash: string): Route {
   const [, name = "", id = ""] = /^#\/([a-z]+)(?:\/(.*))?$/.exec(hash) ?? [];

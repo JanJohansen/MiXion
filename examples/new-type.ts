@@ -8,6 +8,7 @@ const hub = createHub({
   url: process.env.MIXION_URL ?? "ws://127.0.0.1:7420",
   uid: "example-coffee",
   name: "Coffee machine (example)",
+  wants: { share: ["example.*"], control: ["Lamp"] },
 });
 
 const CoffeeMachine = await hub.defineType({

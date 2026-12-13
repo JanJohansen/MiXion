@@ -5,13 +5,15 @@
 // carry the id of the request that started it.
 
 import type { ErrorCode, Problem } from "./errors";
+import type { Permissions, Wants } from "./permissions";
 import type { Definition, Json, ResolvedType, TypeDef, TypeId } from "./types";
 
 export const PROTOCOL_VERSION = 1;
 
-/** Who is behind an action. A user can be added later (DESIGN 12.4). */
+/** Who is behind an action. Version 1 has only devices (DESIGN 12.4). */
 export interface Identity {
   device: string;
+  user?: string;
 }
 
 export type Labels = Record<string, string>;
@@ -125,7 +127,19 @@ type CommonMessage =
 
 export type ClientMessage =
   | CommonMessage
-  | { op: "hello"; protocol: number; uid: string; name?: string; instance?: string }
+  | {
+      op: "hello";
+      protocol: number;
+      uid: string;
+      name?: string;
+      instance?: string;
+      /** Proves the uid. A device gets it when it is approved. */
+      key?: string;
+      /** What the administrator is asked to permit. */
+      wants?: Wants;
+    }
+  /** Makes this client the first administrator, with the code that the hub has printed. */
+  | { op: "setup"; id: number; code: string }
   | { op: "type.define"; id: number; def: TypeDef | Definition }
   | { op: "describe"; id: number; type?: TypeId; object?: string }
   | ({ op: "share"; id: number; type: TypeId } & ShareOptions)
@@ -149,7 +163,14 @@ export interface Found {
 
 export type HubMessage =
   | CommonMessage
-  | { op: "hello"; protocol: number; uid: string; time: number }
+  | { op: "hello"; protocol: number; uid: string; time: number; permissions: Permissions }
+  /** Instead of hello: the administrator must approve, and can compare the code. */
+  | { op: "waiting"; code: string; canSetUp: boolean }
+  /** The client must keep this, and send it in hello from now on. */
+  | { op: "key"; key: string }
+  | { op: "permissions"; permissions: Permissions }
+  /** The client may no longer share an object, or offer a type. */
+  | { op: "withdrawn"; object?: string; offer?: TypeId }
   | ({ op: "added" | "changed" | "removed"; sub: number } & Found)
   | ({
       op: "set";

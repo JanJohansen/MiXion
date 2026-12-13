@@ -1,12 +1,14 @@
-// What the hub remembers across restarts: links, and the objects and types they involve.
+// What the hub remembers across restarts: links, the objects and types they involve, and the
+// devices that have been approved.
 
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { StoredState } from "@mixion/core";
+import type { StoredDevice } from "./devices";
 
 const TABLES = ["types", "objects", "links"] as const;
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 export class Store {
   readonly #db: Database;
@@ -23,6 +25,7 @@ export class Store {
     for (const table of TABLES) {
       this.#db.run(`CREATE TABLE IF NOT EXISTS ${table} (position INTEGER PRIMARY KEY, data TEXT NOT NULL)`);
     }
+    this.#db.run("CREATE TABLE IF NOT EXISTS devices (uid TEXT PRIMARY KEY, data TEXT NOT NULL)");
     this.#db.run(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   }
 
@@ -41,8 +44,22 @@ export class Store {
         this.#db.run(`DELETE FROM ${table}`);
         const insert = this.#db.prepare(`INSERT INTO ${table} (position, data) VALUES (?, ?)`);
         state[table].forEach((item, position) => insert.run(position, JSON.stringify(item)));
+        insert.finalize(); // Otherwise the file stays open after close().
       }
     })();
+  }
+
+  loadDevices(): StoredDevice[] {
+    const rows = this.#db.query("SELECT data FROM devices").all() as { data: string }[];
+    return rows.map(({ data }) => JSON.parse(data));
+  }
+
+  saveDevice(device: StoredDevice): void {
+    this.#db.run("INSERT OR REPLACE INTO devices (uid, data) VALUES (?, ?)", [device.uid, JSON.stringify(device)]);
+  }
+
+  deleteDevice(uid: string): void {
+    this.#db.run("DELETE FROM devices WHERE uid = ?", [uid]);
   }
 
   close(): void {

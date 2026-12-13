@@ -1,0 +1,167 @@
+// What an identity may do (DESIGN 12.3). Permissions are lists of type names:
+//
+//   "Lamp"              every version of the type, and the types that extend it
+//   "Lamp@1"            one version
+//   "homeassistant.*"   every type with this prefix
+//   "*"                 everything, except the types that only an administrator may use
+
+import { MixionError } from "./errors";
+import type { Identity } from "./protocol";
+import type { TypeId } from "./types";
+import { isPlainObject } from "./util";
+
+export const ACTIONS = ["share", "read", "control", "create"] as const;
+export type Action = (typeof ACTIONS)[number];
+
+export interface Permissions extends Record<Action, string[]> {
+  /** May answer history requests for the ports of other devices. */
+  record: boolean;
+  /** May approve devices and change permissions. */
+  admin: boolean;
+}
+
+/** What a program asks for. Anything can be left out. */
+export type Wants = Partial<Permissions>;
+
+export const NOTHING: Permissions = {
+  share: [],
+  read: [],
+  control: [],
+  create: [],
+  record: false,
+  admin: false,
+};
+export const EVERYTHING: Permissions = {
+  share: ["*"],
+  read: ["*"],
+  control: ["*"],
+  create: ["*"],
+  record: true,
+  admin: true,
+};
+
+/** Objects of these types need `admin`, whatever the lists say. */
+const ADMIN_TYPES = new Set(["Devices"]);
+
+/** What the rules need to know about types. */
+export interface TypeFacts {
+  isA(id: TypeId, ancestor: TypeId): boolean;
+  isStandard(id: TypeId): boolean;
+}
+
+const nameOf = (id: TypeId) => id.slice(0, id.lastIndexOf("@"));
+
+export function matchesPattern(pattern: string, id: TypeId): boolean {
+  if (pattern === "*") return true;
+  const name = nameOf(id);
+  if (pattern.endsWith(".*")) return name.startsWith(pattern.slice(0, -1));
+  return pattern === name || pattern === id;
+}
+
+/** True if the identity may do this with objects of a type, given as its lineage. */
+export function isPermitted(
+  permissions: Permissions,
+  action: Action,
+  lineage: readonly TypeId[],
+  types: TypeFacts,
+): boolean {
+  if (lineage.some((id) => ADMIN_TYPES.has(nameOf(id)))) return permissions.admin;
+  if (action === "share") return missingToShare(permissions, lineage, types).length === 0;
+  const patterns = permissions[action];
+  if (patterns.includes("*")) return true;
+  const permitted = lineage.filter((id) => patterns.some((pattern) => matchesPattern(pattern, id)));
+  // With several parents, each of them must be related to something permitted.
+  const isRelated = (id: TypeId) => permitted.some((other) => types.isA(id, other) || types.isA(other, id));
+  return permitted.length > 0 && lineage.every(isRelated);
+}
+
+/**
+ * The types that must also be permitted before objects with this lineage can be shared.
+ *
+ * Sharing is stricter than the rest, since anybody can define a type. If "acme.*" were enough
+ * for an acme.Thing that extends DoorLock, its device would be found as a door lock. Each parent
+ * must therefore be permitted too, unless it comes with a standard type that nobody can change.
+ */
+export function missingToShare(
+  permissions: Permissions,
+  lineage: readonly TypeId[],
+  types: TypeFacts,
+): string[] {
+  const isCoveredBy = (id: TypeId, others: readonly TypeId[]) =>
+    others.some((other) => types.isA(id, other) || (types.isStandard(other) && types.isA(other, id)));
+  const permitted = lineage.filter((id) =>
+    permissions.share.some((pattern) => matchesPattern(pattern, id)),
+  );
+  const missing = lineage.filter((id) => !isCoveredBy(id, permitted));
+  // "Lamp" is enough to ask for, since Switchable comes with it.
+  const comesWithAnother = (id: TypeId) =>
+    missing.some((other) => other !== id && types.isStandard(other) && types.isA(other, id));
+  return missing.filter((id) => !comesWithAnother(id)).map(nameOf);
+}
+
+/** Reads permissions from another machine or a file. What is left out is not permitted. */
+export function parsePermissions(given: unknown): Permissions {
+  const fail = (path: string, message: string): never => {
+    throw new MixionError("invalid_value", "The permissions are not valid", [{ path, message }]);
+  };
+  if (!isPlainObject(given)) return fail("", "must be an object");
+  const result = { ...NOTHING };
+  for (const action of ACTIONS) {
+    const patterns = given[action] ?? [];
+    const isList = Array.isArray(patterns) && patterns.length <= 200;
+    if (!isList || !patterns.every((item) => typeof item === "string" && PATTERN.test(item))) {
+      fail(action, 'must be a list of type names, such as "Lamp" or "acme.*"');
+    }
+    result[action] = [...new Set(patterns as string[])];
+  }
+  for (const flag of ["record", "admin"] as const) {
+    const value = given[flag] ?? false;
+    if (typeof value !== "boolean") fail(flag, "must be true or false");
+    result[flag] = value as boolean;
+  }
+  return result;
+}
+
+const PATTERN = /^(\*|[A-Za-z][\w.-]{0,199}(@\d+|\.\*)?)$/;
+
+/** Everything that either of them permits. */
+export function joinPermissions(a: Permissions, b: Permissions): Permissions {
+  const join = (action: Action) => [...new Set([...a[action], ...b[action]])];
+  return {
+    share: join("share"),
+    read: join("read"),
+    control: join("control"),
+    create: join("create"),
+    record: a.record || b.record,
+    admin: a.admin || b.admin,
+  };
+}
+
+/** What `wanted` has that `given` does not mention. It compares texts, and not their meaning. */
+export function permissionsBeyond(wanted: Permissions, given: Permissions): Permissions {
+  const rest = (action: Action) =>
+    given[action].includes("*") ? [] : wanted[action].filter((item) => !given[action].includes(item));
+  return {
+    share: rest("share"),
+    read: rest("read"),
+    control: rest("control"),
+    create: rest("create"),
+    record: wanted.record && !given.record,
+    admin: wanted.admin && !given.admin,
+  };
+}
+
+export function isNothing(permissions: Permissions): boolean {
+  return (
+    ACTIONS.every((action) => permissions[action].length === 0) && !permissions.record && !permissions.admin
+  );
+}
+
+/** Something that the log should tell about (DESIGN 13.5). */
+export interface AuditEntry {
+  by: Identity;
+  action: string;
+  /** An object, a port, a link or a device. */
+  target: string;
+  detail?: string;
+}

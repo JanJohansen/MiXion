@@ -2,6 +2,7 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
+import { parsePermissions, type Permissions } from "@mixion/core";
 
 /** The plugin format that this Host understands. */
 const API_VERSION = 1;
@@ -14,6 +15,10 @@ export interface Plugin {
   id: string;
   title: string;
   folder: string;
+  /** True for our own apps, which need no approval. */
+  isOwn: boolean;
+  /** What its background program wants to do. */
+  permissions: Permissions;
   /** The background program. */
   server?: string;
   /** The folder with the finished web app. */
@@ -31,8 +36,9 @@ export function findPlugins(root: string, onProblem: (text: string) => void): Pl
       const folder = join(root, parent, id);
       if (!existsSync(join(folder, "package.json"))) continue;
       try {
-        const plugin = readPlugin(id, folder);
-        if (!plugin) continue;
+        const found = readPlugin(id, folder);
+        if (!found) continue;
+        const plugin = { ...found, isOwn: parent === "apps" };
         if (plugins.has(id)) throw new Error("there is another plugin with this name");
         plugins.set(id, plugin);
       } catch (error) {
@@ -43,7 +49,7 @@ export function findPlugins(root: string, onProblem: (text: string) => void): Pl
   return [...plugins.values()];
 }
 
-function readPlugin(id: string, folder: string): Plugin | null {
+function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | null {
   const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
   const { mixion } = manifest;
   if (mixion === undefined) return null; // Not a plugin, or not yet.
@@ -63,6 +69,7 @@ function readPlugin(id: string, folder: string): Plugin | null {
     id,
     folder,
     title: String(mixion.title ?? id),
+    permissions: parsePermissions(mixion.permissions ?? {}),
     canBuild: manifest.scripts?.build !== undefined,
     ...path("server"),
     ...path("web"),

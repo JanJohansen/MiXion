@@ -1,12 +1,15 @@
 // The hub shares itself as `Hub@1` (DESIGN 13.5), through the same API as everyone else.
 
-import type { Broker } from "@mixion/core";
+import { type AuditEntry, type Broker, parsePermissions } from "@mixion/core";
 import { createHub, type Hub } from "@mixion/sdk";
 import { version } from "../package.json";
+import { type Devices, HUB_UID } from "./devices";
 
-export const HUB_UID = "hub";
 const UPDATE_MS = 1000;
 const MAX_WARNINGS = 50;
+const KEEP_AUDIT = 1000;
+/** Dragging a slider is one action, and not hundreds. */
+const SAME_ACTION_MS = 5000;
 
 export interface Traffic {
   received: number;
@@ -18,12 +21,15 @@ export class Self {
   readonly #traffic: Traffic;
   #warnings: { time: number; text: string }[] = [];
   #publishWarnings: (() => void) | null = null;
+  #emitAudit: ((entry: AuditEntry) => void) | null = null;
+  readonly #recent = new Map<string, number>();
   #timer: ReturnType<typeof setInterval> | undefined;
 
-  constructor(broker: Broker, traffic: Traffic) {
+  constructor(broker: Broker, traffic: Traffic, devices: Devices | null) {
     this.#traffic = traffic;
     this.#hub = createHub({ broker, uid: HUB_UID, name: "Hub", onWarning: console.warn });
     void this.#share(broker);
+    if (devices) void this.#shareDevices(broker, devices);
   }
 
   warn(text: string): void {
@@ -32,14 +38,34 @@ export class Self {
     this.#publishWarnings?.();
   }
 
+  audit(entry: AuditEntry): void {
+    const { by, action, target } = entry;
+    // The devices tell about this in more detail themselves.
+    if (target.startsWith(`${HUB_UID}/devices#`)) return;
+    const now = Date.now();
+    const key = `${by.device} ${by.user ?? ""} ${action} ${target}`;
+    const isRepeated = now - (this.#recent.get(key) ?? 0) < SAME_ACTION_MS;
+    if (action === "set") this.#recent.set(key, now);
+    if (this.#recent.size > 1000) {
+      for (const [old, time] of this.#recent) if (now - time > SAME_ACTION_MS) this.#recent.delete(old);
+    }
+    if (!isRepeated) this.#emitAudit?.(entry);
+  }
+
   close(): void {
     clearInterval(this.#timer);
     this.#hub.close();
   }
 
   async #share(broker: Broker): Promise<void> {
-    const self = await this.#hub.share("Hub@1", { key: "hub", name: "Hub" });
-    const { outs } = self;
+    const self = await this.#hub.share("Hub@1", {
+      key: "hub",
+      name: "Hub",
+      keep: { "events.audit": KEEP_AUDIT },
+    });
+    const { outs, events } = self;
+    this.#emitAudit = ({ by, action, target, detail = "" }) =>
+      events.audit.emit({ by: by.user ?? by.device, action, target, detail });
     outs.version.set(version);
     outs.started.set(Date.now());
     this.#publishWarnings = () => outs.warnings.set(this.#warnings);
@@ -74,5 +100,51 @@ export class Self {
         this.#timer = setInterval(update, UPDATE_MS);
       });
     }
+  }
+
+  async #shareDevices(broker: Broker, devices: Devices): Promise<void> {
+    const { outs, calls } = await this.#hub.share("Devices@1", { key: "devices", name: "Devices" });
+    const publish = () => {
+      const online = new Set(broker.clients().map(({ uid }) => uid));
+      outs.devices.set(
+        Object.fromEntries(
+          devices.list().map(({ uid, name, permissions, approved, seen }) => [
+            uid,
+            { name, permissions, approved, seen, online: online.has(uid) },
+          ]),
+        ),
+      );
+      outs.waiting.set(
+        Object.fromEntries(
+          devices.requests().map(({ id, session: { uid, name, connection }, reason, code, wants, time }) => [
+            id,
+            { uid, name, code, wants, reason, time, address: connection.address ?? "" },
+          ]),
+        ),
+      );
+    };
+    // Several changes often come together.
+    let isWaiting = false;
+    devices.onChange = () => {
+      if (isWaiting) return;
+      isWaiting = true;
+      queueMicrotask(() => {
+        isWaiting = false;
+        publish();
+      });
+    };
+    publish();
+
+    // Only those with the permission `admin` can get here.
+    calls.approve.handle(({ id, permissions }, { by }) => devices.approve(by, id, parsePermissions(permissions)));
+    calls.refuse.handle(({ id }, { by }) => devices.refuse(by, id));
+    calls.change.handle(({ uid, permissions }, { by }) =>
+      devices.change(by, uid, parsePermissions(permissions)),
+    );
+    calls.remove.handle(({ uid }, { by }) => devices.remove(by, uid));
+    calls.add.handle(({ uid, name, permissions }, { by }) => ({
+      key: devices.add(by, uid, name, parsePermissions(permissions)),
+    }));
+    calls.newKey.handle(({ uid }, { by }) => ({ key: devices.newKey(by, uid) }));
   }
 }

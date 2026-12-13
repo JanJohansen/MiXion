@@ -1,12 +1,14 @@
 // The parts of the Explorer that can be tested without a browser.
 
 import {
+  ACTIONS,
   type IsA,
   isStream,
   isVariable,
   type Json,
   LinkTypes,
   type LinkInfo,
+  type Permissions,
   type PortKind,
   type PortType,
   type ResolvedType,
@@ -172,4 +174,20 @@ export function matchesText(search: string, ...texts: (string | undefined)[]): b
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const all = texts.join(" ").toLowerCase();
   return words.every((word) => all.includes(word));
+}
+
+/** Such as "share Lamp; read and control everything". */
+export function describePermissions(permissions: Permissions): string {
+  const groups = new Map<string, string[]>();
+  for (const action of ACTIONS) {
+    const list = permissions[action];
+    if (list.length === 0) continue;
+    const types = list.includes("*") ? "everything" : list.join(", ");
+    groups.set(types, [...(groups.get(types) ?? []), action]);
+  }
+  const join = (words: string[]) => words.join(", ").replace(/, ([^,]*)$/, " and $1");
+  const parts = [...groups].map(([types, actions]) => `${join(actions)} ${types}`);
+  if (permissions.record) parts.push("record history");
+  if (permissions.admin) parts.push("approve devices");
+  return parts.join("; ") || "nothing";
 }

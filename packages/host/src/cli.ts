@@ -1,16 +1,27 @@
-// bun mixion start                  starts the hub, the Host and all plugins
-// bun mixion plugin new <name>      makes a plugin from the template
+// bun mixion start                    starts the hub, the Host and all plugins
+// bun mixion plugin new <name>        makes a plugin from the template
+// bun mixion plugin approve <name>    lets a plugin do what it asks for
 
+import { randomBytes } from "node:crypto";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { startHost } from "./host";
+import { Approvals, describePermissions } from "./approvals";
 import { createPlugin } from "./new-plugin";
+import { findPlugins } from "./plugins";
 import { Supervisor } from "./supervisor";
 
 const ROOT = resolve(import.meta.dir, "../../..");
-const USAGE = `bun mixion start [--port 7400] [--hub-port 7420] [--data data]
-bun mixion plugin new <name>`;
+const USAGE = `bun mixion start [--port 7400] [--hub-port 7420] [--data data] [--setup]
+bun mixion plugin new <name>
+bun mixion plugin approve <name>
+
+--setup gives a new setup code, for example if the administrator's browser has been lost.
+
+To use MiXion from other machines, give a name and a certificate for it:
+  bun mixion start --hostname hub.home.example.com --cert cert.pem --key key.pem
+The encrypted ports are 7401 and 7421, unless --https-port and --hub-network-port say otherwise.`;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -18,6 +29,12 @@ const { values, positionals } = parseArgs({
     port: { type: "string", default: "7400" },
     "hub-port": { type: "string", default: "7420" },
     data: { type: "string", default: join(ROOT, "data") },
+    setup: { type: "boolean", default: false },
+    hostname: { type: "string" },
+    cert: { type: "string" },
+    key: { type: "string" },
+    "https-port": { type: "string", default: "7401" },
+    "hub-network-port": { type: "string", default: "7421" },
   },
 });
 
@@ -25,6 +42,7 @@ const [command, ...rest] = positionals;
 try {
   if (command === "start") await start();
   else if (command === "plugin" && rest[0] === "new" && rest[1]) newPlugin(rest[1]);
+  else if (command === "plugin" && rest[0] === "approve" && rest[1]) approvePlugin(rest[1]);
   else {
     console.log(USAGE);
     process.exit(command ? 1 : 0);
@@ -36,15 +54,25 @@ try {
 }
 
 async function start(): Promise<void> {
+  const { hostname, cert, key, data, setup } = values;
+  if ([hostname, cert, key].some(Boolean) && !(hostname && cert && key)) {
+    throw new Error("--hostname, --cert and --key must be given together");
+  }
   const hubPort = values["hub-port"];
+  const hubKey = randomBytes(32).toString("base64url");
   // A process of its own, so that a faulty plugin or Host cannot stop it.
   const hub = new Supervisor({
     name: "hub",
     command: [
       process.execPath,
       fileURLToPath(import.meta.resolve("@mixion/hub/main")),
-      ...["--port", hubPort, "--data", values.data],
+      ...["--port", hubPort, "--data", data],
+      ...(setup ? ["--setup"] : []),
+      ...(hostname && cert && key
+        ? ["--hostname", hostname, "--cert", cert, "--key", key, "--network-port", values["hub-network-port"]]
+        : []),
     ],
+    env: { MIXION_HOST_KEY: hubKey },
     onStatus: (status, _, exitCode) => {
       if (status === "restarting" && exitCode === 2) process.exit(1); // The port is in use.
       if (status === "restarting") console.error("The hub stopped, and will be restarted");
@@ -52,10 +80,25 @@ async function start(): Promise<void> {
   });
   const host = await startHost({
     root: ROOT,
+    data,
     hubUrl: `ws://127.0.0.1:${hubPort}`,
+    hubKey,
     port: Number(values.port),
+    ...(hostname &&
+      cert &&
+      key && {
+        network: {
+          hostname,
+          certFile: cert,
+          keyFile: key,
+          port: Number(values["https-port"]),
+          hubUrl: `wss://${hostname}:${values["hub-network-port"]}`,
+        },
+      }),
   });
-  console.log(`\nMiXion is running. Open ${host.url}/apps/explorer/\n`);
+  console.log(`\nMiXion is running. Open ${host.url}/apps/explorer/`);
+  if (host.networkUrl) console.log(`From other machines: ${host.networkUrl}/apps/explorer/`);
+  console.log("");
 
   let isStopping = false;
   const stop = async () => {
@@ -74,5 +117,19 @@ function newPlugin(name: string): void {
   console.log("Installing its dependencies");
   const result = Bun.spawnSync([process.execPath, "install"], { cwd: folder });
   if (result.exitCode !== 0) throw new Error(`bun install failed:\n${result.stderr}`);
+  // Whoever makes a plugin has also approved it.
+  const plugin = findPlugins(ROOT, console.error).find(({ id }) => id === name);
+  if (plugin) new Approvals(values.data).approve(plugin);
   console.log(`Made ${relative(process.cwd(), folder)}. Start it with: bun mixion start`);
+}
+
+function approvePlugin(name: string): void {
+  const plugin = findPlugins(ROOT, console.error).find(({ id }) => id === name);
+  if (!plugin) throw new Error(`There is no plugin "${name}"`);
+  console.log(`${plugin.title} (${relative(process.cwd(), plugin.folder)}) asks for:`);
+  for (const line of describePermissions(plugin.permissions)) console.log(`  ${line}`);
+  console.log("Its program can also use the files and the network of this machine.");
+  if (!confirm("Approve it?")) return;
+  new Approvals(values.data).approve(plugin);
+  console.log("Approved. It starts the next time you run: bun mixion start");
 }

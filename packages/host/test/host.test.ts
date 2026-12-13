@@ -5,10 +5,12 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeF
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { type HubServer, startHub } from "@mixion/hub";
-import { createHub, type Hub } from "@mixion/sdk";
-import { createPlugin, findPlugins, type Host, startHost } from "../src";
+import { NOTHING } from "@mixion/core";
+import { createHub, type Hub, memoryKey } from "@mixion/sdk";
+import { Approvals, createPlugin, findPlugins, type Host, startHost } from "../src";
 import { findFile } from "../src/web";
 
+const HUB_KEY = "the key of the Host";
 const REPOSITORY = resolve(import.meta.dir, "../../..");
 
 let root: string;
@@ -17,13 +19,17 @@ let user: Hub;
 let host: Host | undefined;
 const log: string[] = [];
 
-beforeEach(() => {
+beforeEach(async () => {
   log.length = 0;
   root = mkdtempSync(join(tmpdir(), "mixion-host-"));
   // Plugins find the SDK in the folders above, as they do in the real repository.
   symlinkSync(join(REPOSITORY, "node_modules"), join(root, "node_modules"), "junction");
-  server = startHub({ port: 0 });
-  user = createHub({ url: server.url, uid: "user", onWarning: (text) => log.push(text) });
+  const permissions = { ...NOTHING, share: ["mixion.Host"], admin: true };
+  server = startHub({ port: 0, trusted: [{ uid: "host", key: HUB_KEY, permissions }] });
+  const onWarning = (text: string) => log.push(text);
+  user = createHub({ url: server.url, uid: "user", keys: memoryKey(), onWarning });
+  await until(() => user.status === "waiting");
+  await user.setUp(server.setupCode!);
 });
 
 afterEach(async () => {
@@ -43,12 +49,19 @@ function write(path: string, content: string | object): void {
 async function start(): Promise<Host> {
   host = await startHost({
     root,
+    data: join(root, "data"),
     hubUrl: server.url,
+    hubKey: HUB_KEY,
     port: 0,
     firstDelayMs: 50,
     log: (text) => log.push(text),
   });
   return host;
+}
+
+function approve(...ids: string[]): void {
+  const approvals = new Approvals(join(root, "data"));
+  for (const plugin of findPlugins(root, () => {})) if (ids.includes(plugin.id)) approvals.approve(plugin);
 }
 
 async function until(condition: () => unknown): Promise<void> {
@@ -61,7 +74,7 @@ async function until(condition: () => unknown): Promise<void> {
 
 const SERVER = `
   import { createHub } from "@mixion/sdk";
-  const hub = createHub({ url: process.env.MIXION_URL, uid: process.env.MIXION_UID });
+  const hub = createHub({ url: process.env.MIXION_URL, uid: process.env.MIXION_UID, key: process.env.MIXION_KEY });
   const lamp = await hub.share("Lamp@1", { key: "lamp" });
   lamp.ins.on.onChange((on) => lamp.outs.on.set(on));
   lamp.calls.identify.handle(() => { setTimeout(() => { throw new Error("broken on purpose"); }); });
@@ -71,11 +84,15 @@ test(
   "a crashing plugin is restarted, and does not affect the hub or other plugins",
   async () => {
     for (const id of ["good", "bad"]) {
-      write(`plugins/${id}/package.json`, { name: id, mixion: { api: 1, title: id, server: "./index.ts" } });
+      write(`plugins/${id}/package.json`, {
+        name: id,
+        mixion: { api: 1, title: id, server: "./index.ts", permissions: { share: ["Lamp"] } },
+      });
       write(`plugins/${id}/index.ts`, SERVER);
     }
     write("plugins/hopeless/package.json", { mixion: { api: 1, server: "./index.ts" } });
     write("plugins/hopeless/index.ts", "throw new Error('never starts')");
+    approve("good", "bad", "hopeless");
     await start();
 
     const lamps = user.discover("Lamp@1");
@@ -123,6 +140,7 @@ test(
     expect(() => createPlugin(root, "../evil")).toThrow("name");
     expect(existsSync(join(folder, "web", "App.vue"))).toBeTrue();
 
+    approve("my-plugin");
     const { url } = await start();
     const counters = user.discover("my-plugin.Counter@1");
     await until(() => counters.objects.length === 1);
@@ -140,6 +158,51 @@ test(
     expect(await (await fetch(url)).text()).toContain('href="/apps/my-plugin/"');
   },
   60_000,
+);
+
+test(
+  "a plugin starts when it has been approved, and again if it asks for more",
+  async () => {
+    const manifest = (share: string[]) => ({
+      mixion: { api: 1, title: "Lamp", server: "./index.ts", permissions: { share } },
+    });
+    write("plugins/lamp/package.json", manifest(["Lamp"]));
+    write("plugins/lamp/index.ts", SERVER);
+    write("apps/own/package.json", manifest(["Lamp"]));
+    write("apps/own/index.ts", SERVER);
+
+    let plugins: Record<string, { program: string }> = {};
+    user.object("host/host").port("outs.plugins").subscribe((value) => (plugins = value ?? {}));
+    const lamps = user.discover("Lamp@1");
+    const isOnline = (id: string) => lamps.objects.some((lamp) => lamp.id === `plugin-${id}/lamp` && lamp.online);
+    await start();
+    await until(() => plugins.lamp?.program === "unapproved" && isOnline("own"));
+    expect(log.join()).toContain("bun mixion plugin approve lamp");
+    expect(isOnline("lamp")).toBeFalse();
+    await host!.stop();
+
+    approve("lamp");
+    await start();
+    await until(() => isOnline("lamp"));
+    const devices = user.object("hub/devices", "Devices@1");
+    const permissionsOf = async (uid: string) => (await devices.outs.devices.get())![uid]!.permissions;
+    expect(await permissionsOf("plugin-lamp")).toEqual({ ...NOTHING, share: ["Lamp"] });
+
+    // What an administrator changes is kept when it starts again.
+    const changed = { ...NOTHING, share: ["Lamp"], read: ["Switchable"] };
+    await devices.calls.change({ uid: "plugin-lamp", permissions: changed });
+    await host!.stop();
+    await until(() => !isOnline("lamp"));
+    await start();
+    await until(() => isOnline("lamp"));
+    expect(await permissionsOf("plugin-lamp")).toEqual(changed);
+    await host!.stop();
+
+    write("plugins/lamp/package.json", manifest(["Lamp", "x.DoorLock"]));
+    await start();
+    await until(() => plugins.lamp?.program === "unapproved");
+  },
+  40_000,
 );
 
 test("a plugin with mistakes is reported, and the others are used", () => {

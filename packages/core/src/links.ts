@@ -129,7 +129,7 @@ export class Link implements Receiver {
 
   #request(target: Target, message: Unnumbered<HubMessage>): void {
     target.request(message).then(
-      () => this.setProblem(null),
+      () => this.feed && this.setProblem(null),
       (error) => {
         // The target gets the value again when it comes back.
         if (error instanceof MixionError && error.code === "offline" && message.op === "set") return;

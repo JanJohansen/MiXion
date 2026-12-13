@@ -42,6 +42,9 @@ export class TypeRegistry {
     return this.#definitions.get(id);
   }
 
+  /** Standard types can only change with a new version of the hub. */
+  isStandard = (id: TypeId): boolean => this.#reserved.has(id.slice(0, id.lastIndexOf("@")));
+
   /** True if `id` is `ancestor`, or extends it directly or through other types. */
   isA = (id: TypeId, ancestor: TypeId): boolean =>
     id === ancestor || (this.#types.get(id)?.lineage.includes(ancestor) ?? false);

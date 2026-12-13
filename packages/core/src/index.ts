@@ -2,6 +2,7 @@ export {
   Broker,
   type BrokerOptions,
   type Connection,
+  type Gate,
   randomId,
   type Session,
   type StoredState,
@@ -12,6 +13,7 @@ export type { StoredLink } from "./links";
 export { type IsA, matchTypes } from "./match";
 export { parseDefinition, parsePortType, parseTypeId } from "./parse";
 export { applyPatch, copyJson, diff, type Update, updateFor } from "./patch";
+export * from "./permissions";
 export * from "./protocol";
 export { type DefineResult, TypeRegistry } from "./registry";
 export { STANDARD_TYPES } from "./standard";

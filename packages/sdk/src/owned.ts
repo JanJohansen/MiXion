@@ -279,7 +279,9 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
   async share(): Promise<void> {
     const { ins: _, keep: __, ...options } = this.options;
     const { result, stop } = this.client.declare({
+      subject: this.id,
       build: () => ({ op: "share", type: this.type, ...options }),
+      onOffline: () => this.goOffline(),
       onResult: ({ object }) => (this.descriptor = object as typeof this.descriptor),
     });
     this.#stopSharing = stop;

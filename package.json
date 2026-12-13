@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@mixion/sdk": "workspace:*",
+    "@types/multicast-dns": "^7.2.4",
     "@types/bun": "^1.4.5",
     "@vitejs/plugin-vue": "^6.1.1",
     "typescript": "^7.0.2",

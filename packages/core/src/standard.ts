@@ -5,6 +5,18 @@
 
 import type { TypeDef } from "./types";
 
+const PERMISSIONS = {
+  type: "struct",
+  fields: {
+    share: { type: "list", items: "string", default: [] },
+    read: { type: "list", items: "string", default: [] },
+    control: { type: "list", items: "string", default: [] },
+    create: { type: "list", items: "string", default: [] },
+    record: { type: "boolean", default: false },
+    admin: { type: "boolean", default: false },
+  },
+} as const;
+
 export const STANDARD_TYPES = [
   {
     name: "Switchable",
@@ -85,6 +97,61 @@ export const STANDARD_TYPES = [
         type: "list",
         items: { type: "struct", fields: { time: "time", text: "string" } },
       },
+    },
+    events: {
+      audit: {
+        description: "Somebody has controlled, linked, created or approved something",
+        data: { by: "string", action: "string", target: "string", detail: { type: "string", default: "" } },
+      },
+    },
+  },
+  {
+    name: "Devices",
+    version: 1,
+    description: "The devices that may use the hub. Only administrators can see it",
+    tags: ["system"],
+    outs: {
+      devices: {
+        type: "map",
+        items: {
+          type: "struct",
+          fields: {
+            name: "string",
+            permissions: PERMISSIONS,
+            approved: "time",
+            seen: "time",
+            online: "boolean",
+          },
+        },
+      },
+      waiting: {
+        type: "map",
+        items: {
+          type: "struct",
+          fields: {
+            uid: "string",
+            name: "string",
+            code: "string",
+            wants: PERMISSIONS,
+            /** "more": an approved device that wants more than it has. */
+            reason: { type: "enum", options: ["new", "no key", "more"] },
+            address: "string",
+            time: "time",
+          },
+        },
+      },
+    },
+    calls: {
+      approve: { args: { id: "string", permissions: PERMISSIONS } },
+      refuse: { args: { id: "string" } },
+      change: { args: { uid: "string", permissions: PERMISSIONS } },
+      remove: { args: { uid: "string" } },
+      add: {
+        description: "Approve a device in advance. The key must be given to the device",
+        args: { uid: "string", name: "string", permissions: PERMISSIONS },
+        result: { key: "string" },
+      },
+      newKey: { args: { uid: "string" }, result: { key: "string" } },
     },
   },
 ] as const satisfies readonly TypeDef[];

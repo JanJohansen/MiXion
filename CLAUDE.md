@@ -17,7 +17,9 @@ agree on a change to the document first. Do not quietly build something else.
 - `bun run check:vue`: TypeScript in Vue components
 - `bun run check:boundaries`: which folders may depend on which
 - `bun mixion start`: the hub, the Host and all plugins; open http://localhost:7400
+- `bun mixion start --setup`: also gives a new setup code, if the administrator's browser is lost
 - `bun mixion plugin new <name>`: a new plugin from the template, in `plugins/`
+- `bun mixion plugin approve <name>`: lets a plugin have the permissions in its package.json
 - `bun run demo`: the demo in `examples/demo`
 - `bun examples/new-type.ts` and `bun examples/lamp.ts <name>`: objects to look at in the Explorer
 

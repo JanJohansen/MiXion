@@ -1,25 +1,52 @@
 // The hub on the network: a broker behind a WebSocket server.
 
+import { readFileSync } from "node:fs";
 import { Broker, MixionError, type Session } from "@mixion/core";
 import type { ServerWebSocket } from "bun";
-import { HUB_UID, Self } from "./self";
+import { announce } from "./announce";
+import { Devices, HUB_UID, type TrustedDevice } from "./devices";
+import { Self } from "./self";
 import { Store } from "./store";
 
-// There is no approval yet, so only programs on this machine may connect (PLAN, step 3).
-const HOSTNAME = "127.0.0.1";
-const LOCAL_NAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const LOCALHOST = "127.0.0.1";
+const LOCAL_NAMES = ["localhost", LOCALHOST, "[::1]"];
 
 /** Above this, values are held back and combined until the client has caught up. */
 const CONGESTED_BYTES = 256 * 1024;
 /** Above this, the client is disconnected, since events may not be skipped. */
 const TOO_SLOW_BYTES = 16 * 1024 * 1024;
 const MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
+/** Before it is approved, a client has little to say. */
+const MAX_HELLO_BYTES = 16 * 1024;
+const HELLO_MS = 10_000;
+
+/** Makes the hub reachable from other machines, always encrypted (DESIGN 12.6). */
+export interface NetworkOptions {
+  /** The name in the certificate, such as "hub.home.example.com". */
+  hostname: string;
+  /** 0 picks a free port. */
+  port: number;
+  /** Files in PEM format. They are read again when they have been renewed. */
+  certFile: string;
+  keyFile: string;
+  /** Announce the hub with mDNS. */
+  announce?: boolean;
+  /** How often to see if the certificate has been renewed. */
+  checkMs?: number;
+}
 
 export interface HubServerOptions {
-  /** 0 picks a free port. */
+  /** For programs on this machine. 0 picks a free port. */
   port?: number;
-  /** The SQLite file. Without it, links are forgotten when the hub stops. */
+  network?: NetworkOptions;
+  /** The SQLite file. Without it, links and devices are forgotten when the hub stops. */
   file?: string;
+  trusted?: TrustedDevice[];
+  /** Give a setup code, even if there is an administrator already. */
+  setup?: boolean;
+  onSetupCode?: (code: string) => void;
+  /** Let everybody do everything, without approval. Only for tests, and only on this machine. */
+  isOpen?: boolean;
   /** Larger messages are refused with `value_too_large`. */
   maxValueBytes?: number;
   removeAfterMs?: number;
@@ -28,13 +55,19 @@ export interface HubServerOptions {
 export interface HubServer {
   readonly url: string;
   readonly port: number;
+  /** The address for other machines. */
+  readonly networkUrl: string | null;
+  /** For the first administrator. Null if there is one. */
+  readonly setupCode: string | null;
   stop(): Promise<void>;
 }
 
-type Socket = ServerWebSocket<{ session: Session | null }>;
+type SocketData = { session: Session | null; address: string; timer?: ReturnType<typeof setTimeout> };
+type Socket = ServerWebSocket<SocketData>;
 
 export function startHub(options: HubServerOptions = {}): HubServer {
-  const { port = 7420, maxValueBytes = 1024 * 1024 } = options;
+  const { port = 7420, maxValueBytes = 1024 * 1024, isOpen = false, network } = options;
+  if (isOpen && network) throw new Error("A hub without approval must not be on the network");
   const store = new Store(options.file);
   const traffic = { received: 0, sent: 0 };
   let self: Self | null = null;
@@ -45,10 +78,13 @@ export function startHub(options: HubServerOptions = {}): HubServer {
     isSaving = false;
     store.save(broker.snapshot());
   };
+  const devices = isOpen ? null : new Devices({ ...options, store });
   const broker = new Broker({
     stored: store.load(),
     maxHz: 100,
+    ...(devices && { gate: devices }),
     ...(options.removeAfterMs !== undefined && { removeAfterMs: options.removeAfterMs }),
+    onAudit: (entry) => self?.audit(entry),
     onWarning: (text) => (self ? self.warn(text) : earlyWarnings.push(text)),
     onStoredChange: () => {
       // Several changes often come together.
@@ -56,82 +92,160 @@ export function startHub(options: HubServerOptions = {}): HubServer {
       isSaving = true;
     },
   });
-  self = new Self(broker, traffic);
+  if (devices) devices.broker = broker;
+  self = new Self(broker, traffic, devices);
   for (const text of earlyWarnings) self.warn(text);
 
-  const server = Bun.serve({
-    hostname: HOSTNAME,
-    port,
-    fetch(request, server) {
-      const problem = refuseConnection(request);
-      if (problem) return new Response(problem, { status: 403 });
-      if (server.upgrade(request, { data: { session: null } })) return;
-      return new Response("This is a MiXion hub. Programs connect to it with WebSocket.\n");
+  const websocket = {
+    data: {} as SocketData,
+    maxPayloadLength: MAX_MESSAGE_BYTES,
+    backpressureLimit: TOO_SLOW_BYTES * 2,
+    idleTimeout: 30, // seconds; Bun sends pings, so this finds connections that are dead
+    sendPings: true,
+    open(socket: Socket) {
+      socket.data.session = broker.connect({
+        address: socket.data.address,
+        send: (message) => {
+          traffic.sent++;
+          socket.send(JSON.stringify(message));
+          if (socket.getBufferedAmount() <= TOO_SLOW_BYTES) return;
+          self?.warn(`${socket.data.session?.uid} was disconnected, since it was too slow`);
+          socket.terminate();
+        },
+        isCongested: () => socket.getBufferedAmount() > CONGESTED_BYTES,
+        close: () => socket.close(),
+      });
+      socket.data.timer = setTimeout(() => {
+        if (!socket.data.session?.uid) socket.close(1008, "no hello");
+      }, HELLO_MS);
     },
-    websocket: {
-      data: {} as { session: Session | null },
-      maxPayloadLength: MAX_MESSAGE_BYTES,
-      backpressureLimit: TOO_SLOW_BYTES * 2,
-      idleTimeout: 30, // seconds; Bun sends pings, so this finds connections that are dead
-      sendPings: true,
-      open(socket: Socket) {
-        socket.data.session = broker.connect({
-          send: (message) => {
-            traffic.sent++;
-            socket.send(JSON.stringify(message));
-            if (socket.getBufferedAmount() <= TOO_SLOW_BYTES) return;
-            self?.warn(`${socket.data.session?.uid} was disconnected, since it was too slow`);
-            socket.terminate();
-          },
-          isCongested: () => socket.getBufferedAmount() > CONGESTED_BYTES,
-          close: () => socket.close(),
-        });
-      },
-      message(socket: Socket, data) {
-        traffic.received++;
-        const session = socket.data.session!;
-        let message: { op?: string; id?: number; uid?: string };
-        try {
-          message = JSON.parse(String(data));
-        } catch {
-          return void socket.close(1007, "not JSON");
-        }
-        if (data.length > maxValueBytes) {
-          const { code, message: text } = new MixionError(
-            "value_too_large",
-            `The ${message?.op} message is ${data.length} bytes, and the limit is ${maxValueBytes}`,
-          );
-          const id = message?.id;
-          return void socket.send(JSON.stringify({ op: "error", id, code, message: text }));
-        }
-        if (message?.op === "hello" && message.uid === HUB_UID) {
-          return void socket.close(1008, `The uid "${HUB_UID}" is reserved`);
-        }
-        session.receive(message);
-      },
-      drain: (socket: Socket) => socket.data.session?.drain(),
-      close: (socket: Socket) => socket.data.session?.close(),
+    message(socket: Socket, data: string | Buffer) {
+      traffic.received++;
+      const session = socket.data.session!;
+      if (!session.isAdmitted && data.length > MAX_HELLO_BYTES) {
+        return void socket.close(1009, "too large before approval");
+      }
+      let message: { op?: string; id?: number; uid?: string };
+      try {
+        message = JSON.parse(String(data));
+      } catch {
+        return void socket.close(1007, "not JSON");
+      }
+      if (data.length > maxValueBytes) {
+        const { code, message: text } = new MixionError(
+          "value_too_large",
+          `The ${message?.op} message is ${data.length} bytes, and the limit is ${maxValueBytes}`,
+        );
+        const id = message?.id;
+        return void socket.send(JSON.stringify({ op: "error", id, code, message: text }));
+      }
+      if (message?.op === "hello" && message.uid === HUB_UID) {
+        return void socket.close(1008, `The uid "${HUB_UID}" is reserved`);
+      }
+      session.receive(message);
     },
-  });
+    drain: (socket: Socket) => socket.data.session?.drain(),
+    close: (socket: Socket) => {
+      clearTimeout(socket.data.timer);
+      socket.data.session?.close();
+    },
+  };
+
+  /** `names` are those that the hub has on this connection. */
+  const listen = (hostname: string, port: number, names: string[], tls?: { cert: string; key: string }) =>
+    Bun.serve({
+      hostname,
+      port,
+      ...(tls && { tls }),
+      fetch(request, server) {
+        const problem = refuseConnection(request, names);
+        if (problem) return new Response(problem, { status: 403 });
+        const address = server.requestIP(request)?.address ?? "";
+        if (server.upgrade(request, { data: { session: null, address } })) return;
+        return new Response("This is a MiXion hub. Programs connect to it with WebSocket.\n");
+      },
+      websocket,
+    });
+
+  let local: Bun.Server<SocketData> | null = null;
+  let outside: ReturnType<typeof openNetwork> | null = null;
+  const stop = async () => {
+    if (isSaving) save();
+    self?.close();
+    broker.close();
+    await Promise.all([local?.stop(true), outside?.stop()]);
+    store.close();
+  };
+  try {
+    local = listen(LOCALHOST, port, LOCAL_NAMES);
+    if (network) outside = openNetwork(network, listen, (text) => self?.warn(text));
+  } catch (error) {
+    void stop();
+    throw error;
+  }
 
   return {
-    url: `ws://${HOSTNAME}:${server.port}`,
-    port: server.port!,
-    async stop() {
-      if (isSaving) save();
-      self?.close();
-      broker.close();
+    url: `ws://${LOCALHOST}:${local.port}`,
+    port: local.port!,
+    networkUrl: outside && `wss://${network!.hostname}:${outside.port}`,
+    get setupCode() {
+      return devices?.setupCode ?? null;
+    },
+    stop,
+  };
+}
+
+type Listen = (
+  hostname: string,
+  port: number,
+  names: string[],
+  tls: { cert: string; key: string },
+) => Bun.Server<SocketData>;
+
+function openNetwork(options: NetworkOptions, listen: Listen, warn: (text: string) => void) {
+  const { hostname, certFile, keyFile, checkMs = 60 * 60 * 1000 } = options;
+  const read = () => ({ cert: readFileSync(certFile, "utf8"), key: readFileSync(keyFile, "utf8") });
+  const open = (port: number) => listen("0.0.0.0", port, [hostname], tls);
+  let tls = read();
+  let server = open(options.port);
+  const port = server.port!;
+  const announcement = options.announce ? announce({ hostname, port, onWarning: warn }) : null;
+
+  // A renewed certificate needs a new server. The clients reconnect by themselves.
+  const timer = setInterval(async () => {
+    try {
+      const now = read();
+      if (now.cert === tls.cert && now.key === tls.key) return;
+      const before = tls;
       await server.stop(true);
-      store.close();
+      tls = now;
+      try {
+        server = open(port);
+      } catch (error) {
+        tls = before;
+        server = open(port);
+        throw error;
+      }
+    } catch (error) {
+      warn(`The renewed certificate is not used: ${(error as Error).message}`);
+    }
+  }, checkMs);
+
+  return {
+    port,
+    async stop() {
+      clearInterval(timer);
+      await announcement?.stop();
+      await server.stop(true);
     },
   };
 }
 
 /**
- * Any web page can open a WebSocket to this machine, so the page must also come from here.
- * The check of the host stops pages that make their own name point to this machine.
+ * Any web page can open a WebSocket to the hub, so the page must come from the same machine as
+ * the hub. The check of the host stops pages that make their own name point to this machine.
  */
-function refuseConnection(request: Request): string | null {
+export function refuseConnection(request: Request, names: string[]): string | null {
   const hostOf = (url: string) => {
     try {
       return new URL(url).hostname;
@@ -140,9 +254,9 @@ function refuseConnection(request: Request): string | null {
     }
   };
   const origin = request.headers.get("origin");
-  if (origin !== null && !LOCAL_NAMES.has(hostOf(origin))) {
+  if (origin !== null && !names.includes(hostOf(origin))) {
     return `Pages from ${origin} may not use this hub`;
   }
   const host = request.headers.get("host") ?? "";
-  return LOCAL_NAMES.has(hostOf(`http://${host}`)) ? null : `The host ${host} is not this machine`;
+  return names.includes(hostOf(`http://${host}`)) ? null : `The hub is not known as ${host}`;
 }

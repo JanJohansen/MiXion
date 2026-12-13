@@ -9,11 +9,14 @@ export {
   type LinkInfo,
   MixionError,
   type Offer,
+  type Permissions,
   type ResolvedType,
   type TypeDef,
+  type Wants,
 } from "@mixion/core";
-export type { Status } from "./client";
+export type { Approval, Status } from "./client";
 export { createHub, Discovery, findHub, Hub, type HubOptions, LinkHandle } from "./hub";
+export { type KeyStore, memoryKey } from "./keys";
 export type { ShareOptions } from "./owned";
 export type {
   Cause,

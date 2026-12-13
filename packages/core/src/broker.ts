@@ -11,6 +11,15 @@ import { Link, type LinkContext, type StoredLink, type Target, type Unnumbered }
 import { parseDefinition } from "./parse";
 import { applyPatch } from "./patch";
 import {
+  type Action,
+  type AuditEntry,
+  EVERYTHING,
+  isPermitted,
+  missingToShare,
+  parsePermissions,
+  type Permissions,
+} from "./permissions";
+import {
   type ClientMessage,
   type Descriptor,
   type DiscoverQuery,
@@ -47,6 +56,22 @@ export interface Connection {
   isCongested?(): boolean;
   /** Called when the broker ends the session. */
   close?(code: ErrorCode, message: string): void;
+  /** Where the client is, for people to read. */
+  readonly address?: string;
+  /** A part of the same program, which needs no approval. */
+  readonly isTrusted?: boolean;
+}
+
+/** Decides who may use the broker. Without one, everybody may do everything. */
+export interface Gate {
+  /** A client has connected. It is let in with `admit`, or told to wait with `wait`. */
+  enter(session: Session, hello: { key: string | undefined; wants: Permissions }): void;
+  leave(session: Session): void;
+  /** Throws if the code is wrong. */
+  setUp(session: Session, code: string): void;
+  permissionsOf(identity: Identity): Permissions;
+  /** A client wants to share types that it may not. Says if an administrator will be asked. */
+  ask(session: Session, types: string[]): "awaiting_approval" | "denied";
 }
 
 /** What must survive a restart (DESIGN 13): links, and the objects and types they involve. */
@@ -58,6 +83,8 @@ export interface StoredState {
 
 export interface BrokerOptions {
   stored?: StoredState;
+  gate?: Gate;
+  onAudit?: (entry: AuditEntry) => void;
   /** Called when `snapshot()` has something new. */
   onStoredChange?: () => void;
   onWarning?: (text: string) => void;
@@ -74,9 +101,16 @@ interface ObjectEntry {
   removeTimer: unknown;
 }
 
-interface Watcher {
-  topic: WatchTopic;
-  send(op: "added" | "changed" | "removed", found: Found): void;
+type SendFound = (op: "added" | "changed" | "removed", found: Found) => void;
+
+/** One client's subscription to one port. */
+interface PortSubscription {
+  session: Session;
+  object: string;
+  port: string;
+  subscriber: Subscriber;
+  /** Null while the client may not read the object. */
+  feed: Feed | null;
 }
 
 const UID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
@@ -92,6 +126,7 @@ export class Broker {
   readonly #feeds = new Map<string, Feed>();
   readonly #discoveries = new Set<Discovery>();
   readonly #watchers = new Set<Watcher>();
+  readonly #subscriptions = new Set<PortSubscription>();
   readonly #options: BrokerOptions;
   readonly #linkContext: LinkContext;
 
@@ -105,7 +140,7 @@ export class Broker {
         return type?.type === "struct" ? type.fields : undefined;
       },
       onChange: (link) => {
-        if (this.#links.has(link.stored.id)) this.#notify("links", "changed", { link: link.info });
+        if (this.#links.has(link.stored.id)) this.#notify("links", link.stored.id, { link: link.info });
       },
     };
     if (options.stored) this.#restore(options.stored);
@@ -148,14 +183,90 @@ export class Broker {
 
   removeSession(session: Session): void {
     this.#sessions.delete(session);
-    for (const [id, { offer, session: owner }] of [...this.#offers]) {
+    for (const [id, { session: owner }] of [...this.#offers]) {
       if (owner !== session) continue;
       this.#offers.delete(id);
-      this.#notify("offers", "removed", { offer });
+      this.#notify("offers", id, null);
     }
     for (const entry of [...this.#objects.values()]) {
       if (entry.session === session) this.#goOffline(entry);
     }
+  }
+
+  // --- Permissions ---
+
+  get gate(): Gate | undefined {
+    return this.#options.gate;
+  }
+
+  permissionsOf(identity: Identity): Permissions {
+    return this.gate?.permissionsOf(identity) ?? EVERYTHING;
+  }
+
+  /** Everybody may use their own objects. */
+  #may(by: Identity, action: Action, { id, lineage }: Pick<Descriptor, "id" | "lineage">): boolean {
+    return (
+      id.startsWith(`${by.device}/`) || isPermitted(this.permissionsOf(by), action, lineage, this.types)
+    );
+  }
+
+  #require(by: Identity, action: Action, object: Pick<Descriptor, "id" | "lineage">): void {
+    if (this.#may(by, action, object)) return;
+    throw new MixionError("denied", `${by.user ?? by.device} may not ${action} ${object.id}`);
+  }
+
+  #mayRead(by: Identity, object: string): boolean {
+    // An object that is not known can have any type.
+    const { lineage } = this.#objects.get(object)?.descriptor ?? { lineage: [] };
+    return this.#may(by, "read", { id: object, lineage });
+  }
+
+  #requireShare(session: Session, type: ResolvedType): void {
+    const missing = missingToShare(this.permissionsOf(session.identity), type.lineage, this.types);
+    const isAllowed = isPermitted(this.permissionsOf(session.identity), "share", type.lineage, this.types);
+    if (isAllowed) return;
+    const code = missing.length > 0 ? this.gate!.ask(session, missing) : "denied";
+    const reason = code === "denied" ? "may not" : "must be approved before it can";
+    throw new MixionError(code, `${session.uid} ${reason} share ${missing.join(" and ") || type.id}`);
+  }
+
+  /** Must be called when the permissions of a device have changed. They apply at once. */
+  permissionsChanged(device: string): void {
+    const isConcerned = (identity: Identity) => identity.device === device;
+    const mayShare = (identity: Identity, type: TypeId) =>
+      isPermitted(this.permissionsOf(identity), "share", this.types.get(type)!.lineage, this.types);
+
+    for (const entry of [...this.#objects.values()]) {
+      const { session, descriptor } = entry;
+      if (!session || !isConcerned(session.identity) || mayShare(session.identity, descriptor.type)) continue;
+      this.#goOffline(entry);
+      session.send({ op: "withdrawn", object: descriptor.id });
+    }
+    for (const [id, { offer, session }] of [...this.#offers]) {
+      if (!isConcerned(session.identity) || mayShare(session.identity, offer.type)) continue;
+      this.#offers.delete(id);
+      this.#notify("offers", id, null);
+      session.send({ op: "withdrawn", offer: offer.type });
+    }
+    for (const discovery of this.#discoveries) {
+      for (const { descriptor } of this.#objects.values()) discovery.update(descriptor);
+    }
+    for (const watcher of this.#watchers) this.#fill(watcher);
+    for (const subscription of this.#subscriptions) this.#refreshSubscription(subscription);
+    this.#recheckLinks([...this.#links.values()].filter(({ stored }) => isConcerned(stored.createdBy)));
+    for (const session of this.#sessions) {
+      if (!isConcerned(session.identity)) continue;
+      session.send({ op: "permissions", permissions: this.permissionsOf(session.identity) });
+    }
+  }
+
+  /** Ends all connections of a device, for example because its key no longer works. */
+  disconnect(device: string): void {
+    for (const session of [...this.#sessions]) if (session.identity.device === device) session.close();
+  }
+
+  audit(by: Identity, action: string, target: string, detail?: string): void {
+    this.#options.onAudit?.({ by, action, target, ...(detail && { detail }) });
   }
 
   // --- Types ---
@@ -165,8 +276,7 @@ export class Broker {
     const { status, type, changed, warnings } = this.types.define(def as TypeDef);
     session.definitions.set(type.id, given);
     for (const id of changed) {
-      const op = status === "stored" ? "added" : "changed";
-      this.#notify("types", op, { type: this.types.get(id)! });
+      this.#notify("types", id, { type: this.types.get(id)! });
     }
     if (status === "merged") {
       for (const entry of this.#objects.values()) {
@@ -177,13 +287,14 @@ export class Broker {
     return { type: type.id, status, warnings };
   }
 
-  describe(query: { type?: TypeId; object?: string }): ResolvedType {
+  describe(session: Session, query: { type?: TypeId; object?: string }): ResolvedType {
     if (query.object === undefined) {
       const type = this.types.get(query.type ?? "");
       if (!type) throw new MixionError("type_unknown", `The type ${query.type} is not registered`);
       return type;
     }
     const { descriptor } = this.#object(query.object);
+    this.#require(session.identity, "read", descriptor);
     const type = this.types.get(descriptor.type)!;
     const resolved = (kind: "ins" | "outs") =>
       Object.fromEntries(
@@ -202,6 +313,7 @@ export class Broker {
     if (!KEY.test(key)) invalid("key", "must not contain spaces or #");
     const type = this.types.get(text(message, "type"));
     if (!type) throw new MixionError("type_unknown", `The type ${message.type} is not registered`);
+    this.#requireShare(session, type);
 
     const id = `${session.uid}/${key}`;
     const existing = this.#objects.get(id);
@@ -231,7 +343,13 @@ export class Broker {
     this.#objects.set(id, entry);
     this.#announce(descriptor);
 
-    if (before && before.type !== descriptor.type) this.#recheckLinks(id);
+    if (before?.type !== descriptor.type) {
+      this.#recheckLinks(this.#linksOf(id));
+      // Only now is it known who may read it.
+      for (const subscription of this.#subscriptions) {
+        if (subscription.object === id) this.#refreshSubscription(subscription);
+      }
+    }
     for (const feed of this.#feeds.values()) {
       if (feed.object === id) this.#startFeed(feed);
     }
@@ -248,11 +366,17 @@ export class Broker {
       if (!entry.descriptor.created) {
         throw new MixionError("denied", `${id} was not made from an offer, so only its owner can remove it`);
       }
+      this.#require(session.identity, "create", entry.descriptor);
+      this.audit(session.identity, "remove", id);
       await entry.session.request({ op: "remove", object: id });
       return;
     }
-    // An object that is offline can be removed by anybody, to clean up.
-    for (const link of this.#linksOf(id)) this.unlink(link.stored.id);
+    if (!entry.session) {
+      // Others may also remove an object that is offline, to clean up.
+      this.#require(session.identity, "control", entry.descriptor);
+      this.audit(session.identity, "remove", id);
+    }
+    for (const link of this.#linksOf(id)) this.#removeLink(link);
     entry.session = null;
     this.#forget(entry);
   }
@@ -327,25 +451,41 @@ export class Broker {
 
   // --- Discovery ---
 
-  discover(query: DiscoverQuery, send: Watcher["send"]): () => void {
-    const discovery = new Discovery(query, this.types, send);
+  discover(session: Session, query: DiscoverQuery, send: SendFound): () => void {
+    const mayRead = (object: Descriptor) => this.#may(session.identity, "read", object);
+    const discovery = new Discovery(query, this.types, send, mayRead);
     this.#discoveries.add(discovery);
     for (const { descriptor } of this.#objects.values()) discovery.update(descriptor);
     return () => this.#discoveries.delete(discovery);
   }
 
-  watch(topic: WatchTopic, send: Watcher["send"]): () => void {
-    const watcher = { topic, send };
+  watch(session: Session, topic: WatchTopic, send: SendFound): () => void {
+    const watcher = new Watcher(topic, send, ({ offer, link }) => {
+      const by = session.identity;
+      if (offer) {
+        const { lineage } = this.types.get(offer.type)!;
+        return this.#may(by, "create", { id: offer.id, lineage });
+      }
+      return !link || [link.from, link.to].every((ref) => this.#mayRead(by, splitPortRef(ref).object));
+    });
     this.#watchers.add(watcher);
-    if (topic === "types") for (const type of this.types.list()) send("added", { type });
-    if (topic === "offers") for (const { offer } of this.#offers.values()) send("added", { offer });
-    if (topic === "links") for (const { info } of this.#links.values()) send("added", { link: info });
+    this.#fill(watcher);
     return () => this.#watchers.delete(watcher);
   }
 
-  #notify(topic: WatchTopic, op: "added" | "changed" | "removed", found: Found): void {
+  /** Tells a watcher about everything it may see, and that the rest is gone. */
+  #fill(watcher: Watcher): void {
+    if (watcher.topic === "types") for (const type of this.types.list()) watcher.update(type.id, { type });
+    if (watcher.topic === "offers") for (const [id, { offer }] of this.#offers) watcher.update(id, { offer });
+    if (watcher.topic === "links") {
+      for (const [id, { info }] of this.#links) watcher.update(id, { link: info });
+    }
+  }
+
+  /** `found` is null if it is gone. */
+  #notify(topic: WatchTopic, id: string, found: Found | null): void {
     for (const watcher of this.#watchers) {
-      if (watcher.topic === topic) watcher.send(op, found);
+      if (watcher.topic === topic) watcher.update(id, found);
     }
   }
 
@@ -353,9 +493,9 @@ export class Broker {
 
   offer(session: Session, message: PlainObject): Offer {
     const type = text(message, "type");
-    if (!this.types.get(type)) {
-      throw new MixionError("type_unknown", `The type ${type} is not registered`);
-    }
+    const resolved = this.types.get(type);
+    if (!resolved) throw new MixionError("type_unknown", `The type ${type} is not registered`);
+    this.#requireShare(session, resolved);
     const id = `${session.uid}/${type}`;
     if (this.#offers.has(id)) throw new MixionError("object_exists", `${id} is already offered`);
     const offer = {
@@ -365,7 +505,7 @@ export class Broker {
       category: optional(message, "category", text) ?? "",
     };
     this.#offers.set(id, { offer, session });
-    this.#notify("offers", "added", { offer });
+    this.#notify("offers", id, { offer });
     return offer;
   }
 
@@ -374,7 +514,7 @@ export class Broker {
     const found = this.#offers.get(id);
     if (found?.session !== session) throw new MixionError("not_found", `There is no offer ${id}`);
     this.#offers.delete(id);
-    this.#notify("offers", "removed", { offer: found.offer });
+    this.#notify("offers", id, null);
   }
 
   async create(session: Session, message: PlainObject): Promise<Descriptor> {
@@ -383,6 +523,7 @@ export class Broker {
     if (!found) throw new MixionError("not_found", `Nobody offers to create ${typeId}`);
 
     const type = this.types.get(typeId)!;
+    this.#require(session.identity, "create", { id: found.offer.id, lineage: type.lineage });
     const ins = message.ins === undefined ? {} : message.ins;
     if (!isPlainObject(ins)) invalid("ins", "must be an object");
     for (const [name, value] of Object.entries(ins)) {
@@ -397,6 +538,7 @@ export class Broker {
       throw new MixionError("object_exists", `${object} is already shared`);
     }
 
+    this.audit(session.identity, "create", object, typeId);
     await found.session.request({
       op: "create",
       type: typeId,
@@ -413,7 +555,7 @@ export class Broker {
 
   // --- Values, events and calls ---
 
-  subscribe(outlet: Outlet, sub: number, message: PlainObject): () => void {
+  subscribe(session: Session, sub: number, message: PlainObject): () => void {
     const object = text(message, "object");
     const ports = message.ports;
     if (!Array.isArray(ports) || !ports.every((port) => typeof port === "string")) {
@@ -423,7 +565,9 @@ export class Broker {
     if (given !== undefined && !(Number.isFinite(given) && (given as number) > 0)) {
       invalid("maxHz", "must be larger than 0");
     }
-    const type = this.types.get(this.#objects.get(object)?.descriptor.type ?? "");
+    const descriptor = this.#objects.get(object)?.descriptor;
+    const type = this.types.get(descriptor?.type ?? "");
+    if (descriptor) this.#require(session.identity, "read", descriptor);
     for (const port of new Set(ports)) {
       // An object that does not exist may come later, for example after the hub has restarted.
       if (type) this.#requirePort(type, port, ["ins", "outs", "events"]);
@@ -431,21 +575,39 @@ export class Broker {
 
     const maxHz = Math.min((given as number | undefined) ?? Infinity, this.#options.maxHz ?? Infinity);
     const subscribers = [...new Set(ports as string[])].map((port) => {
-      const subscriber = new Subscriber(sub, outlet, 1000 / maxHz);
-      return { subscriber, feed: this.#attach(object, port, subscriber) };
+      const subscriber = new Subscriber(sub, session, 1000 / maxHz);
+      const subscription: PortSubscription = { session, object, port, subscriber, feed: null };
+      this.#subscriptions.add(subscription);
+      if (this.#mayRead(session.identity, object)) this.#refreshSubscription(subscription);
+      else subscriber.withdraw(port);
+      return subscription;
     });
     return () => {
-      for (const { subscriber, feed } of subscribers) {
-        subscriber.stop();
-        this.#detach(feed, subscriber);
+      for (const subscription of subscribers) {
+        this.#subscriptions.delete(subscription);
+        subscription.subscriber.stop();
+        if (subscription.feed) this.#detach(subscription.feed, subscription.subscriber);
       }
     };
+  }
+
+  #refreshSubscription(subscription: PortSubscription): void {
+    const { session, object, port, subscriber, feed } = subscription;
+    const mayRead = this.#mayRead(session.identity, object);
+    if (mayRead && !feed) {
+      subscription.feed = this.#attach(object, port, subscriber);
+    } else if (!mayRead && feed) {
+      this.#detach(feed, subscriber);
+      subscription.feed = null;
+      subscriber.withdraw(port);
+    }
   }
 
   async set(session: Session, message: PlainObject): Promise<void> {
     const object = text(message, "object");
     const port = text(message, "port");
     const { descriptor } = this.#object(object);
+    this.#require(session.identity, "control", descriptor);
     this.#requirePort(this.types.get(descriptor.type)!, port, ["ins"]);
     const owner = this.#owner(object);
 
@@ -458,6 +620,7 @@ export class Broker {
     // The owner checks a patch, since only the owner is sure to know the value it applies to.
     if (hasValue) refuse(checkValue(this.#typeOf(`${object}#${port}`)!, message.value), port);
 
+    this.audit(session.identity, "set", `${object}#${port}`);
     const overridden = links.filter((link) => !link.isMulti && !link.info.overridden);
     for (const link of overridden) link.setOverridden(true);
     try {
@@ -477,7 +640,9 @@ export class Broker {
   async call(session: Session, message: PlainObject): Promise<Json> {
     const object = text(message, "object");
     const name = text(message, "call");
-    const type = this.types.get(this.#object(object).descriptor.type)!;
+    const { descriptor } = this.#object(object);
+    this.#require(session.identity, "control", descriptor);
+    const type = this.types.get(descriptor.type)!;
     const call = own(type.calls, name);
     if (!call) throw new MixionError("not_found", `${type.id} has no calls.${name}`);
     const owner = this.#owner(object);
@@ -491,16 +656,19 @@ export class Broker {
       ...given,
     } as Record<string, Json>;
 
+    this.audit(session.identity, "call", `${object}#calls.${name}`);
     const result = await owner.request({ op: "call", object, call: name, args, by: session.identity });
     const value = isPlainObject(result.value) ? (result.value as Json) : {};
     refuse(checkValue({ type: "struct", fields: call.result }, value), "result");
     return value;
   }
 
-  async history(message: PlainObject): Promise<PlainObject> {
+  async history(session: Session, message: PlainObject): Promise<PlainObject> {
     const object = text(message, "object");
     const port = text(message, "port");
-    const type = this.types.get(this.#object(object).descriptor.type)!;
+    const { descriptor } = this.#object(object);
+    this.#require(session.identity, "read", descriptor);
+    const type = this.types.get(descriptor.type)!;
     this.#requirePort(type, port, ["ins", "outs", "events"]);
     const { last, from, to, cursor } = message;
     const { entries, next } = await this.#owner(object).request({
@@ -617,7 +785,9 @@ export class Broker {
     const to = text(message, "to");
     for (const ref of [from, to]) {
       const { object, port } = splitPortRef(ref);
-      const type = this.types.get(this.#object(object).descriptor.type)!;
+      const { descriptor } = this.#object(object);
+      this.#require(createdBy, ref === from ? "read" : "control", descriptor);
+      const type = this.types.get(descriptor.type)!;
       this.#requirePort(type, port, [...PORT_KINDS]);
     }
     const existing = this.#linksTo(to);
@@ -636,15 +806,25 @@ export class Broker {
     const stored = { id, from, to, exclusive: message.exclusive === true, createdBy };
     const link = new Link(stored, this.#isMulti(to), this.#linkContext);
     this.#links.set(id, link);
-    this.#notify("links", "added", { link: link.info });
+    this.audit(createdBy, "link", to, `from ${from}`);
+    this.#notify("links", id, { link: link.info });
     this.#activate(link);
     this.#storedChange();
     return link;
   }
 
-  unlink(id: string): void {
+  unlink(session: Session, id: string): void {
     const link = this.#links.get(id);
     if (!link) throw new MixionError("not_found", `There is no link ${id}`);
+    const { object } = link.target;
+    const { lineage } = this.#objects.get(object)?.descriptor ?? { lineage: [] };
+    this.#require(session.identity, "control", { id: object, lineage });
+    this.audit(session.identity, "unlink", link.to, `from ${link.from}`);
+    this.#removeLink(link);
+  }
+
+  #removeLink(link: Link): void {
+    const { id } = link.stored;
     this.#links.delete(id);
     this.#linkTypes.unlink(id);
     this.#deactivate(link);
@@ -654,7 +834,7 @@ export class Broker {
         .get(object)
         ?.session?.send({ op: "in.unlinked", object, port, source: link.from });
     }
-    this.#notify("links", "removed", { link: link.info });
+    this.#notify("links", id, null);
     for (const ref of [link.from, link.to]) {
       const entry = this.#objects.get(splitPortRef(ref).object);
       if (entry) this.#forgetIfUnused(entry);
@@ -672,23 +852,34 @@ export class Broker {
     link.feed = null;
   }
 
-  /** An object has come back with another type, so its links may no longer fit. */
-  #recheckLinks(object: string): void {
-    const links = this.#linksOf(object);
+  /** For when the type of an object, or the permissions of those who made links, have changed. */
+  #recheckLinks(links: Link[]): void {
     for (const link of links) this.#linkTypes.unlink(link.stored.id);
     for (const link of links) {
       const problem = this.#tryLink(link);
-      if (problem) this.#deactivate(link);
-      else if (!link.feed) this.#activate(link);
-      link.setProblem(problem ? "link_mismatch" : null, problem?.message);
+      if (problem) {
+        this.#deactivate(link);
+        link.setProblem(problem.code, problem.message);
+      } else if (!link.feed) {
+        link.setProblem(null);
+        this.#activate(link);
+      }
     }
   }
 
-  #tryLink(link: Link): Problem | null {
+  #tryLink(link: Link): { code: ErrorCode; message: string } | null {
     const from = this.#portRef(link.from);
     const to = this.#portRef(link.to);
-    if (!from || !to) return { path: "", message: "an object is missing" };
-    return this.#linkTypes.link(link.stored.id, from, to);
+    if (!from || !to) return { code: "link_mismatch", message: "an object is missing" };
+    const by = link.stored.createdBy;
+    const isAllowed =
+      this.#may(by, "read", { id: from.object, lineage: from.type.lineage }) &&
+      this.#may(by, "control", { id: to.object, lineage: to.type.lineage });
+    if (!isAllowed) {
+      return { code: "denied", message: `${by.user ?? by.device}, who made it, no longer has permission` };
+    }
+    const problem = this.#linkTypes.link(link.stored.id, from, to);
+    return problem && { code: "link_mismatch", message: problem.message };
   }
 
   #linksTo(ref: string): Link[] {
@@ -740,9 +931,32 @@ export class Broker {
     for (const stored of links) {
       const link = new Link(stored, this.#isMulti(stored.to), this.#linkContext);
       const problem = this.#tryLink(link);
-      if (problem) link.setProblem("link_mismatch", problem.message);
+      if (problem) link.setProblem(problem.code, problem.message);
       this.#links.set(stored.id, link);
       if (!problem) this.#activate(link);
+    }
+  }
+}
+
+/** One client's list of types, offers or links, and what it has been told so far. */
+class Watcher {
+  readonly #known = new Map<string, Found>();
+
+  constructor(
+    readonly topic: WatchTopic,
+    readonly send: SendFound,
+    readonly isVisible: (found: Found) => boolean,
+  ) {}
+
+  update(id: string, found: Found | null): void {
+    const known = this.#known.get(id);
+    if (found && this.isVisible(found)) {
+      if (known && isEqual(known, found)) return;
+      this.#known.set(id, found);
+      this.send(known ? "changed" : "added", found);
+    } else if (known) {
+      this.#known.delete(id);
+      this.send("removed", known);
     }
   }
 }
@@ -754,11 +968,12 @@ class Discovery {
   constructor(
     readonly query: DiscoverQuery,
     readonly types: TypeRegistry,
-    readonly send: Watcher["send"],
+    readonly send: SendFound,
+    readonly mayRead: (object: Descriptor) => boolean,
   ) {}
 
   update(object: Descriptor): void {
-    if (!this.#matches(object)) return this.remove(object);
+    if (!this.#matches(object) || !this.mayRead(object)) return this.remove(object);
     const known = this.#known.get(object.id);
     if (known && isEqual(known, object)) return;
     this.#known.set(object.id, object);
@@ -785,9 +1000,11 @@ class Discovery {
 
 /** The broker's side of one connection. */
 export class Session implements Outlet, Target {
+  /** What the client says that it is, until it has been admitted. */
   uid = "";
   name = "";
   instance = "";
+  #identity: Identity | null = null;
   readonly since = Date.now();
   /** The definitions that this client has sent, which tell what its objects can do. */
   readonly definitions = new Map<TypeId, Definition>();
@@ -808,8 +1025,27 @@ export class Session implements Outlet, Target {
     readonly connection: Connection,
   ) {}
 
+  get isAdmitted(): boolean {
+    return this.#identity !== null;
+  }
+
   get identity(): Identity {
-    return { device: this.uid };
+    return this.#identity ?? { device: this.uid };
+  }
+
+  /** Lets the client in. A new key is sent to it first. */
+  admit(identity: Identity, key?: string): void {
+    if (this.#isClosed || this.#identity) return;
+    this.#identity = identity;
+    this.broker.addSession(this);
+    if (key) this.send({ op: "key", key });
+    const permissions = this.broker.permissionsOf(identity);
+    this.send({ op: "hello", protocol: PROTOCOL_VERSION, uid: this.uid, time: Date.now(), permissions });
+  }
+
+  /** `canSetUp` tells that the client may become the administrator with the setup code. */
+  wait(code: string, canSetUp: boolean): void {
+    this.send({ op: "waiting", code, canSetUp });
   }
 
   nextId(): number {
@@ -857,6 +1093,7 @@ export class Session implements Outlet, Target {
     this.#subscriptions.clear();
     this.#waiting.clear();
     this.broker.removeSession(this);
+    this.broker.gate?.leave(this);
     for (const { reject, timer } of this.#requests.values()) {
       clearTimeout(timer);
       reject(new MixionError("offline", `${this.uid} went offline before it answered`));
@@ -897,10 +1134,17 @@ export class Session implements Outlet, Target {
     const { broker } = this;
     const op = message.op as ClientMessage["op"];
     if (!this.uid && op !== "hello") invalid("op", 'must be "hello" in the first message');
+    if (!this.isAdmitted && op !== "hello" && op !== "setup") {
+      throw new MixionError("awaiting_approval", `${this.uid} has not been approved`);
+    }
 
     switch (op) {
       case "hello":
         return this.#hello(message);
+      case "setup":
+        if (this.isAdmitted || !broker.gate) throw new MixionError("denied", "This client is approved already");
+        broker.gate.setUp(this, text(message, "code"));
+        return {};
 
       case "result":
       case "error": {
@@ -927,7 +1171,7 @@ export class Session implements Outlet, Target {
       case "type.define":
         return broker.define(this, message.def);
       case "describe":
-        return { type: broker.describe(message) };
+        return { type: broker.describe(this, message) };
       case "share":
         return { object: broker.share(this, message) };
       case "remove":
@@ -950,14 +1194,14 @@ export class Session implements Outlet, Target {
           internal: message.internal === true,
         };
         return this.#subscribe(id, () =>
-          broker.discover(query, (op, found) => this.send({ op, sub: id, ...found })),
+          broker.discover(this, query, (op, found) => this.send({ op, sub: id, ...found })),
         );
       }
       case "watch": {
         const topic = text(message, "topic") as WatchTopic;
         if (!["types", "offers", "links"].includes(topic)) invalid("topic", "is not known");
         return this.#subscribe(id, () =>
-          broker.watch(topic, (op, found) => this.send({ op, sub: id, ...found })),
+          broker.watch(this, topic, (op, found) => this.send({ op, sub: id, ...found })),
         );
       }
       case "subscribe":
@@ -974,11 +1218,11 @@ export class Session implements Outlet, Target {
       case "call":
         return broker.call(this, message).then((value) => ({ value }));
       case "history":
-        return broker.history(message);
+        return broker.history(this, message);
       case "link":
         return { link: broker.link(this.identity, message).info };
       case "unlink":
-        broker.unlink(text(message, "link"));
+        broker.unlink(this, text(message, "link"));
         return {};
 
       default:
@@ -995,9 +1239,18 @@ export class Session implements Outlet, Target {
     if (!UID.test(uid)) invalid("uid", "must be letters, digits, and . _ : -");
     this.instance = optional(message, "instance", text) ?? randomId();
     this.name = optional(message, "name", text) ?? uid;
+    const key = optional(message, "key", text);
+    const wants = parsePermissions(message.wants ?? {});
     this.uid = uid;
-    this.broker.addSession(this);
-    this.send({ op: "hello", protocol: PROTOCOL_VERSION, uid, time: Date.now() });
+    const { gate } = this.broker;
+    if (!gate || this.connection.isTrusted) return this.admit({ device: uid });
+    try {
+      gate.enter(this, { key, wants });
+    } catch (error) {
+      if (!(error instanceof MixionError)) throw error;
+      this.send({ op: "error", code: error.code, message: error.message });
+      this.close();
+    }
   }
 
   #subscribe(id: number, start: () => () => void): object {

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { useStatus } from "@mixion/sdk/vue";
+import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
 import { computed, ref } from "vue";
 import { groupByDevice, matchesText } from "./logic";
 import { route, routeTo, type Section } from "./route";
 import { useStore } from "./store";
+import DevicesView from "./views/DevicesView.vue";
 import LinksView from "./views/LinksView.vue";
 import ObjectView from "./views/ObjectView.vue";
 import OfferView from "./views/OfferView.vue";
@@ -11,7 +12,12 @@ import TypeView from "./views/TypeView.vue";
 
 const store = useStore();
 const status = useStatus();
-const STATUS_TEXT = { online: "Connected", connecting: "Connecting…", offline: "No connection" };
+const STATUS_TEXT = {
+  online: "Connected",
+  waiting: "Not approved",
+  connecting: "Connecting…",
+  offline: "No connection",
+};
 const search = ref("");
 const showInternal = ref(false);
 
@@ -22,7 +28,12 @@ const tabs = computed<{ section: Section; title: string; count: number }[]>(() =
   { section: "offer", title: "Offers", count: store.offers.value.size },
   { section: "type", title: "Types", count: store.types.value.size },
   { section: "link", title: "Links", count: store.links.value.size },
+  ...(store.isAdmin.value
+    ? [{ section: "device" as const, title: "Devices", count: Object.keys(store.devices.value).length }]
+    : []),
 ]);
+
+const waitingCount = computed(() => Object.keys(store.requests.value).length);
 
 const groups = computed(() =>
   groupByDevice(
@@ -50,86 +61,92 @@ const isSelected = (section: Section, id: string) =>
 </script>
 
 <template>
-  <div class="app">
-    <nav class="side" aria-label="Contents">
-      <header>
-        <h1>Explorer</h1>
-        <span class="status" :class="status">{{ STATUS_TEXT[status] }}</span>
-      </header>
-      <div class="tabs">
-        <a
-          v-for="{ section, title, count } in tabs"
-          :key="section"
-          :href="routeTo(section)"
-          :aria-current="route.section === section ? 'page' : undefined"
-        >
-          {{ title }} <small>{{ count }}</small>
-        </a>
-      </div>
-      <input
-        v-if="route.section !== 'link'"
-        v-model="search"
-        type="search"
-        placeholder="Search"
-        aria-label="Search"
-      />
+  <ApprovalGate>
+    <div class="app">
+      <nav class="side" aria-label="Contents">
+        <header>
+          <h1>Explorer</h1>
+          <span class="status" :class="status">{{ STATUS_TEXT[status] }}</span>
+        </header>
+        <div class="tabs">
+          <a
+            v-for="{ section, title, count } in tabs"
+            :key="section"
+            :href="routeTo(section)"
+            :aria-current="route.section === section ? 'page' : undefined"
+          >
+            {{ title }} <small>{{ count }}</small>
+            <span v-if="section === 'device' && waitingCount > 0" class="badge" :title="`${waitingCount} waiting`">
+              {{ waitingCount }}
+            </span>
+          </a>
+        </div>
+        <input
+          v-if="route.section !== 'link' && route.section !== 'device'"
+          v-model="search"
+          type="search"
+          placeholder="Search"
+          aria-label="Search"
+        />
 
-      <div class="list">
-        <template v-if="route.section === 'object'">
-          <section v-for="{ device, items } in groups" :key="device">
-            <h2 class="dim">{{ device }}</h2>
+        <div class="list">
+          <template v-if="route.section === 'object'">
+            <section v-for="{ device, items } in groups" :key="device">
+              <h2 class="dim">{{ device }}</h2>
+              <a
+                v-for="{ descriptor } in items"
+                :key="descriptor.id"
+                :href="routeTo('object', descriptor.id)"
+                :class="{ selected: isSelected('object', descriptor.id), offline: !descriptor.online }"
+              >
+                <span class="dot" :title="descriptor.online ? 'online' : 'offline'" />
+                <span class="name">{{ descriptor.name }}</span>
+                <small>{{ descriptor.type }}</small>
+              </a>
+            </section>
+            <p v-if="groups.length === 0" class="dim empty">
+              {{ search ? "Nothing matches the search." : "Nobody shares anything yet." }}
+            </p>
+            <label v-if="hasInternal" class="dim internal">
+              <input v-model="showInternal" type="checkbox" /> Show internal objects
+            </label>
+          </template>
+
+          <template v-else-if="route.section === 'type'">
             <a
-              v-for="{ descriptor } in items"
-              :key="descriptor.id"
-              :href="routeTo('object', descriptor.id)"
-              :class="{ selected: isSelected('object', descriptor.id), offline: !descriptor.online }"
+              v-for="type in types"
+              :key="type.id"
+              :href="routeTo('type', type.id)"
+              :class="{ selected: isSelected('type', type.id) }"
             >
-              <span class="dot" :title="descriptor.online ? 'online' : 'offline'" />
-              <span class="name">{{ descriptor.name }}</span>
-              <small>{{ descriptor.type }}</small>
+              <span class="name">{{ type.name }}</span> <small>version {{ type.version }}</small>
             </a>
-          </section>
-          <p v-if="groups.length === 0" class="dim empty">
-            {{ search ? "Nothing matches the search." : "Nobody shares anything yet." }}
-          </p>
-          <label v-if="hasInternal" class="dim internal">
-            <input v-model="showInternal" type="checkbox" /> Show internal objects
-          </label>
-        </template>
+          </template>
 
-        <template v-else-if="route.section === 'type'">
-          <a
-            v-for="type in types"
-            :key="type.id"
-            :href="routeTo('type', type.id)"
-            :class="{ selected: isSelected('type', type.id) }"
-          >
-            <span class="name">{{ type.name }}</span> <small>version {{ type.version }}</small>
-          </a>
-        </template>
+          <template v-else-if="route.section === 'offer'">
+            <a
+              v-for="offer in offers"
+              :key="offer.id"
+              :href="routeTo('offer', offer.id)"
+              :class="{ selected: isSelected('offer', offer.id) }"
+            >
+              <span class="name">{{ offer.label }}</span> <small>{{ offer.category }}</small>
+            </a>
+            <p v-if="offers.length === 0" class="dim empty">Nobody offers to create objects.</p>
+          </template>
+        </div>
+      </nav>
 
-        <template v-else-if="route.section === 'offer'">
-          <a
-            v-for="offer in offers"
-            :key="offer.id"
-            :href="routeTo('offer', offer.id)"
-            :class="{ selected: isSelected('offer', offer.id) }"
-          >
-            <span class="name">{{ offer.label }}</span> <small>{{ offer.category }}</small>
-          </a>
-          <p v-if="offers.length === 0" class="dim empty">Nobody offers to create objects.</p>
-        </template>
-      </div>
-    </nav>
-
-    <main>
-      <LinksView v-if="route.section === 'link'" />
-      <p v-else-if="!route.id" class="dim empty">Choose something from the list.</p>
-      <ObjectView v-else-if="route.section === 'object'" :id="route.id" :key="route.id" />
-      <TypeView v-else-if="route.section === 'type'" :id="route.id" />
-      <OfferView v-else :id="route.id" :key="`offer ${route.id}`" />
-    </main>
-  </div>
+      <main>
+        <LinksView v-if="route.section === 'link'" />
+        <DevicesView v-else-if="route.section === 'device'" />
+        <p v-else-if="!route.id" class="dim empty">Choose something from the list.</p>
+        <ObjectView v-else-if="route.section === 'object'" :id="route.id" :key="route.id" />
+        <TypeView v-else-if="route.section === 'type'" :id="route.id" />
+        <OfferView v-else :id="route.id" :key="`offer ${route.id}`" />
+      </main>
+    </div>
+  </ApprovalGate>
 </template>
 
 <style scoped>
@@ -164,15 +181,24 @@ header {
 }
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.2rem;
 }
 .tabs a {
   flex: 1;
-  padding: 0.3rem 0.2rem;
+  padding: 0.3rem 0.4rem;
   text-align: center;
   white-space: nowrap;
   border-radius: 0.45rem;
   color: inherit;
+}
+.badge {
+  margin-left: 0.3rem;
+  padding: 0 0.45rem;
+  border-radius: 1rem;
+  background: var(--warn);
+  color: var(--panel);
+  font-size: 0.78rem;
 }
 .tabs a[aria-current] {
   background: var(--accent-back);

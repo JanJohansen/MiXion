@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@mixion/core": "workspace:*",
-    "@mixion/sdk": "workspace:*"
+    "@mixion/sdk": "workspace:*",
+    "multicast-dns": "^7.2.5"
   }
 }

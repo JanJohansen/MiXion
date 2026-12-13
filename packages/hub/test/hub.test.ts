@@ -14,7 +14,7 @@ afterEach(async () => {
 });
 
 function start(options: HubServerOptions = {}): HubServer {
-  const server = startHub({ port: 0, ...options });
+  const server = startHub({ port: 0, isOpen: true, ...options });
   cleanUps.push(() => server.stop());
   return server;
 }

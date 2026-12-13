@@ -10,5 +10,9 @@ import { createApp } from "vue";
 import App from "./App.vue";
 
 const url = new URLSearchParams(location.search).get("hub");
-const hub = createHub(url ? { url, name: "Demo page" } : {});
+const hub = createHub(url ? {
+        url,
+        name: "Demo page",
+        wants: { share: ["Lamp"], read: ["Switchable"], control: ["Switchable"] },
+      } : {});
 createApp(App).use(mixion(hub)).mount(document.body);

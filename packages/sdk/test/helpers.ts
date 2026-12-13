@@ -1,6 +1,6 @@
 import { afterEach } from "bun:test";
 import { Broker, type BrokerOptions, type Message, randomId } from "@mixion/core";
-import { Hub } from "../src";
+import { Hub, memoryKey } from "../src";
 import { localTransport, type Transport } from "../src/transport";
 
 const cleanUps: (() => void)[] = [];
@@ -48,7 +48,7 @@ export function connect(broker: Broker | (() => Broker), uid = `test-${randomId(
       close: () => wire.close(),
     };
   };
-  const hub = new Hub(uid, uid, transport, (text) => warnings.push(text));
+  const hub = new Hub({ uid, name: uid, keys: memoryKey() }, transport, (text) => warnings.push(text));
   cleanUps.push(() => hub.close());
   return Object.assign(hub, { log, disconnect: () => close() });
 }

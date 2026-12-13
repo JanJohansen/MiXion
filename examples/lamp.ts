@@ -9,6 +9,7 @@ const hub = createHub({
   url: process.env.MIXION_URL ?? "ws://127.0.0.1:7420",
   uid: `example-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
   name: `${name} (example)`,
+  wants: { share: ["Lamp", "TemperatureSensor"] },
 });
 hub.onStatus((status) => console.log(`Hub: ${status}`));
 

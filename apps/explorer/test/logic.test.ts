@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { checkValue, type LinkInfo, parsePortType, TypeRegistry } from "@mixion/core";
-import { candidates, describeType, groupByDevice, initialValue, matchesText } from "../web/logic";
+import { checkValue, EVERYTHING, type LinkInfo, NOTHING, parsePortType, TypeRegistry } from "@mixion/core";
+import { candidates, describePermissions, describeType, groupByDevice, initialValue, matchesText } from "../web/logic";
 import { parseRoute, routeTo } from "../web/route";
 
 test("only ports that fit are candidates for a link, and taken ones cannot be chosen", () => {
@@ -79,4 +79,14 @@ test("objects are grouped by device, and can be searched", () => {
   ]);
   expect(matchesText("lamp kit", "Kitchen", "Lamp@1")).toBeTrue();
   expect(matchesText("lamp hall", "Kitchen", undefined)).toBeFalse();
+});
+
+test("permissions are described in words", () => {
+  expect(describePermissions(NOTHING)).toBe("nothing");
+  expect(describePermissions({ ...NOTHING, share: ["Lamp", "x.*"], read: ["*"], control: ["*"] })).toBe(
+    "share Lamp, x.*; read and control everything",
+  );
+  expect(describePermissions(EVERYTHING)).toBe(
+    "share, read, control and create everything; record history; approve devices",
+  );
 });

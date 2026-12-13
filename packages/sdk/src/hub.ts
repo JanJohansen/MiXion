@@ -12,8 +12,10 @@ import {
   randomId,
   type ResolvedType,
   type TypeDef,
+  type Wants,
 } from "@mixion/core";
-import { Client, type Result } from "./client";
+import { Client, type Credentials, type Result } from "./client";
+import { type KeyStore, memoryKey, storedKey } from "./keys";
 import { LiveList } from "./live-list";
 import { OwnedObjectHandle, type ShareOptions } from "./owned";
 import { RemoteObjectHandle } from "./remote";
@@ -27,6 +29,15 @@ export interface HubOptions {
   uid?: string;
   /** Shown to people. */
   name?: string;
+  /**
+   * What this program wants to do. An administrator sees it when the program connects for the
+   * first time: { share: ["acme.Lamp"], control: ["Switchable"] }
+   */
+  wants?: Wants;
+  /** Proves the uid, for programs that are given a key when they start. */
+  key?: string | undefined;
+  /** Keeps the key that the hub gives. The default is localStorage, or a file in ~/.mixion/keys. */
+  keys?: KeyStore;
   /** Use this broker in the same process. For the hub itself, and for tests. */
   broker?: Broker;
   /** Gets problems that no call can report. They are written to the console by default. */
@@ -54,8 +65,8 @@ export class Hub extends Client {
   readonly #owned = new Map<string, OwnedObjectHandle>();
   readonly #factories = new Map<string, Factory<any>>();
 
-  constructor(uid: string, name: string, transport: Transport, onWarning: (text: string) => void) {
-    super(uid, name, transport, onWarning);
+  constructor(credentials: Credentials, transport: Transport, onWarning: (text: string) => void) {
+    super(credentials, transport, onWarning);
     this.connect();
   }
 
@@ -92,7 +103,10 @@ export class Hub extends Client {
     factory: Factory<DefinitionOf<T>>,
   ): Promise<{ remove(): Promise<void> }> {
     this.#factories.set(type, factory as Factory<any>);
-    const { result, stop } = this.declare({ build: () => ({ op: "offer", type, ...options }) });
+    const { result, stop } = this.declare({
+      subject: `offer ${type}`,
+      build: () => ({ op: "offer", type, ...options }),
+    });
     await result;
     return {
       remove: async () => {
@@ -314,7 +328,9 @@ export function createHub(options: HubOptions = {}): Hub {
     ? webSocketTransport(options.url)
     : localTransport(options.broker ?? new Broker({ onWarning }));
   const uid = options.uid ?? (options.url ? storedUid() : "page");
-  return new Hub(uid, options.name ?? uid, transport, onWarning);
+  const { url, key, name = uid, wants } = options;
+  const keys = url && !key ? (options.keys ?? storedKey(url, uid)) : memoryKey(key);
+  return new Hub({ uid, name, keys, wants }, transport, onWarning);
 }
 
 /** Asks the Host that served this page for the address of the hub. */

@@ -6,3 +6,6 @@ A plugin for MiXion.
 - `web/` is the web app, at `/apps/example/`. The Host builds it when something has changed.
 
 Restart MiXion (`bun mixion start`) after a change.
+
+What the plugin may do is under `mixion.permissions` in `package.json`. If you ask for more there,
+approve it with `bun mixion plugin approve example`.

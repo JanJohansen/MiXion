@@ -157,6 +157,13 @@ export class Subscriber implements Receiver {
     clearTimeout(this.#timer);
   }
 
+  /** The client may no longer read this port. `feed.add` starts it again. */
+  withdraw(port: string): void {
+    this.#feed = null;
+    if (!this.#sentStale) this.outlet.send({ op: "stale", sub: this.sub, port, stale: true });
+    this.#sentStale = true;
+  }
+
   #mustWait(): boolean {
     if (this.outlet.isCongested()) {
       this.outlet.whenReady(this);

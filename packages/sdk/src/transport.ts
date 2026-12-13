@@ -43,7 +43,7 @@ export function localTransport(broker: Broker): Transport {
       session.close();
       onClose();
     };
-    const session = broker.connect({ send: later(onMessage), close });
+    const session = broker.connect({ send: later(onMessage), close, isTrusted: true });
     queueMicrotask(() => isOpen && onOpen());
     return { send: later((message: ClientMessage) => session.receive(message)), close };
   };
