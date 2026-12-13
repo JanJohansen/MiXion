@@ -221,6 +221,8 @@ export interface OwnedObject<D = Unknown> extends ObjectInfo {
   readonly calls: IsUnknown<D> extends true ? AnyPorts<OwnedCall<any, any>>
     : { readonly [K in keyof Section<D, "calls">]:
         OwnedCall<FieldsIn<Section<D, "calls">[K], "args">, FieldsIn<Section<D, "calls">[K], "result">> };
+  /** Gives it another name or other labels. What is linked to it stays linked. */
+  rename(change: { name?: string; labels?: Record<string, string> }): Promise<void>;
   port(name: `ins.${string}`): OwnedIn<any>;
   port(name: `outs.${string}`): OwnedOut<any>;
   port(name: `events.${string}`): OwnedEvent<any>;

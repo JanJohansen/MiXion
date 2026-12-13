@@ -67,8 +67,9 @@ export class Entity {
   }
 
   /** Null if Home Assistant cannot be asked any more. The kind can have another unit than before. */
-  update(state: EntityState | null, kind = this.#kind): void {
+  update(state: EntityState | null, kind = this.#kind, labels = this.#options.labels): void {
     this.#kind = kind;
+    if (state) this.#rename(String(state.attributes.friendly_name ?? this.#options.id), labels);
     const wasLive = this.#isLive;
     if (state) this.#state = state;
     this.#isLive = state !== null && isAvailable(state);
@@ -84,6 +85,14 @@ export class Entity {
     this.#show();
     this.#settleSoon();
     if (this.#noteTime()) this.#tellEvents(wasLive);
+  }
+
+  /** People rename things to find them, so it must be seen at once. */
+  #rename(name: string, labels: Record<string, string>): void {
+    const { name: before, labels: labelsBefore } = this.#object!;
+    if (name === before && isEqual(labels, labelsBefore)) return;
+    this.#options.labels = labels;
+    this.#object!.rename({ name, labels }).catch(({ message }: Error) => this.#options.log(`${name}: ${message}`));
   }
 
   async remove(): Promise<void> {

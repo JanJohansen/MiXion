@@ -163,6 +163,27 @@ describe("values", () => {
     expect(await errorCode(calls.identify())).toBe("not_implemented");
   });
 
+  test("its owner can rename an object, and everything that uses it stays", async () => {
+    const broker = createBroker();
+    const owner = connect(broker, "owner");
+    const user = connect(broker);
+    const lamp = await owner.share("Lamp@1", { key: "lamp", name: "Lamp", labels: { room: "hall" } });
+    const inKitchen: string[] = [];
+    const found = user.discover("Lamp@1");
+    user.discover("Lamp@1", { where: { room: "kitchen" } }).on("added", ({ name }) => inKitchen.push(name));
+    await until(() => found.objects.length === 1);
+    const seen: boolean[] = [];
+    found.objects[0]!.outs.on.subscribe((on) => seen.push(on!));
+    await lamp.rename({ name: "Ceiling", labels: { room: "kitchen" } });
+    await until(() => found.objects[0]!.name === "Ceiling" && inKitchen.length === 1);
+    expect(lamp.name).toBe("Ceiling");
+    lamp.outs.on.set(true);
+    await until(() => seen.includes(true));
+    await lamp.rename({ name: "Ceiling 2" });
+    expect(lamp.labels).toEqual({ room: "kitchen" });
+    expect(await errorCode(user.request({ op: "rename", object: "owner/lamp", name: "x" }))).toBe("denied");
+  });
+
   test("setting null gives the default, and starting values can be given", async () => {
     const broker = createBroker();
     const starting = { ins: { brightness: 5 }, outs: { on: true } };

@@ -62,7 +62,7 @@ async function start(options: Partial<ConnectorOptions> = {}, home = new FakeHom
 /** With everything that the fake one has. */
 async function connected(options: Partial<ConnectorOptions> = {}, home?: FakeHome): Promise<Trial> {
   const trial = await start(options, home);
-  await until(() => trial.at("connection outs.status") === "connected" && trial.at("connection outs.entities") >= 15);
+  await until(() => trial.at("connection outs.status") === "connected" && trial.at("connection outs.entities") >= 17);
   return trial;
 }
 
@@ -71,7 +71,7 @@ const lamp = (user: Hub, id: string) => user.object(`plugin-homeassistant/${id}`
 test("the entities become objects with a fitting type, a name and a room", async () => {
   const { user, at } = await connected();
   const all = user.discover("*");
-  await until(() => all.objects.length >= 17);
+  await until(() => all.objects.length >= 19);
   const found = Object.fromEntries(
     all.objects
       .filter(({ id }) => id.startsWith("plugin-homeassistant/"))
@@ -92,13 +92,15 @@ test("the entities become objects with a fitting type, a name and a room", async
     "binary_sensor.door": ["homeassistant.ContactSensor@1", "Front door", {}],
     "binary_sensor.smoke": ["homeassistant.BinarySensor@1", "Smoke", { kind: "smoke" }],
     "event.remote": ["homeassistant.ButtonSensor@1", "Remote", {}],
+    "event.desk_1": ["homeassistant.ButtonSensor@1", "BILRESA dual button Button (1)", { device: "BILRESA dual button" }],
+    "event.desk_2": ["homeassistant.ButtonSensor@1", "BILRESA dual button Button (2)", { device: "BILRESA dual button" }],
     "input_button.party": ["homeassistant.Button@1", "Party", {}],
     "cover.blind": ["homeassistant.PositionCover@1", "Blind", {}],
     "cover.gate": ["homeassistant.Cover@1", "Gate", {}],
     "climate.living": ["homeassistant.Thermostat@1", "Living room", {}],
   });
   await until(() => at("connection outs.leftOut")?.sun === 1);
-  expect(at("connection outs.leftOut")).toEqual({ "hidden or for setup": 4, lock: 1, alarm_control_panel: 1, sun: 1 });
+  expect(at("connection outs.leftOut")).toEqual({ "hidden or for setup": 5, lock: 1, alarm_control_panel: 1, sun: 1 });
   // Lamps of all sorts are found as lamps.
   const lamps = user.discover("Lamp@1");
   await until(() => lamps.objects.length === 2);
@@ -260,6 +262,38 @@ test("a button switches a lamp once for each press", async () => {
   home.press("event.remote", "short_release");
   await until(() => events.includes("single"));
   expect(home.calls.map(({ service }) => service)).toEqual(["turn_on", "turn_off"]);
+});
+
+test("a button gets its new name at once, and keeps its links", async () => {
+  const { home, user, at } = await connected();
+  await user.link("plugin-homeassistant/event.desk_1#events.single", "plugin-homeassistant/light.hall#calls.toggle");
+  const all = user.discover("homeassistant.ButtonSensor");
+  const find = (name: string) => all.objects.find((object) => object.name === name);
+  await until(() => find("BILRESA dual button Button (1)"));
+  home.renameDevice("d3", "OfficeRedSwitch");
+  home.devices.find(({ id }) => id === "d3")!.area_id = "hall";
+  home.registryChanged();
+  await until(() => find("OfficeRedSwitch Button (1)") && find("OfficeRedSwitch Button (2)"));
+  await until(() => find("OfficeRedSwitch Button (1)")!.labels.room === "Hall");
+  expect(find("OfficeRedSwitch Button (1)")!.labels).toEqual({ device: "OfficeRedSwitch", room: "Hall" });
+  home.press("event.desk_1", "multi_press_1");
+  await until(() => at("light.hall outs.on") === true);
+});
+
+test("a Matter button also tells whether it is down", async () => {
+  const { home, user, at } = await connected();
+  const events: string[] = [];
+  lamp(user, "event.desk_1").events.happened!.subscribe(({ type }) => events.push(type));
+  await until(() => at("event.desk_1 outs.position") === 0 && at("event.desk_1 outs.down") === false);
+  home.set("sensor.desk_position_1", "1");
+  await until(() => at("event.desk_1 outs.position") === 1 && at("event.desk_1 outs.down") === true);
+  home.press("event.desk_1", "long_press");
+  await until(() => events.length === 1);
+  home.set("sensor.desk_position_1", "0");
+  await until(() => at("event.desk_1 outs.down") === false);
+  // The other button of the device has no such entity, or it has not been enabled.
+  expect(at("event.desk_2 outs.position") ?? null).toBeNull();
+  expect(events).toEqual(["long_press"]);
 });
 
 test("a button in Home Assistant can be pressed from both sides", async () => {

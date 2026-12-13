@@ -901,6 +901,7 @@ One message per line here:
 {"op":"hello","protocol":1,"uid":"esp32-a1b2c3","time":1765627200000}
 {"op":"type.define","id":1,"def":{"name":"acme.Lamp","version":1}}
 {"op":"share","id":2,"key":"ceiling","type":"Lamp@1","name":"Ceiling light"}
+{"op":"rename","id":21,"object":"esp32-a1b2c3/ceiling","name":"Hall light","labels":{"room":"hall"}}
 {"op":"offer","id":3,"type":"time.Delay@1","label":"Delay","category":"Time"}
 {"op":"create","id":4,"type":"time.Delay@1","key":"evening.delay","ins":{"seconds":5}}
 {"op":"discover","id":5,"type":"Switchable@1","where":{"room":"kitchen"}}
@@ -935,6 +936,7 @@ One message per line here:
 - `subscribe`, `discover` and `watch` start a subscription. Messages that belong to it have the `id` of that request as `sub`, and `stop` ends it.
 - The hub passes `subscribe`, `stop`, `set`, `call`, `create`, `history` and `remove` on to the owner of the object. `set`, `call` and `create` then also have `by`, which tells who is behind them, and `source` if a link did it.
 - `stored` gives the saved values of a persistent object to its owner, such as `{"ins.draft":{}}`. The owner asks before it shares the object. The hub saves what it gets from its own subscription to the ports.
+- `rename` gives an object another name or other labels, and is only for its owner. Its id, links and subscriptions stay the same.
 - `watch` reports types, offers or links with `added`, `changed` and `removed`, in the same way as `discover` does for objects.
 - `in.stale` and `in.unlinked` tell the owner of a linked in what happens to the source of the link.
 
@@ -1061,7 +1063,7 @@ The connector `homeassistant` makes the devices in [Home Assistant](https://www.
 
 **Settings:** the address, such as `http://192.168.1.10:8123`, and a long-lived access token, which is made in Home Assistant under the user's profile. The connector can do what that user can, so a user without administrator rights is enough. Two more settings include locks and alarms.
 
-**Each entity is one object**, with the entity's id as its key, such as `plugin-homeassistant/light.kitchen`. It has the name from Home Assistant, and the area of the entity, or else of its device, as the label `room`.
+**Each entity is one object**, with the entity's id as its key, such as `plugin-homeassistant/light.kitchen`. It has the name from Home Assistant, the area of the entity, or else of its device, as the label `room`, and the name of its device as the label `device`. If one of these is changed in Home Assistant, the object follows at once and keeps its links.
 
 | In Home Assistant | Type |
 |---|---|
@@ -1080,12 +1082,13 @@ The connector `homeassistant` makes the devices in [Home Assistant](https://www.
 
 - **Left out:** entities that are hidden, or that Home Assistant marks as configuration or diagnostics, and other kinds of entities.
 - **Each press is one event,** whatever the maker of the button calls it. The event `happened` has the original name, for everything else that a button can tell. Presses from a time without a connection are not told later.
+- **Matter buttons can also tell whether they are held down,** in the outs `down` and `position`. Home Assistant has this in an entity of its own, "Current switch position", which must be enabled there. It is not an object itself.
 - **Some remote controls have no entity** in Home Assistant, only triggers for its automations. They are not included.
 - **What a sensor measures** is the label `kind`, such as `smoke` or `precipitation`, if it has no type of its own.
 - **Nothing changes when the connector starts,** unless a link asks for something else. The ins get the values that the devices have. If something is changed in Home Assistant or on the wall, the in follows, since it would otherwise show a request that no longer holds. This also happens if a device has not done what it was asked to after 10 seconds.
 - **Brightness and colour that are set while a lamp is off** are used when MiXion turns it on.
 - **A link sends only what is new.** Home Assistant gets a command when the wanted value differs from the actual one, and only the newest if several wait.
-- **New and removed entities** are noticed while it runs. An object is removed when its entity has been gone for 10 minutes, so that links survive a restart of Home Assistant. New names and rooms of known entities are used after the plugin has been restarted.
+- **New and removed entities** are noticed while it runs. An object is removed when its entity has been gone for 10 minutes, so that links survive a restart of Home Assistant. If the id of an entity is changed, that is a new object.
 - **Without a connection,** or if a device is unavailable, the values are stale and calls fail. The connector tries again by itself, but not if the token is refused, because Home Assistant can block addresses with many failed attempts.
 - `homeassistant.Connection@1` shows whether it works, and why not. It also counts the entities that are left out, by kind.
 

@@ -272,6 +272,8 @@ const PRESSES = {
   double: ["double", "double_press", "double_push", "double_click", "multi_press_2"],
   long: ["long", "long_press", "long_push", "long_click", "hold", "long_press_start", "long_press_end"],
 };
+/** Not from Home Assistant: the state of another entity of the same button. */
+export const POSITION = "mixion_position";
 /** The number of presses is told in `multi_press_count`. */
 const COUNTED = "multi_press_end";
 
@@ -292,7 +294,11 @@ function eventKind(entity: EntityState): Kind | undefined {
   return {
     type: `homeassistant.${isButton ? "ButtonSensor" : "EventSensor"}@1`,
     ...(typeof kind === "string" && kind !== "button" && { label: kind }),
-    read: readTime,
+    read: (state) => {
+      if (!isButton) return readTime(state);
+      const position = numberOf(state.attributes[POSITION]);
+      return { ...readTime(state), position, down: position === null ? null : position > 0 };
+    },
     events: ({ attributes }) => {
       const press = isButton && pressOf(attributes);
       const happened = { event: "happened", data: { type: String(attributes.event_type ?? "") } };

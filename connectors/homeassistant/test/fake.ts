@@ -59,6 +59,15 @@ const HOME: Record<string, FakeState> = {
     event_types: ["initial_press", "repeat", "short_release", "long_press", "long_release"],
     event_type: "short_release",
   }),
+  "event.desk_1": sensor("BILRESA dual button Button (1)", "unknown", {
+    device_class: "button",
+    event_types: ["multi_press_1", "multi_press_2", "long_press", "long_release"],
+  }),
+  "event.desk_2": sensor("BILRESA dual button Button (2)", "unknown", {
+    device_class: "button",
+    event_types: ["multi_press_1", "multi_press_2", "long_press", "long_release"],
+  }),
+  "sensor.desk_position_1": sensor("BILRESA dual button Current switch position (1)", "0", { state_class: "measurement" }),
   "input_button.party": sensor("Party", "unknown"),
   "button.restart_router": sensor("Restart router", "2026-12-13T10:00:00.000+00:00"),
   "lock.door": sensor("Front door lock", "locked"),
@@ -76,6 +85,7 @@ export class FakeHome {
   readonly devices: Message[] = [
     { id: "d1", area_id: "kitchen", parent_device_id: null },
     { id: "d2", area_id: null, parent_device_id: "d1" },
+    { id: "d3", area_id: null, parent_device_id: null, name: "BILRESA dual button", name_by_user: null },
   ];
   entities: Message[] = [
     { ei: "light.kitchen", pl: "hue", di: "d1" },
@@ -85,6 +95,9 @@ export class FakeHome {
     { ei: "sensor.washer", pl: "miele", di: "d1" },
     { ei: "sensor.washer_signal", pl: "miele", di: "d1", ec: 1 },
     { ei: "sensor.rain", pl: "miele", hb: true },
+    { ei: "event.desk_1", pl: "matter", di: "d3", tk: "button" },
+    { ei: "event.desk_2", pl: "matter", di: "d3", tk: "button" },
+    { ei: "sensor.desk_position_1", pl: "matter", di: "d3", tk: "switch_current_position", ec: 1 },
     { ei: "button.restart_router", pl: "unifi", ec: 0 },
   ];
   token = TOKEN;
@@ -160,6 +173,19 @@ export class FakeHome {
     }
   }
 
+  /** As in the settings of a device in Home Assistant. */
+  renameDevice(id: string, name: string): void {
+    const device = this.devices.find((other) => other.id === id)!;
+    const before = device.name_by_user ?? device.name;
+    device.name_by_user = name;
+    for (const { ei, di } of this.entities) {
+      const state = this.states.get(ei);
+      if (di !== id || !state) continue;
+      this.set(ei, state.state, { friendly_name: state.attributes.friendly_name.replace(before, name) });
+    }
+    this.registryChanged();
+  }
+
   disconnect(): void {
     for (const client of this.#clients) client.close();
   }
@@ -200,6 +226,15 @@ export class FakeHome {
         return void result({ unit_system: { temperature: "°C" }, state: "RUNNING" });
       case "config/entity_registry/list_for_display":
         return void result({ entity_categories: { "0": "config", "1": "diagnostic" }, entities: this.entities });
+      case "config/entity_registry/get_entries": {
+        const keys: Record<string, string> = {
+          "event.desk_1": "A1B2-0000000000000007-1-GenericSwitch-59-1",
+          "event.desk_2": "A1B2-0000000000000007-2-GenericSwitch-59-1",
+          "sensor.desk_position_1": "A1B2-0000000000000007-1-SwitchCurrentPosition-59-1",
+        };
+        const entries = message.entity_ids.map((entity: string) => [entity, keys[entity] ? { unique_id: keys[entity] } : null]);
+        return void result(Object.fromEntries(entries));
+      }
       case "config/device_registry/list":
         return void result(this.devices);
       case "config/area_registry/list":

@@ -22,7 +22,7 @@ const groups = computed(() => {
   const result: { id: string; name: string; ports: Candidate[] }[] = [];
   for (const { descriptor } of objects.value.values()) {
     const type = types.value.get(descriptor.type);
-    if (!type || !matchesText(search.value, descriptor.name, descriptor.id, type.id)) continue;
+    if (!type || !matchesText(search.value, descriptor.name, descriptor.id, type.id, ...Object.values(descriptor.labels))) continue;
     const ports = candidates(props.end, descriptor.id, type, linksByPort.value, isA).filter(
       ({ port }) => !descriptor.missing.includes(port),
     );

@@ -29,13 +29,21 @@ export function applyEvent(states: Map<string, EntityState>, { a = {}, c = {}, r
 export interface Place {
   /** The name of the area, if there is one. */
   room?: string;
+  /** The name of the device that it is a part of. */
+  device?: string;
   /** It is hidden, or only there to configure or diagnose a device. */
   isLeftOut: boolean;
 }
 
-interface Registries {
-  entities: { entities: { ei: string; ai?: string; di?: string; hb?: boolean; ec?: number }[] };
-  devices: { id: string; area_id: string | null; parent_device_id?: string | null }[];
+export interface Registries {
+  entities: { entities: { ei: string; ai?: string; di?: string; hb?: boolean; ec?: number; tk?: string; pl?: string }[] };
+  devices: {
+    id: string;
+    area_id: string | null;
+    parent_device_id?: string | null;
+    name?: string | null;
+    name_by_user?: string | null;
+  }[];
   areas: { area_id: string; name: string }[];
 }
 
@@ -51,7 +59,31 @@ export function readPlaces({ entities, devices, areas }: Registries): Map<string
   return new Map(
     entities.entities.map(({ ei, ai, di, hb, ec }) => {
       const room = areaNames.get(ai ?? areaOf(di) ?? "");
-      return [ei, { ...(room && { room }), isLeftOut: hb === true || ec !== undefined }];
+      const device = devicesById.get(di ?? "");
+      const name = device?.name_by_user || device?.name;
+      return [ei, { ...(room && { room }), ...(name && { device: name }), isLeftOut: hb === true || ec !== undefined }];
+    }),
+  );
+}
+
+/** Entities that belong together: the presses of a Matter button, and whether it is down. */
+const PARTS = /^(.+-\d+)-(GenericSwitch|SwitchCurrentPosition)-/;
+
+export function matterSwitches({ entities }: Registries["entities"]): string[] {
+  const positions = entities.filter(({ pl, tk }) => pl === "matter" && tk === "switch_current_position");
+  if (positions.length === 0) return [];
+  const buttons = entities.filter(({ pl, ei }) => pl === "matter" && ei.startsWith("event."));
+  return [...positions, ...buttons].map(({ ei }) => ei);
+}
+
+/** By the entity with the position, the one with the presses. */
+export function pairSwitches(entries: Record<string, { unique_id?: unknown } | null>): Map<string, string> {
+  const parts = Object.entries(entries).map(([id, entry]) => ({ id, match: PARTS.exec(String(entry?.unique_id ?? "")) }));
+  const buttons = new Map(parts.filter(({ match }) => match?.[2] === "GenericSwitch").map(({ id, match }) => [match![1], id]));
+  return new Map(
+    parts.flatMap(({ id, match }) => {
+      const button = match?.[2] === "SwitchCurrentPosition" ? buttons.get(match[1]) : undefined;
+      return button ? [[id, button] as const] : [];
     }),
   );
 }

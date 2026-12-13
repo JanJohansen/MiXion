@@ -330,6 +330,15 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
     await result;
   }
 
+  async rename({ name, labels }: { name?: string; labels?: Record<string, string> }): Promise<void> {
+    const change = { ...(name !== undefined && { name }), ...(labels && { labels }) };
+    // Also used when it is shared again, after the connection has been lost.
+    Object.assign(this.options, change);
+    this.descriptor = { ...this.descriptor, ...change };
+    if (this.client.status !== "online") return;
+    await this.client.request({ op: "rename", object: this.id, ...change });
+  }
+
   override async remove(): Promise<void> {
     if (!this.#stopSharing) return;
     this.#stopSharing();

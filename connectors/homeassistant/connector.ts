@@ -3,8 +3,8 @@
 import type { Hub } from "@mixion/sdk";
 import { Connection, Refused } from "./connection";
 import { Entity } from "./entity";
-import { type Choices, type Command, isAvailable, type Kind, kindOf } from "./kinds";
-import { applyEvent, type EntityState, type Place, readPlaces } from "./states";
+import { type Choices, type Command, isAvailable, type Kind, kindOf, POSITION } from "./kinds";
+import { applyEvent, type EntityState, matterSwitches, pairSwitches, type Place, readPlaces } from "./states";
 import { CONNECTION, TYPES } from "./types";
 
 export interface ConnectorOptions {
@@ -41,6 +41,8 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
   const gone = new Map<string, number>();
   let states = new Map<string, EntityState>();
   let places = new Map<string, Place>();
+  /** By the entity with the position of a button, the one with its presses. */
+  let buttons = new Map<string, string>();
   let unit = "°C";
   let connection: Connection | null = null;
   let isStopped = false;
@@ -53,15 +55,23 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
   }
 
   function labelsOf(id: string, { label }: Kind): Record<string, string> {
-    const room = places.get(id)?.room;
-    return { ...(room && { room }), ...(label && { kind: label }) };
+    const { room, device } = places.get(id) ?? {};
+    return { ...(room && { room }), ...(device && { device }), ...(label && { kind: label }) };
+  }
+
+  /** With what another entity tells about the same button. */
+  function stateOf(id: string): EntityState | undefined {
+    const state = states.get(id);
+    const other = [...buttons].find(([, button]) => button === id)?.[0];
+    if (!state || !other) return state;
+    return { ...state, attributes: { ...state.attributes, [POSITION]: states.get(other)?.state } };
   }
 
   /** Makes the object of an entity fit to what Home Assistant says about it now. */
   function show(id: string): void {
     if (busy.has(id) || !connection || isStopped) return;
     const entity = entities.get(id);
-    const state = states.get(id);
+    const state = stateOf(id);
     if (!state) {
       if (!entity || gone.has(id)) return;
       gone.set(id, Date.now());
@@ -74,7 +84,8 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
       // A device that cannot be reached may not tell what it is.
       const isOther = kind ? kind.type !== entity.type : isLeftOut;
       if (isOther && (isLeftOut || isAvailable(state))) return remove(id, entity);
-      return entity.update(state, kind?.type === entity.type ? kind : undefined);
+      const isKnown = kind?.type === entity.type;
+      return entity.update(state, isKnown ? kind : undefined, isKnown ? labelsOf(id, kind!) : undefined);
     }
     if (!kind) return;
     doAlone(id, async () => {
@@ -142,6 +153,11 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
       from.request<any>("config/area_registry/list"),
     ]);
     places = readPlaces({ entities: entityList, devices, areas });
+    const entity_ids = matterSwitches(entityList);
+    buttons =
+      entity_ids.length > 0
+        ? pairSwitches(await from.request("config/entity_registry/get_entries", { entity_ids }))
+        : new Map();
   }
 
   async function use(opened: Connection): Promise<void> {
@@ -169,7 +185,7 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
     let isFirst = true;
     await opened.subscribe("subscribe_entities", {}, (event) => {
       const changed = applyEvent(states, event);
-      for (const id of changed) show(id);
+      for (const id of new Set(changed.flatMap((id) => [id, buttons.get(id) ?? id]))) show(id);
       // Those that were removed while there was no connection.
       if (isFirst) for (const id of entities.keys()) if (!states.has(id)) show(id);
       if (isFirst) countLeftOut();

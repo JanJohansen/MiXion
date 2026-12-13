@@ -132,6 +132,14 @@ export const TYPES = [
     extends: "homeassistant.EventSensor@1",
     description: "A button on the wall, a remote control or a door bell. Not all of them can do all three",
     tags: ["button"],
+    outs: {
+      down: { type: "boolean", description: "It is held down at the moment. Only for buttons that have a position" },
+      position: {
+        type: "integer",
+        description:
+          "0 is not pressed. For Matter buttons, when their entity Current switch position is enabled in Home Assistant",
+      },
+    },
     events: {
       single: { description: "Pressed once" },
       double: { description: "Pressed twice" },

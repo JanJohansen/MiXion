@@ -10,6 +10,10 @@ export interface PaletteItem {
   id: string;
   label: string;
   hint: string;
+  /** Where it is, for a device. */
+  room?: string;
+  /** More that it can be found by. */
+  words?: string[];
   node: FlowNode;
 }
 const emit = defineEmits<{ add: [item: PaletteItem] }>();
@@ -31,15 +35,17 @@ const groups = computed(() => {
   const devices = [...lists.objects.value.values()].filter(
     ({ descriptor }) => !descriptor.internal && !HIDDEN.some((type) => descriptor.lineage.includes(type)),
   );
-  const isShown = (group: string) => (item: PaletteItem) => matchesText(search.value, item.label, item.hint, group);
+  const isShown = (group: string) => (item: PaletteItem) => matchesText(search.value, item.label, item.hint, group, ...(item.words ?? []));
   return [
     ...[...operators].sort(([a], [b]) => a.localeCompare(b)).map(([title, items]) => ({ title, items })),
     ...groupByDevice(devices).map(({ device, items }) => ({
       title: device,
-      items: items.map(({ descriptor: { id, name, type } }) => ({
+      items: items.map(({ descriptor: { id, name, type, labels } }) => ({
         id,
         label: name,
-        hint: type,
+        hint: `${type}\n${id}`,
+        ...(labels.room && { room: labels.room }),
+        words: Object.values(labels),
         node: { object: id },
       })),
     })),
@@ -68,6 +74,7 @@ function drag(event: DragEvent, item: PaletteItem) {
             @click="emit('add', item)"
           >
             {{ item.label }}
+            <small v-if="item.room" class="dim">{{ item.room }}</small>
           </button>
           <slot name="item" :type="'create' in item.node ? item.node.create : undefined" :label="item.label" />
         </div>

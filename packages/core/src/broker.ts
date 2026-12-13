@@ -389,6 +389,23 @@ export class Broker {
     return descriptor;
   }
 
+  /** Only for the owner, who knows what the thing is called. Links and subscriptions are kept. */
+  rename(session: Session, message: PlainObject): Descriptor {
+    const entry = this.#object(text(message, "object"));
+    const { descriptor: before } = entry;
+    if (entry.session !== session) throw new MixionError("denied", `${before.id} can only be renamed by its owner`);
+    const descriptor: Descriptor = {
+      ...before,
+      name: optional(message, "name", text) ?? before.name,
+      labels: optional(message, "labels", labels) ?? before.labels,
+    };
+    if (isEqual(before, descriptor)) return before;
+    entry.descriptor = descriptor;
+    this.#announce(descriptor);
+    this.#storedChange();
+    return descriptor;
+  }
+
   // --- Persistent objects ---
 
   #requireSpace(uid: string): void {
@@ -1315,6 +1332,8 @@ export class Session implements Outlet, Target {
         return { type: broker.describe(this, message) };
       case "share":
         return { object: broker.share(this, message) };
+      case "rename":
+        return { object: broker.rename(this, message) };
       case "remove":
         return broker.remove(this, text(message, "object")).then(() => ({}));
       case "stored":

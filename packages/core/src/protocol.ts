@@ -149,6 +149,8 @@ export type ClientMessage =
   | { op: "type.define"; id: number; def: TypeDef | Definition }
   | { op: "describe"; id: number; type?: TypeId; object?: string }
   | ({ op: "share"; id: number; type: TypeId } & ShareOptions)
+  /** Gives an own object another name or other labels, while it is shared. */
+  | { op: "rename"; id: number; object: string; name?: string; labels?: Record<string, string> }
   /** Asks for the saved values of an own object, before it is shared. */
   | { op: "stored"; id: number; key: string }
   | { op: "offer"; id: number; type: TypeId; label?: string; category?: string }
