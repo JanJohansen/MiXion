@@ -49,6 +49,13 @@
       "name": "@mixion/recorder",
       "version": "0.0.0",
     },
+    "connectors/energinet": {
+      "name": "@mixion/connector-energinet",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/sdk": "workspace:*",
+      },
+    },
     "examples": {
       "name": "@mixion/examples",
       "version": "0.0.0",
@@ -173,6 +180,8 @@
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.6.0", "", {}, "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="],
 
     "@leichtgewicht/ip-codec": ["@leichtgewicht/ip-codec@2.0.5", "", {}, "sha512-Vo+PSpZG2/fmgmiNzYK9qWRh8h/CHrwD0mo1h1DzL4yzHNSfWYujGTYsWGreD000gcgmZ7K4Ys6Tx9TxtsKdDw=="],
+
+    "@mixion/connector-energinet": ["@mixion/connector-energinet@workspace:connectors/energinet"],
 
     "@mixion/core": ["@mixion/core@workspace:packages/core"],
 

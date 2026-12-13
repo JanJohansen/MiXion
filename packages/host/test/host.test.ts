@@ -341,6 +341,17 @@ test("a plugin with mistakes is reported, and the others are used", () => {
   expect(problems).toHaveLength(6);
 });
 
+test("a connector that comes with MiXion does nothing until somebody has approved it", async () => {
+  write("connectors/power/package.json", { mixion: { api: 1, title: "Power", server: "./index.ts" } });
+  write("connectors/power/index.ts", `console.log("running"); setInterval(() => {}, 1000)`);
+  await start();
+  expect(log.join("\n")).toContain("Power has not been approved");
+  await host!.stop();
+  approve("power");
+  await start();
+  await until(() => log.includes("[power] running"));
+});
+
 test("a plugin tells what it is, and its icon is shown when it has been approved", async () => {
   const manifest = {
     version: "1.2.0",

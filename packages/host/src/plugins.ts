@@ -10,16 +10,16 @@ const API_VERSION = 1;
 
 /** Our own apps and operators. They need no approval. */
 const OWN_FOLDERS = ["apps", "operators"];
-/** Plugins from other repositories. */
-const OTHER_FOLDER = "plugins";
-export const FOLDERS = [...OWN_FOLDERS, OTHER_FOLDER];
+/** They contact other systems, so somebody must want them first, also those that come with MiXion. */
+const OTHER_FOLDERS = ["connectors", "plugins"];
+export const FOLDERS = [...OWN_FOLDERS, ...OTHER_FOLDERS];
 
 export interface Plugin {
   /** The name of its folder, which is also a part of its address: /apps/explorer/ */
   id: string;
   title: string;
   folder: string;
-  /** True for what belongs to MiXion, which needs no approval. */
+  /** True for our own apps and operators, which need no approval. */
   isOwn: boolean;
   about: About;
   /** A picture in the plugin. */
@@ -48,7 +48,7 @@ export function findPlugins(root: string, onProblem: (text: string) => void): Pl
       try {
         const found = readPlugin(id, folder);
         if (!found) continue;
-        const plugin = { ...found, isOwn: parent !== OTHER_FOLDER };
+        const plugin = { ...found, isOwn: OWN_FOLDERS.includes(parent) };
         if (plugins.has(id)) throw new Error("there is another plugin with this name");
         plugins.set(id, plugin);
       } catch (error) {

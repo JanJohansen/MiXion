@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Of step 7, Energinet is built.
 
 ## Approach
 
@@ -139,10 +139,21 @@ Flow server, editor, draft and deploy, monitoring of live values, and the first 
 - a browser without `code` cannot export or import code
 - an object whose device is gone can be removed
 
-### 7. Recorder
+### 7. First connectors
+1. **Energinet** (DESIGN 14.4), which only needs to read public data.
+2. **Plugin settings** (DESIGN 14.2), since Home Assistant needs an address and a secret.
+3. **Home Assistant,** which also involves control and many objects.
+
+Check the current API of each before starting.
+
+**Done when** a flow uses live data from one of them to control something in the other.
+
+**At this point MiXion is useful for home automation.**
+
+### 8. Recorder
 Rules, storage in SQLite, removal of old entries, backup and restore of the whole system, gaps, and "Record this port" in the Explorer and flow editor. Values and events first. `records` streams follow with step 9.
 
-This comes before the connectors, so their data can be recorded from the start.
+This comes after the first connectors, so there is real data to record.
 
 **Done when**
 - a graph shows a recorded temperature with a visible gap for the time the Recorder was stopped
@@ -150,13 +161,6 @@ This comes before the connectors, so their data can be recorded from the start.
 - the history of a device that is offline can still be read, also after a hub restart
 - heavy recording does not noticeably delay other traffic through the hub
 - a backup can be restored on an empty machine
-
-### 8. First connectors
-Energinet first, since it only needs to read public data, then Home Assistant, which also involves control and many objects. Check the current API of each before starting.
-
-**Done when** a flow uses live data from one of them to control something in the other.
-
-**At this point MiXion is useful for home automation.**
 
 ### 9. Streams and AI chat
 Stream socket, relay route, start and stop on demand, realtime and reliable delivery. The first use is an AI chat session with `text` streams, created from an offer.
@@ -221,7 +225,7 @@ If Bun cannot keep up, moving the hub to Rust affects only `packages/hub` and it
 | Plugins and function blocks can do anything the flow server can | Administrator only, approval at installation, separate processes later |
 | Certificates are a nuisance on a LAN | Choose the method before step 5 |
 | Wi-Fi stalls over WebSocket | Measure in steps 10 and 11, add WebRTC if needed |
-| Data is lost when a disk fails | One command backs up the hub, flows, settings and history; made in step 7 |
+| Data is lost when a disk fails | One command backs up the hub, flows, settings and history; made in step 8 |
 | History fills the disk | Every rule has a limit in days, and the Recorder reports its size |
 | The hub fails and everything stops | Fast restart and automatic reconnect; clustering is not in version 1 |
 

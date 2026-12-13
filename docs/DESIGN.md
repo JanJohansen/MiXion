@@ -461,7 +461,7 @@ This is all that discovery sends:
 - **Internal:** left out of discovery unless the query asks for it. Used for operators inside a flow, so a search for switches does not return hundreds of them.
 - **Created:** the object was made from an offer (7.2).
 - **Persist:** the hub saves the object (7.3).
-- **Disconnects:** the object is marked offline at once, with the time in `offlineSince`, and removed after 10 seconds. If it has links or recorded history, or is persistent, it stays listed as offline. An editor can then still show it, and its history can be read.
+- **Disconnects:** the object is marked offline at once, with the time in `offlineSince`, and removed after 10 seconds. If the hub itself crashed, the time is when it started again, since nobody knows better. If it has links or recorded history, or is persistent, it stays listed as offline. An editor can then still show it, and its history can be read.
 
 ### 7.2 Offers: creating objects on request
 
@@ -684,8 +684,8 @@ A created node can also have `shown`, a list of the settings that the editor sho
 
 **Moving flows.** A flow can be exported to a JSON file, and imported as a new flow on the same hub or another one. The file has the draft, the names and types of the devices that it uses, which plugins it needs and, if chosen, the code of its functions and scripts.
 
-- **Code:** exporting and importing it both need the permission `code`. The code is shown before it is imported.
-- **The same name:** if the hub has the same code already, it is used. If it has other code with that name, the new one gets another name, unless somebody chooses to make it a new version.
+- **Code:** exporting and importing it both need the permission `code`. Using what is on the hub already does not. The code is included unless somebody chooses not to, with a reminder to check it for passwords. It is shown before it is imported.
+- **The same name:** if the hub has the same code already, it is used, also if it got another name in an earlier import. If it has other code with that name, the new one gets another name, unless somebody chooses to make it a new version.
 - **Devices:** somebody else has other devices, so the import asks which of them to use instead, and lists those that fit the links. This can also be left for later.
 - **What is missing** is a problem in the draft, and the import tells which plugins have it.
 
@@ -728,6 +728,8 @@ calls.fade.handle(({ level, seconds }) => events.fading.emit({ level, seconds })
 ```
 
 - The code has `ins`, `outs`, `events` and `calls`, which work as in the SDK. `setTimeout` and `setInterval` belong to the node, and `onStop` is told when it ends. After that, using a port fails, which also ends a loop that waits.
+- Names start with a capital letter. A function and a script cannot have the same name.
+- A new one is placed in the open flow at once.
 - Calls and events can have any number of named values.
 - If a part of the code fails, it is a problem of the node until the same part succeeds. The outs of a function are then `null`.
 - A function or script can only be removed when no flow uses it.
@@ -1005,7 +1007,7 @@ The Explorer shows what each plugin is and offers: its description, author, lice
 
 The Host installs plugins, starts and restarts their background programs, and serves all web apps from one address, such as `/apps/flow/`. One command starts both the hub and the Host, but they are separate programs, so a faulty plugin cannot stop the hub.
 
-- **Approval happens at installation.** The administrator sees the parts of the plugin and the permissions it asks for. The `server` part then gets its key without a code. An update that asks for more permissions must be approved again. Plugins in `plugins/` are approved at the terminal, with `bun mixion plugin approve <name>`. Our own apps in `apps/` need no approval.
+- **Approval happens at installation.** The administrator sees the parts of the plugin and the permissions it asks for. The `server` part then gets its key without a code. An update that asks for more permissions must be approved again. Plugins in `plugins/` are approved at the terminal, with `bun mixion plugin approve <name>`. Our own apps and operators need no approval. The connectors in `connectors/` come with MiXion, but contact other systems, so they are approved in the same way as plugins and do nothing until then.
 - **Settings** use the normal value types. The Host stores them and gives them to the `server` part when it starts. Secret settings are never shown again or shared as ports.
 - **All web apps in one browser share the browser's key**, because they come from the same address. A browser is therefore approved once, not once per app. It also means that the web apps in a browser all have the same permissions.
 - **A separate process is not a sandbox.** A plugin's key limits what it can do in MiXion, but its code can still reach files and the network on the machine. Only install plugins you trust.
@@ -1025,6 +1027,19 @@ bun mixion plugin new my-plugin        (copies the template)
 - Each plugin has its own lockfile. It finds the SDK in the main repository, because Bun looks for packages in the folders above.
 - **Plugins are not Bun workspaces.** This was tested with Bun 1.4.2: a workspace in an ignored folder changes the main lockfile, and installing with `--frozen-lockfile` then fails.
 - **The SDK is an optional peer dependency** until it has been published. Otherwise Bun tries to download it and the installation fails. This was also tested.
+
+### 14.4 Energinet
+
+The connector `energinet` shares public data about electricity in Denmark from [Energi Data Service](https://www.energidataservice.dk). It needs no account and has no settings.
+
+| Type | Objects | Outs |
+|---|---|---|
+| `energinet.PriceArea@1` | `DK1`, west of the Great Belt, and `DK2`, east of it | `price` and `co2` now, and the known `prices` and `co2Forecast` per quarter of an hour |
+| `energinet.PowerSystem@1` | `power-system` | power from the sun, from wind on land and at sea, and from power stations, `imported`, and `co2` |
+
+- **The price** is the spot price in DKK per kWh, without tariffs, taxes and VAT. It changes every 15 minutes, by a clock in the connector, and prices for the next day come at about 13.
+- **Energinet's rules are followed:** data is asked for as often as it is updated and not more, and the connector waits as long as it is told to if that is too often. Prices are asked for only when those of the next day are missing.
+- **Old data does not look new.** If nothing newer arrives, values are marked stale, and a price that is not known is `null`.
 
 ## 15. Decisions
 

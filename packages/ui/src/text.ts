@@ -115,6 +115,8 @@ export function shortText(type: PortType | undefined, value: Json | undefined): 
     const unit = type && "unit" in type && type.unit ? ` ${type.unit}` : "";
     return formatNumber(value) + unit;
   }
+  const count = Array.isArray(value) ? value.length : type?.type === "map" ? Object.keys(value).length : null;
+  if (count !== null) return count === 1 ? "1 entry" : `${count} entries`;
   const text = typeof value === "string" ? value : JSON.stringify(value);
   return text.length > 18 ? `${text.slice(0, 17)}…` : text;
 }
