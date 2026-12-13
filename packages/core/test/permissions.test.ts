@@ -82,6 +82,16 @@ describe("a permission for a type", () => {
       expect(isPermitted({ ...NOTHING, admin: true }, action, lineage, registry)).toBeTrue();
     }
   });
+
+  test("a program that shares something for administrators must ask for it by name", () => {
+    const { lineage } = registry.get("Functions@1")!;
+    const given = { ...EVERYTHING, admin: false };
+    const named = { ...given, share: ["*", "Functions"], read: ["Functions"], control: ["Functions"] };
+    expect(isPermitted(given, "share", lineage, registry)).toBeFalse();
+    expect(isPermitted(named, "share", lineage, registry)).toBeTrue();
+    expect(isPermitted(named, "read", lineage, registry)).toBeFalse();
+    expect(isPermitted(named, "control", lineage, registry)).toBeFalse();
+  });
 });
 
 test("permissions from outside are checked", () => {

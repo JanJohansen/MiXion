@@ -174,6 +174,52 @@ export function isDeployed(draft: FlowContent, active: FlowContent | null): bool
   return active !== null && isEqual(parts(draft), parts(active));
 }
 
+/** Flows can still use old versions of a type, but only the newest one is for new nodes. */
+export function newestOnly<T extends { type: string }>(offers: readonly T[]): T[] {
+  const split = (type: string) => [type.slice(0, type.lastIndexOf("@")), Number(type.split("@").at(-1))] as const;
+  const newest = new Map<string, number>();
+  for (const [name, version] of offers.map(({ type }) => split(type))) {
+    newest.set(name, Math.max(version, newest.get(name) ?? 0));
+  }
+  return offers.filter(({ type }) => newest.get(split(type)[0]) === split(type)[1]);
+}
+
+// --- Function blocks. A form has a row for each port. ---
+
+export interface PortRow {
+  name: string;
+  /** One of PORT_KINDS, or OTHER for a type that was made in another way. */
+  kind: string;
+  /** What it was when the form was opened. */
+  def?: unknown;
+}
+export const PORT_KINDS: Record<string, string> = {
+  number: "number",
+  boolean: "on or off",
+  string: "text",
+  time: "time",
+  duration: "duration",
+  color: "color",
+  any: "anything",
+};
+export const OTHER = "other";
+
+export function kindOf(def: unknown): string {
+  return typeof def === "string" && Object.hasOwn(PORT_KINDS, def) ? def : OTHER;
+}
+
+export function rowsOf(ports: Record<string, unknown>): PortRow[] {
+  return Object.entries(ports).map(([name, def]) => ({ name, kind: kindOf(def), def }));
+}
+
+/** A text tells what is wrong. Rows without a name do not count. */
+export function portsOfRows(rows: readonly PortRow[]): Record<string, Json> | string {
+  const named = rows.map((row) => ({ ...row, name: row.name.trim() })).filter(({ name }) => name);
+  const double = named.find(({ name }, index) => named.findIndex((other) => other.name === name) < index);
+  if (double) return `There are two with the name "${double.name}"`;
+  return Object.fromEntries(named.map(({ name, kind, def }) => [name, kind === OTHER ? (def as Json) : kind]));
+}
+
 /** "Hall light" becomes "hall-light", which can be the key of a flow. */
 export function newKey(name: string, isTaken: (key: string) => boolean): string {
   const plain = name.normalize("NFKD").replace(/[̀-ͯ]/g, "");

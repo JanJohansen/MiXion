@@ -50,6 +50,8 @@ export class Engine {
   /** By flow and node: "evening.delay". */
   readonly #created = new Map<string, Created>();
   readonly #linkErrors = new Map<string, string>();
+  /** Why nodes do not work, by object. */
+  readonly #failures = new Map<string, string>();
   readonly #listeners = new Set<(flow: string) => void>();
   #waiting: (() => void)[] = [];
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -85,6 +87,14 @@ export class Engine {
   async stop(flow: string): Promise<void> {
     if (!this.#flows.delete(flow)) return;
     await this.#applied();
+  }
+
+  /** Tells why a node does not work, or that it works again. */
+  setFailure(object: string, text: string | null): void {
+    if ((this.#failures.get(object) ?? null) === text) return;
+    if (text === null) this.#failures.delete(object);
+    else this.#failures.set(object, text);
+    this.#schedule();
   }
 
   close(): void {
@@ -152,6 +162,11 @@ export class Engine {
       // The node tells already if its device is offline.
       const isOffline = [from, to].some((ref) => !this.world.objects.get(objectIn(ref))?.online);
       if (text && !isOffline) for (const { flow, place } of places) report(flow, place, text);
+    }
+    for (const [key, { id }] of this.#created) {
+      const { node: flow, name: node } = splitEnd(key);
+      const text = this.#failures.get(id);
+      if (text && problems.has(flow)) report(flow, `nodes.${node}`, text);
     }
     for (const [flow, found] of problems) {
       const running = this.#flows.get(flow);

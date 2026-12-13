@@ -3,6 +3,7 @@
 import type { Json } from "@mixion/core";
 import type { RemoteObject } from "@mixion/sdk";
 import { useValue } from "@mixion/sdk/vue";
+import { useStore, valuePort } from "./store";
 
 const props = defineProps<{
   path: string;
@@ -15,10 +16,11 @@ const props = defineProps<{
 }>();
 defineEmits<{ select: [event: PointerEvent | KeyboardEvent] }>();
 
+const store = useStore();
 const { value } = useValue<Json>(
   () =>
     props.source?.port.startsWith("outs.")
-      ? props.source.object.port(props.source.port as `outs.${string}`)
+      ? valuePort(store, props.source.object, props.source.port)
       : undefined,
   { maxHz: 10 },
 );

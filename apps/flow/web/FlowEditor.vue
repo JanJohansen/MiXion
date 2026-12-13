@@ -109,7 +109,10 @@ function show(place: string) {
     <p v-if="!online" class="note" role="status">The flow server is not running, so nothing can be changed.</p>
     <p v-if="problem || message" class="note problem" role="alert">{{ problem || message }}</p>
 
-    <Palette class="palette" @add="add"><slot name="palette" /></Palette>
+    <Palette class="palette" @add="add">
+      <template #item="{ type }"><slot name="item" :type /></template>
+      <slot name="palette" />
+    </Palette>
     <Canvas
       v-if="isLoaded"
       ref="canvas"

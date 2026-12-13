@@ -5,6 +5,7 @@ import type { Hub } from "@mixion/sdk";
 import { offerOperators, type Operator } from "@mixion/sdk/operator";
 import { Engine } from "./engine";
 import { Flows, type StoredFlow } from "./flows";
+import { Functions, type StoredFunction } from "./functions";
 import { FileStore } from "./store";
 import { World } from "./world";
 
@@ -23,7 +24,11 @@ export async function startFlowServer(
   await offerOperators(hub, operators);
   const store = new FileStore<StoredFlow>(join(folder, "flows"));
   const flows = new Flows(hub, world, engine, store);
+  const functionStore = new FileStore<StoredFunction>(join(folder, "functions"));
+  const functions = new Functions(hub, world, engine, flows, functionStore);
+  await functions.start();
   await flows.start();
+  await functions.prune();
   return {
     close() {
       engine.close();

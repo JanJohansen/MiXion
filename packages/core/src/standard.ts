@@ -226,7 +226,6 @@ export const STANDARD_TYPES = [
             ins: { type: "map", items: "any" },
             outs: { type: "map", items: "any" },
             code: "string",
-            error: { type: "string", default: "", description: "Why it failed the last time it ran" },
           },
         },
       },

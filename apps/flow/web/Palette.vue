@@ -3,6 +3,7 @@
 import { groupByDevice, matchesText } from "@mixion/ui/text";
 import { computed, ref } from "vue";
 import type { FlowNode } from "../shared/flow";
+import { newestOnly } from "./logic";
 import { useStore } from "./store";
 
 export interface PaletteItem {
@@ -21,7 +22,7 @@ const search = ref("");
 
 const groups = computed(() => {
   const operators = new Map<string, PaletteItem[]>();
-  for (const { id, type, label, category } of lists.offers.value.values()) {
+  for (const { id, type, label, category } of newestOnly([...lists.offers.value.values()])) {
     if (HIDDEN.includes(type)) continue;
     const { description: hint = type } = around.type(type) ?? {};
     const item = { id, label, hint, node: { create: type } };
@@ -58,17 +59,18 @@ function drag(event: DragEvent, item: PaletteItem) {
     <div class="list">
       <section v-for="{ title, items } in groups" :key="title">
         <h2>{{ title }}</h2>
-        <button
-          v-for="item in items"
-          :key="item.id"
-          type="button"
-          draggable="true"
-          :title="item.hint"
-          @dragstart="drag($event, item)"
-          @click="emit('add', item)"
-        >
-          {{ item.label }}
-        </button>
+        <div v-for="item in items" :key="item.id" class="item">
+          <button
+            type="button"
+            draggable="true"
+            :title="item.hint"
+            @dragstart="drag($event, item)"
+            @click="emit('add', item)"
+          >
+            {{ item.label }}
+          </button>
+          <slot name="item" :type="'create' in item.node ? item.node.create : undefined" />
+        </div>
       </section>
       <p v-if="groups.length === 0" class="dim">Nothing matches the search.</p>
     </div>
@@ -98,10 +100,13 @@ h2 {
 section:first-child h2 {
   margin-top: 0;
 }
-section button {
-  display: block;
-  width: 100%;
+.item {
+  display: flex;
   margin-bottom: 0.25rem;
+}
+.item > button:first-child {
+  flex: 1;
+  min-width: 0;
   padding: 0.25rem 0.6rem;
   overflow: hidden;
   text-align: left;

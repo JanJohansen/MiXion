@@ -19,9 +19,11 @@ agree on a change to the document first. Do not quietly build something else.
 - `bun mixion start`: the hub, the Host and all plugins; open http://localhost:7400
 - `bun mixion start --setup`: also gives a new setup code, if the administrator's browser is lost
 - `bun mixion plugin new <name>`: a new plugin from the template, in `plugins/`
+- `bun mixion plugin add <git url>`: a plugin from another repository, also in `plugins/`
 - `bun mixion plugin approve <name>`: lets a plugin have the permissions in its package.json
 - `bun run demo`: the demo in `examples/demo`
-- `bun examples/new-type.ts` and `bun examples/lamp.ts <name>`: objects to look at in the Explorer
+- `bun examples/new-type.ts`, `bun examples/lamp.ts <name>` and `bun examples/motion.ts <name>`: objects to
+  look at in the Explorer, or to use in a flow
 
 ## Main rules
 

@@ -4,7 +4,18 @@ import logic from "@mixion/operators-logic";
 import time from "@mixion/operators-time";
 import { newId } from "@mixion/ui/text";
 import type { FlowContent, Surroundings } from "../shared/flow";
-import { addNode, connect, isDeployed, newKey, obstacle, portsOf, removeItems } from "../web/logic";
+import {
+  addNode,
+  connect,
+  isDeployed,
+  newestOnly,
+  newKey,
+  obstacle,
+  portsOf,
+  portsOfRows,
+  removeItems,
+  rowsOf,
+} from "../web/logic";
 
 const types = new TypeRegistry();
 for (const { type } of [...logic, ...time]) types.define(type);
@@ -77,4 +88,17 @@ test("moving a node does not need a deploy", () => {
   expect(isDeployed(flow, null)).toBeFalse();
   expect(isDeployed({ ...flow, layout: {} }, flow)).toBeTrue();
   expect(isDeployed({ ...flow, links: {} }, flow)).toBeFalse();
+});
+
+test("only the newest version of a type is for new nodes", () => {
+  const offers = ["a.X@2", "a.X@10", "a.Y@1"].map((type) => ({ type }));
+  expect(newestOnly(offers).map(({ type }) => type)).toEqual(["a.X@10", "a.Y@1"]);
+});
+
+test("the ports of a function can be changed in a form", () => {
+  const ports = { a: "number", b: { type: "number", default: 1 }, c: "Lamp@1" };
+  expect(rowsOf(ports).map(({ kind }) => kind)).toEqual(["number", "other", "other"]);
+  expect(portsOfRows(rowsOf(ports))).toEqual(ports);
+  expect(portsOfRows([{ name: " x ", kind: "string" }, { name: "", kind: "number" }])).toEqual({ x: "string" });
+  expect(portsOfRows([{ name: "x", kind: "string" }, { name: "x", kind: "number" }])).toContain('"x"');
 });

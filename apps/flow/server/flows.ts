@@ -1,6 +1,6 @@
 // Shares each flow as an object, and runs it when it is deployed (DESIGN 11).
 
-import { type Identity, MixionError } from "@mixion/core";
+import { checkValue, type Identity, type Json, MixionError, type ResolvedType } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import { checkFlow, EMPTY_FLOW, type FlowContent } from "../shared/flow";
 import type { Engine } from "./engine";
@@ -72,9 +72,27 @@ export class Flows {
     });
   }
 
-  /** The drafts and active contents of all flows. */
-  contents(): FlowContent[] {
-    return [...this.#flows.values()].flatMap(({ stored }) => [stored.draft, stored.active ?? []].flat());
+  /** The names of the flows that create nodes of such a type, in the draft or the active flow. */
+  using(isWanted: (type: string) => boolean): string[] {
+    const uses = (flow: FlowContent | null) =>
+      Object.values(flow?.nodes ?? {}).some(({ create }) => create && isWanted(create));
+    const found = [...this.#flows.values()].filter(({ stored }) => uses(stored.draft) || uses(stored.active));
+    return found.map(({ stored }) => stored.name);
+  }
+
+  /** Puts a new version of a type into all drafts. Active flows get it when they are deployed. */
+  async upgrade(name: string, type: ResolvedType): Promise<void> {
+    for (const { object, stored } of this.#flows.values()) {
+      const nodes: Record<string, Json> = {};
+      for (const [id, { create, ins = {} }] of Object.entries(stored.draft.nodes ?? {})) {
+        if (!create?.startsWith(`${name}@`)) continue;
+        // The editor does not show settings that the type does not have, so nobody could remove them.
+        const lost = Object.entries(ins).filter(([port, value]) => !type.ins[port] || checkValue(type.ins[port], value));
+        const settings = lost.length > 0 && { ins: Object.fromEntries(lost.map(([port]) => [port, null])) };
+        nodes[id] = { create: type.id, ...settings };
+      }
+      if (Object.keys(nodes).length > 0) await this.hub.object(object.id).port("ins.draft").patch({ nodes });
+    }
   }
 
   #add(key: string, object: FlowObject, stored: StoredFlow): Flow {

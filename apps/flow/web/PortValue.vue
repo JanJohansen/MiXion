@@ -5,10 +5,12 @@ import type { RemoteObject } from "@mixion/sdk";
 import { useValue } from "@mixion/sdk/vue";
 import { shortText } from "@mixion/ui/text";
 import type { PortPlace } from "./logic";
+import { useStore, valuePort } from "./store";
 
 const props = defineProps<{ object: RemoteObject; port: PortPlace }>();
+const store = useStore();
 /** More is only noise to the eye. */
-const { value, stale } = useValue<Json>(() => props.object.port(props.port.port as `outs.${string}`), { maxHz: 10 });
+const { value, stale } = useValue<Json>(() => valuePort(store, props.object, props.port.port), { maxHz: 10 });
 </script>
 
 <template>

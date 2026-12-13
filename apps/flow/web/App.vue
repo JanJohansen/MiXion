@@ -2,10 +2,11 @@
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
 import { computed, nextTick, ref } from "vue";
 import FlowEditor from "./FlowEditor.vue";
+import FunctionEditor from "./FunctionEditor.vue";
 import { newKey } from "./logic";
 import { type FlowObject, useStore } from "./store";
 
-const { hub, flows, lists } = useStore();
+const { hub, flows, lists, functions } = useStore();
 const status = useStatus();
 const STATUS_TEXT = { online: "", waiting: "Not approved", connecting: "Connecting…", offline: "No connection" };
 
@@ -17,6 +18,10 @@ const current = computed(() =>
   chosen.value ? flows.value.find(({ descriptor }) => descriptor.id === chosen.value) : flows.value[0],
 );
 const canCreate = computed(() => [...lists.offers.value.values()].some(({ type }) => type === "Flow@1"));
+
+/** The function that is being edited. An empty name is for a new one. */
+const edited = ref<string | null>(null);
+const functionName = (type = "") => /^function\.(.+)@\d+$/.exec(type)?.[1] ?? "";
 
 const isNaming = ref(false);
 const name = ref("");
@@ -81,12 +86,33 @@ async function removeFlow() {
         :flow="current.object as unknown as FlowObject"
         :name="current.descriptor.name"
         :online="current.descriptor.online"
-      />
+      >
+        <template v-if="functions.object.value" #palette>
+          <button type="button" @click="edited = ''">New function</button>
+        </template>
+        <template #item="{ type }">
+          <button
+            v-if="functions.list.value[functionName(type)]"
+            type="button"
+            class="quiet"
+            :aria-label="`Edit the function ${functionName(type)}`"
+            @click="edited = functionName(type)"
+          >
+            Edit
+          </button>
+        </template>
+        <template #function="{ type }">
+          <button v-if="functions.list.value[functionName(type)]" type="button" @click="edited = functionName(type)">
+            Edit the function
+          </button>
+        </template>
+      </FlowEditor>
       <main v-else class="dim">
         <p v-if="chosen">There is no flow with the address {{ chosen }}.</p>
         <p v-else-if="canCreate">There are no flows yet. Make one with “New flow”.</p>
         <p v-else>The flow server is not running, or this browser may not create flows.</p>
       </main>
+      <FunctionEditor v-if="edited !== null && functions.object.value" :key="edited" :name="edited" @close="edited = null" />
     </div>
   </ApprovalGate>
 </template>

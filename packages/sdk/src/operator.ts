@@ -55,7 +55,8 @@ export function defineOperator<const D extends TypeDef>(
 }
 
 type Compute = (ins: any) => Record<string, unknown>;
-const NOT_SET = Symbol("an in is not set");
+/** Thrown when an in is read that is `null`. */
+export const NOT_SET = Symbol("an in is not set");
 
 /** Computes the outs now, and again each time an in has changed. */
 export function computeOuts(node: OwnedObject<any>, compute: Compute): void {

@@ -1,7 +1,7 @@
 // What all parts of the editor use.
 
 import { applyPatch, diff, isEqual, type Json } from "@mixion/core";
-import type { DefinitionOf, Hub, RemoteObject } from "@mixion/sdk";
+import type { DefinitionOf, Hub, RemoteObject, ValueOf } from "@mixion/sdk";
 import { useValue } from "@mixion/sdk/vue";
 import { createLists, type ObjectItem } from "@mixion/ui/lists";
 import { computed, inject, type InjectionKey, onScopeDispose, ref, shallowRef, watch } from "vue";
@@ -9,6 +9,19 @@ import { EMPTY_FLOW, type FlowContent, type FlowNode, type Surroundings } from "
 import type { Change } from "./logic";
 
 export type FlowObject = RemoteObject<DefinitionOf<"Flow@1">>;
+
+type FunctionsType = DefinitionOf<"Functions@1">;
+
+/** The function blocks. Only administrators can see them, and for others the object is missing. */
+function useFunctions(objects: { value: Map<string, ObjectItem> }) {
+  const object = computed(() => {
+    const items = [...objects.value.values()];
+    const found = items.find(({ descriptor }) => descriptor.lineage.includes("Functions@1") && descriptor.online);
+    return found?.object as unknown as RemoteObject<FunctionsType> | undefined;
+  });
+  const { value } = useValue<ValueOf<FunctionsType["outs"]["functions"]>>(() => object.value?.outs.functions);
+  return { object, list: computed(() => value.value ?? {}) };
+}
 
 export function createStore(hub: Hub) {
   const lists = createLists(hub, { urlOf: (id) => `../explorer/#/object/${id}` });
@@ -26,7 +39,7 @@ export function createStore(hub: Hub) {
       .filter(({ descriptor }) => descriptor.lineage.includes("Flow@1"))
       .sort((a, b) => a.descriptor.name.localeCompare(b.descriptor.name)),
   );
-  return { hub, lists, around, flows };
+  return { hub, lists, around, flows, functions: useFunctions(objects) };
 }
 
 export type Store = ReturnType<typeof createStore>;
@@ -34,6 +47,13 @@ export const storeKey: InjectionKey<Store> = Symbol("store");
 
 export function useStore(): Store {
   return inject(storeKey)!;
+}
+
+/** The handle for an in or out, unless the object has another version of the type without it. */
+export function valuePort(store: Store, object: RemoteObject, port: string) {
+  const [kind, name = ""] = port.split(".") as ["ins" | "outs", string];
+  const type = store.around.type(object.descriptor.type);
+  return type && !Object.hasOwn(type[kind], name) ? undefined : object.port(port as `outs.${string}`);
 }
 
 const MOST_UNDO = 100;
@@ -125,9 +145,11 @@ export function objectOf(store: Store, flow: FlowObject, content: FlowContent, i
   const node = content.nodes?.[id];
   if (node?.object) return objects.value.get(node.object);
   const ending = `/${flow.id.slice(flow.id.indexOf("/") + 1)}.${id}`;
+  // Until the next deploy, it can have another version than the draft.
+  const nameOf = (type = "") => type.slice(0, type.lastIndexOf("@"));
   for (const item of objects.value.values()) {
     const { parent, type } = item.descriptor;
-    if (parent === flow.id && type === node?.create && item.descriptor.id.endsWith(ending)) return item;
+    if (parent === flow.id && nameOf(type) === nameOf(node?.create) && item.descriptor.id.endsWith(ending)) return item;
   }
   return undefined;
 }
