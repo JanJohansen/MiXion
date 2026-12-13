@@ -90,6 +90,13 @@
         "@mixion/sdk": "workspace:*",
       },
     },
+    "connectors/seppia": {
+      "name": "@mixion/connector-seppia",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/sdk": "workspace:*",
+      },
+    },
     "examples": {
       "name": "@mixion/examples",
       "version": "0.0.0",
@@ -221,6 +228,8 @@
     "@mixion/connector-energinet": ["@mixion/connector-energinet@workspace:connectors/energinet"],
 
     "@mixion/connector-homeassistant": ["@mixion/connector-homeassistant@workspace:connectors/homeassistant"],
+
+    "@mixion/connector-seppia": ["@mixion/connector-seppia@workspace:connectors/seppia"],
 
     "@mixion/core": ["@mixion/core@workspace:packages/core"],
 

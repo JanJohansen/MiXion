@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7 and 8 are built.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7 and 8 are built. Step 9A has begun with the connector for Seppia.
 
 ## Approach
 
@@ -31,7 +31,7 @@ mixion/
 │   ├── logic/
 │   ├── math/
 │   └── time/
-├── connectors/        Energinet, Home Assistant, Plex, AI models
+├── connectors/        Energinet, Home Assistant, Seppia, Plex, AI models
 ├── templates/
 │   └── plugin/        example with server, web and operators
 ├── plugins/           ignored by Git: plugins from other repositories
@@ -155,7 +155,7 @@ Check the current API of each before starting.
 **At this point MiXion is useful for home automation.**
 
 ### 8. Recorder
-Rules, storage in SQLite, removal of old entries, backup and restore of the whole system, gaps, and "Record this port" in the Explorer and flow editor. Values and events first. `records` streams follow with step 9.
+Rules, storage in SQLite, removal of old entries, backup and restore of the whole system, gaps, and "Record this port" in the Explorer and flow editor. Values and events first. `records` streams follow with step 9B.
 
 This comes after the first connectors, so there is real data to record.
 
@@ -168,14 +168,31 @@ This comes after the first connectors, so there is real data to record.
 
 **Result** (measured on one machine): a call through the hub takes 0.3 ms, and 99% take less than 2 ms, also while 5,000 values a second are recorded or history is read all the time.
 
-### 9. Streams and AI chat
-Stream socket, relay route, start and stop on demand, realtime and reliable delivery. The first use is an AI chat session with `text` streams, created from an offer.
+### 9A. AI chat
+Models, agents and conversations as objects, run by programs that others have made: Pi, GitHub Copilot and Claude. The proposal is in [AI.md](AI.md), and moves to the design when it has been agreed on.
+
+1. Model servers: Seppia, then LM Studio, Ollama, OpenRouter and others with the same format. A simple conversation without tools, and a chat app.
+2. Pi, with agents, instructions, skills and tools.
+3. GitHub Copilot.
+4. Claude.
+
+Local models are used first. Logging in with a subscription comes later.
+
+**Done when**
+- the same chat app and the same flow work with all of them, without code for any of them
+- a second browser can join in the middle of an answer and see all of it
+- an agent can use calls on discovered objects as tools, within its permissions, and asks a person first where it has been told to
+- a conversation continues after MiXion has been restarted
+- it works without the internet
+- no key can be found in a port, a log or the files of an agent
+
+### 9B. Streams
+Stream socket, relay route, start and stop on demand, realtime and reliable delivery. The first uses are the text of an answer, and `records` in the Recorder.
 
 **Done when**
 - the source starts with the first consumer and stops after the last
-- a second client can join a running chat session
 - a slow consumer of a realtime stream loses frames but stays connected
-- an agent can use calls on discovered objects as tools, within its permissions
+- an answer can be followed as a stream, also from the middle
 
 ### 10. Audio and voice
 Browser microphone and speaker. PCM first, at about 0.8 Mbps for 48 kHz mono, then Opus. Then speech-to-text and text-to-speech as nodes.
@@ -220,7 +237,7 @@ Small client that connects, asks for approval, and shares a lamp and a sensor. D
 
 ## Load test
 
-Run from step 9 onwards, on one hub: 300 clients, 30 streams, 200 views, and 100 recorded ports. Measure delay, memory, and frames dropped.
+Run from step 9B onwards, on one hub: 300 clients, 30 streams, 200 views, and 100 recorded ports. Measure delay, memory, and frames dropped.
 
 At 0.4 Mbps per view, 200 views is 80 Mbps. At 4 Mbps per view it is 800 Mbps, which nearly fills a 1 Gbps network, so low quality has to be the default for overviews.
 

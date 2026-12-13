@@ -171,7 +171,7 @@ Any approved device can register a type. Sharing *objects* of that type is what 
 - **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
 - **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
 - **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.
-- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow` and `Functions`.
+- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Functions`, `Recorder` and `ModelProvider`.
 - **During development,** `hub --dev` allows an incompatible replacement if no other client is sharing objects of that type.
 
 Types other than the standard ones normally live in the hub's memory only. Clients register them again when they reconnect.
@@ -1115,6 +1115,21 @@ The connector `homeassistant` makes the devices in [Home Assistant](https://www.
 - **New and removed entities** are noticed while it runs. An object is removed when its entity has been gone for 10 minutes, so that links survive a restart of Home Assistant. If the id of an entity is changed, that is a new object.
 - **Without a connection,** or if a device is unavailable, the values are stale and calls fail. The connector tries again by itself, but not if the token is refused, because Home Assistant can block addresses with many failed attempts.
 - `homeassistant.Connection@1` shows whether it works, and why not. It also counts the entities that are left out, by kind.
+
+### 14.6 Seppia
+
+The connector `seppia` runs the model server Seppia on the machine that MiXion runs on, and shares it as `plugin-seppia/server`. While it is on, it fills most of a graphics card, so it can be switched on and off like a lamp, also by a flow.
+
+**`ModelProvider@1`** is the standard type for everything that answers requests to AI models: `models`, the `format` of the requests, `openai` or `anthropic`, the `url`, and the `problem` if it does not work. `seppia.Server@1` extends it and `Switchable`, and adds `status`, `busy`, `waiting`, the event `line` with what the program writes, and the call `restart`.
+
+**Settings:** the model, which is a file or a folder, the program, the longest conversation, the port, and other options as on the command line.
+
+- **It is off until somebody turns it on.** After that, the hub remembers whether it should be on, also after a restart.
+- **`on` is true when it can answer,** and not while the model is being loaded.
+- **If something else has started Seppia on the same port,** that one is used. It is not stopped when the object is switched off, and `outside` tells why.
+- **It never outlives MiXion,** even if MiXion or the connector is killed, since it would keep the graphics card full.
+- **If it stops by itself** after it has worked for a minute, it is started again, with longer and longer waits. If it stops before that, something is wrong with the settings, and `problem` has the last line it wrote.
+- **Only programs on the same machine can reach it,** and web pages cannot, unless the options say otherwise. It has no key, so every program on the machine can use it.
 
 ## 15. Decisions
 

@@ -356,6 +356,35 @@ export const STANDARD_TYPES = [
     },
   },
   {
+    name: "ModelProvider",
+    version: 1,
+    description: "Answers requests to AI models",
+    tags: ["ai"],
+    outs: {
+      models: {
+        type: "map",
+        default: {},
+        description: "By the name that is used in requests",
+        items: {
+          type: "struct",
+          fields: {
+            name: "string",
+            context: { type: "integer", default: 0, description: "The longest conversation, in tokens. 0 if not known" },
+            images: { type: "boolean", default: false, description: "Whether it can see pictures" },
+          },
+        },
+      },
+      format: {
+        type: "enum",
+        options: ["openai", "anthropic"],
+        default: "openai",
+        description: "Whose format the requests have",
+      },
+      url: { type: "string", default: "", description: "Where programs on the same machine can reach it" },
+      problem: { type: "string", default: "", description: "Why it does not work" },
+    },
+  },
+  {
     name: "Functions",
     version: 1,
     description: "Function blocks and scripts, with their code. They need the permission `code`",

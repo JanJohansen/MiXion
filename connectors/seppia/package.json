@@ -1,0 +1,47 @@
+{
+  "name": "@mixion/connector-seppia",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runs the Seppia model server on this machine, and lets flows and apps switch it on and off",
+  "type": "module",
+  "dependencies": {
+    "@mixion/sdk": "workspace:*"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Seppia",
+    "icon": "./icon.svg",
+    "server": "./index.ts",
+    "permissions": {
+      "share": ["seppia.*", "ModelProvider", "Switchable"]
+    },
+    "settings": {
+      "model": {
+        "type": "string",
+        "label": "Model",
+        "description": "The whole path of a .gguf file or a folder. If there are several files, the first one"
+      },
+      "program": {
+        "type": "string",
+        "default": "seppia",
+        "label": "Program",
+        "description": "The whole path, if it is not in PATH"
+      },
+      "context": {
+        "type": "integer",
+        "min": 0,
+        "default": 0,
+        "unit": "tokens",
+        "label": "Context",
+        "description": "The longest conversation. With 0, Seppia chooses"
+      },
+      "port": { "type": "integer", "min": 1, "max": 65535, "default": 8003, "label": "Port" },
+      "options": {
+        "type": "string",
+        "default": "",
+        "label": "Other options",
+        "description": "As on the command line, such as --drafter mtp --embed-host"
+      }
+    }
+  }
+}
