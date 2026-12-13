@@ -355,6 +355,7 @@ export class Broker {
       parent: optional(message, "parent", text) ?? null,
       scope,
       online: true,
+      offlineSince: null,
       internal: message.internal === true,
       created: message.created === true,
       persist,
@@ -384,7 +385,7 @@ export class Broker {
     }
     this.#refreshKeeper(entry);
     const isStored = before !== undefined || persist;
-    if (isStored && !isEqual({ ...before, online: true }, descriptor)) this.#storedChange();
+    if (isStored && !isEqual({ ...before, online: true, offlineSince: null }, descriptor)) this.#storedChange();
     return descriptor;
   }
 
@@ -468,7 +469,8 @@ export class Broker {
     }
     if (!entry.session) {
       // Others may also remove an object that is offline, to clean up.
-      this.#require(session.identity, entry.descriptor.created ? "create" : "control", entry.descriptor);
+      const needed = entry.descriptor.created ? "create" : "control";
+      if (!this.permissionsOf(session.identity).admin) this.#require(session.identity, needed, entry.descriptor);
       this.audit(session.identity, "remove", id);
     }
     for (const link of this.#linksOf(id)) this.#removeLink(link);
@@ -478,7 +480,8 @@ export class Broker {
 
   #goOffline(entry: ObjectEntry): void {
     entry.session = null;
-    entry.descriptor = { ...entry.descriptor, online: false };
+    entry.descriptor = { ...entry.descriptor, online: false, offlineSince: Date.now() };
+    if (entry.keeper || this.#linksOf(entry.descriptor.id).length > 0) this.#storedChange();
     this.#announce(entry.descriptor);
     for (const feed of this.#feeds.values()) {
       if (feed.object === entry.descriptor.id) feed.goOffline();
@@ -1031,7 +1034,8 @@ export class Broker {
     for (const [id, { keeper }] of this.#objects) if (keeper) ids.add(id);
     const entries = [...ids].flatMap((id) => this.#objects.get(id) ?? []);
     const objects = entries.map(({ descriptor, createdBy }) => ({ ...descriptor, ...(createdBy && { createdBy }) }));
-    const types = new Set(objects.flatMap((object) => object.lineage));
+    // The standard types come with the hub, and may have changed when it starts again.
+    const types = new Set(objects.flatMap((object) => object.lineage).filter((id) => !this.types.isStandard(id)));
     return {
       types: this.types.list().flatMap(({ id }) => (types.has(id) ? this.types.definition(id)! : [])),
       objects: objects.map((object) => ({ ...object, online: false })),
@@ -1045,6 +1049,8 @@ export class Broker {
 
   #restore({ types, objects, links, values = {} }: StoredState): void {
     for (const def of types) {
+      // Older files have them.
+      if (this.types.isStandard(`${def.name}@${def.version}`)) continue;
       try {
         this.types.define(def);
       } catch (error) {
@@ -1053,7 +1059,9 @@ export class Broker {
     }
     for (const { createdBy, ...given } of objects) {
       if (!this.types.get(given.type)) continue;
-      const descriptor = { ...given, persist: given.persist ?? false }; // Older files lack it.
+      // Older files lack some of this. If the hub ended first, nobody knows when the owner did.
+      const { persist = false, offlineSince } = given;
+      const descriptor = { ...given, persist, offlineSince: offlineSince ?? Date.now() };
       const { id } = descriptor;
       const entry: ObjectEntry = { descriptor, session: null, removeTimer: null, ...(createdBy && { createdBy }) };
       this.#objects.set(id, entry);

@@ -6,22 +6,22 @@ import { newId } from "@mixion/ui/text";
 import type { FlowContent, Surroundings } from "../shared/flow";
 import {
   addNode,
-  carryingPortsOfRows,
-  carryingRowsOf,
   connect,
+  groupRowsOf,
   isDeployed,
   isShownSetting,
+  newerType,
   newestOnly,
   newKey,
-  newScriptName,
   obstacle,
   portsOf,
+  portsOfGroups,
   portsOfRows,
-  readFlowFile,
   removeItems,
   rowsOf,
   showSetting,
-  writeFlowFile,
+  updateNodes,
+  versionText,
 } from "../web/logic";
 
 const types = new TypeRegistry();
@@ -137,23 +137,51 @@ test("settings are only inputs when somebody has chosen that, or has linked them
   expect(isShownSetting(linked, "d", "seconds")).toBe(true);
 });
 
-test("the ports of a script are kept by its form", () => {
-  const events = { done: {}, off: { data: { value: "number" } }, odd: { data: { a: "number", b: "string" } } };
-  const rows = carryingRowsOf(events, "data");
-  expect(rows.map(({ kind }) => kind)).toEqual(["nothing", "number", "other"]);
-  expect(carryingPortsOfRows(rows, "data")).toEqual(events);
-  const described = { reset: { description: "Begin again" }, set: { args: { level: "number" } } };
-  expect(carryingPortsOfRows(carryingRowsOf(described, "args"), "args")).toEqual(described);
-  expect(carryingPortsOfRows([{ name: "set", kind: "boolean" }], "args")).toEqual({ set: { args: { value: "boolean" } } });
-  const isTaken = (name: string) => name === "hall-light";
-  expect([" Hall light", "2nd", "é"].map((name) => newScriptName(name, isTaken))).toEqual(["hall-light-2", "script-2nd", "e"]);
+test("calls and events can have any number of named values", () => {
+  const events = { done: {}, off: { data: { after: "number", reason: { type: "enum", options: ["a"] } } } };
+  const rows = groupRowsOf(events, "data");
+  expect(rows.map(({ values }) => values.map(({ kind }) => kind))).toEqual([[], ["number", "other"]]);
+  expect(portsOfGroups(rows, "data")).toEqual(events);
+  const described = { fade: { description: "Slowly", args: { level: "number", seconds: "number" } } };
+  expect(portsOfGroups(groupRowsOf(described, "args"), "args")).toEqual(described);
+
+  const row = (name: string, ...values: string[]) => {
+    return { name, values: values.map((value) => ({ name: value, kind: "number" })), others: {} };
+  };
+  expect(portsOfGroups([row(" x ", "a", ""), row("", "b")], "args")).toEqual({ x: { args: { a: "number" } } });
+  expect(portsOfGroups([row("x"), row("x")], "args")).toContain('"x"');
+  expect(portsOfGroups([row("x", "a", "a")], "args")).toBe('x: There are two with the name "a"');
 });
 
-test("a flow can be written to a file and read again", () => {
-  const file = { name: "Hall", draft: { nodes: { lamp: { object: "lamp" } }, links: {}, layout: { lamp: [1, 2] } } };
-  expect(readFlowFile(writeFlowFile(file))).toEqual(file);
-  for (const text of ["", "null", "{}", '{"mixion":"flow"}']) {
-    expect(() => readFlowFile(text)).toThrow("does not contain a flow");
-  }
-  expect(() => readFlowFile('{"mixion":"flow","version":2,"draft":{}}')).toThrow("newer version");
+test("nodes keep their version until somebody updates them", () => {
+  const types = new TypeRegistry();
+  const define = (version: number, ins: object) =>
+    types.define({ name: "x.Sum", version, ins, outs: { output: "number" } } as never).type;
+  define(1, { a: "number", b: "number" });
+  const newest = define(3, { a: "number", b: "boolean", c: "number" });
+  const offers = [{ type: "x.Sum@1" }, { type: "x.Sum@3" }, { type: "x.Summary@9" }];
+  expect(newerType("x.Sum@1", offers)).toBe("x.Sum@3");
+  expect(newerType("x.Sum@2", offers)).toBe("x.Sum@3");
+  for (const type of ["x.Sum@3", "x.Sum@4", "x.Other@1"]) expect(newerType(type, offers)).toBeUndefined();
+  expect(versionText("x.Sum@3")).toBe("x.Sum v3");
+
+  const flow: FlowContent = {
+    nodes: {
+      one: { create: "x.Sum@1", ins: { a: 1, b: 2 }, name: "One" },
+      two: { create: "x.Sum@2" },
+      three: { create: "x.Sum@3", ins: { b: true } },
+      later: { create: "x.Sum@4" },
+      other: { create: "x.Summary@1" },
+      lamp: { object: "lamp" },
+    },
+  };
+  const update = (only?: string) => {
+    const change = updateNodes(flow, newest, only);
+    return change && (applyPatch(flow as Json, change as Json) as FlowContent).nodes;
+  };
+  // The setting of b does not fit any more.
+  const one = { create: "x.Sum@3", ins: { a: 1 }, name: "One" };
+  expect(update("one")).toEqual({ ...flow.nodes, one });
+  expect(update()).toEqual({ ...flow.nodes, one, two: { create: "x.Sum@3" } });
+  for (const id of ["three", "later", "other", "lamp"]) expect(update(id)).toBeNull();
 });

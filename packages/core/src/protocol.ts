@@ -28,6 +28,8 @@ export interface Descriptor {
   parent: string | null;
   scope: "lan" | "public";
   online: boolean;
+  /** When its owner went away, or null while it is online. */
+  offlineSince: number | null;
   internal: boolean;
   /** True if it was made from an offer, and can therefore be removed by others. */
   created: boolean;

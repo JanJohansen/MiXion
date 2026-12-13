@@ -42,7 +42,7 @@ test("a function block can be used in a flow, and is there after a restart", asy
   expect(setup.warnings).toEqual([]);
 });
 
-test("a change reaches all drafts, but the active flow only when it is deployed", async () => {
+test("a change is a new version, and flows keep the one that they have", async () => {
   const { setup, functions, save, output } = await start();
   const oldVersions = async () => Object.keys((await functions.outs.functions.get())!.Sum!.old ?? {});
   await save();
@@ -52,9 +52,10 @@ test("a change reaches all drafts, but the active flow only when it is deployed"
   await waitFor(output("flow/math.sum"), 7);
 
   expect(await save({ ins: { a: "number", b: "boolean" }, code: "return { output: ins.a * 10 }" })).toBe("function.Sum@2");
-  // The setting of b does not fit any more.
-  await waitFor(flow.ins.draft as any, { ...draft, nodes: { sum: { create: "function.Sum@2", ins: { a: 2 } } } });
-  expect(await flow.outs.active.get()).toEqual(draft);
+  expect(await flow.ins.draft.get()).toEqual(draft);
+  expect(await output("flow/math.sum").get()).toBe(7);
+  await flow.calls.deploy(); // also with the old version
+  await flow.ins.draft.set({ nodes: { sum: { create: "function.Sum@2", ins: { a: 2 } } }, links: {}, layout: {} });
   expect(await output("flow/math.sum").get()).toBe(7);
 
   // Both versions are there after a restart.
@@ -83,6 +84,8 @@ test("code that cannot be used is refused, and tells where the mistake is", asyn
   expect(await (functions.outs.functions as any).get()).toEqual({});
   await save();
   await expect(save({ name: "SUM" })).rejects.toThrow("too close to Sum");
+  const script = { ...SUM, name: "Sum", events: {}, calls: {} };
+  await expect(functions.calls.saveScript(script)).rejects.toThrow("too close to Sum");
 });
 
 test("code that fails is a problem in its flow, until it works again", async () => {

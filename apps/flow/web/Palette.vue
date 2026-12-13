@@ -16,8 +16,6 @@ const emit = defineEmits<{ add: [item: PaletteItem] }>();
 
 /** Flows cannot be nodes yet, and the flow server may not use the others. */
 const HIDDEN = ["Flow@1", "Devices@1", "Functions@1"];
-/** A script belongs to the node that it was made for. */
-const isHidden = (type: string) => HIDDEN.includes(type) || type.startsWith("script.");
 
 const { lists, around } = useStore();
 const search = ref("");
@@ -25,7 +23,7 @@ const search = ref("");
 const groups = computed(() => {
   const operators = new Map<string, PaletteItem[]>();
   for (const { id, type, label, category } of newestOnly([...lists.offers.value.values()])) {
-    if (isHidden(type)) continue;
+    if (HIDDEN.includes(type)) continue;
     const { description: hint = type } = around.type(type) ?? {};
     const item = { id, label, hint, node: { create: type } };
     operators.set(category || "Other", [...(operators.get(category || "Other") ?? []), item]);

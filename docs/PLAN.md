@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Step 6b is built.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built.
 
 ## Approach
 
@@ -126,6 +126,18 @@ Flow server, editor, draft and deploy, monitoring of live values, and the first 
 - two buttons switch the same lamp, and a third sets its brightness to 20 %
 - a script with a timer stops completely when its node is removed
 - a browser without `code` can use a script in a flow, but cannot read its code
+
+### 6c. Versions, and flows that can be shared
+1. **Functions and scripts are equal,** and all nodes keep their version until somebody updates them: one node, or all in all flows.
+2. **Named values** for calls and events in the editor.
+3. **Flow files** with devices, plugins and optional code, and an import that asks what to use instead.
+4. **Offline objects** show since when, and can be removed with `admin`.
+
+**Done when**
+- a changed function is used by one node, and after "update everywhere" by the others
+- a flow with a function, a script and a lamp can be moved to another hub and runs there with another lamp
+- a browser without `code` cannot export or import code
+- an object whose device is gone can be removed
 
 ### 7. Recorder
 Rules, storage in SQLite, removal of old entries, backup and restore of the whole system, gaps, and "Record this port" in the Explorer and flow editor. Values and events first. `records` streams follow with step 9.

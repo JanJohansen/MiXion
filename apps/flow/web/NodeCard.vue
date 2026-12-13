@@ -4,7 +4,7 @@ import type { Json } from "@mixion/core";
 import type { ObjectItem } from "@mixion/ui/lists";
 import { shortText } from "@mixion/ui/text";
 import type { FlowNode } from "../shared/flow";
-import { HEADER_HEIGHT, heightOf, NODE_WIDTH, type NodePorts, portKey, type PortPlace, ROW_HEIGHT, type Side } from "./logic";
+import { HEADER_HEIGHT, heightOf, NODE_WIDTH, type NodePorts, portKey, type PortPlace, ROW_HEIGHT, type Side, splitType } from "./logic";
 import PortValue from "./PortValue.vue";
 
 const props = defineProps<{
@@ -12,6 +12,8 @@ const props = defineProps<{
   node: FlowNode;
   title: string;
   kind: string;
+  /** The newest version of its type, if it has an older one. */
+  newer: string | undefined;
   ports: NodePorts;
   item: ObjectItem | undefined;
   isSelected: boolean;
@@ -56,7 +58,12 @@ function setting({ name, type }: PortPlace): Json | undefined {
   >
     <header :style="{ height: `${HEADER_HEIGHT}px` }">
       <strong>{{ title }}</strong>
-      <small>{{ kind }}</small>
+      <small>
+        {{ kind }}
+        <span v-if="newer" class="newer" :title="`Version ${splitType(newer).version} is available`">
+          v{{ splitType(newer).version }} is available
+        </span>
+      </small>
       <span v-if="problem" class="mark bad" :title="problem">!</span>
       <span v-else-if="isChanged" class="mark" title="Not deployed yet" />
     </header>
@@ -134,6 +141,9 @@ header small {
 header small {
   color: var(--dim);
   font-size: 11px;
+}
+.newer {
+  color: var(--warn);
 }
 .offline header strong {
   color: var(--dim);

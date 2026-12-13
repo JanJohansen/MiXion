@@ -1,12 +1,24 @@
 <script setup lang="ts">
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, shallowRef } from "vue";
+import ExportDialog from "./ExportDialog.vue";
+import {
+  codeTypesIn,
+  contentOf,
+  devicesIn,
+  type FlowFile,
+  pluginsFor,
+  readFlowFile,
+  writeFlowFile,
+} from "./files";
 import FlowEditor from "./FlowEditor.vue";
-import { newKey, readFlowFile, writeFlowFile } from "./logic";
+import ImportDialog from "./ImportDialog.vue";
+import { newKey } from "./logic";
 import type { FlowContent } from "../shared/flow";
-import { type FlowObject, useStore } from "./store";
+import { codeOf, type FlowObject, installedPlugins, useStore } from "./store";
 
-const { hub, flows, lists } = useStore();
+const store = useStore();
+const { hub, flows, lists } = store;
 const status = useStatus();
 const STATUS_TEXT = { online: "", waiting: "Not approved", connecting: "Connecting…", offline: "No connection" };
 
@@ -49,26 +61,45 @@ const createEmpty = () =>
   });
 
 const fileField = ref<HTMLInputElement>();
+const imported = shallowRef<FlowFile | null>(null);
 const importFlow = () =>
   attempt(async () => {
     const { files } = fileField.value!;
     const text = await files?.[0]?.text();
     fileField.value!.value = ""; // So that the same file can be chosen again.
-    if (text === undefined) return;
-    const { name, draft } = readFlowFile(text);
-    await create(name, draft);
+    if (text !== undefined) imported.value = readFlowFile(text);
   });
+
+interface Exported {
+  name: string;
+  key: string;
+  draft: FlowContent;
+}
+const exported = shallowRef<Exported | null>(null);
 const exportFlow = () =>
   attempt(async () => {
     const { object, descriptor } = current.value!;
-    const draft = await (object as unknown as FlowObject).ins.draft.get();
-    const text = writeFlowFile({ name: descriptor.name, draft: draft ?? {} });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    link.download = `${descriptor.id.split("/")[1]}.flow.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    const draft = (await (object as unknown as FlowObject).ins.draft.get()) ?? {};
+    const flow = { name: descriptor.name, key: descriptor.id.split("/")[1]!, draft };
+    if (codeTypesIn(draft).length > 0) exported.value = flow;
+    else await saveFile(flow, false);
   });
+async function saveFile({ name, key, draft }: Exported, withCode: boolean) {
+  const file: FlowFile = { name, draft, devices: {}, plugins: pluginsFor(draft, await installedPlugins(store)), code: {} };
+  for (const id of devicesIn(draft)) {
+    const found = lists.objects.value.get(id)?.descriptor;
+    if (found) file.devices[id] = { name: found.name, type: found.type };
+  }
+  for (const type of withCode ? codeTypesIn(draft) : []) {
+    const content = codeOf(store.functions, type);
+    if (content) file.code[type] = contentOf(content);
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([writeFlowFile(file)], { type: "application/json" }));
+  link.download = `${key}.flow.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
 const removeFlow = () =>
   attempt(async () => {
     const { object, descriptor } = current.value!;
@@ -103,7 +134,7 @@ const removeFlow = () =>
         <span class="space" />
         <span v-if="STATUS_TEXT[status]" class="status">{{ STATUS_TEXT[status] }}</span>
         <template v-if="current">
-          <button type="button" class="quiet" title="Save the draft in a file. Code is not included" @click="exportFlow">
+          <button type="button" class="quiet" title="Save the draft in a file, which can be imported on another hub" @click="exportFlow">
             Export
           </button>
           <button type="button" class="quiet" @click="removeFlow">Remove this flow</button>
@@ -123,6 +154,14 @@ const removeFlow = () =>
         <p v-else-if="canCreate">There are no flows yet. Make one with “New flow”.</p>
         <p v-else>The flow server is not running, or this browser may not create flows.</p>
       </main>
+      <ExportDialog
+        v-if="exported"
+        :name="exported.name"
+        :types="codeTypesIn(exported.draft)"
+        :save="(withCode) => saveFile(exported!, withCode)"
+        @close="exported = null"
+      />
+      <ImportDialog v-if="imported" :file="imported" :create @close="imported = null" />
     </div>
   </ApprovalGate>
 </template>

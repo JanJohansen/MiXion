@@ -387,6 +387,34 @@ test("a user is another kind of identity, and the checks are the same", async ()
   expect(audit).toEqual(["anna set owner/lamp#ins.on"]);
 });
 
+test("an administrator can remove any object that is offline, and the others only what they may control", async () => {
+  const { connect, broker, permit } = setUp({
+    owner: { share: ["*"] },
+    user: { read: ["*"] },
+    admin: { read: ["*"], admin: true },
+  });
+  const owner = connect("owner");
+  const ask = { op: "share", type: "Lamp@1", persist: true };
+  for (const key of ["a", "b"]) await owner.ask({ ...ask, key });
+  await owner.ask({ ...ask, key: "made", created: true });
+  const [user, admin] = [connect("user"), connect("admin")];
+  const remove = (client: Client, key: string) => client.ask({ op: "remove", object: `owner/${key}` });
+  const found = () => broker.snapshot().objects;
+  expect(await remove(admin, "a")).toBe("denied");
+  expect(found().map(({ offlineSince }) => offlineSince)).toEqual([null, null, null]);
+
+  const before = Date.now();
+  owner.session.close();
+  for (const { offlineSince } of found()) expect(offlineSince!).toBeGreaterThanOrEqual(before);
+  for (const key of ["a", "made"]) {
+    expect(await remove(user, key)).toBe("denied");
+    expect(await remove(admin, key)).toBe("ok");
+  }
+  permit("user", { read: ["*"], control: ["Lamp"] });
+  expect(await remove(user, "b")).toBe("ok");
+  expect(found()).toEqual([]);
+});
+
 test("the hub gives code only to those with the permission, and takes it back", async () => {
   const everythingElse = { ...EVERYTHING, admin: false, code: false };
   const { connect, gate, permit, broker } = setUp({ owner: { share: ["Functions"] }, user: everythingElse });

@@ -264,16 +264,16 @@ export const STANDARD_TYPES = [
     },
     calls: {
       save: {
-        description: "Make a function block, or a new version of it for all flows",
+        description: "Make a function, or a new version of it. Flows keep the version that they have",
         args: { name: "string", ...CODE },
         result: { type: "string" },
       },
       saveScript: {
-        description: "Make a script, or a new version of it. The flow must then be told to use it",
+        description: "The same for a script",
         args: { name: "string", ...SCRIPT },
         result: { type: "string" },
       },
-      remove: { args: { name: "string" } },
+      remove: { description: "Remove a function or script that no flow has", args: { name: "string" } },
     },
   },
 ] as const satisfies readonly TypeDef[];

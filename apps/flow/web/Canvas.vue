@@ -10,6 +10,7 @@ import {
   curve,
   heightOf,
   isSameNode,
+  newerType,
   NODE_WIDTH,
   type NodePorts,
   obstacle,
@@ -19,6 +20,7 @@ import {
   positionOf,
   type Side,
   toGrid,
+  versionText,
 } from "./logic";
 import LinkPath from "./LinkPath.vue";
 import NodeCard from "./NodeCard.vue";
@@ -65,16 +67,17 @@ function problemAt(place: string): string | undefined {
   return props.problems[`draft.${place}`] ?? props.problems[place];
 }
 
+const offers = computed(() => [...lists.offers.value.values()]);
 const nodes = computed(() =>
   Object.entries(props.draft.nodes ?? {}).map(([id, node]) => {
     const item = objectOf(store, props.flow, props.draft, id);
-    const type = node.create ? around.type(node.create) : undefined;
     return {
       id,
       node,
       item,
       title: titleOf(store, node, item) ?? id,
-      kind: node.object ? (item?.descriptor.type ?? node.object) : (type?.id ?? node.create!),
+      kind: node.object ? (item?.descriptor.type ?? node.object) : versionText(node.create ?? ""),
+      newer: node.create && newerType(node.create, offers.value),
       ports: portsOf(id, props.draft, around),
       problem: problemAt(`nodes.${id}`),
       isChanged: !isSameNode(node, props.active?.nodes?.[id]),

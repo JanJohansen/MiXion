@@ -1,7 +1,7 @@
 // Persistent objects (DESIGN 7.3).
 
 import { expect, test } from "bun:test";
-import type { Broker } from "@mixion/core";
+import type { Broker, Definition } from "@mixion/core";
 import { connect, createBroker, errorCode, settle, type TestHub, until, warnings } from "./helpers";
 
 const NOTE = {
@@ -162,4 +162,19 @@ test("what cannot be saved or used again is reported", async () => {
   await last.share(await last.defineType({ name: "acme.Note", version: 2, ...ports }), { key: "note" });
   expect(broker.storedValues("owner/note")).toBeUndefined();
   expect(broker.snapshot().objects).toEqual([]);
+});
+
+test("standard types are not stored, since a later version of the hub may describe them better", async () => {
+  const broker = createBroker();
+  const lamp = await connect(broker, "owner").share("Lamp@1", { key: "lamp", persist: true });
+  const stored = broker.snapshot();
+  broker.close();
+  expect(stored.types).toEqual([]);
+
+  // Older files have them.
+  const older = { name: "Lamp", version: 1, description: "As it was then" } as unknown as Definition;
+  const again = createBroker({ stored: { ...stored, types: [older] } });
+  expect(warnings).toEqual([]);
+  expect(again.snapshot().objects).toMatchObject([{ id: lamp.id, type: "Lamp@1" }]);
+  expect(again.types.definition("Lamp@1")!.description).not.toBe("As it was then");
 });

@@ -293,6 +293,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
       parent: options.parent ?? null,
       scope: options.scope ?? "lan",
       online: true,
+      offlineSince: null,
       internal: options.internal ?? false,
       created: options.created ?? false,
       persist: options.persist ?? false,

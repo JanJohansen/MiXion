@@ -446,6 +446,7 @@ This is all that discovery sends:
   "parent": null,
   "scope": "lan",
   "online": true,
+  "offlineSince": null,
   "internal": false,
   "created": false,
   "persist": false,
@@ -460,7 +461,7 @@ This is all that discovery sends:
 - **Internal:** left out of discovery unless the query asks for it. Used for operators inside a flow, so a search for switches does not return hundreds of them.
 - **Created:** the object was made from an offer (7.2).
 - **Persist:** the hub saves the object (7.3).
-- **Disconnects:** the object is marked offline at once and removed after 10 seconds. If it has links or recorded history, or is persistent, it stays listed as offline. An editor can then still show it, and its history can be read.
+- **Disconnects:** the object is marked offline at once, with the time in `offlineSince`, and removed after 10 seconds. If it has links or recorded history, or is persistent, it stays listed as offline. An editor can then still show it, and its history can be read.
 
 ### 7.2 Offers: creating objects on request
 
@@ -476,7 +477,7 @@ Offers can be discovered, so **an editor's palette is simply the list of offers 
 
 Created objects are ordinary objects. They can be inspected, linked and monitored like any other. Their starting values are given as ins, which also serve as the node's settings. An in without a link shows an editable field.
 
-**Removing objects:** others can remove an object that was made from an offer, and an offline object that is still listed because of its links or history. Any other object can only be removed by its owner.
+**Removing objects:** others can remove an object that was made from an offer, and an offline object that is still listed because of its links or history, or because it is persistent. Whoever has `admin` can remove any object that is offline. If its device shares it again, it comes back. Any other object can only be removed by its owner.
 
 Secrets such as API keys must not be ins, since others could read them. They belong in the connector's own configuration.
 
@@ -679,8 +680,14 @@ A created node can also have `shown`, a list of the settings that the editor sho
 - **Problems are listed by place,** such as `nodes.lamp` or `links.l1`. The draft is checked all the time, and its problems have `draft.` in front.
 - Only nodes that have changed are restarted. A timer in an unchanged node continues.
 - A missing device does not stop a flow. The status becomes `problem`, and the flow recovers when the device returns.
-- **A flow can be exported** to a JSON file with its name and draft, and imported as a new flow. The file has the names of functions and scripts, but not their code. On another hub, those nodes are shown as problems.
 - Operator state, such as a running timer, is lost if the flow server restarts. Version 1 accepts this.
+
+**Moving flows.** A flow can be exported to a JSON file, and imported as a new flow on the same hub or another one. The file has the draft, the names and types of the devices that it uses, which plugins it needs and, if chosen, the code of its functions and scripts.
+
+- **Code:** exporting and importing it both need the permission `code`. The code is shown before it is imported.
+- **The same name:** if the hub has the same code already, it is used. If it has other code with that name, the new one gets another name, unless somebody chooses to make it a new version.
+- **Devices:** somebody else has other devices, so the import asks which of them to use instead, and lists those that fit the links. This can also be left for later.
+- **What is missing** is a problem in the draft, and the import tells which plugins have it.
 
 ### 11.4 Operators
 
@@ -705,13 +712,10 @@ Start and Send together set an in once at startup. If the in also follows a sens
 - A loop is refused when deploying, unless it passes through an operator with the tag `delay`, such as Delay. Only operators count as a part of a loop. A device can be linked to itself, as in a thermostat.
 - Log uses `follow`, so it shows earlier entries first and then live ones.
 
-**Function blocks** contain code written by the user. The ports are chosen in the editor, and each block registers its own type, such as `function.Average`. TypeScript comes first. Python comes later, with a runner of its own.
+**Functions and scripts** contain code written by the user. Their ports and their code are written in the editor, and each registers its own type, such as `function.Average` or `script.HallLight`. They are in the palette, and all flows can use them, like any other node. TypeScript comes first. Python comes later, with a runner of its own.
 
-- All flows can use a function block. It computes its outs from its ins, like most operators.
-- Each change makes a new version of the type. All drafts get it at once, and active flows when they are deployed.
-- If the code fails, it is a problem of the node in its flow, and the outs are `null`.
-
-**Script nodes** also contain code, but belong to one node in one flow. The code runs once, when the node starts, and says what the node does: it listens to ins and calls, sets outs and sends events. It can remember things and use timers, which end together with the node.
+- A **function** computes its outs from its ins, like most operators.
+- A **script** runs once, when the node starts, and says what the node does: it listens to ins and calls, sets outs and sends events. It can remember things and use timers, which end together with the node.
 
 ```ts
 let timer;
@@ -720,16 +724,22 @@ ins.motion.onChange((motion) => {
   if (motion) outs.on.set(true);
   else timer = setTimeout(() => outs.on.set(false), ins.seconds.value * 1000);
 });
-calls.reset.handle(() => outs.on.set(false));
+calls.fade.handle(({ level, seconds }) => events.fading.emit({ level, seconds }));
 ```
 
 - The code has `ins`, `outs`, `events` and `calls`, which work as in the SDK. `setTimeout` and `setInterval` belong to the node, and `onStop` is told when it ends. After that, using a port fails, which also ends a loop that waits.
-- Its ports are chosen in the editor. An event or a call can carry one value.
-- If a part of the code fails, it is a problem of the node until the same part succeeds.
-- A change makes a new version of its type, such as `script.hall-light@2`, for this node only. A copy of the node, for example in an imported flow, keeps the version that it has.
-- Scripts are not in the palette. One that no flow uses is forgotten when the flow server starts, so that undo works until then.
+- Calls and events can have any number of named values.
+- If a part of the code fails, it is a problem of the node until the same part succeeds. The outs of a function are then `null`.
+- A function or script can only be removed when no flow uses it.
 
-**Who may write code:** only identities with the permission `code` (12.3) can see or change the code of function blocks and scripts. A flow contains only the name of a script and not its code, since everybody who may edit flows could otherwise run code. The flow server shares the code through an object with the standard type `Functions@1`.
+**Versions.** All nodes follow the same rule, whether they are built in, come from a plugin or were written in the editor: **a node keeps its version until somebody chooses another one.**
+
+- A node shows its version, and tells if there is a newer one. It can then be updated alone, or everywhere, which means all nodes with that type in all flows.
+- Saving a function or script makes a new version. If it was opened from a node, that node gets the new version, and no others.
+- An update changes the draft, and is used after a deploy. Settings that the new version does not have are removed.
+- Old versions that no flow has are forgotten when the flow server starts, so that undo works until then.
+
+**Who may write code:** only identities with the permission `code` (12.3) can see, change or import the code of functions and scripts. Everybody who may edit flows can use those that are there. A flow contains only their names, and not their code, since everybody who may edit flows could otherwise run code. The flow server shares the code through an object with the standard type `Functions@1`.
 
 ### 11.5 Trusting operators
 
@@ -795,7 +805,7 @@ A type definition is only a description and needs no approval. But a type name i
 | `control` | set ins, make calls |
 | `create` | create objects from an offer |
 | `record` | answer history requests for other devices' ports |
-| `code` | see and change the code of function blocks and scripts (11.4) |
+| `code` | see, change and import the code of functions and scripts (11.4) |
 | `admin` | approve devices, change permissions, install plugins; includes `code` |
 
 - If a device later wants to share another type, that request waits for approval. Compatible additions to an approved type do not.
@@ -805,7 +815,7 @@ A type definition is only a description and needs no approval. But a type name i
 - `record` is a permission of its own because a device that has it could present false history. It also needs `read` for what it records.
 - Permission for a type includes the types that extend it. If a type has several parents, **every** type in its lineage must be related to a permitted one. Otherwise, a device allowed to share `Lamp` could define a type extending both `Lamp` and `DoorLock`, and get in that way.
 - **Sharing is stricter.** Anybody can define a type, so `share: ["acme.*"]` is not enough for an `acme.Thing` that extends `DoorLock`: each parent must be permitted as well. The exception is a parent that comes with a permitted standard type, since nobody can change those. Permission for `Lamp` therefore includes `Switchable`.
-- Removing an object that was made from an offer needs `create`. Removing an offline object or a link needs `control`, for a link on its target.
+- Removing an object that was made from an offer needs `create`. Removing another offline object or a link needs `control`, for a link on its target. With `admin`, any offline object can be removed.
 - The hub checks all values, arguments and message sizes. Owners can rely on what they receive matching the type.
 
 An AI agent is a device like any other. It can be given `control` of lamps but not of locks.

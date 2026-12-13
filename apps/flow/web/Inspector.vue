@@ -7,7 +7,7 @@ import EventPort from "@mixion/ui/EventPort.vue";
 import InPort from "@mixion/ui/InPort.vue";
 import { computed } from "vue";
 import { type FlowContent, followingIns, linkTypesOf, splitEnd, typeOfNode } from "../shared/flow";
-import { type Change, isShownSetting, showSetting } from "./logic";
+import { type Change, isShownSetting, newerType, showSetting, splitType, versionText } from "./logic";
 import LogView from "./LogView.vue";
 import PortValue from "./PortValue.vue";
 import SettingControl from "./SettingControl.vue";
@@ -20,7 +20,7 @@ const props = defineProps<{
   problems: Record<string, string>;
   selection: Selection;
 }>();
-const emit = defineEmits<{ change: [change: Change]; remove: [] }>();
+const emit = defineEmits<{ change: [change: Change]; remove: []; update: [type: string, node?: string] }>();
 
 const store = useStore();
 const { around, lists } = store;
@@ -37,6 +37,12 @@ const node = computed(() => {
   const type = typeOfNode(content, around);
   const item = objectOf(store, props.flow, props.draft, id);
   return { id, content, type, item, isOnline: item?.descriptor.online ?? false };
+});
+
+/** A later version of its type, if there is one. */
+const newer = computed(() => {
+  const { create } = node.value?.content ?? {};
+  return create ? newerType(create, [...lists.offers.value.values()]) : undefined;
 });
 
 /** The ins of a created node, with the types that the links have decided. */
@@ -91,10 +97,15 @@ const changeLink = (exclusive: boolean) =>
       </header>
       <p class="dim">
         {{ node.type?.description }}
-        <code>{{ node.content.object || node.content.create }}</code>{{ " " }}
+        <code>{{ node.content.object || versionText(node.content.create ?? "") }}</code>{{ " " }}
         <a v-if="node.item" :href="lists.urlOf?.(node.item.descriptor.id)" target="_blank">Show in Explorer</a>
       </p>
       <p v-for="text in problemsAt(`nodes.${node.id}`)" :key="text" class="problem">{{ text }}</p>
+      <div v-if="newer" class="row" role="group" aria-label="Update">
+        <span>Version {{ splitType(newer).version }} is available.</span>
+        <button type="button" @click="emit('update', newer, node.id)">Update this node</button>
+        <button type="button" @click="emit('update', newer)">Update everywhere</button>
+      </div>
       <label class="field">
         <span>Name in this flow</span>
         <input type="text" :value="node.content.name ?? ''" :placeholder="node.id" @change="rename" />

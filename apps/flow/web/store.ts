@@ -6,7 +6,8 @@ import { useValue } from "@mixion/sdk/vue";
 import { createLists, type ObjectItem } from "@mixion/ui/lists";
 import { computed, inject, type InjectionKey, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { EMPTY_FLOW, type FlowContent, type FlowNode, type Surroundings } from "../shared/flow";
-import type { Change } from "./logic";
+import { type CodeContent, type CodeKind, codeType, contentOf, type KnownCode, type pluginsFor } from "./files";
+import { type Change, splitType } from "./logic";
 
 export type FlowObject = RemoteObject<DefinitionOf<"Flow@1">>;
 
@@ -24,22 +25,28 @@ function useFunctions(objects: { value: Map<string, ObjectItem> }) {
   return { object, list: computed(() => list.value ?? {}), scripts: computed(() => scripts.value ?? {}) };
 }
 
-export interface Code {
-  name: string;
-  ins: Record<string, Json>;
-  outs: Record<string, Json>;
-  events?: Record<string, Json>;
-  calls?: Record<string, Json>;
-  code: string;
+/** What "function.Sum@2" or "script.HallLight@1" consists of, or undefined for other types. */
+export function codeOf(functions: Store["functions"], type = ""): (CodeContent & { name: string }) | undefined {
+  const { kind, name, version } = codeType(type) ?? {};
+  const own = knownCode(functions).find((own) => own.kind === kind && own.name === name);
+  const content = own?.versions[String(version)];
+  return own && content && { ...content, name: own.name };
 }
 
-/** What "function.Sum@2" or "script.hall-light@1" consists of, or undefined for other types. */
-export function codeOf({ list, scripts }: Store["functions"], type = ""): Code | undefined {
-  const [, kind, name = "", version = ""] = /^(function|script)\.(.+)@(\d+)$/.exec(type) ?? [];
-  const all = (kind === "script" ? scripts.value : list.value) as Record<string, any>;
-  const found = kind && Object.hasOwn(all, name) ? all[name] : undefined;
-  const content = found?.type === type ? found : found?.old?.[version];
-  return content && { ...content, name };
+export function knownCode({ list, scripts }: Store["functions"]): KnownCode {
+  const listOf = (kind: CodeKind, all: Record<string, any>) =>
+    Object.entries(all).map(([name, { type, old = {}, ...newest }]) => {
+      const versions = Object.entries({ ...old, [splitType(type).version]: newest } as Record<string, CodeContent>);
+      return { kind, name, versions: Object.fromEntries(versions.map(([key, content]) => [key, contentOf(content)])) };
+    });
+  return [...listOf("function", list.value), ...listOf("script", scripts.value)];
+}
+
+/** What the Host tells about the plugins, or nothing if this browser may not see it. */
+export async function installedPlugins({ lists }: Store): Promise<Parameters<typeof pluginsFor>[1]> {
+  const host = [...lists.objects.value.values()].find(({ descriptor }) => descriptor.type === "mixion.Host@1");
+  const about = await host?.object.port("outs.about").get().catch(() => null);
+  return (about ?? {}) as Parameters<typeof pluginsFor>[1];
 }
 
 export function createStore(hub: Hub) {
@@ -165,7 +172,7 @@ export function objectOf(store: Store, flow: FlowObject, content: FlowContent, i
   if (node?.object) return objects.value.get(node.object);
   const ending = `/${flow.id.slice(flow.id.indexOf("/") + 1)}.${id}`;
   // Until the next deploy, it can have another version than the draft.
-  const nameOf = (type = "") => type.slice(0, type.lastIndexOf("@"));
+  const nameOf = (type = "") => splitType(type).name;
   for (const item of objects.value.values()) {
     const { parent, type } = item.descriptor;
     if (parent === flow.id && nameOf(type) === nameOf(node?.create) && item.descriptor.id.endsWith(ending)) return item;

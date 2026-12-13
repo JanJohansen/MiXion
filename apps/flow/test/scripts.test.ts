@@ -1,4 +1,4 @@
-// Script nodes: code that belongs to one node (DESIGN 11.4).
+// Script nodes: code that says what a node does (DESIGN 11.4).
 
 import { expect, test } from "bun:test";
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
@@ -10,7 +10,7 @@ type Functions = RemoteObject<DefinitionOf<"Functions@1">>;
 
 /** Switches off some time after the last movement, and counts with a timer. */
 const LIGHT = {
-  name: "light",
+  name: "Light",
   ins: { motion: "boolean", ms: { type: "number", default: 20 } },
   outs: { on: "boolean", ticks: "number" },
   events: { off: { data: { after: "number" } } },
@@ -46,7 +46,7 @@ const problemsOf = async (flow: Flow) => (await flow.outs.problems.get()) as Rec
 test("a script remembers, waits, and stops completely together with its node", async () => {
   const { setup, save, node } = await start();
   const type = await save();
-  expect(type).toBe("script.light@1");
+  expect(type).toBe("script.Light@1");
   const flow = await setup.newFlow("hall", flowWith(type));
   await flow.calls.deploy();
   const light = node();
@@ -72,16 +72,16 @@ test("a script remembers, waits, and stops completely together with its node", a
   expect(setup.warnings).toEqual([]);
 });
 
-test("a script is there after a restart, until no flow has it", async () => {
+test("a script is there after a restart, with the versions that flows have", async () => {
   const { setup, save, node } = await start();
   const flow = await setup.newFlow("hall", flowWith(await save()));
   await flow.calls.deploy();
   // Another flow has a copy of the node, and only one of them is changed.
-  const other = await setup.newFlow("cellar", flowWith("script.light@1"));
+  const other = await setup.newFlow("cellar", flowWith("script.Light@1"));
   await other.calls.deploy();
-  expect(await save({ code: "outs.ticks.set(-1)" })).toBe("script.light@2");
-  expect((await other.ins.draft.get())!.nodes!.light!.create).toBe("script.light@1");
-  await flow.ins.draft.set(flowWith("script.light@2"));
+  expect(await save({ code: "outs.ticks.set(-1)" })).toBe("script.Light@2");
+  expect((await other.ins.draft.get())!.nodes!.light!.create).toBe("script.Light@1");
+  await flow.ins.draft.set(flowWith("script.Light@2"));
   await flow.calls.deploy();
   await waitFor(node().port("outs.ticks"), -1);
   await until(async () => (await node("flow/cellar.light").port("outs.ticks").get()) > 0, "the copy ticks");
@@ -90,19 +90,27 @@ test("a script is there after a restart, until no flow has it", async () => {
   const again = setup.user.object("flow/hall.light").port("outs.ticks") as any;
   await waitFor(again, -1);
   const saved = setup.user.object("flow/Functions").port("outs.scripts") as any;
-  const entry = (await saved.get()).light;
-  expect([entry.type, Object.keys(entry.old), entry.old[1].code]).toEqual(["script.light@2", ["1"], LIGHT.code]);
+  const entry = (await saved.get()).Light;
+  expect([entry.type, Object.keys(entry.old), entry.old[1].code]).toEqual(["script.Light@2", ["1"], LIGHT.code]);
 
-  for (const key of ["hall", "cellar"]) await setup.user.object(`flow/${key}`).remove();
-  expect(Object.keys(await saved.get())).toEqual(["light"]); // until the next restart
+  const functions = setup.user.object("flow/Functions", "Functions@1") as Functions;
+  await expect(functions.calls.remove({ name: "Light" })).rejects.toThrow("It is used in");
+  await setup.user.object("flow/cellar").remove();
+  expect(Object.keys((await saved.get()).Light.old)).toEqual(["1"]); // until the next restart
   await setup.restartAll();
-  expect(await (setup.user.object("flow/Functions").port("outs.scripts") as any).get()).toEqual({});
+  const left = async () => (await (setup.user.object("flow/Functions").port("outs.scripts") as any).get()) as any;
+  expect((await left()).Light.old).toEqual({});
+  await setup.user.object("flow/hall").remove();
+  await setup.restartAll();
+  expect(Object.keys(await left())).toEqual(["Light"]); // It can be used again.
+  await (setup.user.object("flow/Functions", "Functions@1") as Functions).calls.remove({ name: "Light" });
+  expect(await left()).toEqual({});
 });
 
 test("what goes wrong in a script is a problem of its node", async () => {
   const { setup, save, node } = await start();
   await expect(save({ code: "const x = ;" })).rejects.toThrow("line 1: ");
-  await expect(save({ name: "Light" })).rejects.toThrow("must start with a-z");
+  await expect(save({ name: "light" })).rejects.toThrow("must start with A-Z");
   const type = await save({
     code: `
       ins.motion.onChange((motion) => {

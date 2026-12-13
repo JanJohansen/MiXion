@@ -77,6 +77,8 @@ export function startHub(options: HubServerOptions = {}): HubServer {
   const earlyWarnings: string[] = [];
 
   let isSaving = false;
+  /** When the hub stops, its clients are disconnected, and that is not worth saving. */
+  let isStopping = false;
   const save = () => {
     isSaving = false;
     store.save(broker.snapshot());
@@ -112,6 +114,7 @@ export function startHub(options: HubServerOptions = {}): HubServer {
     onAudit: (entry) => self?.audit(entry),
     onWarning: (text) => (self ? self.warn(text) : earlyWarnings.push(text)),
     onStoredChange: () => {
+      if (isStopping) return;
       // Several changes often come together.
       if (!isSaving) setTimeout(() => isSaving && save(), 10);
       isSaving = true;
@@ -201,6 +204,7 @@ export function startHub(options: HubServerOptions = {}): HubServer {
   const stop = async () => {
     if (isSaving) save();
     saveValues();
+    isStopping = true;
     self?.close();
     broker.close();
     await Promise.all([local?.stop(true), outside?.stop()]);

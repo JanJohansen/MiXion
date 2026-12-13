@@ -1,9 +1,9 @@
 // Function blocks and scripts: operators whose code is written by the user (DESIGN 11.4).
 //
 // The code of a function block is the body of a function that gets the ins and returns the outs,
-// such as `return { output: ins.a + ins.b }`. All flows can use it. A script belongs to one node,
-// and script.ts tells what its code is like. Both run in this process and can do everything that
-// the flow server can, so using the object that is shared here needs the permission `code`.
+// such as `return { output: ins.a + ins.b }`, and script.ts tells what the code of a script is
+// like. Both run in this process and can do everything that the flow server can, so using the
+// object that is shared here needs the permission `code`.
 
 import { checkValue, isEqual, isPlainObject, type Json, MixionError, type ResolvedType, type TypeDef } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject, ValueOf } from "@mixion/sdk";
@@ -19,8 +19,8 @@ import type { World } from "./world";
 type Content = Pick<TypeDef, "events" | "calls"> & Required<Pick<TypeDef, "ins" | "outs">> & { code: string };
 
 /**
- * Each change makes a new version, also when only the code is different. Active flows keep the
- * version they were deployed with, so nothing happens in them until the next deploy.
+ * Each change makes a new version, also when only the code is different. Nodes keep the version
+ * that they have until somebody updates them in the editor.
  */
 export interface Versions {
   version: number;
@@ -32,14 +32,14 @@ type Shared = DefinitionOf<"Functions@1">["outs"];
 type Offered = Awaited<ReturnType<Hub["offer"]>>;
 
 const FUNCTION = "function.";
-const FUNCTION_NAME = /^[A-Z][A-Za-z0-9]{0,63}$/;
 const SCRIPT = "script.";
-const SCRIPT_NAME = /^[a-z][a-z0-9-]{0,63}$/;
+const NAME = /^[A-Z][A-Za-z0-9]{0,63}$/;
 const isScript = (key: string) => key.startsWith(SCRIPT);
 const nameOf = (type: string) => type.slice(0, type.lastIndexOf("@"));
+const labelOf = (key: string) => key.slice(key.indexOf(".") + 1);
 
 export class Functions {
-  /** By type name, such as "function.Sum" or "script.hall-light". */
+  /** By type name, such as "function.Sum" or "script.HallLight". */
   readonly #functions = new Map<string, Versions>();
   readonly #offered = new Map<string, Offered>();
   #object!: OwnedObject<DefinitionOf<"Functions@1">>;
@@ -75,30 +75,29 @@ export class Functions {
     }
     const { save, saveScript, remove } = this.#object.calls;
     save.handle(async ({ name, ...content }) => ({
-      type: await this.#inTurn(() => this.#saveFunction(name, content as Content)),
+      type: await this.#inTurn(() => this.#save(FUNCTION + name, content as Content)),
     }));
     saveScript.handle(async ({ name, ...content }) => ({
-      type: await this.#inTurn(() => this.#saveScript(name, content as Content)),
+      type: await this.#inTurn(() => this.#save(SCRIPT + name, content as Content)),
     }));
     remove.handle(({ name }) => this.#inTurn(() => this.#remove(name)));
   }
 
   /**
-   * Forgets old versions that no flow has, and scripts without a node. They are kept until a
-   * restart, so that undo works. Call it when all flows are there.
+   * Forgets old versions that no flow has. They are kept until a restart, so that undo works.
+   * Call it when all flows are there.
    */
   async prune(): Promise<void> {
     if (!this.flows.isComplete) return; // Nobody could get the code back.
     for (const [key, stored] of this.#functions) {
       const isUsed = (version: string) => this.flows.using((type) => type === `${key}@${version}`).length > 0;
       const old = Object.keys(stored.versions).filter(
-        (version) => (Number(version) !== stored.version || isScript(key)) && !isUsed(version),
+        (version) => Number(version) !== stored.version && !isUsed(version),
       );
       for (const version of old) {
         delete stored.versions[version];
         await this.#withdraw(`${key}@${version}`);
       }
-      if (Object.keys(stored.versions).length === 0) this.#functions.delete(key);
     }
     this.#publish();
   }
@@ -110,35 +109,18 @@ export class Functions {
     return result;
   }
 
-  async #saveFunction(name: string, content: Content): Promise<string> {
-    if (!FUNCTION_NAME.test(name)) {
+  async #save(key: string, content: Content): Promise<string> {
+    const name = labelOf(key);
+    if (!NAME.test(name) && !this.#functions.has(key)) {
       throw new MixionError("invalid_value", "The name must start with A-Z, and have only letters and digits");
     }
-    const key = FUNCTION + name;
-    const other = [...this.#functions.keys()].find((used) => used.toLowerCase() === key.toLowerCase());
-    if (other && other !== key) {
-      throw new MixionError("invalid_value", `The name is too close to ${other.slice(FUNCTION.length)}`);
-    }
-    if (Object.keys(content.outs).length === 0) {
+    // Functions and scripts are in the same palette, so a name is only used once.
+    const isSame = (used: string) => labelOf(used).toLowerCase() === name.toLowerCase();
+    const other = [...this.#functions.keys()].find((used) => used !== key && isSame(used));
+    if (other) throw new MixionError("invalid_value", `The name is too close to ${labelOf(other)}, which exists already`);
+    if (!isScript(key) && Object.keys(content.outs).length === 0) {
       throw new MixionError("invalid_value", "It needs at least one out");
     }
-    const type = await this.#save(key, content);
-    await this.flows.upgrade(key, await this.hub.describe(type));
-    return type;
-  }
-
-  /**
-   * Flows that contain a copy of the node keep the version that they have, so a change is only
-   * for the node that was edited.
-   */
-  async #saveScript(name: string, content: Content): Promise<string> {
-    if (!SCRIPT_NAME.test(name)) {
-      throw new MixionError("invalid_value", "The name must start with a-z, and have only a-z, digits and -");
-    }
-    return this.#save(SCRIPT + name, content);
-  }
-
-  async #save(key: string, content: Content): Promise<string> {
     const stored = this.#functions.get(key) ?? { version: 0, versions: {} };
     if (isEqual(stored.versions[stored.version], content)) return `${key}@${stored.version}`;
     // The hub remembers the types of functions that were removed, and they cannot be changed.
@@ -154,9 +136,9 @@ export class Functions {
   }
 
   async #remove(name: string): Promise<void> {
-    const key = FUNCTION + name;
-    const stored = this.#functions.get(key);
-    if (!stored) throw new MixionError("not_found", `There is no function ${name}`);
+    const key = [...this.#functions.keys()].find((key) => labelOf(key) === name);
+    const stored = key && this.#functions.get(key);
+    if (!stored) throw new MixionError("not_found", `There is no function or script ${name}`);
     const flows = this.flows.using((type) => nameOf(type) === key);
     if (flows.length > 0) throw new MixionError("failed", `It is used in: ${flows.join(", ")}`);
     for (const version of Object.keys(stored.versions)) await this.#withdraw(`${key}@${version}`);
@@ -169,7 +151,7 @@ export class Functions {
     const description = isScript(key) ? "A script" : "A function block";
     const type: string = await this.hub.defineType({ name: key, version, description, ...ports });
     const { outs } = await this.hub.describe(type);
-    const label = key.slice(key.indexOf(".") + 1);
+    const label = labelOf(key);
     const category = isScript(key) ? "Scripts" : "Functions";
     const offered = await this.hub.offer(type, { label, category }, (given) =>
       start(given as unknown as OwnedObject<any>, outs),

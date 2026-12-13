@@ -150,6 +150,7 @@ export class Hub extends Client {
       parent: null,
       scope: "lan",
       online: true,
+      offlineSince: null,
       internal: false,
       created: false,
       persist: false,

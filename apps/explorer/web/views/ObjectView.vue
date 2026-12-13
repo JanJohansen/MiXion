@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { isStream, type PortKind, type ResolvedType } from "@mixion/core";
 import { computed, ref, shallowRef, watch } from "vue";
-import { describeType } from "@mixion/ui/text";
+import { describeType, formatTime } from "@mixion/ui/text";
 import { route, routeTo } from "../route";
 import { useStore } from "../store";
 import CallPort from "@mixion/ui/CallPort.vue";
@@ -89,7 +89,9 @@ async function remove() {
         <code class="dim">{{ id }}</code>
       </div>
       <div class="chips">
-        <span v-if="!descriptor.online" class="chip warn">offline</span>
+        <span v-if="!descriptor.online" class="chip warn">
+          offline{{ descriptor.offlineSince ? ` since ${formatTime(descriptor.offlineSince)}` : "" }}
+        </span>
         <a class="chip" :href="routeTo('type', descriptor.type)">{{ descriptor.type }}</a>
         <span v-for="(value, key) in descriptor.labels" :key="key" class="chip">{{ key }}: {{ value }}</span>
         <button v-if="descriptor.created || !descriptor.online" type="button" @click="remove">

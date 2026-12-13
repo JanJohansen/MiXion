@@ -6,13 +6,13 @@ import type { FlowContent } from "../shared/flow";
 import CodeEditor from "./CodeEditor.vue";
 import Canvas, { type Selection } from "./Canvas.vue";
 import Inspector from "./Inspector.vue";
-import { addNode, type Change, isDeployed, type Point, removeItems } from "./logic";
+import { addNode, type Change, isDeployed, type Point, removeItems, updateNodes, versionText } from "./logic";
 import Palette, { type PaletteItem } from "./Palette.vue";
 import { codeOf, type FlowObject, useDraft, useStore } from "./store";
 
 const props = defineProps<{ flow: FlowObject; name: string; online: boolean }>();
 
-const { around, functions } = useStore();
+const { hub, around, flows, functions } = useStore();
 const { draft, isLoaded, problem, change, undo, redo, canUndo, canRedo } = useDraft(props.flow);
 const { value: active } = useValue<FlowContent>(props.flow.outs.active);
 const { value: status } = useValue(props.flow.outs.status);
@@ -37,9 +37,12 @@ watch(draft, ({ nodes = {}, links = {} }) => {
 });
 
 const message = ref("");
+/** What was done, when it cannot be seen here. */
+const notice = ref("");
 const canvas = useTemplateRef("canvas");
 const edit = (given: Change) => {
   message.value = "";
+  notice.value = "";
   void change(given);
 };
 function add(item: PaletteItem, place: Point = canvas.value!.middle()) {
@@ -59,17 +62,47 @@ const canCode = computed(() => functions.object.value !== undefined);
 const hasCode = (type: string | undefined) => codeOf(functions, type) !== undefined;
 const editCode = (type: string, node?: string) =>
   (edited.value = { kind: type.startsWith("script.") ? "script" : "function", type, ...(node && { node }) });
-/** A function has been changed in all flows already, but a script is only for this node. */
-function useScript({ type, name }: { type: string; name: string }) {
-  const { node } = edited.value!;
-  if (node) edit({ nodes: { [node]: { create: type } } });
-  else add({ id: type, label: name, hint: "", node: { create: type, name } });
+function useCode({ type, name, isEverywhere }: { type: string; name: string; isEverywhere: boolean }) {
+  const { node, type: before } = edited.value!;
+  if (!before) add({ id: type, label: name, hint: "", node: { create: type } });
+  else if (isEverywhere || node) void update(type, isEverywhere ? undefined : node);
+}
+
+/** Gives one node this version of its type, or all nodes in all flows. */
+async function update(type: string, node?: string) {
+  const newest = await hub.describe(type);
+  if (node) {
+    const change = updateNodes(draft.value, newest, node);
+    if (change) edit(change);
+    return;
+  }
+  const failed: string[] = [];
+  let [nodes, changed] = [0, 0];
+  for (const { object, descriptor } of flows.value) {
+    const isThis = descriptor.id === props.flow.id;
+    const { ins } = object as unknown as FlowObject;
+    try {
+      const content = isThis ? draft.value : ((await ins.draft.get()) ?? {});
+      const change = updateNodes(content, newest);
+      if (!change) continue;
+      if (isThis) edit(change);
+      else await ins.draft.patch(change);
+      nodes += Object.keys(change.nodes ?? {}).length;
+      changed++;
+    } catch {
+      failed.push(descriptor.name);
+    }
+  }
+  if (failed.length > 0) message.value = `These flows could not be changed: ${failed.join(", ")}`;
+  const count = (number: number, one: string) => `${number} ${one}${number === 1 ? "" : "s"}`;
+  notice.value = `${count(nodes, "node")} in ${count(changed, "flow")} updated to ${versionText(type)}. It is used after a deploy.`;
 }
 
 const isBusy = ref(false);
 async function run(name: "deploy" | "start" | "stop") {
   isBusy.value = true;
   message.value = "";
+  notice.value = "";
   try {
     await props.flow.calls[name]();
   } catch (error) {
@@ -123,13 +156,15 @@ function show(place: string) {
     <p v-if="!online" class="note" role="status">The flow server is not running, so nothing can be changed.</p>
     <p v-if="problem || message" class="note problem" role="alert">{{ problem || message }}</p>
 
+    <p v-else-if="notice" class="note" role="status">{{ notice }}</p>
+
     <Palette class="palette" @add="add">
       <template #item="{ type, label }">
         <button
           v-if="type && hasCode(type)"
           type="button"
           class="quiet"
-          :aria-label="`Edit the function ${label}`"
+          :aria-label="`Edit ${label}`"
           @click="editCode(type)"
         >
           Edit
@@ -155,7 +190,7 @@ function show(place: string) {
       @add="add"
       @message="message = $event"
     />
-    <Inspector class="inspector" :flow :draft :problems="problems ?? {}" :selection @change="edit" @remove="remove">
+    <Inspector class="inspector" :flow :draft :problems="problems ?? {}" :selection @change="edit" @remove="remove" @update="update">
       <h2>Flow</h2>
       <label>
         <input
@@ -185,7 +220,14 @@ function show(place: string) {
         </button>
       </template>
     </Inspector>
-    <CodeEditor v-if="edited" :kind="edited.kind" :type="edited.type" @close="edited = null" @saved="useScript" />
+    <CodeEditor
+      v-if="edited"
+      :kind="edited.kind"
+      :type="edited.type"
+      :is-from-node="edited.node !== undefined"
+      @close="edited = null"
+      @saved="useCode"
+    />
   </div>
 </template>
 

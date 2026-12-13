@@ -1,6 +1,6 @@
 // The parts of the editor that can be tested without a browser.
 
-import { isEqual, type Json, type Port, type PortType } from "@mixion/core";
+import { checkValue, isEqual, type Json, type Port, type PortType, type ResolvedType } from "@mixion/core";
 import { newId } from "@mixion/ui/text";
 import {
   findPort,
@@ -202,14 +202,51 @@ export function isSameNode(a: FlowNode | undefined, b: FlowNode | undefined): bo
   return isEqual(first, second);
 }
 
+// --- Versions. A node keeps the one that it has until somebody updates it. ---
+
+/** "time.Delay@2" is the second version of "time.Delay". */
+export function splitType(type: string): { name: string; version: number } {
+  const at = type.lastIndexOf("@");
+  return { name: type.slice(0, at), version: Number(type.slice(at + 1)) };
+}
+
+/** "function.Average v2", for people. */
+export function versionText(type: string): string {
+  const { name, version } = splitType(type);
+  return name && version ? `${name} v${version}` : type;
+}
+
 /** Flows can still use old versions of a type, but only the newest one is for new nodes. */
 export function newestOnly<T extends { type: string }>(offers: readonly T[]): T[] {
-  const split = (type: string) => [type.slice(0, type.lastIndexOf("@")), Number(type.split("@").at(-1))] as const;
   const newest = new Map<string, number>();
-  for (const [name, version] of offers.map(({ type }) => split(type))) {
+  for (const { type } of offers) {
+    const { name, version } = splitType(type);
     newest.set(name, Math.max(version, newest.get(name) ?? 0));
   }
-  return offers.filter(({ type }) => newest.get(split(type)[0]) === split(type)[1]);
+  return offers.filter(({ type }) => newest.get(splitType(type).name) === splitType(type).version);
+}
+
+/** The newest type that a node could be updated to, or undefined if it has that already. */
+export function newerType(type: string, offers: readonly { type: string }[]): string | undefined {
+  const { name, version } = splitType(type);
+  const newest = newestOnly(offers.filter((offer) => splitType(offer.type).name === name))[0];
+  return newest && splitType(newest.type).version > version ? newest.type : undefined;
+}
+
+/** Gives nodes with an earlier version this one: all of them, or only one. Null if there are none. */
+export function updateNodes(flow: FlowContent, type: ResolvedType, only?: string): Change | null {
+  const isOlder = ({ create = "" }: FlowNode) => {
+    const { name, version } = splitType(create);
+    return name === type.name && version < type.version;
+  };
+  const found = Object.entries(flow.nodes ?? {}).filter(([id, node]) => isOlder(node) && (only ?? id) === id);
+  const nodes = found.map(([id, { ins = {} }]) => {
+    // The editor does not show settings that the type does not have, so nobody could remove them.
+    const lost = Object.entries(ins).filter(([port, value]) => !type.ins[port] || checkValue(type.ins[port], value));
+    const settings = lost.length > 0 && { ins: Object.fromEntries(lost.map(([port]) => [port, null])) };
+    return [id, { create: type.id, ...settings }];
+  });
+  return nodes.length > 0 ? { nodes: Object.fromEntries(nodes) } : null;
 }
 
 // --- Function blocks and scripts. A form has a row for each port. ---
@@ -231,9 +268,6 @@ export const PORT_KINDS: Record<string, string> = {
   any: "anything",
 };
 export const OTHER = "other";
-/** For events and calls, which can carry one value. */
-export const NOTHING = "nothing";
-const CARRIED = "value";
 
 export function kindOf(def: unknown): string {
   return typeof def === "string" && Object.hasOwn(PORT_KINDS, def) ? def : OTHER;
@@ -245,61 +279,43 @@ export function rowsOf(ports: Record<string, unknown>): PortRow[] {
 
 const rowOf = (name: string, kind: string, def: unknown): PortRow => ({ name, kind, ...(kind === OTHER && { def }) });
 
-/** The same for events, whose fields are in "data", and calls, whose fields are in "args". */
-export function carryingRowsOf(ports: Record<string, unknown>, fields: "data" | "args"): PortRow[] {
+/** An event or a call. Both have any number of named values. */
+export interface GroupRow {
+  name: string;
+  values: PortRow[];
+  /** What the form does not show, such as a description. */
+  others: Record<string, unknown>;
+}
+
+/** The values of an event are in "data", and those of a call in "args". */
+export function groupRowsOf(ports: Record<string, unknown>, values: "data" | "args"): GroupRow[] {
   return Object.entries(ports).map(([name, def]) => {
-    const others = Object.keys(def as object).filter((key) => key !== fields);
-    const carried = Object.entries((def as Record<string, object>)[fields] ?? {});
-    if (others.length > 0 || carried.length > 1) return rowOf(name, OTHER, def);
-    if (carried.length === 0) return rowOf(name, NOTHING, def);
-    const [[field, type]] = carried as [[string, unknown]];
-    return rowOf(name, field === CARRIED ? kindOf(type) : OTHER, def);
+    const { [values]: fields = {}, ...others } = def as Record<string, Record<string, unknown>>;
+    return { name, values: rowsOf(fields), others };
   });
 }
 
-export function carryingPortsOfRows(rows: readonly PortRow[], fields: "data" | "args"): Record<string, Json> | string {
-  const ports = portsOfRows(rows);
-  if (typeof ports === "string") return ports;
-  const carry = (kind: Json): Json => {
-    if (typeof kind !== "string") return kind; // As it was.
-    return kind === NOTHING ? {} : { [fields]: { [CARRIED]: kind } };
-  };
-  return Object.fromEntries(Object.entries(ports).map(([name, kind]) => [name, carry(kind)]));
+export function portsOfGroups(rows: readonly GroupRow[], values: "data" | "args"): Record<string, Json> | string {
+  const result: Record<string, Json> = {};
+  for (const { name: given, values: fields, others } of rows) {
+    const name = given.trim();
+    if (!name) continue;
+    if (Object.hasOwn(result, name)) return doubleText(name);
+    const ports = portsOfRows(fields);
+    if (typeof ports === "string") return `${name}: ${ports}`;
+    result[name] = { ...others, ...(Object.keys(ports).length > 0 && { [values]: ports }) } as Json;
+  }
+  return result;
 }
+
+const doubleText = (name: string) => `There are two with the name "${name}"`;
 
 /** A text tells what is wrong. Rows without a name do not count. */
 export function portsOfRows(rows: readonly PortRow[]): Record<string, Json> | string {
   const named = rows.map((row) => ({ ...row, name: row.name.trim() })).filter(({ name }) => name);
   const double = named.find(({ name }, index) => named.findIndex((other) => other.name === name) < index);
-  if (double) return `There are two with the name "${double.name}"`;
+  if (double) return doubleText(double.name);
   return Object.fromEntries(named.map(({ name, kind, def }) => [name, kind === OTHER ? (def as Json) : kind]));
-}
-
-// --- Files ---
-
-export interface FlowFile {
-  name: string;
-  draft: FlowContent;
-}
-const FILE_VERSION = 1;
-
-export function writeFlowFile({ name, draft }: FlowFile): string {
-  return `${JSON.stringify({ mixion: "flow", version: FILE_VERSION, name, draft }, null, 2)}\n`;
-}
-
-/** The hub checks the draft itself, when the flow is created. */
-export function readFlowFile(text: string): FlowFile {
-  let file: Partial<Record<"mixion" | "version" | "name" | "draft", unknown>> | null = null;
-  try {
-    file = JSON.parse(text);
-  } catch {
-    // It is something else.
-  }
-  if (file?.mixion !== "flow" || typeof file.draft !== "object" || !file.draft) {
-    throw new Error("This file does not contain a flow");
-  }
-  if (file.version !== FILE_VERSION) throw new Error("This file was made by a newer version of MiXion");
-  return { name: String(file.name || "Flow"), draft: file.draft as FlowContent };
 }
 
 /** "Hall light" becomes "hall-light", which can be the key of a flow. */
@@ -308,10 +324,4 @@ export function newKey(name: string, isTaken: (key: string) => boolean): string 
   const key = (plain.toLowerCase().match(/[a-z0-9]+/g)?.join("-") ?? "flow").slice(0, 40);
   if (!isTaken(key)) return key;
   for (let number = 2; ; number++) if (!isTaken(`${key}-${number}`)) return `${key}-${number}`;
-}
-
-/** The types of scripts begin with a letter after "script.". */
-export function newScriptName(name: string, isTaken: (name: string) => boolean): string {
-  const start = /^\p{L}/u.test(name.trim()) ? name : `script ${name}`;
-  return newKey(start, isTaken);
 }

@@ -1,33 +1,44 @@
 <script setup lang="ts">
-// Makes or changes a function block or a script: its name, its ports and its code.
+// Makes or changes a function or a script: its name, its ports and its code.
 import type { Json } from "@mixion/core";
-import { computed, onMounted, ref, useTemplateRef } from "vue";
+import { computed, ref } from "vue";
+import type { CodeKind } from "./files";
+import FormDialog from "./FormDialog.vue";
 import {
-  carryingPortsOfRows,
-  carryingRowsOf,
-  newScriptName,
-  NOTHING,
+  type GroupRow,
+  groupRowsOf,
   OTHER,
   PORT_KINDS,
   type PortRow,
+  portsOfGroups,
   portsOfRows,
   rowsOf,
+  splitType,
 } from "./logic";
 import { codeOf, useStore } from "./store";
 
 const props = defineProps<{
-  kind: "function" | "script";
+  kind: CodeKind;
   /** The type to change, such as "function.Sum@1". Without it, this makes a new one. */
   type?: string | undefined;
+  /** Opened from a node, which then gets the new version. */
+  isFromNode?: boolean;
 }>();
-const emit = defineEmits<{ close: []; saved: [saved: { type: string; name: string }] }>();
+const emit = defineEmits<{ close: []; saved: [saved: { type: string; name: string; isEverywhere: boolean }] }>();
 
 const { functions } = useStore();
 const isScript = props.kind === "script";
 const before = props.type ? codeOf(functions, props.type) : undefined;
-/** The name of the function block, or of the script's node. */
 const name = ref(before?.name ?? "");
-const title = before && !isScript ? before.name : `${before ? "Change" : "New"} ${props.kind}`;
+const isEverywhere = ref(false);
+const version = props.type ? splitType(props.type).version : 0;
+const newest = Math.max(
+  version,
+  ...Object.values({ ...functions.list.value, ...functions.scripts.value })
+    .map(({ type }) => splitType(type))
+    .filter((type) => props.type && type.name === splitType(props.type).name)
+    .map((type) => type.version),
+);
 
 const EXAMPLE = {
   function: { ins: { input: "number" }, outs: { output: "number" }, code: "return { output: ins.input * 2 };" },
@@ -46,160 +57,165 @@ ins.input.onChange((isOn) => {
 const first = { events: {}, calls: {}, ...(before ?? EXAMPLE) };
 const ins = ref<PortRow[]>(rowsOf(first.ins));
 const outs = ref<PortRow[]>(rowsOf(first.outs));
-const events = ref<PortRow[]>(carryingRowsOf(first.events, "data"));
-const calls = ref<PortRow[]>(carryingRowsOf(first.calls, "args"));
+const calls = ref<GroupRow[]>(groupRowsOf(first.calls, "args"));
+const events = ref<GroupRow[]>(groupRowsOf(first.events, "data"));
 const code = ref(first.code);
 
-const CARRIED_KINDS = { [NOTHING]: "no value", ...PORT_KINDS };
 const sides = [
-  { title: "Ins", one: "in", add: "Add an in", rows: ins, kinds: PORT_KINDS, kind: "number" },
-  { title: "Outs", one: "out", add: "Add an out", rows: outs, kinds: PORT_KINDS, kind: "number" },
-  ...(isScript
-    ? [
-        { title: "Calls", one: "call", add: "Add a call", rows: calls, kinds: CARRIED_KINDS, kind: NOTHING },
-        { title: "Events", one: "event", add: "Add an event", rows: events, kinds: CARRIED_KINDS, kind: NOTHING },
-      ]
-    : []),
+  { title: "Ins", one: "in", add: "Add an in", rows: ins },
+  { title: "Outs", one: "out", add: "Add an out", rows: outs },
 ];
-
-const dialog = useTemplateRef("dialog");
-onMounted(() => dialog.value!.showModal());
+const groups = [
+  { title: "Calls", one: "call", add: "Add a call", rows: calls },
+  { title: "Events", one: "event", add: "Add an event", rows: events },
+];
+const newRow = (): PortRow => ({ name: "", kind: "number" });
 
 const contents = () => JSON.stringify([name.value, ins.value, outs.value, events.value, calls.value, code.value]);
 const unchanged = contents();
 const isChanged = computed(() => contents() !== unchanged);
-function cancel(event: Event) {
-  if (isChanged.value && !confirm("Close without saving?")) event.preventDefault();
-  else emit("close");
-}
-
-const problem = ref("");
-const isBusy = ref(false);
-async function run(action: () => Promise<unknown>) {
-  problem.value = "";
-  isBusy.value = true;
-  try {
-    await action();
-    emit("close");
-  } catch (error) {
-    problem.value = (error as Error).message;
-  } finally {
-    isBusy.value = false;
-  }
-}
+const mayClose = () => !isChanged.value || confirm("Close without saving?");
 
 function valid(ports: Record<string, Json> | string): Record<string, Json> {
   if (typeof ports === "string") throw new Error(ports);
   return ports;
 }
-const save = () =>
-  run(async () => {
-    const { save, saveScript } = functions.object.value!.calls;
-    const content = { ins: valid(portsOfRows(ins.value)), outs: valid(portsOfRows(outs.value)), code: code.value };
-    if (!isScript) {
-      await save({ name: name.value.trim(), ...content });
-      return;
-    }
-    const isTaken = (key: string) => Object.hasOwn(functions.scripts.value, key);
-    const { type } = await saveScript({
-      name: before?.name ?? newScriptName(name.value, isTaken),
-      ...content,
-      events: valid(carryingPortsOfRows(events.value, "data")),
-      calls: valid(carryingPortsOfRows(calls.value, "args")),
-    });
-    emit("saved", { type, name: name.value.trim() });
+async function save() {
+  const { save, saveScript } = functions.object.value!.calls;
+  const content = {
+    name: name.value.trim(),
+    ins: valid(portsOfRows(ins.value)),
+    outs: valid(portsOfRows(outs.value)),
+    code: code.value,
+  };
+  const others = () => ({
+    events: valid(portsOfGroups(events.value, "data")),
+    calls: valid(portsOfGroups(calls.value, "args")),
   });
-function remove() {
-  if (!confirm(`Remove the function ${name.value}? This cannot be undone.`)) return;
-  void run(() => functions.object.value!.calls.remove({ name: name.value }));
+  const { type } = await (isScript ? saveScript({ ...content, ...others() }) : save(content));
+  emit("saved", { type, name: content.name, isEverywhere: isEverywhere.value });
+}
+async function remove() {
+  if (!confirm(`Remove ${name.value}? This cannot be undone.`)) throw new Error("It was not removed");
+  await functions.object.value!.calls.remove({ name: name.value });
 }
 </script>
 
 <template>
-  <dialog ref="dialog" aria-labelledby="code-title" @cancel.self="cancel" @close="emit('close')">
-    <form @submit.prevent="save">
-      <h2 id="code-title">{{ title }}</h2>
-      <label v-if="!before && isScript" class="name">
-        Name of the node
-        <input v-model="name" type="text" required maxlength="40" placeholder="Hall light" autofocus />
-      </label>
-      <label v-else-if="!before" class="name">
-        Name
-        <input v-model="name" type="text" required pattern="[A-Z][A-Za-z0-9]*" placeholder="Average" autofocus />
-        <small class="dim">It starts with a capital letter, and has only letters and digits.</small>
-      </label>
-      <div class="ports">
-        <fieldset v-for="{ title, one, add, rows, kinds, kind } in sides" :key="title">
+  <FormDialog
+    :title="before ? `${name} v${version}` : `New ${kind}`"
+    button="Save"
+    :is-disabled="!!before && !isChanged"
+    :may-close
+    :submit="save"
+    @close="emit('close')"
+  >
+    <p v-if="before && version < newest" class="warn">
+      This is version {{ version }}, and the newest is {{ newest }}. If you save it, it becomes version
+      {{ newest + 1 }}, without what was changed in between.
+    </p>
+    <label v-if="!before" class="name">
+      Name
+      <input v-model="name" type="text" required pattern="[A-Z][A-Za-z0-9]*" placeholder="Average" autofocus />
+      <small class="dim">It starts with a capital letter, and has only letters and digits.</small>
+    </label>
+    <div class="ports">
+      <fieldset v-for="{ title, one, add, rows } in sides" :key="title">
+        <legend>{{ title }}</legend>
+        <div v-for="(row, index) in rows.value" :key="index" class="row">
+          <input v-model="row.name" type="text" :aria-label="`Name of ${one} ${index + 1}`" />
+          <select v-model="row.kind" :aria-label="`Type of ${one} ${index + 1}`">
+            <option v-for="(label, value) in PORT_KINDS" :key="value" :value="value">{{ label }}</option>
+            <option v-if="row.def !== undefined" :value="OTHER">as it was</option>
+          </select>
+          <button type="button" class="quiet" :aria-label="`Remove ${one} ${row.name}`" @click="rows.value.splice(index, 1)">
+            ×
+          </button>
+        </div>
+        <button type="button" @click="rows.value.push(newRow())">{{ add }}</button>
+      </fieldset>
+      <template v-if="isScript">
+        <fieldset v-for="{ title, one, add, rows } in groups" :key="title">
           <legend>{{ title }}</legend>
-          <div v-for="(row, index) in rows.value" :key="index" class="row">
-            <input v-model="row.name" type="text" :aria-label="`Name of ${one} ${index + 1}`" />
-            <select v-model="row.kind" :aria-label="`Type of ${one} ${index + 1}`">
-              <option v-for="(label, value) in kinds" :key="value" :value="value">{{ label }}</option>
-              <option v-if="row.def !== undefined" :value="OTHER">as it was</option>
-            </select>
-            <button type="button" class="quiet" :aria-label="`Remove ${one} ${row.name}`" @click="rows.value.splice(index, 1)">
-              ×
-            </button>
+          <div v-for="(group, index) in rows.value" :key="index" class="group">
+            <div class="row">
+              <input v-model="group.name" type="text" :aria-label="`Name of ${one} ${index + 1}`" />
+              <button type="button" class="quiet" @click="group.values.push(newRow())">Add a value</button>
+              <button
+                type="button"
+                class="quiet"
+                :aria-label="`Remove ${one} ${group.name}`"
+                @click="rows.value.splice(index, 1)"
+              >
+                ×
+              </button>
+            </div>
+            <div v-for="(row, place) in group.values" :key="place" class="row value">
+              <input v-model="row.name" type="text" :aria-label="`Name of value ${place + 1} of ${one} ${index + 1}`" />
+              <select v-model="row.kind" :aria-label="`Type of value ${place + 1} of ${one} ${index + 1}`">
+                <option v-for="(label, value) in PORT_KINDS" :key="value" :value="value">{{ label }}</option>
+                <option v-if="row.def !== undefined" :value="OTHER">as it was</option>
+              </select>
+              <button
+                type="button"
+                class="quiet"
+                :aria-label="`Remove value ${row.name}`"
+                @click="group.values.splice(place, 1)"
+              >
+                ×
+              </button>
+            </div>
           </div>
-          <button type="button" @click="rows.value.push({ name: '', kind })">{{ add }}</button>
+          <button type="button" @click="rows.value.push({ name: '', values: [], others: {} })">{{ add }}</button>
         </fieldset>
-      </div>
-      <label class="code">
-        Code (TypeScript)
-        <textarea v-model="code" rows="12" spellcheck="false" autocapitalize="off" wrap="off" />
-        <small v-if="!isScript" class="dim">
-          It runs each time an in has changed. Read them as <code>ins.name</code>, and return the outs. If an in that it
-          reads has no value, the outs have none either.
-        </small>
-      </label>
-      <details v-if="isScript" class="dim">
-        <summary>The code runs once, when the node starts. What it can use</summary>
-        <ul>
-          <li><code>ins.name.value</code>, and <code>ins.name.onChange((value) =&gt; …)</code></li>
-          <li><code>outs.name.set(value)</code></li>
-          <li><code>calls.name.handle(({ value }) =&gt; …)</code></li>
-          <li><code>events.name.emit({ value })</code>, or <code>emit()</code> without a value</li>
-          <li>
-            <code>setTimeout</code> and <code>setInterval</code>, which end together with the node, and
-            <code>onStop(() =&gt; …)</code> to end anything else
-          </li>
-        </ul>
-      </details>
-      <p class="dim">
-        The code can do everything that the flow server can, so only use code that you trust.
-        {{ isScript ? "The flow uses a change after it has" : "Flows use a change after they have" }} been deployed.
-      </p>
-      <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-      <footer>
-        <button v-if="before && !isScript" type="button" class="quiet" :disabled="isBusy" @click="remove">Remove</button>
-        <span />
-        <button type="button" @click="cancel">Cancel</button>
-        <button type="submit" class="main" :disabled="isBusy || (!!before && !isChanged)">Save</button>
-      </footer>
-    </form>
-  </dialog>
+      </template>
+    </div>
+    <label class="code">
+      Code (TypeScript)
+      <textarea v-model="code" rows="12" spellcheck="false" autocapitalize="off" wrap="off" />
+      <small v-if="!isScript" class="dim">
+        It runs each time an in has changed. Read them as <code>ins.name</code>, and return the outs. If an in that it reads
+        has no value, the outs have none either.
+      </small>
+    </label>
+    <details v-if="isScript" class="dim">
+      <summary>The code runs once, when the node starts. What it can use</summary>
+      <ul>
+        <li><code>ins.name.value</code>, and <code>ins.name.onChange((value) =&gt; …)</code></li>
+        <li><code>outs.name.set(value)</code></li>
+        <li><code>calls.name.handle(({ level, seconds }) =&gt; …)</code>, with the names of its values</li>
+        <li><code>events.name.emit({ level, seconds })</code>, or <code>emit()</code> without values</li>
+        <li>
+          <code>setTimeout</code> and <code>setInterval</code>, which end together with the node, and
+          <code>onStop(() =&gt; …)</code> to end anything else
+        </li>
+      </ul>
+    </details>
+    <label v-if="before">
+      <input v-model="isEverywhere" type="checkbox" /> Update all nodes with {{ name }}, in all flows
+      <small class="dim">
+        {{ isFromNode ? "Otherwise, only this node gets the new version." : "Otherwise, they keep the version that they have." }}
+      </small>
+    </label>
+    <p class="dim">
+      The code can do everything that the flow server can, so only use code that you trust. Flows use a change after they
+      have been deployed.
+    </p>
+    <template #other="{ run, isBusy }">
+      <button v-if="before" type="button" class="quiet" :disabled="isBusy" @click="run(remove)">Remove</button>
+    </template>
+  </FormDialog>
 </template>
 
 <style scoped>
-dialog {
-  width: min(46rem, calc(100vw - 2rem));
-  padding: 1.2rem;
-  color: inherit;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 0.7rem;
-}
-dialog::backdrop {
-  background: rgb(0 0 0 / 45%);
-}
-form,
-label,
+.name,
+.code,
 fieldset {
   display: grid;
   gap: 0.4rem;
 }
-form {
-  gap: 1rem;
+.warn {
+  color: var(--warn);
 }
 .ports {
   display: grid;
@@ -218,11 +234,19 @@ legend {
   margin-bottom: 0.3rem;
   padding: 0;
 }
+.group {
+  display: grid;
+  gap: 0.3rem;
+  width: 100%;
+}
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 0.4rem;
   width: 100%;
+}
+.value {
+  padding-left: 1.2rem;
 }
 textarea {
   width: 100%;
@@ -234,12 +258,5 @@ textarea {
 details ul {
   margin: 0.4rem 0 0;
   padding-left: 1.2rem;
-}
-footer {
-  display: flex;
-  gap: 0.5rem;
-}
-footer span {
-  flex: 1;
 }
 </style>
