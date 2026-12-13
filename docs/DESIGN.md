@@ -462,7 +462,7 @@ This is all that discovery sends:
 Some objects do not exist until somebody needs them: a Delay operator, a chat session, a player for one Plex title. A client **offers** the types it can create:
 
 ```ts
-hub.offer("logic.Delay@1", { label: "Delay", category: "Time" }, node => {
+hub.offer("time.Delay@1", { label: "Delay", category: "Time" }, node => {
   // called once for each new object
 });
 ```
@@ -524,7 +524,7 @@ const def = await obj.describe();                   // full definition, parents 
 **Create and link**
 
 ```ts
-const delay = await hub.create("logic.Delay@1", { ins: { seconds: 5 } });
+const delay = await hub.create("time.Delay@1", { ins: { seconds: 5 } });
 
 const link = await hub.link(mic.outs.audio, speaker.ins.audio);
 link.on("problem", p => console.warn(p.code));
@@ -624,7 +624,7 @@ An example of the content of `draft`:
 {
   "nodes": {
     "motion": { "object": "esp32-a1b2c3/motion" },
-    "delay":  { "create": "logic.OffDelay@1", "ins": { "seconds": 120 } },
+    "delay":  { "create": "time.OffDelay@1", "ins": { "seconds": 120 } },
     "lamp":   { "object": "esp32-a1b2c3/lamp" }
   },
   "links": {
@@ -640,25 +640,33 @@ A node is either an existing object (`object`) or created for this flow (`create
 ### 11.3 Editing and deploying
 
 - Editors change the **draft**. Nothing happens in the real world until someone calls **deploy**.
-- Deploying first checks the whole flow. If something does not match, the active flow keeps running and the problems are listed.
+- Deploying first checks the whole flow. If something does not match, the active flow keeps running and the problems are listed. Deploying a stopped flow also starts it.
+- **Problems are listed by place,** such as `nodes.lamp` or `links.l1`. The draft is checked all the time, and its problems have `draft.` in front.
 - Only nodes that have changed are restarted. A timer in an unchanged node continues.
 - A missing device does not stop a flow. The status becomes `problem`, and the flow recovers when the device returns.
 - Operator state, such as a running timer, is lost if the flow server restarts. Version 1 accepts this.
 
 ### 11.4 Operators
 
-Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math and time. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, OnChange, Scale, Convert, Fallback and Log.
+Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math and time, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, OnChange, Scale, Convert, Fallback and Log.
 
 - An operator computes again when any of its ins changes.
 - If an in it needs is `null`, the out is `null`.
-- A loop is refused when deploying, unless it passes through a Delay.
+- A loop is refused when deploying, unless it passes through an operator with the tag `delay`, such as Delay. Only operators count as a part of a loop. A device can be linked to itself, as in a thermostat.
 - Log uses `follow`, so it shows earlier entries first and then live ones.
 
-**Function blocks** contain code written by the user. The ports are chosen in the editor, and each block registers its own type. While only its own flow uses that type, its ports can be changed without a new version. TypeScript comes first. Python comes later, with a runner of its own.
+**Function blocks** contain code written by the user. The ports are chosen in the editor, and each block registers its own type, such as `function.Average`. TypeScript comes first. Python comes later, with a runner of its own.
+
+- All flows can use a function block. It computes its outs from its ins, like most operators.
+- Each change makes a new version of the type. All drafts get it at once, and active flows when they are deployed.
+- The flow server shares the blocks through an object with the standard type `Functions@1`. Like `Devices@1`, only identities with `admin` can see or use it.
+- If the code fails, it is a problem of the node in its flow, and the outs are `null`.
 
 ### 11.5 Trusting operators
 
 In version 1, operators and function blocks run inside the flow server's process. They can then do everything the flow server can, so **installing an operator package or writing a function block means trusting that code completely**. Only the administrator can do either.
+
+The flow server has broad permissions of its own, since it must reach whatever is put into a flow. **Whoever may control `Flow` can therefore in practice control every device.** That is fine while the administrator decides who may.
 
 Later, operator packages can run in separate processes with their own keys. Because they only use the normal MiXion API, they will not need to change.
 
@@ -810,8 +818,8 @@ One message per line here:
 {"op":"hello","protocol":1,"uid":"esp32-a1b2c3","time":1765627200000}
 {"op":"type.define","id":1,"def":{"name":"acme.Lamp","version":1}}
 {"op":"share","id":2,"key":"ceiling","type":"Lamp@1","name":"Ceiling light"}
-{"op":"offer","id":3,"type":"logic.Delay@1","label":"Delay","category":"Time"}
-{"op":"create","id":4,"type":"logic.Delay@1","key":"evening.delay","ins":{"seconds":5}}
+{"op":"offer","id":3,"type":"time.Delay@1","label":"Delay","category":"Time"}
+{"op":"create","id":4,"type":"time.Delay@1","key":"evening.delay","ins":{"seconds":5}}
 {"op":"discover","id":5,"type":"Switchable@1","where":{"room":"kitchen"}}
 {"op":"added","sub":5,"object":{"id":"esp32-a1b2c3/ceiling","type":"Lamp@1"}}
 {"op":"subscribe","id":6,"object":"esp32-a1b2c3/ceiling","ports":["outs.on"],"maxHz":10}
@@ -824,7 +832,7 @@ One message per line here:
 {"op":"watch","id":14,"topic":"offers"}
 {"op":"describe","id":15,"object":"esp32-a1b2c3/ceiling"}
 {"op":"remove","id":16,"object":"flow/evening.delay"}
-{"op":"offer.remove","id":17,"type":"logic.Delay@1"}
+{"op":"offer.remove","id":17,"type":"time.Delay@1"}
 {"op":"set","id":8,"object":"esp32-a1b2c3/ceiling","port":"ins.on","value":false}
 {"op":"set","id":18,"object":"tv/main","port":"ins.channels","patch":{"tv2":null}}
 {"op":"in.stale","object":"esp32-a1b2c3/ceiling","port":"ins.on","source":"knob-1/main#outs.on","stale":true}

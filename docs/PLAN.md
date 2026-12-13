@@ -18,6 +18,7 @@ mixion/
 │   ├── sdk/           createHub(), WebSocket client, reconnect
 │   ├── hub/           Bun server, SQLite, gateway
 │   ├── host/          installs and runs plugins, serves web apps
+│   ├── ui/            Vue components that the web apps share
 │   └── protocol-tests/  test cases as JSON, for clients in any language
 ├── apps/              each in plugin format
 │   ├── explorer/      browse, control, link, approve devices
