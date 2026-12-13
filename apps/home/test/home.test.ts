@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { type Descriptor, EVERYTHING, NOTHING, type Offer } from "@mixion/core";
 import { addressIn, hashOf, parseAddress, urlInFrame } from "../web/address";
-import { contentsOf, describePermissions } from "../web/logic";
+import { changesOf, contentsOf, describePermissions } from "../web/logic";
 
 test("the address of the page leads to what an app shows, and back", () => {
   const origin = "http://localhost:7400";
@@ -33,6 +33,17 @@ test("permissions are described in words", () => {
   expect(describePermissions(EVERYTHING)).toBe(
     "share, read, control and create everything; record history; approve devices and plugins",
   );
+});
+
+test("only settings that have been changed are sent", () => {
+  const settings = { values: { url: "http://house", every: 60, list: [1] } };
+  expect(changesOf(settings, {})).toEqual({ values: {}, clear: [], isChanged: false });
+  expect(changesOf(settings, { url: "http://house", list: [1] }).isChanged).toBeFalse();
+  expect(changesOf(settings, { url: "http://other", token: "secret", every: null })).toEqual({
+    values: { url: "http://other", token: "secret" },
+    clear: ["every"],
+    isChanged: true,
+  });
 });
 
 test("the contents of a plugin are found by its name", () => {

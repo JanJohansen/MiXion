@@ -1,0 +1,130 @@
+import type { TypeDef } from "@mixion/sdk";
+
+const KELVIN = { type: "integer", unit: "K", min: 1000, max: 12_000, label: "Colour temperature" } as const;
+const COLOR = { type: "color", label: "Colour" } as const;
+const CELSIUS = { type: "number", unit: "°C" } as const;
+const PERCENT = { type: "number", min: 0, max: 100, unit: "%" } as const;
+const COVER_STATES = ["open", "opening", "closed", "closing"] as const;
+const MODES = ["off", "heat", "cool", "heat_cool", "auto", "dry", "fan_only"] as const;
+const ACTIONS = ["off", "idle", "heating", "preheating", "cooling", "defrosting", "drying", "fan"] as const;
+const LOCK_STATES = ["locked", "locking", "unlocked", "unlocking", "open", "opening", "jammed"] as const;
+const ALARM_STATES = [
+  "disarmed",
+  "armed_home",
+  "armed_away",
+  "armed_night",
+  "armed_vacation",
+  "armed_custom_bypass",
+  "pending",
+  "arming",
+  "disarming",
+  "triggered",
+] as const;
+
+export const CONNECTION = {
+  name: "homeassistant.Connection",
+  version: 1,
+  description: "The connection to Home Assistant, and why it does not work",
+  tags: ["system"],
+  outs: {
+    status: {
+      type: "enum",
+      options: ["connecting", "connected", "refused"],
+      description: "When it is refused, it does not try again until the settings have been changed",
+    },
+    problem: { type: "string", default: "" },
+    version: { type: "string", default: "", description: "The version of Home Assistant" },
+    entities: { type: "integer", default: 0, description: "How many of its entities are objects in MiXion" },
+  },
+} as const satisfies TypeDef;
+
+/** A sensor with one value. */
+const sensor = <const N extends string, const O>(name: N, description: string, outs: O) =>
+  ({ name: `homeassistant.${name}`, version: 1, description, tags: ["sensor"], outs }) as const;
+
+/** In the order in which they must be registered, with parents first. */
+export const TYPES = [
+  {
+    name: "homeassistant.WhiteLamp",
+    version: 1,
+    extends: "Lamp@1",
+    description: "A lamp that can be warm or cold white",
+    ins: { colorTemperature: KELVIN },
+    outs: { colorTemperature: { ...KELVIN, description: "Not set while the lamp shows a colour" } },
+  },
+  {
+    name: "homeassistant.ColorLamp",
+    version: 1,
+    extends: "Lamp@1",
+    description: "A lamp with colours",
+    ins: { color: COLOR },
+    outs: { color: { ...COLOR, description: "Not set while the lamp is white" } },
+  },
+  {
+    name: "homeassistant.WhiteAndColorLamp",
+    version: 1,
+    extends: ["homeassistant.WhiteLamp@1", "homeassistant.ColorLamp@1"],
+    description: "A lamp with colours, which can also be warm or cold white. The last one that is set is used",
+  },
+  {
+    name: "homeassistant.Cover",
+    version: 1,
+    description: "A blind, curtain, gate or something else that opens and closes",
+    outs: { state: { type: "enum", options: COVER_STATES } },
+    calls: { open: {}, close: {}, stop: {} },
+  },
+  {
+    name: "homeassistant.PositionCover",
+    version: 1,
+    extends: "homeassistant.Cover@1",
+    description: "A cover that can be partly open",
+    ins: { position: { ...PERCENT, description: "100 is fully open" } },
+    outs: { position: PERCENT },
+  },
+  {
+    name: "homeassistant.Thermostat",
+    version: 1,
+    extends: "TemperatureSensor@1",
+    description: "Heats or cools a room",
+    ins: {
+      target: { ...CELSIUS, description: "The wanted temperature" },
+      mode: { type: "enum", options: MODES },
+    },
+    outs: {
+      target: CELSIUS,
+      mode: { type: "enum", options: MODES },
+      action: { type: "enum", options: ACTIONS, description: "What it does at the moment" },
+    },
+  },
+  {
+    name: "homeassistant.Lock",
+    version: 1,
+    description: "Shows whether something is locked",
+    outs: { locked: "boolean", state: { type: "enum", options: LOCK_STATES } },
+  },
+  {
+    name: "homeassistant.Alarm",
+    version: 1,
+    description: "Shows the state of an alarm",
+    outs: { triggered: "boolean", state: { type: "enum", options: ALARM_STATES } },
+  },
+  sensor("MotionSensor", "Notices movement, or that somebody is there", { motion: "boolean" }),
+  sensor("ContactSensor", "Notices whether a door, window or something else is open", { open: "boolean" }),
+  sensor("BinarySensor", "Something that is on or off. The label `kind` says what", { on: "boolean" }),
+  sensor("PowerSensor", "Measures electric power", { power: { type: "number", unit: "W" } }),
+  sensor("EnergySensor", "Counts energy", { energy: { type: "number", unit: "kWh" } }),
+  sensor("HumiditySensor", "Measures humidity", { humidity: { type: "number", unit: "%" } }),
+  sensor("LightSensor", "Measures how light it is", { illuminance: { type: "number", unit: "lx" } }),
+  sensor("PressureSensor", "Measures the pressure of the air or something else", {
+    pressure: { type: "number", unit: "hPa" },
+  }),
+  sensor("Co2Sensor", "Measures CO₂ in the air", { co2: { type: "number", unit: "ppm" } }),
+  sensor("VoltageSensor", "Measures a voltage", { voltage: { type: "number", unit: "V" } }),
+  sensor("CurrentSensor", "Measures an electric current", { current: { type: "number", unit: "A" } }),
+  sensor("NumberSensor", "Something else with a number. The label `kind` says what, if that is known", {
+    value: "number",
+    unit: { type: "string", default: "" },
+  }),
+  sensor("TextSensor", "Something with a text", { text: "string" }),
+  sensor("TimeSensor", "Something that happens at a time, such as the next sunrise", { time: "time" }),
+] as const satisfies TypeDef[];

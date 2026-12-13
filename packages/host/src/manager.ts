@@ -6,6 +6,7 @@ import { isNothing, MixionError } from "@mixion/core";
 import type { Hub } from "@mixion/sdk";
 import { Approvals, describePermissions } from "./approvals";
 import { findPlugins, needsBuild, type Plugin } from "./plugins";
+import { SettingsStore } from "./settings";
 import { type ProcessStatus, Supervisor } from "./supervisor";
 import { iconAddress } from "./web";
 
@@ -18,8 +19,11 @@ export interface ManagerOptions {
   log: (text: string) => void;
 }
 
-/** "unapproved" if somebody must approve it first, and "none" if it has no program. */
-export type ProgramStatus = ProcessStatus | "unapproved" | "off" | "none";
+/**
+ * "unapproved" if somebody must approve it first, "unconfigured" if settings are missing, and
+ * "none" if it has no program.
+ */
+export type ProgramStatus = ProcessStatus | "unapproved" | "unconfigured" | "off" | "none";
 
 interface Entry {
   plugin: Plugin;
@@ -35,6 +39,7 @@ export class PluginManager {
   onCrash = (_plugin: string, _exitCode: number): void => {};
   readonly #options: ManagerOptions;
   readonly #approvals: Approvals;
+  readonly #settings: SettingsStore;
   readonly #entries = new Map<string, Entry>();
   /** The operators that the running programs know about. */
   #knownOperators: unknown = null;
@@ -45,6 +50,7 @@ export class PluginManager {
   constructor(options: ManagerOptions) {
     this.#options = options;
     this.#approvals = new Approvals(options.data);
+    this.#settings = new SettingsStore(options.data);
     for (const plugin of findPlugins(options.root, options.log)) this.#add(plugin);
   }
 
@@ -67,6 +73,9 @@ export class PluginManager {
         this.#options.log(
           `${title} has not been approved. Do that in MiXion, in Administration, or with: bun mixion plugin approve ${id}`,
         );
+      }
+      if (entry.program === "unconfigured") {
+        this.#options.log(`${title} needs settings. Fill them in in MiXion, in Administration`);
       }
       if (!this.#mayRun(entry)) continue;
       await this.#build(entry.plugin);
@@ -130,6 +139,30 @@ export class PluginManager {
     });
   }
 
+  /** The settings of a plugin, without what is secret. */
+  settingsOf(plugin: Plugin) {
+    return this.#settings.describe(plugin);
+  }
+
+  /** Changes settings, and starts the program with them. */
+  configure(id: string, values: Record<string, unknown>, clear: string[]): Promise<void> {
+    return this.#inOrder(async () => {
+      const entry = this.#find(id);
+      const { plugin, supervisor } = entry;
+      if (entry.program === "unapproved") throw new MixionError("denied", `${plugin.title} must be approved first`);
+      this.#settings.change(plugin, values, clear);
+      if (entry.isActive) {
+        if (this.#settings.missingFor(plugin).length > 0) {
+          await supervisor?.stop();
+          delete entry.supervisor;
+          entry.program = this.#idleStatus(plugin);
+        } else if (supervisor) await supervisor.restart();
+        else await this.#startProgram(entry);
+      }
+      this.onChange();
+    });
+  }
+
   restart(id: string): Promise<void> {
     return this.#inOrder(async () => {
       const { supervisor, plugin } = this.#find(id);
@@ -187,6 +220,7 @@ export class PluginManager {
   #idleStatus(plugin: Plugin): ProgramStatus {
     if (!plugin.isOwn && !this.#approvals.covers(plugin)) return "unapproved";
     if (!plugin.isOwn && this.#approvals.isOff(plugin.id)) return "off";
+    if (this.#settings.missingFor(plugin).length > 0) return "unconfigured";
     return plugin.server ? "stopped" : "none";
   }
 
@@ -209,7 +243,7 @@ export class PluginManager {
   async #startProgram(entry: Entry): Promise<void> {
     const { plugin } = entry;
     const { id, title, folder, server } = plugin;
-    if (!server) return;
+    if (!server || this.#settings.missingFor(plugin).length > 0) return;
     const key = await this.#keyFor(plugin);
     if (this.#isStopping) return;
     const { data, hubUrl, log, firstDelayMs } = this.#options;
@@ -224,6 +258,7 @@ export class PluginManager {
         MIXION_KEY: key,
         /** A folder where the program can keep its files. */
         MIXION_DATA: join(resolve(data), "plugins", id),
+        MIXION_SETTINGS: JSON.stringify(this.#settings.valuesFor(plugin)),
         /** For the flow server. */
         MIXION_OPERATORS: JSON.stringify(this.#operators()),
       }),

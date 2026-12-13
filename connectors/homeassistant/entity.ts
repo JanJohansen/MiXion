@@ -1,0 +1,234 @@
+// One entity of Home Assistant as an object in MiXion.
+
+import { isEqual, type Json, MixionError } from "@mixion/core";
+import type { Hub, OwnedObject } from "@mixion/sdk";
+import { type Command, isAvailable, isSame, type Kind, type Values } from "./kinds";
+import type { EntityState } from "./states";
+
+export interface EntityOptions {
+  hub: Hub;
+  /** In Home Assistant, such as "light.kitchen". */
+  id: string;
+  kind: Kind;
+  labels: Record<string, string>;
+  /** Asks Home Assistant to do something, and resolves when it has been done. */
+  send(command: Command): Promise<void>;
+  log(text: string): void;
+  /** How long a device may take to tell that it did what it was asked to. */
+  confirmMs?: number;
+}
+
+const CONFIRM_MS = 10_000;
+/** Several values often change together. */
+const SETTLE_MS = 250;
+
+export class Entity {
+  #kind: Kind;
+  readonly #options: EntityOptions;
+  #object: OwnedObject | null = null;
+  /** The ins that the type has, with their defaults. */
+  readonly #ins = new Map<string, Json>();
+  #state: EntityState;
+  /** What Home Assistant says, or null without a connection or if the device cannot be reached. */
+  #actual: Values;
+  #isLive = true;
+  /** What has been asked for here, and not been sent yet. */
+  #wanted: Values = {};
+  /** What has been sent, but not been confirmed yet. */
+  #expected: Values = {};
+  /** Ins that are being set here, to show what is the case. These are not wishes. */
+  readonly #reflecting = new Map<string, Json>();
+  #isSending = false;
+  #settleTimer: ReturnType<typeof setTimeout> | undefined;
+  #toggling: Promise<void> = Promise.resolve();
+
+  /** Resolves when others can see the object. */
+  static async share(options: EntityOptions, state: EntityState): Promise<Entity> {
+    const entity = new Entity(options, state);
+    await entity.#share();
+    return entity;
+  }
+
+  private constructor(options: EntityOptions, state: EntityState) {
+    this.#options = options;
+    this.#kind = options.kind;
+    this.#state = state;
+    this.#isLive = isAvailable(state);
+    this.#actual = this.#isLive ? this.#kind.read(state) : {};
+  }
+
+  get type(): string {
+    return this.#kind.type;
+  }
+
+  /** Null if Home Assistant cannot be asked any more. The kind can have another unit than before. */
+  update(state: EntityState | null, kind = this.#kind): void {
+    this.#kind = kind;
+    if (state) this.#state = state;
+    this.#isLive = state !== null && isAvailable(state);
+    if (this.#isLive) this.#actual = this.#read(state!);
+    else {
+      // Nothing is done later, when nobody expects it any more.
+      this.#wanted = {};
+      this.#expected = {};
+    }
+    for (const [port, value] of Object.entries(this.#expected)) {
+      if (isSame(port, value, this.#actual[port])) delete this.#expected[port];
+    }
+    this.#show();
+    this.#settleSoon();
+  }
+
+  async remove(): Promise<void> {
+    clearTimeout(this.#settleTimer);
+    this.#isLive = false;
+    await this.#object?.remove();
+  }
+
+  async #share(): Promise<void> {
+    const { hub, id, kind, labels } = this.#options;
+    const actual = this.#actual;
+    const type = await hub.describe(kind.type);
+    for (const [port, { default: value = null }] of Object.entries(type.ins)) this.#ins.set(port, value);
+    // The ins ask for what is the case already, so nothing changes because of a start.
+    const ins = Object.fromEntries([...this.#ins].map(([port, value]) => [port, actual[port] ?? value]));
+    const name = String(this.#state.attributes.friendly_name ?? id);
+    const object = (await hub.share(kind.type, { key: id, name, labels, ins, outs: actual })) as OwnedObject;
+    this.#object = object;
+    for (const port of this.#ins.keys()) {
+      object.ins[port]!.onChange((value, { by, source }) => {
+        const isOurs = by.device === hub.uid && !source && isEqual(this.#reflecting.get(port), value);
+        if (!isOurs) this.#want(port, value);
+      });
+    }
+    if (Object.hasOwn(type.calls, "toggle")) object.calls.toggle!.handle(() => this.#toggle());
+    for (const call of Object.keys(type.calls)) {
+      if (call === "toggle") continue;
+      object.calls[call]!.handle(async () => {
+        const command = this.#kind.calls?.[call];
+        if (!command) throw new MixionError("not_implemented", `${name} cannot do this`);
+        await this.#send(command(this.#state));
+      });
+    }
+    this.#show();
+  }
+
+  #read(state: EntityState): Values {
+    const values = this.#kind.read(state);
+    if (state.state !== "off") return values;
+    for (const port of this.#kind.keepsWhenOff ?? []) {
+      if (Object.hasOwn(values, port)) values[port] ??= this.#actual[port] ?? null;
+    }
+    return values;
+  }
+
+  #show(): void {
+    const { outs } = this.#object ?? {};
+    if (!outs) return;
+    const names = this.#isLive ? Object.keys(this.#actual) : Object.keys(this.#kind.read(this.#state));
+    for (const name of names) {
+      const out = outs[name]!;
+      if (this.#isLive) out.set(this.#actual[name] ?? null);
+      else out.set(out.value, { stale: true });
+    }
+  }
+
+  // --- What others want ---
+
+  #want(port: string, value: Json): void {
+    if (value === null) return;
+    if (!this.#isLive) return this.#options.log(`${this.#options.id} cannot be reached, so ${port} is not changed`);
+    this.#wanted[port] = value;
+    // A lamp is either white or has a colour, and the last wish counts.
+    if (port === "color") delete this.#wanted.colorTemperature;
+    if (port === "colorTemperature") delete this.#wanted.color;
+    void this.#work();
+  }
+
+  /** Sends one command at a time, and afterwards only the newest values. */
+  async #work(): Promise<void> {
+    if (this.#isSending) return;
+    this.#isSending = true;
+    try {
+      while (this.#isLive) {
+        for (const [port, value] of Object.entries(this.#wanted)) {
+          if (isSame(port, value, this.#soon(port))) delete this.#wanted[port];
+        }
+        const wanted = { ...this.#wanted };
+        if (Object.keys(wanted).length === 0) break;
+        const { commands, later = [] } = this.#kind.plan!(wanted, this.#state, this.#soon("on") === true);
+        if (commands.length === 0) break;
+        for (const port of Object.keys(wanted)) {
+          if (later.includes(port)) continue;
+          delete this.#wanted[port];
+          this.#expected[port] = wanted[port]!;
+        }
+        for (const command of commands) {
+          await this.#send(command).catch((error: Error) => {
+            this.#options.log(`${this.#options.id} could not be changed: ${error.message}`);
+            this.#expected = {};
+          });
+        }
+      }
+    } finally {
+      this.#isSending = false;
+      this.#settleSoon();
+    }
+  }
+
+  /** What it is, or will be when the commands that have been sent are done. */
+  #soon(port: string): Json | undefined {
+    return this.#expected[port] ?? this.#actual[port];
+  }
+
+  async #send(command: Command): Promise<void> {
+    if (!this.#isLive) throw new MixionError("offline", `${this.#options.id} cannot be reached at the moment`);
+    await this.#options.send(command);
+  }
+
+  /** Two that come together must not both see the lamp as off. */
+  #toggle(): Promise<void> {
+    const result = this.#toggling.then(async () => {
+      if (!this.#isLive) throw new MixionError("offline", `${this.#options.id} cannot be reached at the moment`);
+      const on = this.#soon("on") !== true;
+      // Through the hub, like everyone else does, so that others can see what was asked for.
+      await this.#object!.ins.on!.set(on);
+      // The in may have had this value already, if it was just changed at the wall.
+      if (this.#wanted.on === undefined) this.#want("on", on);
+    });
+    this.#toggling = result.catch(() => {});
+    return result;
+  }
+
+  // --- What is the case ---
+
+  /**
+   * A lamp can also be changed at the wall or in Home Assistant, or refuse to change. The ins
+   * must not go on asking for something else then, since nothing would happen when somebody
+   * asks for the same again.
+   */
+  #settleSoon(): void {
+    clearTimeout(this.#settleTimer);
+    const isWaiting = Object.keys(this.#expected).length > 0;
+    const wait = isWaiting ? (this.#options.confirmMs ?? CONFIRM_MS) : SETTLE_MS;
+    this.#settleTimer = setTimeout(() => void this.#settle(), wait);
+  }
+
+  async #settle(): Promise<void> {
+    if (!this.#isLive || this.#isSending || this.#kind.isMoving?.(this.#state)) return;
+    this.#expected = {};
+    for (const [port, whenUnknown] of this.#ins) {
+      const held = this.#wanted[port];
+      // Brightness that was set while the lamp was off waits until it is turned on.
+      if (held !== undefined && this.#actual.on !== true) continue;
+      delete this.#wanted[port];
+      const { ins, outs } = this.#object!;
+      const actual = (outs[port]?.value ?? whenUnknown) as Json;
+      if (isEqual(ins[port]!.value, actual) || isSame(port, ins[port]!.value as Json, actual)) continue;
+      this.#reflecting.set(port, actual);
+      // An in with an exclusive link refuses this, and then keeps what the link says.
+      await ins[port]!.set(actual).catch(() => {});
+      this.#reflecting.delete(port);
+    }
+  }
+}

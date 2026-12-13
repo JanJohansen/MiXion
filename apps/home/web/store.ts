@@ -4,7 +4,7 @@ import type { Permissions } from "@mixion/core";
 import type { Hub } from "@mixion/sdk";
 import { createLists } from "@mixion/ui/lists";
 import { computed, inject, type InjectionKey, ref, shallowRef, watch } from "vue";
-import type { PluginAbout, PluginState } from "./logic";
+import type { PluginAbout, PluginSettings, PluginState } from "./logic";
 
 /** A web app, as the Host lists them at /apps.json. */
 export interface WebApp {
@@ -57,7 +57,9 @@ export function createStore(hub: Hub) {
   const isAdmin = ref(false);
   const devices = shallowRef<Record<string, Device>>({});
   const requests = shallowRef<Record<string, DeviceRequest>>({});
+  const settings = shallowRef<Record<string, PluginSettings>>({});
   const deviceList = hub.object("hub/devices", "Devices@1");
+  const pluginList = hub.object("host/plugins", "Plugins@1");
   let stops: (() => void)[] = [];
   const update = () => {
     const may = hub.status === "online" && hub.permissions.admin;
@@ -67,10 +69,12 @@ export function createStore(hub: Hub) {
     for (const stop of stops.splice(0)) stop();
     devices.value = {};
     requests.value = {};
+    settings.value = {};
     if (!may) return;
     stops = [
       deviceList.outs.devices.subscribe((value) => (devices.value = (value ?? {}) as typeof devices.value)),
       deviceList.outs.waiting.subscribe((value) => (requests.value = (value ?? {}) as typeof requests.value)),
+      pluginList.outs.settings.subscribe((value) => (settings.value = (value ?? {}) as unknown as typeof settings.value)),
     ];
   };
   hub.onStatus(update);
@@ -85,9 +89,10 @@ export function createStore(hub: Hub) {
     isAdmin,
     devices,
     requests,
+    settings,
     waitingCount: computed(() => Object.keys(requests.value).length),
     deviceCalls: deviceList.calls,
-    pluginCalls: hub.object("host/plugins", "Plugins@1").calls,
+    pluginCalls: pluginList.calls,
   };
 }
 

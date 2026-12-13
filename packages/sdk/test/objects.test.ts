@@ -165,7 +165,9 @@ describe("values", () => {
 
   test("setting null gives the default, and starting values can be given", async () => {
     const broker = createBroker();
-    const lamp = await connect(broker, "owner").share("Lamp@1", { key: "lamp", ins: { brightness: 5 } });
+    const starting = { ins: { brightness: 5 }, outs: { on: true } };
+    const lamp = await connect(broker, "owner").share("Lamp@1", { key: "lamp", ...starting });
+    expect(lamp.outs.on.value).toBeTrue();
     expect(lamp.ins.brightness.value).toBe(5);
     await connect(broker).object("owner/lamp", "Lamp@1").ins.brightness.set(null);
     expect(lamp.ins.brightness.value).toBe(100);

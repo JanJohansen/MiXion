@@ -1,0 +1,46 @@
+{
+  "name": "@mixion/connector-homeassistant",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shows and controls lights, sensors, covers and thermostats from Home Assistant",
+  "homepage": "https://www.home-assistant.io",
+  "type": "module",
+  "dependencies": {
+    "@mixion/core": "workspace:*",
+    "@mixion/sdk": "workspace:*"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Home Assistant",
+    "icon": "./icon.svg",
+    "server": "./index.ts",
+    "permissions": {
+      "share": ["homeassistant.*", "Lamp", "Switchable", "TemperatureSensor"]
+    },
+    "settings": {
+      "url": {
+        "type": "string",
+        "label": "Address",
+        "description": "Such as http://192.168.1.10:8123"
+      },
+      "token": {
+        "type": "string",
+        "secret": true,
+        "label": "Access token",
+        "description": "In Home Assistant: your profile, Security, Long-lived access tokens"
+      },
+      "locks": {
+        "type": "boolean",
+        "default": false,
+        "label": "Include locks",
+        "description": "Only whether they are locked. They cannot be controlled"
+      },
+      "alarms": {
+        "type": "boolean",
+        "default": false,
+        "label": "Include alarms",
+        "description": "Only their state. They cannot be controlled"
+      }
+    }
+  }
+}

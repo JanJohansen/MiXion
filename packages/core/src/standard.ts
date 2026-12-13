@@ -233,6 +233,23 @@ export const STANDARD_TYPES = [
     version: 1,
     description: "Approves, starts and stops plugins. It needs the permission `admin`",
     tags: ["system"],
+    outs: {
+      settings: {
+        type: "map",
+        default: {},
+        description: "What the programs of plugins must know",
+        items: {
+          type: "struct",
+          fields: {
+            fields: { type: "map", items: "any", description: "The type of each setting" },
+            values: { type: "map", items: "any", description: "Without those that are secret" },
+            secrets: { type: "list", items: "string", description: "The settings that are secret" },
+            stored: { type: "list", items: "string", description: "The secrets that have been filled in" },
+            missing: { type: "list", items: "string", description: "The settings that the program cannot start without" },
+          },
+        },
+      },
+    },
     calls: {
       approve: {
         description: "Let a plugin run. It is refused if the plugin asks for something else than was seen",
@@ -241,6 +258,14 @@ export const STANDARD_TYPES = [
       turnOn: { description: "Use a plugin that has been turned off", args: { plugin: "string" } },
       turnOff: { description: "Stop a plugin until it is turned on again", args: { plugin: "string" } },
       restart: { description: "Restart the program of a plugin", args: { plugin: "string" } },
+      configure: {
+        description: "Change settings of a plugin, and restart its program. Those that are not mentioned are kept",
+        args: {
+          plugin: "string",
+          values: { type: "map", items: "any" },
+          clear: { type: "list", items: "string", default: [], description: "Settings to forget" },
+        },
+      },
       refresh: { description: "Look for plugins that have been added, changed or removed" },
       restartAll: { description: "Restart the hub, the Host and all programs" },
     },

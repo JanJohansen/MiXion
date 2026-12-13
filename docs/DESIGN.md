@@ -513,6 +513,7 @@ const lamp = await hub.share("Lamp@1", {
   key: "ceiling",
   name: "Ceiling light",
   labels: { room: "kitchen" },
+  outs: { on: relay.isOn },                        // if it is known, so nobody sees it without a value
 });
 lamp.ins.on.onChange(on => { relay(on); lamp.outs.on.set(on); });
 lamp.calls.identify.handle(() => blink());
@@ -1010,10 +1011,16 @@ The Host installs plugins, starts and restarts their background programs, and se
 - **The administrator approves plugins in the browser.** All plugins that are there are listed, with their parts and the permissions they ask for. An approved plugin starts at once, and its `server` part gets its key without a code. If a plugin has changed since the administrator saw it, the approval is refused, and a version that asks for more permissions must be approved again. `bun mixion plugin approve <name>` does the same at the terminal, for the next start.
 - **Plugins can be turned off and on again,** and their programs can be restarted. If the nodes for flows have changed, the flow server restarts too.
 - **This needs `admin`,** since a plugin can do everything that its user account on the machine can. The Host therefore has two objects: `host/host`, which tells what is there, and `host/plugins`, with the standard type `Plugins@1`, which only identities with `admin` can see and use.
-- Our own apps and operators need no approval. The connectors in `connectors/` come with MiXion, but contact other systems, so they are approved in the same way as plugins and do nothing until then.
-- **Settings** use the normal value types. The Host stores them and gives them to the `server` part when it starts. Secret settings are never shown again or shared as ports.
-- **All web apps in one browser share the browser's key**, because they come from the same address. A browser is therefore approved once, not once per app. It also means that the web apps in a browser all have the same permissions.
+- Our own apps and operators need no approval, and cannot be turned off. The connectors in `connectors/` come with MiXion, but contact other systems, so they are approved in the same way as plugins and do nothing until then.
+- **All web apps in one browser share the browser's key**, because they come from the same address. A browser is therefore approved once, not once per app. It also means that the web apps in a browser all have the same permissions. Among the devices it is called "Browser on" and the name of the system.
 - **A separate process is not a sandbox.** A plugin's key limits what it can do in MiXion, but its code can still reach files and the network on the machine. Only install plugins you trust.
+
+**Settings** are what the `server` part must know, such as an address and a token. The plugin lists them in its `package.json` with the normal value types, and the administrator fills them in where the plugin is approved.
+
+- A setting without a default is needed. The program does not start until it has been filled in.
+- The Host stores the settings in a file of its own, and gives them to the program as JSON in `MIXION_SETTINGS` when it starts. When they are changed, the program restarts.
+- **Secrets**, marked with `"secret": true`, are text. They can be replaced or removed, but are never shown again, sent back to a browser or shared as ports. They are stored unencrypted, like the keys of the plugins, so whoever can read the data folder can read them.
+- If a new version of a plugin no longer accepts a value, the setting must be filled in again.
 
 **One page for all apps.** The address of the Host shows a bar with all web apps, and the chosen app below it, in a frame. A plugin needs nothing special for this. An app that has been opened stays open while others are shown, so nothing is lost. The address has the app and what it shows, such as `#/flow/plugin-flow/hall`, so it can be bookmarked. Each app can also be opened without the bar, at `/apps/flow/`. Other web sites cannot show the apps in a frame.
 
@@ -1048,6 +1055,35 @@ The connector `energinet` shares public data about electricity in Denmark from [
 - **Energinet's rules are followed:** data is asked for as often as it is updated and not more, and the connector waits as long as it is told to if that is too often. Prices are asked for only when those of the next day are missing.
 - **Old data does not look new.** If nothing newer arrives, values are marked stale, and a price that is not known is `null`.
 
+### 14.5 Home Assistant
+
+The connector `homeassistant` makes the devices in [Home Assistant](https://www.home-assistant.io) available as ordinary MiXion objects, and lets flows and apps control them.
+
+**Settings:** the address, such as `http://192.168.1.10:8123`, and a long-lived access token, which is made in Home Assistant under the user's profile. The connector can do what that user can, so a user without administrator rights is enough. Two more settings include locks and alarms.
+
+**Each entity is one object**, with the entity's id as its key, such as `plugin-homeassistant/light.kitchen`. It has the name from Home Assistant, and the area of the entity, or else of its device, as the label `room`.
+
+| In Home Assistant | Type |
+|---|---|
+| lights that can be dimmed | `Lamp`, or `homeassistant.WhiteLamp`, `ColorLamp` or `WhiteAndColorLamp`, which extend it with `colorTemperature` and `color` |
+| other lights, switches and input booleans | `Switchable` |
+| sensors for temperature | `TemperatureSensor`, always in °C |
+| other sensors with numbers | types for what is common, such as `homeassistant.HumiditySensor` and `homeassistant.PowerSensor`, with the unit in the type, and `homeassistant.NumberSensor` for the rest |
+| sensors with text or a time | `homeassistant.TextSensor` and `homeassistant.TimeSensor` |
+| binary sensors | `homeassistant.MotionSensor`, `homeassistant.ContactSensor` for doors and windows, and `homeassistant.BinarySensor` |
+| covers | `homeassistant.Cover`, or `homeassistant.PositionCover` if the position can be set |
+| thermostats | `homeassistant.Thermostat`, which extends `TemperatureSensor` |
+| locks and alarms, if chosen | `homeassistant.Lock` and `homeassistant.Alarm`. They only show the state |
+
+- **Left out:** entities that are hidden, or that Home Assistant marks as configuration or diagnostics, and other kinds of entities.
+- **What a sensor measures** is the label `kind`, such as `smoke` or `precipitation`, if it has no type of its own.
+- **Nothing changes when the connector starts,** unless a link asks for something else. The ins get the values that the devices have. If something is changed in Home Assistant or on the wall, the in follows, since it would otherwise show a request that no longer holds. This also happens if a device has not done what it was asked to after 10 seconds.
+- **Brightness and colour that are set while a lamp is off** are used when MiXion turns it on.
+- **A link sends only what is new.** Home Assistant gets a command when the wanted value differs from the actual one, and only the newest if several wait.
+- **New and removed entities** are noticed while it runs. An object is removed when its entity has been gone for 10 minutes, so that links survive a restart of Home Assistant. New names and rooms of known entities are used after the plugin has been restarted.
+- **Without a connection,** or if a device is unavailable, the values are stale and calls fail. The connector tries again by itself, but not if the token is refused, because Home Assistant can block addresses with many failed attempts.
+- `homeassistant.Connection@1` shows whether it works, and why not.
+
 ## 15. Decisions
 
 | Topic | Decision |
@@ -1079,6 +1115,7 @@ The connector `energinet` shares public data about electricity in Denmark from [
 | Media transport | WebSocket or direct URL |
 | Finding the hub | mDNS, or a fixed address |
 | Repository | one repository for MiXion; plugins may have their own |
+| Settings of plugins | filled in by the administrator in the browser, stored by the Host; secrets are never shown again |
 | Plugins | background program, web app and operators in one format, also used by our own apps |
 
 ### Still open

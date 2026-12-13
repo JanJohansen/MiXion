@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // What is installed, as the Host describes it. Administrators approve plugins here, turn them
 // off and on, and restart their programs.
+import type { Json } from "@mixion/core";
 import { computed, ref } from "vue";
 import { contentsOf, type PluginAbout } from "../logic";
 import { useStore } from "../store";
+import SettingsForm from "./SettingsForm.vue";
 
-const { about, states, lists, pluginCalls } = useStore();
+const { about, states, settings, lists, pluginCalls } = useStore();
 const { objects, offers, types } = lists;
 
 const inExplorer = (section: string, id: string) => `#/explorer/${section}/${id}`;
@@ -19,6 +21,7 @@ const PROGRAM = {
   restarting: "failed, and is being restarted",
   stopped: "stopped",
   unapproved: "not approved",
+  unconfigured: "needs settings",
   off: "turned off",
   none: "",
 };
@@ -41,7 +44,7 @@ const plugins = computed(() => {
     }),
   }));
   // Those that wait for an answer first, and our own last.
-  const rank = ({ isOwn, program }: (typeof all)[number]) => (isOwn ? 2 : program === "unapproved" ? 0 : 1);
+  const rank = ({ isOwn, program }: (typeof all)[number]) => (isOwn ? 2 : ["unapproved", "unconfigured"].includes(program) ? 0 : 1);
   return all.sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title));
 });
 
@@ -62,7 +65,16 @@ async function attempt(plugin: string, action: () => Promise<unknown>) {
 /** With what is shown here, so that nothing else can be approved. */
 const approve = (plugin: string, { asksFor, parts }: PluginAbout) =>
   attempt(plugin, () => pluginCalls.approve({ plugin, asksFor, parts }));
+/** Counted, to empty the form when the settings have been saved. */
+const saved = ref<Record<string, number>>({});
+const configure = (plugin: string, values: Record<string, Json>, clear: string[]) =>
+  attempt(plugin, async () => {
+    await pluginCalls.configure({ plugin, values, clear });
+    saved.value[plugin] = (saved.value[plugin] ?? 0) + 1;
+  });
 const ALL = "*";
+/** A connector can have hundreds of objects. The Explorer shows them all. */
+const MOST = 20;
 </script>
 
 <template>
@@ -118,7 +130,10 @@ const ALL = "*";
           <template v-if="plugin.contents.objects.length > 0">
             <dt>Objects</dt>
             <dd class="items">
-              <a v-for="{ id, name } in plugin.contents.objects" :key="id" :href="inExplorer('object', id)">{{ name }}</a>
+              <a v-for="{ id, name } in plugin.contents.objects.slice(0, MOST)" :key="id" :href="inExplorer('object', id)">{{ name }}</a>
+              <span v-if="plugin.contents.objects.length > MOST" class="dim">
+                and {{ plugin.contents.objects.length - MOST }} more
+              </span>
             </dd>
           </template>
         </dl>
@@ -126,6 +141,19 @@ const ALL = "*";
           <li v-for="part in plugin.parts" :key="part">{{ WARNINGS[part] }}</li>
           <li>Only approve plugins that you trust.</li>
         </ul>
+        <details
+          v-if="settings[plugin.id] && plugin.program !== 'unapproved'"
+          :open="plugin.program === 'unconfigured'"
+        >
+          <summary>Settings</summary>
+          <SettingsForm
+            :key="saved[plugin.id]"
+            :settings="settings[plugin.id]!"
+            :is-running="plugin.program !== 'off' && plugin.program !== 'unconfigured'"
+            :disabled="!!busy"
+            @save="(values, clear) => configure(plugin.id, values, clear)"
+          />
+        </details>
         <p v-if="problem?.plugin === plugin.id" class="problem" role="alert">{{ problem.text }}</p>
         <div class="chips">
           <button
@@ -147,7 +175,7 @@ const ALL = "*";
           </button>
           <template v-else>
             <button
-              v-if="plugin.parts.includes('server')"
+              v-if="plugin.parts.includes('server') && plugin.program !== 'unconfigured'"
               type="button"
               :disabled="!!busy"
               @click="attempt(plugin.id, () => pluginCalls.restart({ plugin: plugin.id }))"

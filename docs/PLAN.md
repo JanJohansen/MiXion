@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Of step 7, Energinet and the page for all apps are built.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Step 7 is built, except that the Home Assistant connector has only been tried with a simulated Home Assistant.
 
 ## Approach
 
@@ -144,7 +144,7 @@ Flow server, editor, draft and deploy, monitoring of live values, and the first 
 1. **Energinet** (DESIGN 14.4), which only needs to read public data.
 2. **One page for all apps, with administration** (DESIGN 14.2): approve, turn off and restart plugins, approve devices, and restart MiXion.
 3. **Plugin settings** (DESIGN 14.2), since Home Assistant needs an address and a secret.
-4. **Home Assistant,** which also involves control and many objects.
+4. **Home Assistant** (DESIGN 14.5), which also involves control and many objects.
 
 Check the current API of each before starting.
 
@@ -205,6 +205,9 @@ Small client that connects, asks for approval, and shares a lamp and a sensor. D
 - Flows with the permissions of whoever deployed them, when there are several users
 - Loop detection: stop code that never ends, and find links that go in a circle through devices or several flows. Today, only a loop of operators in one flow is found
 - Plugins can provide visuals that are shown on their nodes in the flow editor, such as a graph or a picture. They would run in the browser with its permissions, so it must be decided how to limit them
+- A plugin browser: find plugins in a list, and see what they are before they are installed
+- Management of plugins in the browser: install from an address, update and remove, also with the settings and stored values of the plugin
+- Publishing: a way for others to offer their plugins, with versions that can be checked, and the SDK on npm
 - Python function blocks
 - Several users with roles such as family and guest
 - WebRTC, if measurements in steps 10 to 12 show a need

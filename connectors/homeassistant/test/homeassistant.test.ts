@@ -1,0 +1,378 @@
+import { afterEach, expect, test } from "bun:test";
+import { Broker } from "@mixion/core";
+import { createHub, type Hub } from "@mixion/sdk";
+import { apiAddress } from "../connection";
+import { type ConnectorOptions, startConnector } from "../connector";
+import { isSame, kindOf } from "../kinds";
+import { FakeHome, TOKEN } from "./fake";
+
+const cleanUps: (() => void)[] = [];
+afterEach(() => {
+  for (const cleanUp of cleanUps.splice(0).reverse()) cleanUp();
+});
+
+async function until(condition: () => unknown, what = String(condition)): Promise<void> {
+  const end = Date.now() + 5000;
+  while (!condition()) {
+    if (Date.now() > end) throw new Error(`Did not happen in time: ${what}`);
+    await Bun.sleep(5);
+  }
+}
+
+interface Trial {
+  home: FakeHome;
+  hub: Hub;
+  user: Hub;
+  log: string[];
+  /** Reads a port, such as "light.hall outs.on". It follows it from the first time. */
+  at(port: string): any;
+  isStale(port: string): boolean;
+}
+
+async function start(options: Partial<ConnectorOptions> = {}, home = new FakeHome()): Promise<Trial> {
+  const log: string[] = [];
+  const onWarning = (text: string) => log.push(text);
+  const broker = new Broker({ onWarning });
+  const hub = createHub({ broker, uid: "plugin-homeassistant", onWarning });
+  const user = createHub({ broker, uid: "user", onWarning });
+  const times = { retryMs: 20, confirmMs: 300 };
+  const connector = await startConnector(hub, {
+    url: home.url,
+    token: TOKEN,
+    log: (text) => log.push(text),
+    ...times,
+    ...options,
+  });
+  cleanUps.push(() => home.stop(), () => broker.close(), () => hub.close(), () => user.close(), () => connector.stop());
+  const seen = new Map<string, { value: any; stale: boolean }>();
+  const follow = (port: string) => {
+    if (!seen.has(port)) {
+      seen.set(port, { value: undefined, stale: false });
+      const [object, name] = port.split(" ") as [string, "outs.on"];
+      user
+        .object(`plugin-homeassistant/${object}`)
+        .port(name)
+        .subscribe((value, { stale }) => void seen.set(port, { value, stale }));
+    }
+    return seen.get(port)!;
+  };
+  return { home, hub, user, log, at: (port) => follow(port).value, isStale: (port) => follow(port).stale };
+}
+
+/** With everything that the fake one has. */
+async function connected(options: Partial<ConnectorOptions> = {}, home?: FakeHome): Promise<Trial> {
+  const trial = await start(options, home);
+  await until(() => trial.at("connection outs.status") === "connected" && trial.at("connection outs.entities") >= 13);
+  return trial;
+}
+
+const lamp = (user: Hub, id: string) => user.object(`plugin-homeassistant/${id}`);
+
+test("the entities become objects with a fitting type, a name and a room", async () => {
+  const { user } = await connected();
+  const all = user.discover("*");
+  await until(() => all.objects.length >= 15);
+  const found = Object.fromEntries(
+    all.objects
+      .filter(({ id }) => id.startsWith("plugin-homeassistant/"))
+      .map(({ id, descriptor: { type, name, labels } }) => [id.split("/")[1], [type, name, labels]]),
+  );
+  expect(found).toEqual({
+    connection: ["homeassistant.Connection@1", "Connection to Home Assistant", {}],
+    "light.kitchen": ["homeassistant.WhiteAndColorLamp@1", "Kitchen ceiling", { room: "Kitchen" }],
+    "light.hall": ["Lamp@1", "Hall", { room: "Hall" }],
+    "light.cellar": ["Switchable@1", "Cellar", {}],
+    // A part of a device is where the device is. Its LED is a setting, and is left out.
+    "switch.pump": ["Switchable@1", "Pump", { room: "Kitchen" }],
+    "sensor.outside": ["TemperatureSensor@1", "Outside", {}],
+    "sensor.washer": ["homeassistant.PowerSensor@1", "Washer power", { room: "Kitchen" }],
+    "sensor.washer_program": ["homeassistant.TextSensor@1", "Washer program", { kind: "enum" }],
+    "sensor.sunrise": ["homeassistant.TimeSensor@1", "Sunrise", {}],
+    "binary_sensor.hall": ["homeassistant.MotionSensor@1", "Hall motion", {}],
+    "binary_sensor.door": ["homeassistant.ContactSensor@1", "Front door", {}],
+    "binary_sensor.smoke": ["homeassistant.BinarySensor@1", "Smoke", { kind: "smoke" }],
+    "cover.blind": ["homeassistant.PositionCover@1", "Blind", {}],
+    "cover.gate": ["homeassistant.Cover@1", "Gate", {}],
+    "climate.living": ["homeassistant.Thermostat@1", "Living room", {}],
+  });
+  // Lamps of all sorts are found as lamps.
+  const lamps = user.discover("Lamp@1");
+  await until(() => lamps.objects.length === 2);
+});
+
+test("values are read and converted, and follow what happens", async () => {
+  const { home, at } = await connected({ include: { locks: true, alarms: true } });
+  await until(() => at("sensor.outside outs.temperature") === 10);
+  await until(() => at("sensor.washer outs.power") === 1234.5);
+  await until(() => at("sensor.sunrise outs.time") === Date.parse("2026-12-14T07:31:00Z"));
+  await until(() => at("climate.living outs.target") === 21 && at("climate.living outs.action") === "heating");
+  await until(() => at("lock.door outs.locked") === true && at("alarm_control_panel.home outs.state") === "disarmed");
+  await until(() => at("binary_sensor.door outs.open") === false);
+
+  home.set("binary_sensor.door", "on");
+  home.set("sensor.outside", "unknown");
+  home.set("light.kitchen", "on", { color_mode: "xy", rgb_color: [255, 0, 16], brightness: 128 });
+  await until(() => at("binary_sensor.door outs.open") === true);
+  await until(() => at("sensor.outside outs.temperature") === null);
+  await until(() => at("light.kitchen outs.color") === "#ff0010" && at("light.kitchen outs.brightness") === 50);
+  await until(() => at("light.kitchen outs.colorTemperature") === null);
+  home.forget("light.kitchen", "brightness");
+  await until(() => at("light.kitchen outs.brightness") === null);
+});
+
+test("nothing is changed when it starts", async () => {
+  const home = new FakeHome();
+  home.set("light.hall", "on", { color_mode: "brightness", brightness: 77 });
+  const { at } = await connected({}, home);
+  await until(() => at("light.hall ins.on") === true && at("light.hall ins.brightness") === 30);
+  await until(() => at("climate.living ins.target") === 21 && at("cover.blind ins.position") === 100);
+  await Bun.sleep(400);
+  expect(home.calls).toEqual([]);
+});
+
+test("lamps are controlled with few commands", async () => {
+  const { home, user, at } = await connected();
+  const { ins, calls } = lamp(user, "light.hall");
+  // It waits until the lamp is turned on.
+  await ins.brightness!.set(20);
+  await Bun.sleep(350);
+  expect(home.calls).toEqual([]);
+  expect(at("light.hall ins.brightness") ?? 20).toBe(20);
+  await ins.on!.set(true);
+  await until(() => at("light.hall outs.on") === true && at("light.hall outs.brightness") === 20);
+  expect(home.calls.splice(0)).toEqual([
+    { domain: "light", service: "turn_on", entity: "light.hall", data: { brightness: 51 } },
+  ]);
+
+  // Only the newest value, while Home Assistant is busy.
+  home.delayMs = 50;
+  for (let percent = 21; percent <= 60; percent++) await ins.brightness!.set(percent);
+  await until(() => at("light.hall outs.brightness") === 60);
+  expect(home.calls.splice(0).map(({ data }) => data.brightness)).toEqual([54, 153]);
+
+  await Promise.all([calls.toggle!(), calls.toggle!()]);
+  await until(() => home.calls.length === 2);
+  expect(home.calls.splice(0).map(({ service }) => service)).toEqual(["turn_off", "turn_on"]);
+  await calls.identify!();
+  expect(home.calls.splice(0)).toMatchObject([{ service: "turn_on", data: { flash: "short" } }]);
+  await Bun.sleep(400);
+  expect(home.calls).toEqual([]);
+});
+
+test("a lamp is white or has a colour, and the last wish counts", async () => {
+  const { home, user, at } = await connected();
+  const { ins } = lamp(user, "light.kitchen");
+  await ins.color!.set("#ff0000");
+  await ins.colorTemperature!.set(2000);
+  await ins.on!.set(true);
+  await until(() => at("light.kitchen outs.colorTemperature") === 2202);
+  // Warmer than this lamp can be.
+  expect(home.calls.splice(0)).toMatchObject([{ service: "turn_on", data: { color_temp_kelvin: 2202 } }]);
+  await until(() => at("light.kitchen outs.color") === null);
+  // The old wish for red is gone, so red can be asked for again.
+  await until(() => at("light.kitchen ins.color") === null && at("light.kitchen ins.colorTemperature") === 2202);
+  await ins.color!.set("#ff0000");
+  await until(() => at("light.kitchen outs.color") === "#ff0000");
+  expect(home.calls).toMatchObject([{ data: { rgb_color: [255, 0, 0] } }]);
+});
+
+test("the ins follow what is changed at the wall", async () => {
+  const { home, user, at } = await connected();
+  const { ins, calls } = lamp(user, "light.hall");
+  await ins.on!.set(true);
+  await until(() => at("light.hall outs.on") === true);
+  home.calls.length = 0;
+  home.set("light.hall", "off", { brightness: null, color_mode: null });
+  await until(() => at("light.hall ins.on") === false);
+  // The same wish as before works again.
+  await ins.on!.set(true);
+  await until(() => at("light.hall outs.on") === true);
+  expect(home.calls.splice(0)).toHaveLength(1);
+
+  // So does the call, also before the in has followed.
+  home.set("light.hall", "off", { brightness: null, color_mode: null });
+  await until(() => at("light.hall outs.on") === false);
+  await calls.toggle!();
+  await until(() => at("light.hall outs.on") === true);
+  expect(home.calls.splice(0)).toHaveLength(1);
+
+  // A lamp that does not do what it is asked to.
+  home.isDeaf = true;
+  await ins.on!.set(false);
+  await until(() => at("light.hall ins.on") === false);
+  await until(() => at("light.hall ins.on") === true);
+  await Bun.sleep(400);
+  expect(home.calls).toHaveLength(1);
+});
+
+test("a switch can be linked to a lamp, and a sensor to a lamp in another system", async () => {
+  const { home, hub, user, at } = await connected();
+  void hub;
+  const own = await user.share("Switchable@1", { key: "own" });
+  own.ins.on.onChange((on) => own.outs.on.set(on));
+  await user.link("plugin-homeassistant/binary_sensor.door#outs.open", "user/own#ins.on");
+  await user.link("user/own#outs.on", "plugin-homeassistant/light.cellar#ins.on");
+  home.set("binary_sensor.door", "on");
+  await until(() => at("light.cellar outs.on") === true);
+  home.set("binary_sensor.door", "off");
+  await until(() => at("light.cellar outs.on") === false);
+  expect(home.calls.map(({ service }) => service)).toEqual(["turn_on", "turn_off"]);
+});
+
+test("covers and thermostats are controlled, and problems are told", async () => {
+  const { home, user, at, log } = await connected();
+  const blind = lamp(user, "cover.blind");
+  await blind.ins.position!.set(40);
+  await until(() => at("cover.blind outs.position") === 40);
+  // It is on its way, and the wish is kept until it is there.
+  home.isDeaf = true;
+  await blind.ins.position!.set(0);
+  home.set("cover.blind", "closing", { current_position: 30 });
+  await Bun.sleep(400);
+  expect(await blind.ins.position!.get()).toBe(0);
+  home.set("cover.blind", "open", { current_position: 10 }); // somebody stopped it
+  await until(() => at("cover.blind ins.position") === 10);
+  home.isDeaf = false;
+
+  const gate = lamp(user, "cover.gate");
+  await gate.calls.open!();
+  await until(() => at("cover.gate outs.state") === "open");
+  await expect(gate.calls.stop!()).rejects.toThrow("does not support");
+
+  const { ins } = lamp(user, "climate.living");
+  await ins.target!.set(22.5);
+  await until(() => at("climate.living outs.target") === 22.5);
+  await ins.target!.set(35);
+  await until(() => at("climate.living ins.target") === 22.5 && log.some((text) => text.includes("Accepted range")));
+  await ins.mode!.set("off");
+  await until(() => at("climate.living outs.mode") === "off");
+});
+
+test("without a connection, values are stale and calls fail, until it is back", async () => {
+  const { home, user, at, isStale, log } = await connected();
+  const { ins, calls } = lamp(user, "light.hall");
+  await until(() => at("light.hall outs.on") === false && at("sensor.washer outs.power"));
+  home.set("sensor.washer", "unavailable");
+  await until(() => isStale("sensor.washer outs.power"));
+  expect(at("sensor.washer outs.power")).toBe(1234.5);
+
+  home.token = "another";
+  home.disconnect();
+  await until(() => isStale("light.hall outs.on"));
+  await until(() => at("connection outs.status") === "refused");
+  await until(() => at("connection outs.problem")?.includes("Invalid access token"));
+  await expect(calls.toggle!()).rejects.toThrow("cannot be reached");
+  await ins.on!.set(true);
+  const { attempts } = home;
+  await Bun.sleep(300);
+  // It could get this machine blocked.
+  expect(home.attempts).toBe(attempts);
+  expect(home.calls).toEqual([]);
+  expect(log.join()).not.toContain(TOKEN);
+});
+
+test("it connects again by itself, and shows what has changed since", async () => {
+  const { home, at, user, isStale } = await connected();
+  await until(() => at("light.hall outs.on") === false);
+  home.states.get("light.hall")!.state = "on";
+  home.states.get("light.hall")!.attributes.brightness = 255;
+  home.disconnect();
+  await until(() => at("light.hall outs.on") === true && !isStale("light.hall outs.on"));
+  await until(() => at("connection outs.status") === "connected" && at("light.hall ins.on") === true);
+  expect(home.calls).toEqual([]);
+  await lamp(user, "light.hall").ins.on!.set(false);
+  await until(() => at("light.hall outs.on") === false);
+});
+
+test("a connection that is dead without telling is noticed", async () => {
+  const { home, at } = await connected({ pingMs: 60 });
+  home.isSilent = true;
+  await until(() => at("connection outs.status") === "connecting");
+  await until(() => at("connection outs.problem")?.includes("does not answer"));
+  home.isSilent = false;
+  await until(() => at("connection outs.status") === "connected");
+});
+
+test("entities are added and removed while it runs", async () => {
+  const { home, user, isStale, at } = await connected({ goneMs: 300 });
+  const all = user.discover("*");
+  const has = (id: string) => all.objects.some((object) => object.id === `plugin-homeassistant/${id}`);
+  await until(() => has("switch.pump") && has("light.hall"));
+  home.set("switch.new", "off", { friendly_name: "New" });
+  await until(() => has("switch.new"));
+  // It cannot be seen yet what this is.
+  home.set("light.later", "unavailable", { friendly_name: "Later", restored: true });
+  await Bun.sleep(50);
+  expect(has("light.later")).toBeFalse();
+  home.set("light.later", "on", { supported_color_modes: ["brightness"], brightness: 3 });
+  await until(() => has("light.later"));
+
+  // Somebody hides it.
+  home.entities.find(({ ei }) => ei === "switch.pump")!.hb = true;
+  home.registryChanged();
+  await until(() => !has("switch.pump"));
+
+  // It is away for a moment, such as when Home Assistant reads its settings again, and then for good.
+  const hall = home.states.get("light.hall")!;
+  await until(() => at("light.hall outs.on") === false);
+  home.remove("light.hall");
+  await until(() => isStale("light.hall outs.on"));
+  home.set("light.hall", hall.state, hall.attributes);
+  await until(() => !isStale("light.hall outs.on"));
+  await Bun.sleep(400);
+  expect(has("light.hall")).toBeTrue();
+  home.remove("light.hall");
+  await until(() => !has("light.hall"));
+});
+
+test("a home with many devices is shared quickly", async () => {
+  const home = new FakeHome();
+  for (let index = 0; index < 2000; index++) {
+    home.set(`sensor.many_${index}`, String(index), { device_class: "temperature", unit_of_measurement: "°C" });
+  }
+  const startedAt = Date.now();
+  const { at } = await start({}, home);
+  await until(() => at("connection outs.entities") > 2000);
+  expect(Date.now() - startedAt).toBeLessThan(5000);
+  await until(() => at("sensor.many_1999 outs.temperature") === 1999);
+});
+
+test("addresses can be written in several ways", () => {
+  for (const [text, address] of [
+    ["192.168.1.10", "ws://192.168.1.10:8123/api/websocket"],
+    [" http://192.168.1.10/ ", "ws://192.168.1.10:8123/api/websocket"],
+    ["http://home.lan:80", "ws://home.lan/api/websocket"],
+    ["http://home.lan:8124/api/", "ws://home.lan:8124/api/websocket"],
+    ["https://home.example.com", "wss://home.example.com/api/websocket"],
+    ["https://example.com/ha/", "wss://example.com/ha/api/websocket"],
+  ]) {
+    expect(apiAddress(text!)).toBe(address!);
+  }
+  expect(() => apiAddress("ftp://home")).toThrow("http://");
+  expect(() => apiAddress("")).toThrow("not an address");
+});
+
+test("units are converted, and unusual ones are shown as they are", () => {
+  const read = (state: string, device_class: string, unit_of_measurement: string) => {
+    const entity = { state, attributes: { device_class, unit_of_measurement } };
+    const kind = kindOf("sensor.x", entity)!;
+    return [kind.type, kind.read(entity)];
+  };
+  expect(read("3.6", "energy", "MJ")).toEqual(["homeassistant.EnergySensor@1", { energy: 1 }]);
+  expect(read("1.1", "power", "kW")).toEqual(["homeassistant.PowerSensor@1", { power: 1100 }]);
+  expect(read("5", "energy", "thm")).toEqual(["homeassistant.NumberSensor@1", { value: 5, unit: "thm" }]);
+  expect(read("300.15", "temperature", "K")).toEqual(["TemperatureSensor@1", { temperature: 27 }]);
+  const entity = { state: "heat", attributes: { temperature: 70, current_temperature: 68 } };
+  const thermostat = kindOf("climate.x", entity, {}, "°F")!;
+  expect(thermostat.read(entity)).toMatchObject({ target: 21.11, temperature: 20 });
+  expect(thermostat.plan!({ target: 21.11 }, entity, true).commands[0]!.data).toEqual({ temperature: 70 });
+});
+
+test("values that only differ by rounding are the same", () => {
+  expect(isSame("brightness", 33.3, 33)).toBeTrue();
+  expect(isSame("brightness", 33, 35)).toBeFalse();
+  expect(isSame("colorTemperature", 2700, 2702)).toBeTrue();
+  expect(isSame("color", "#804040", "#ff8080")).toBeTrue();
+  expect(isSame("color", "#ff0000", "#00ff00")).toBeFalse();
+  expect(isSame("on", true, undefined)).toBeFalse();
+});

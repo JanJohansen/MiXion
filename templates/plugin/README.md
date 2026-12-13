@@ -13,5 +13,20 @@ MiXion shows the plugin in Administration, under Plugins, with `description`, `a
 
 Remove the parts that you do not need, here and under `mixion` in `package.json`.
 
+If the program must know something, such as an address, list it under `mixion` in `package.json`. The
+administrator fills it in under Plugins, and the program starts when nothing is missing:
+
+```json
+"settings": {
+  "url": { "type": "string", "label": "Address" },
+  "token": { "type": "string", "secret": true },
+  "every": { "type": "integer", "unit": "s", "min": 1, "default": 60 }
+}
+```
+
+```ts
+const settings = JSON.parse(process.env.MIXION_SETTINGS ?? "{}");
+```
+
 What the plugin may do is under `mixion.permissions` in `package.json`. If you ask for more there,
 approve it again there, or with `bun mixion plugin approve example`.

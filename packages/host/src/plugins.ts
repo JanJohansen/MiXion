@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { parsePermissions, type Permissions } from "@mixion/core";
 import { type About, aboutOf, text } from "./about";
+import { parseSettings, type Setting } from "./settings";
 
 /** The plugin format that this Host understands. */
 const API_VERSION = 1;
@@ -26,6 +27,8 @@ export interface Plugin {
   icon?: string;
   /** What its background program wants to do. */
   permissions: Permissions;
+  /** What its background program must be told. */
+  settings: Record<string, Setting>;
   /** The background program. */
   server?: string;
   /** The folder with the finished web app. */
@@ -78,12 +81,17 @@ export function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | 
     if (!full.startsWith(folder + sep)) throw new Error(`"${key}" is outside the plugin`);
     return { [key]: full };
   };
+  const settings = parseSettings(mixion.settings);
+  if (Object.keys(settings).length > 0 && mixion.server === undefined) {
+    throw new Error('it has settings, but no "server" that can use them');
+  }
   return {
     id,
     folder,
     title: text(mixion.title) || id,
     about: aboutOf(manifest),
     permissions: parsePermissions(mixion.permissions ?? {}),
+    settings,
     usesOperators: mixion.usesOperators === true,
     canBuild: manifest.scripts?.build !== undefined,
     ...path("server"),

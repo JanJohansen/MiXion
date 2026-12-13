@@ -31,6 +31,8 @@ const HISTORY_PAGE = 500;
 export interface ShareOptions extends Partial<Omit<ShareMessage, "created">> {
   /** Starting values for ins. */
   ins?: Record<string, unknown>;
+  /** What is known about outs already, so that nobody sees the object without its values. */
+  outs?: Record<string, unknown>;
   /** How many entries of history to keep in memory, by port: { "events.line": 1000 }. */
   keep?: Record<string, number>;
   /** It was made from an offer before this program restarted, so others may remove it. */
@@ -304,6 +306,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
       const by = { device: client.uid };
       this.#value(port).receive({ op: "set", id: 0, object: id, port, value: value as Json, by }, true);
     }
+    for (const [name, value] of Object.entries(options.outs ?? {})) this.#value(`outs.${name}`).set(value);
     for (const [port, value] of Object.entries(stored)) {
       try {
         this.#value(port).restore(value);
@@ -316,7 +319,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
   }
 
   async share(): Promise<void> {
-    const { ins: _, keep: __, onRemove: ___, ...options } = this.options;
+    const { ins: _, outs: __, keep: ___, onRemove: ____, ...options } = this.options;
     const { result, stop } = this.client.declare({
       subject: this.id,
       build: () => ({ op: "share", type: this.type, ...options }),

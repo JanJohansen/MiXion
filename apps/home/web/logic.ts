@@ -1,6 +1,6 @@
 // The parts of the administration that can be tested without a browser.
 
-import { ACTIONS, type Descriptor, type Offer, type Permissions } from "@mixion/core";
+import { ACTIONS, type Descriptor, isEqual, type Json, type Offer, type Permissions, type Port } from "@mixion/core";
 
 /** Such as "share Lamp; read and control everything". */
 export function describePermissions(permissions: Permissions): string {
@@ -34,8 +34,34 @@ export interface PluginAbout {
   asksFor: string[];
 }
 export interface PluginState {
-  /** "off" if an administrator has turned it off, and "none" if it has no program. */
-  program: "running" | "restarting" | "stopped" | "unapproved" | "off" | "none";
+  /**
+   * "unconfigured" if settings are missing, "off" if an administrator has turned it off, and
+   * "none" if it has no program.
+   */
+  program: "running" | "restarting" | "stopped" | "unapproved" | "unconfigured" | "off" | "none";
+}
+/** What its program must know. Only administrators can see this, and nobody can see the secrets. */
+export interface PluginSettings {
+  fields: Record<string, Port>;
+  values: Record<string, Json>;
+  secrets: string[];
+  /** The secrets that have been filled in. */
+  stored: string[];
+  missing: string[];
+}
+
+/** What must be sent to the Host. A setting that is edited to null is forgotten. */
+export function changesOf(
+  { values: before }: Pick<PluginSettings, "values">,
+  edited: Record<string, Json | null>,
+): { values: Record<string, Json>; clear: string[]; isChanged: boolean } {
+  const values: Record<string, Json> = {};
+  const clear: string[] = [];
+  for (const [name, value] of Object.entries(edited)) {
+    if (value === null) clear.push(name);
+    else if (!isEqual(value, before[name])) values[name] = value;
+  }
+  return { values, clear, isChanged: clear.length > 0 || Object.keys(values).length > 0 };
 }
 
 /**

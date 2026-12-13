@@ -57,8 +57,11 @@ const HOST_TYPE = {
         type: "struct",
         fields: {
           title: "string",
-          /** "unapproved" if somebody must approve it first, and "none" if it has no program. */
-          program: { type: "enum", options: ["running", "restarting", "stopped", "unapproved", "off", "none"] },
+          /** "unconfigured" if settings are missing, and "none" if it has no program. */
+          program: {
+            type: "enum",
+            options: ["running", "restarting", "stopped", "unapproved", "unconfigured", "off", "none"],
+          },
           restarts: "integer",
           app: { type: "string", default: "", description: "The address of its web app" },
         },
@@ -105,7 +108,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
 
   async function shareSelf(): Promise<void> {
     const self = await hub.share(await hub.defineType(HOST_TYPE), { key: "host", name: "Host" });
-    const { calls } = await hub.share("Plugins@1", { key: "plugins", name: "Plugins" });
+    const { calls, outs } = await hub.share("Plugins@1", { key: "plugins", name: "Plugins" });
     const told = <A extends { plugin: string }>(what: string, action: (args: A) => Promise<void>) => {
       return (args: A, { by }: { by: { device: string } }) => {
         log(`${by.device} ${what} the plugin ${args.plugin}`);
@@ -116,6 +119,8 @@ export async function startHost(options: HostOptions): Promise<Host> {
     calls.turnOn.handle(told("turns on", ({ plugin }) => manager.turnOn(plugin)));
     calls.turnOff.handle(told("turns off", ({ plugin }) => manager.turnOff(plugin)));
     calls.restart.handle(told("restarts", ({ plugin }) => manager.restart(plugin)));
+    // The values are not told to the log, since some are secret.
+    calls.configure.handle(told("changes the settings of", ({ plugin, values, clear }) => manager.configure(plugin, values, clear)));
     calls.refresh.handle(() => manager.refresh());
     calls.restartAll.handle((_, { by }) => {
       if (!onRestart) throw new MixionError("denied", "MiXion was not started in a way that can restart it");
@@ -133,6 +138,13 @@ export async function startHost(options: HostOptions): Promise<Host> {
             const about = describe(plugin);
             return [plugin.id, { ...about, icon: isActive ? about.icon : "" }];
           }),
+        ),
+      );
+      outs.settings.set(
+        Object.fromEntries(
+          plugins
+            .filter(({ plugin }) => Object.keys(plugin.settings).length > 0)
+            .map(({ plugin }) => [plugin.id, manager.settingsOf(plugin)]),
         ),
       );
       self.outs.plugins.set(

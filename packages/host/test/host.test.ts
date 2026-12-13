@@ -20,6 +20,7 @@ import { createHub, type Hub, memoryKey } from "@mixion/sdk";
 import { addPlugin, Approvals, createPlugin, findPlugins, type Host, startHost } from "../src";
 import { aboutOf } from "../src/about";
 import { describePlugin } from "../src/approvals";
+import { parseSettings } from "../src/settings";
 import { findFile } from "../src/web";
 
 const HUB_KEY = "the key of the Host";
@@ -429,10 +430,96 @@ test("a plugin is installed from another repository, at a fixed version", async 
   expect(inPlugins().sort()).toEqual(["next", "old", "radio"]);
 }, 60_000);
 
+test("a program gets its settings when they have been filled in, and secrets are never shown again", async () => {
+  const SECRET = "a-long-secret-token";
+  const settings = {
+    url: { type: "string", label: "Address" },
+    token: { type: "string", secret: true },
+    every: { type: "integer", min: 1, default: 60 },
+  };
+  const mixion = { api: 1, title: "House", server: "./index.ts", permissions: { share: [] }, settings };
+  write("plugins/house/package.json", { mixion });
+  write(
+    "plugins/house/index.ts",
+    `require("fs").appendFileSync("got", process.env.MIXION_SETTINGS + "\\n"); setInterval(() => {}, 1000)`,
+  );
+  const got = () => {
+    const file = join(root, "plugins/house/got");
+    if (!existsSync(file)) return [];
+    return readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+  };
+  await start();
+  const { calls, outs } = user.object("host/plugins", "Plugins@1");
+  let state = "";
+  user.object("host/host").port("outs.plugins").subscribe((value) => (state = value?.house?.program));
+  const everything: string[] = [];
+  let shown: any;
+  outs.settings.subscribe((value) => {
+    shown = value?.house;
+    everything.push(JSON.stringify(value));
+  });
+  await until(() => state === "unapproved" && shown);
+  const values = { url: "http://house", token: SECRET };
+  await expect(calls.configure({ plugin: "house", values })).rejects.toThrow("must be approved");
+
+  await calls.approve({ plugin: "house", asksFor: [], parts: ["server"] });
+  await until(() => state === "unconfigured");
+  expect(shown).toMatchObject({ values: { every: 60 }, secrets: ["token"], stored: [], missing: ["url", "token"] });
+  await expect(calls.configure({ plugin: "house", values: { ...values, every: 0 } })).rejects.toThrow("every");
+  await expect(calls.configure({ plugin: "house", values: { ...values, other: 1 } })).rejects.toThrow("other");
+  expect(shown.missing).toHaveLength(2); // nothing of it was stored
+  expect(got()).toEqual([]);
+
+  await calls.configure({ plugin: "house", values });
+  await until(() => state === "running" && got().length === 1);
+  expect(got()).toEqual([{ ...values, every: 60 }]);
+  await until(() => shown.stored.length === 1);
+  expect(shown).toMatchObject({ values: { url: "http://house", every: 60 }, stored: ["token"], missing: [] });
+
+  // What is not mentioned is kept, and the program restarts.
+  await calls.configure({ plugin: "house", values: { every: 5 } });
+  await until(() => got().length === 2);
+  expect(got()[1]).toEqual({ ...values, every: 5 });
+  await calls.configure({ plugin: "house", values: {}, clear: ["every"] });
+  await until(() => got().length === 3);
+  expect(got()[2]).toEqual({ ...values, every: 60 });
+  await host!.stop();
+
+  // They are there after a restart. A later version forgets to say that the token is secret.
+  const later = { ...settings, token: "string" };
+  write("plugins/house/package.json", { mixion: { ...mixion, settings: later } });
+  state = "";
+  await start();
+  await until(() => state === "unconfigured");
+  expect(got()).toHaveLength(3);
+  write("plugins/house/package.json", { mixion });
+  await calls.refresh();
+  await until(() => state === "running" && got().length === 4);
+  expect(got()[3]).toEqual({ ...values, every: 60 });
+
+  // Without a setting that it needs, it stops.
+  await calls.configure({ plugin: "house", values: {}, clear: ["token"] });
+  await until(() => state === "unconfigured" && shown.missing.join() === "token");
+  expect(everything.join()).not.toContain(SECRET);
+  expect(log.join()).not.toContain(SECRET);
+  expect(log).toContain("user changes the settings of the plugin house");
+}, 40_000);
+
+test("settings that cannot be used are reported", () => {
+  const read = (settings: unknown) => () => parseSettings(settings);
+  expect(parseSettings({ url: "string" })).toEqual({ url: { type: { type: "string" }, isSecret: false } });
+  expect(read({ key: { type: "string", secert: true } })).toThrow("secert");
+  expect(read({ key: { type: "integer", secret: true } })).toThrow("must be a string");
+  expect(read({ sound: "audio" })).toThrow("values");
+  expect(read({ what: "strin" })).toThrow("not valid");
+  expect(read({ "a b": "string" })).toThrow("name");
+});
+
 test("a plugin with mistakes is reported, and the others are used", () => {
   write("plugins/ok/package.json", { mixion: { api: 1, web: "./web" } });
   write("plugins/future/package.json", { mixion: { api: 2 } });
   write("plugins/outside/package.json", { mixion: { api: 1, server: "../ok/index.ts" } });
+  write("plugins/settings/package.json", { mixion: { api: 1, settings: { url: "string" } } });
   write("plugins/picture/package.json", { mixion: { api: 1, icon: "../../secret.svg" } });
   write("plugins/broken/package.json", "{");
   write("plugins/Wrong Name/package.json", { mixion: { api: 1 } });
@@ -441,7 +528,7 @@ test("a plugin with mistakes is reported, and the others are used", () => {
   const problems: string[] = [];
   const plugins = findPlugins(root, (text) => problems.push(text));
   expect(plugins.map(({ id }) => id)).toEqual(["ok"]);
-  expect(problems).toHaveLength(6);
+  expect(problems).toHaveLength(7);
 });
 
 test("a connector that comes with MiXion does nothing until somebody has approved it", async () => {

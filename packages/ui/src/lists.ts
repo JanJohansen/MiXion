@@ -14,15 +14,29 @@ export interface ListOptions {
   urlOf?: (object: string) => string;
 }
 
+/** A connector can share a thousand objects at once, and a page must not be drawn again for each. */
+function together(action: () => void, waitMs = 30): () => void {
+  let isWaiting = false;
+  return () => {
+    if (isWaiting) return;
+    isWaiting = true;
+    setTimeout(() => {
+      isWaiting = false;
+      action();
+    }, waitMs);
+  };
+}
+
 export function createLists(hub: Hub, { urlOf }: ListOptions = {}) {
   const objects = shallowRef(new Map<string, ObjectItem>());
   const types = shallowRef(new Map<string, ResolvedType>());
   const offers = shallowRef(new Map<string, Offer>());
   const links = shallowRef(new Map<string, LinkInfo>());
 
+  const objectsChanged = together(() => triggerRef(objects));
   const setObject = (object: RemoteObject) => {
     objects.value.set(object.id, { object, descriptor: object.descriptor });
-    triggerRef(objects);
+    objectsChanged();
   };
   hub
     .discover("*", { internal: true })
@@ -30,7 +44,7 @@ export function createLists(hub: Hub, { urlOf }: ListOptions = {}) {
     .on("changed", setObject)
     .on("removed", ({ id }) => {
       objects.value.delete(id);
-      triggerRef(objects);
+      objectsChanged();
     });
 
   const keep = <T extends { id: string }>(
