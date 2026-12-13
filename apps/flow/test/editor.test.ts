@@ -8,6 +8,7 @@ import {
   addNode,
   connect,
   isDeployed,
+  isShownSetting,
   newestOnly,
   newKey,
   obstacle,
@@ -15,6 +16,7 @@ import {
   portsOfRows,
   removeItems,
   rowsOf,
+  showSetting,
 } from "../web/logic";
 
 const types = new TypeRegistry();
@@ -41,7 +43,7 @@ const after = (change: object | null) => applyPatch(flow as Json, change as Json
 test("a new node gets an id that can be read, and a free place", () => {
   const { id, change } = addNode(flow, { object: "x" }, "Lamp", { x: 4, y: 7 }, around);
   expect(id).toBe("lamp2");
-  expect(change.layout).toEqual({ lamp2: [0, 150] }); // below the lamp, which has three rows
+  expect(change.layout).toEqual({ lamp2: [0, 180] }); // below the lamp, which has four rows
   expect(addNode(flow, { object: "x" }, "Lamp", { x: 604, y: 7 }, around).change.layout).toEqual({ lamp2: [600, 10] });
   expect(after(change).nodes!.lamp2).toEqual({ object: "x" });
   expect(newId("Stue lampe (gul) é", () => false)).toBe("stueLampeGulE");
@@ -101,4 +103,31 @@ test("the ports of a function can be changed in a form", () => {
   expect(portsOfRows(rowsOf(ports))).toEqual(ports);
   expect(portsOfRows([{ name: " x ", kind: "string" }, { name: "", kind: "number" }])).toEqual({ x: "string" });
   expect(portsOfRows([{ name: "x", kind: "string" }, { name: "x", kind: "number" }])).toContain('"x"');
+});
+
+test("an event is added to an in, and does not replace what it follows", () => {
+  const start: FlowContent = {
+    nodes: { lamp: { object: "lamp" }, send: { create: "logic.Send@1" }, not: { create: "logic.Not@1" } },
+    links: { l1: { from: "not.output", to: "lamp.on" } },
+  };
+  const add = (flow: FlowContent, from: string, to: string) =>
+    applyPatch(flow as Json, connect(flow, from, to, around) as Json) as FlowContent;
+  const both = add(start, "send.sent", "lamp.on");
+  expect(Object.keys(both.links!)).toEqual(["l1", "l2"]);
+  // Another value replaces the first one, and leaves the event.
+  expect(Object.values(add(both, "lamp.on", "lamp.on").links!).map(({ from }) => from)).toEqual(["send.sent", "lamp.on"]);
+});
+
+test("settings are only inputs when somebody has chosen that, or has linked them", () => {
+  const start: FlowContent = { nodes: { d: { create: "time.OffDelay@1" } }, links: {} };
+  const names = (flow: FlowContent) => portsOf("d", flow, around).to.map(({ name }) => name);
+  expect(names(start)).toEqual(["input"]);
+  const shown = applyPatch(start as Json, showSetting(start, "d", "seconds", true) as Json) as FlowContent;
+  expect(names(shown)).toEqual(["input", "seconds"]);
+  expect(isDeployed(shown, start)).toBe(true); // It does nothing else.
+  const hidden = applyPatch(shown as Json, showSetting(shown, "d", "seconds", false) as Json);
+  expect(hidden).toEqual(start as Json);
+  const linked = { ...start, links: { l1: { from: "lamp.brightness", to: "d.seconds" } } };
+  expect(names(linked)).toEqual(["input", "seconds"]);
+  expect(isShownSetting(linked, "d", "seconds")).toBe(true);
 });

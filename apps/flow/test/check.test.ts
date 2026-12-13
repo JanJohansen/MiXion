@@ -42,6 +42,32 @@ function flow(nodes: Record<string, string | [string, object]>, ...links: string
 }
 
 const CASES: [string, FlowContent, Record<string, string>][] = [
+  [
+    "a value and several events for one in",
+    flow(
+      { a: "lamp", s: "logic.Send", t: ["logic.Send", { value: 20 }], c: "logic.OnChange", st: "logic.Start" },
+      ...["a.brightness > c.input", "c.changed > a.brightness", "s.sent > a.brightness", "st.started > s.send"],
+      ...["t.sent > a.brightness", "st.started > a.toggle", "c.turnedOn > a.toggle"],
+    ),
+    {},
+  ],
+  [
+    "an event that cannot set an in",
+    flow({ a: "lamp", s: "logic.Start", t: "logic.Send", and: "logic.And" }, "s.started > a.on", "t.sent > and.input"),
+    {
+      "links.l1": "s.started does not fit a.on: an event must carry exactly one value to set an in",
+      "links.l2":
+        "t.sent does not fit and.input: this in combines values that it follows, and an event is over at once",
+    },
+  ],
+  [
+    "an exclusive link next to another one",
+    {
+      nodes: flow({ a: "lamp", s: "logic.Send", n: "logic.Not" }).nodes,
+      links: { l1: { from: "s.sent", to: "a.on" }, l2: { from: "n.output", to: "a.on", exclusive: true } },
+    },
+    { "links.l2": "a.on has an exclusive link, which must be the only one" },
+  ],
   ["an empty flow is fine", {}, {}],
   [
     "a normal flow is fine",
@@ -64,7 +90,7 @@ const CASES: [string, FlowContent, Record<string, string>][] = [
     "two links to one in",
     flow({ a: "lamp", b: "logic.Not" }, "a.on > b.input", "b.output > b.input"),
     {
-      "links.l2": "b.input has another link already",
+      "links.l2": "b.input follows another value already",
       "nodes.b": "It is part of a loop. Put a Delay in the loop",
     },
   ],

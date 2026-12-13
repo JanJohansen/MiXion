@@ -4,7 +4,7 @@
 
 import type { Json, LinkInfo, ResolvedType } from "@mixion/core";
 import type { Hub } from "@mixion/sdk";
-import { findPort, type FlowContent, splitEnd } from "../shared/flow";
+import { findPort, type FlowContent, followingIns, splitEnd } from "../shared/flow";
 import type { World } from "./world";
 
 /** Waits a moment, since changes often come together. */
@@ -22,6 +22,8 @@ type Report = (flow: string, place: string, text: string) => void;
 
 interface RunningFlow {
   content: FlowContent;
+  /** The operators with START_TAG have been told that the flow has started. */
+  isStarted: boolean;
   /** By place: { "links.l1": "…" }. Null until everything has been tried once. */
   problems: Problems | null;
 }
@@ -34,6 +36,8 @@ interface Created {
   ins: Map<string, string>;
 }
 const LINKED = "linked";
+/** Operators with this tag have a call `start`, which is made when everything is linked. */
+const START_TAG = "start";
 
 interface WantedLink {
   from: string;
@@ -80,7 +84,7 @@ export class Engine {
 
   /** Starts a flow, or replaces what it does. Resolves when everything has been tried once. */
   async run(flow: string, content: FlowContent): Promise<void> {
-    this.#flows.set(flow, { content, problems: null });
+    this.#flows.set(flow, { content, problems: null, isStarted: this.#flows.get(flow)?.isStarted ?? false });
     await this.#applied();
   }
 
@@ -155,6 +159,7 @@ export class Engine {
     await this.#removeLinks(links);
     await this.#setIns(flows, report);
     await this.#makeLinks(links);
+    this.#tellStart(flows);
 
     for (const [key, { places, from, to }] of links) {
       const existing = this.#findLink(from, to);
@@ -203,7 +208,7 @@ export class Engine {
 
   async #createObjects(flows: Flows, report: Report): Promise<void> {
     for (const [flow, content] of flows) {
-      const linked = linkedIns(content);
+      const linked = followingIns(content, this.world);
       for (const [id, { create, name, ins = {} }] of Object.entries(content.nodes ?? {})) {
         const key = `${flow}.${id}`;
         if (!create || this.#created.has(key)) continue;
@@ -233,7 +238,7 @@ export class Engine {
       const content = flows.get(flow);
       const type = this.world.type(created.type);
       if (!content || !type) continue;
-      const linked = linkedIns(content);
+      const linked = followingIns(content, this.world);
       const given = content.nodes?.[node]?.ins ?? {};
       for (const port of Object.keys(type.ins)) {
         const value = (given[port] ?? null) as Json;
@@ -246,6 +251,18 @@ export class Engine {
           if (this.hub.status !== "online") throw error;
           report(flow, `nodes.${node}`, (error as Error).message);
         }
+      }
+    }
+  }
+
+  #tellStart(flows: Flows): void {
+    for (const [flow, running] of this.#flows) {
+      if (running.isStarted || running.content !== flows.get(flow)) continue;
+      running.isStarted = true;
+      for (const [key, { id, type }] of this.#created) {
+        if (splitEnd(key).node !== flow || !this.world.type(type)?.tags.includes(START_TAG)) continue;
+        const start = this.hub.object(id).port("calls.start") as unknown as () => Promise<unknown>;
+        start().catch((error: Error) => this.hub.onWarning(`${id} was not started: ${error.message}`));
       }
     }
   }
@@ -350,11 +367,6 @@ export class Engine {
 }
 
 const objectIn = (ref: string) => ref.slice(0, ref.lastIndexOf("#"));
-
-/** The ins that have a link, such as "delay.input". */
-function linkedIns({ links = {} }: FlowContent): Set<string> {
-  return new Set(Object.values(links).map(({ to }) => to));
-}
 
 /** 0 for a device, and for an operator one more than the furthest node that is linked to it. */
 function levels({ nodes = {}, links = {} }: FlowContent): (node: string) => number {

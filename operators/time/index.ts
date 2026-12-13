@@ -2,7 +2,7 @@ import { defineOperator } from "@mixion/sdk/operator";
 
 const category = "Time";
 /** A computer's timer cannot wait longer than 24 days. */
-const SECONDS = { type: "number", unit: "s", max: 2_000_000 } as const;
+const SECONDS = { type: "number", unit: "s", max: 2_000_000, setting: true } as const;
 
 type Timeout = ReturnType<typeof setTimeout>;
 
@@ -72,8 +72,8 @@ const Timer = defineOperator(
     description: "Runs for a time after it has been started",
     ins: {
       seconds: { ...SECONDS, min: 0.1, default: 60 },
-      repeat: { type: "boolean", default: false, description: "Start again each time it finishes" },
-      autostart: { type: "boolean", default: false, description: "Start together with the flow" },
+      repeat: { type: "boolean", default: false, setting: true, description: "Start again each time it finishes" },
+      autostart: { type: "boolean", default: false, setting: true, description: "Start together with the flow" },
     },
     outs: { running: "boolean" },
     events: { finished: {} },

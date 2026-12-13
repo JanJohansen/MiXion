@@ -1,7 +1,6 @@
 // Step 6 of docs/PLAN.md: flows that run without an editor.
 
 import { expect, test } from "bun:test";
-import { join } from "node:path";
 import { defineOperator } from "@mixion/sdk/operator";
 import { waitFor } from "@mixion/sdk/testing";
 import type { FlowContent } from "../shared/flow";

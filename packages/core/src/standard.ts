@@ -71,6 +71,7 @@ export const STANDARD_TYPES = [
     description: "Something that can be switched on and off",
     ins: { on: "boolean" },
     outs: { on: "boolean" },
+    calls: { toggle: { description: "Switch it on if it is off, and off if it is on" } },
   },
   {
     name: "Lamp",

@@ -274,6 +274,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
   readonly #sourcePorts = new Map<string, SourcePort>();
   readonly #handlers = new Map<string, CallHandler>();
   #stopSharing: (() => void) | null = null;
+  #toggling: Promise<void> = Promise.resolve();
   onRemove: (() => void) | null = null;
 
   constructor(
@@ -383,10 +384,25 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
   }
 
   async #call({ call, args, by, source }: CallMessage): Promise<Record<string, unknown>> {
-    const handler = this.#handlers.get(call);
+    const isToggle = call === "toggle" && this.definition.lineage.includes("Switchable@1");
+    const handler = this.#handlers.get(call) ?? (isToggle ? () => this.#toggle() : undefined);
     if (!handler) throw new MixionError("not_implemented", `${this.id} does not handle ${call}`);
     const value = await handler(args, { by, ...(source && { source }) });
     return { value: isPlainObject(value) ? value : {} };
+  }
+
+  /**
+   * Sets the in through the hub, like everyone else, so that links to it show what happened.
+   * Two that come together must not both see the lamp as off.
+   */
+  #toggle(): Promise<void> {
+    const toggle = async () => {
+      const isOn = this.#value("outs.on").value ?? this.#value("ins.on").value ?? false;
+      await this.#value("ins.on").set(!isOn);
+    };
+    const result = this.#toggling.then(toggle);
+    this.#toggling = result.catch(() => {});
+    return result;
   }
 
   #value(name: string): ValuePort {

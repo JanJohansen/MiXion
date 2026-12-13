@@ -47,13 +47,19 @@ export class LinkTypes {
 
   /** Adds a link. Returns null if it fits, otherwise the reason, and then nothing is changed. */
   link(id: string, fromRef: PortRef, toRef: PortRef): Problem | null {
-    const isValue = fromRef.port.startsWith("outs.") && toRef.port.startsWith("ins.");
-    const isEvent = fromRef.port.startsWith("events.") && toRef.port.startsWith("calls.");
-    if (!isValue && !isEvent) {
-      return { path: "", message: "a link goes from an out to an in, or from an event to a call" };
+    const isFromEvent = fromRef.port.startsWith("events.");
+    const isEvent = isFromEvent && toRef.port.startsWith("calls.");
+    const isToIn = toRef.port.startsWith("ins.") && (isFromEvent || fromRef.port.startsWith("outs."));
+    if (!isEvent && !isToIn) {
+      return { path: "", message: "a link goes from an out to an in, or from an event to an in or a call" };
     }
-    const from = endOf(fromRef);
+    const event = endOf(fromRef);
     const to = endOf(toRef);
+    const from = event && isFromEvent && isToIn ? valueOf(event) : event;
+    if (event && !from) return { path: "", message: "an event must carry exactly one value to set an in" };
+    if (isFromEvent && to && "multi" in to.type && to.type.multi) {
+      return { path: "", message: "this in combines values that it follows, and an event is over at once" };
+    }
     if (!from || !to) {
       const missing = from ? toRef : fromRef;
       return { path: "", message: `${missing.type.id} has no ${missing.port}` };
@@ -151,6 +157,12 @@ export class LinkTypes {
     }
     return null;
   }
+}
+
+/** An event can set an in if its data is one value, whatever that is called. */
+function valueOf({ object, type }: End): End | undefined {
+  const fields = type.type === "struct" ? Object.values(type.fields) : [];
+  return fields.length === 1 ? { object, type: fields[0]! } : undefined;
 }
 
 function endOf({ object, type, port }: PortRef): End | undefined {

@@ -136,3 +136,31 @@ test("Log remembers earlier values", async () => {
   expect(entries.map((entry) => "value" in entry && entry.value)).toEqual([1, "two", { three: 3 }]);
   await stop();
 });
+
+test("Initial has its first value until it gets another one", async () => {
+  const { node, source, stop } = await tryOperator(find("Initial"), { initial: 20 });
+  await waitFor(node.outs.value!, 20);
+  const type = await source.defineType({ name: "x.Sensor", version: 1, outs: { value: "number" } });
+  const sensor = await source.share(type, { key: "sensor" });
+  await source.link(sensor.outs.value, node.ins.value!);
+  await Bun.sleep(5);
+  expect(await node.outs.value!.get()).toBe(20); // The sensor has nothing to say yet.
+  sensor.outs.value.set(5);
+  await waitFor(node.outs.value!, 5);
+  await node.ins.initial!.set(30);
+  await Bun.sleep(5);
+  expect(await node.outs.value!.get()).toBe(5);
+  await stop();
+});
+
+test("Send sends the value that it has", async () => {
+  const { node, stop } = await tryOperator(find("Send"));
+  const sent: unknown[] = [];
+  node.events.sent!.subscribe((data: unknown) => sent.push(data));
+  await expect(node.calls.send!()).rejects.toThrow("no value");
+  await node.ins.value!.set(false);
+  await node.calls.send!();
+  await Bun.sleep(5);
+  expect(sent).toEqual([{ value: false }]);
+  await stop();
+});

@@ -1,6 +1,6 @@
 // The parts of the editor that can be tested without a browser.
 
-import { isEqual, type Json, type PortType } from "@mixion/core";
+import { isEqual, type Json, type Port, type PortType } from "@mixion/core";
 import { newId } from "@mixion/ui/text";
 import {
   findPort,
@@ -47,11 +47,26 @@ export function portsOf(id: string, flow: FlowContent, around: Surroundings): No
   const node = flow.nodes?.[id];
   const type = node && typeOfNode(node, around);
   if (!type) return { from: usedPorts(id, flow, "from"), to: usedPorts(id, flow, "to") };
+  const isShown = ([name, port]: [string, Port]) => !port.setting || node.object || isShownSetting(flow, id, name);
   const values = (kind: "ins" | "outs"): PortPlace[] =>
-    Object.entries(type[kind]).map(([name, port]) => ({ name, port: `${kind}.${name}`, type: port }));
+    Object.entries(type[kind])
+      .filter(isShown)
+      .map(([name, port]) => ({ name, port: `${kind}.${name}`, type: port }));
   const others = (kind: "events" | "calls"): PortPlace[] =>
     Object.keys(type[kind]).map((name) => ({ name, port: `${kind}.${name}` }));
   return { from: [...values("outs"), ...others("events")], to: [...values("ins"), ...others("calls")] };
+}
+
+/** A setting is only an input on the node if somebody has chosen that, or has linked it. */
+export function isShownSetting({ nodes, links = {} }: FlowContent, id: string, name: string): boolean {
+  const isLinked = Object.values(links).some(({ to }) => to === `${id}.${name}`);
+  return isLinked || (nodes?.[id]?.shown?.includes(name) ?? false);
+}
+
+export function showSetting({ nodes }: FlowContent, id: string, name: string, isShown: boolean): Change {
+  const others = (nodes?.[id]?.shown ?? []).filter((other) => other !== name);
+  const shown = isShown ? [...others, name] : others;
+  return { nodes: { [id]: { shown: shown.length > 0 ? shown : null } } };
 }
 
 /** For a device that is not known, all that can be shown are the ports with links. */
@@ -134,14 +149,15 @@ export function removeItems(flow: FlowContent, nodes: readonly string[], links: 
   };
 }
 
-/** Makes a link. An in that can only have one loses the link that it had. */
+/** Makes a link. An in that follows a value follows the new one instead. Events are added. */
 export function connect(flow: FlowContent, from: string, to: string, around: Surroundings): Change | null {
   const links = Object.entries(flow.links ?? {});
   if (links.some(([, link]) => link.from === from && link.to === to)) return null;
   const { node, name } = splitEnd(to);
   const type = flow.nodes?.[node] && typeOfNode(flow.nodes[node], around);
   const isSingle = type?.ins[name] !== undefined && !type.ins[name].multi;
-  const replaced = isSingle ? links.filter(([, link]) => link.to === to) : [];
+  const isEvent = (end: string) => portAt(flow, end, "from", around)?.port.startsWith("events.");
+  const replaced = isSingle && !isEvent(from) ? links.filter(([, link]) => link.to === to && !isEvent(link.from)) : [];
   let number = links.length + 1;
   while (Object.hasOwn(flow.links ?? {}, `l${number}`)) number++;
   return {
@@ -170,8 +186,20 @@ function portAt(flow: FlowContent, end: string, side: Side, around: Surroundings
 
 /** False if a deploy would change what the flow does. Moving a node does not. */
 export function isDeployed(draft: FlowContent, active: FlowContent | null): boolean {
-  const parts = ({ nodes = {}, links = {} }: FlowContent) => ({ nodes, links });
-  return active !== null && isEqual(parts(draft), parts(active));
+  const ids = (flow: FlowContent) => Object.keys(flow.nodes ?? {});
+  return (
+    active !== null &&
+    ids(draft).length === ids(active).length &&
+    ids(draft).every((id) => isSameNode(draft.nodes![id], active.nodes?.[id])) &&
+    isEqual(draft.links ?? {}, active.links ?? {})
+  );
+}
+
+/** What a node shows makes no difference to what it does. */
+export function isSameNode(a: FlowNode | undefined, b: FlowNode | undefined): boolean {
+  const { shown: _, ...first } = a ?? {};
+  const { shown: __, ...second } = b ?? {};
+  return isEqual(first, second);
 }
 
 /** Flows can still use old versions of a type, but only the newest one is for new nodes. */

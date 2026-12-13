@@ -6,8 +6,8 @@ import CallPort from "@mixion/ui/CallPort.vue";
 import EventPort from "@mixion/ui/EventPort.vue";
 import InPort from "@mixion/ui/InPort.vue";
 import { computed } from "vue";
-import { type FlowContent, linkTypesOf, splitEnd, typeOfNode } from "../shared/flow";
-import type { Change } from "./logic";
+import { type FlowContent, followingIns, linkTypesOf, splitEnd, typeOfNode } from "../shared/flow";
+import { type Change, isShownSetting, showSetting } from "./logic";
 import LogView from "./LogView.vue";
 import PortValue from "./PortValue.vue";
 import SettingControl from "./SettingControl.vue";
@@ -46,6 +46,7 @@ const settings = computed(() => {
   const types = linkTypesOf(props.draft, around);
   return Object.entries(type.ins).map(([name, port]) => {
     const source = Object.values(props.draft.links ?? {}).filter(({ to }) => to === `${id}.${name}`);
+    const isFollowing = followingIns(props.draft, around).has(`${id}.${name}`);
     return {
       name,
       port,
@@ -53,6 +54,8 @@ const settings = computed(() => {
       value: (content.ins?.[name] as Json | undefined) ?? port.default,
       isDefault: content.ins?.[name] === undefined,
       sources: source.map(({ from }) => from),
+      isFollowing,
+      isShown: isShownSetting(props.draft, id, name),
     };
   });
 });
@@ -100,16 +103,24 @@ const changeLink = (exclusive: boolean) =>
       <section v-if="settings.length > 0">
         <h3>Settings</h3>
         <p class="dim small">They are used after a deploy.</p>
-        <div v-for="{ name, port, type, value, isDefault, sources } in settings" :key="name" class="field">
+        <div v-for="{ name, port, type, value, isDefault, sources, isFollowing, isShown } in settings" :key="name" class="field">
           <span :title="port.description">
             {{ port.label ?? name }}
             <small class="dim">{{ describeType(type) }}</small>
           </span>
           <span v-if="sources.length > 0" class="dim">from {{ sources.join(", ") }}</span>
-          <div v-else class="row">
+          <div v-if="!isFollowing" class="row">
             <SettingControl :key="`${node.id}.${name}`" :type :value :label="name" @change="setSetting(name, $event)" />
             <button v-if="!isDefault" type="button" class="quiet" @click="setSetting(name, null)">Reset</button>
           </div>
+          <label v-if="port.setting && sources.length === 0" class="small dim">
+            <input
+              type="checkbox"
+              :checked="isShown"
+              @change="emit('change', showSetting(draft, node.id, name, !isShown))"
+            />
+            Show as input
+          </label>
         </div>
       </section>
 

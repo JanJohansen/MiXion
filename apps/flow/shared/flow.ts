@@ -66,6 +66,20 @@ export function linkTypesOf(flow: FlowContent, around: Surroundings): LinkTypes 
   return types;
 }
 
+/**
+ * The ins that follow a value, such as "delay.input". Their settings are not used. An event only
+ * sets an in now and then, so the setting is still what it begins with.
+ */
+export function followingIns(flow: FlowContent, around: Surroundings): Set<string> {
+  const links = Object.values(flow.links ?? {});
+  return new Set(links.filter(({ from }) => !isEvent(flow, from, around)).map(({ to }) => to));
+}
+
+function isEvent(flow: FlowContent, from: string, around: Surroundings): boolean {
+  const end = endOf(flow, from, "from", around);
+  return end !== null && typeof end !== "string" && end.port.startsWith("events.");
+}
+
 /** Everything that prevents a flow from being deployed, by place: { "links.l1": "…" }. */
 export function checkFlow(flow: FlowContent, around: Surroundings): Record<string, string> {
   const problems: Record<string, string> = {};
@@ -76,8 +90,9 @@ export function checkFlow(flow: FlowContent, around: Surroundings): Record<strin
   }
 
   const types = new LinkTypes(around.isA);
-  /** The sources of each in or call, by its place. */
-  const linked = new Map<string, string[]>();
+  /** The links to each in or call so far, by its place. */
+  const linked = new Map<string, FlowLink[]>();
+  const following = followingIns(flow, around);
   for (const [id, link] of Object.entries(links)) {
     const found = problemWithLink(id, link);
     if (found) problems[`links.${id}`] = found;
@@ -87,7 +102,7 @@ export function checkFlow(flow: FlowContent, around: Surroundings): Record<strin
     const type = typeOfNode(node, around);
     if (!type || !node.create) continue;
     for (const [name, value] of Object.entries(node.ins ?? {})) {
-      if (linked.has(`${id}.${name}`)) continue; // The link decides instead.
+      if (following.has(`${id}.${name}`)) continue; // The link decides instead.
       const port = types.typeOf({ object: id, type, port: `ins.${name}` });
       const problem = port ? checkValue(port, value) : { path: "", message: `is not an in of ${type.id}` };
       if (!problem) continue;
@@ -109,12 +124,18 @@ export function checkFlow(flow: FlowContent, around: Surroundings): Record<strin
     const { node, name } = splitEnd(link.to);
     const target = `${nodes[node]!.object || node}.${name}`;
     const others = linked.get(target) ?? [];
-    linked.set(target, [...others, link.from]);
-    if (others.includes(link.from)) return `${link.from} is linked to ${link.to} already`;
+    linked.set(target, [...others, link]);
+    if (others.some((other) => other.from === link.from)) return `${link.from} is linked to ${link.to} already`;
     if (!from || !to || typeof from === "string" || typeof to === "string") return null;
 
-    const isMulti = to.port.startsWith("calls.") || to.type.ins[name]?.multi;
-    if (others.length > 0 && !isMulti) return `${link.to} has another link already`;
+    const isIn = to.port.startsWith("ins.");
+    const isFollowing = others.some((other) => !isEvent(flow, other.from, around));
+    if (isIn && isFollowing && !from.port.startsWith("events.") && !to.type.ins[name]?.multi) {
+      return `${link.to} follows another value already`;
+    }
+    if (isIn && others.length > 0 && [link, ...others].some(({ exclusive }) => exclusive)) {
+      return `${link.to} has an exclusive link, which must be the only one`;
+    }
     const ends = [from.type.outs[splitEnd(link.from).name], to.type.ins[name]];
     if (ends.some((port) => port && isStream(port))) return "Streams are not supported yet";
     const problem = types.link(id, from, to);

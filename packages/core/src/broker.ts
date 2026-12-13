@@ -152,10 +152,14 @@ export class Broker {
     this.#linkContext = {
       target: (object) => this.#objects.get(object)?.session ?? null,
       typeOf: (ref) => this.#typeOf(ref),
-      argsOf: (ref) => {
+      fieldsOf: (ref) => {
         const type = this.#typeOf(ref);
         return type?.type === "struct" ? type.fields : undefined;
       },
+      setOnce: (link, target, value) =>
+        this.#override(link.to, () =>
+          target.request({ op: "set", ...link.target, value, by: link.stored.createdBy, source: link.from }),
+        ),
       onChange: (link) => {
         if (this.#links.has(link.stored.id)) this.#notify("links", link.stored.id, { link: link.info });
       },
@@ -727,16 +731,25 @@ export class Broker {
     if (hasValue) refuse(checkValue(this.#typeOf(`${object}#${port}`)!, message.value), port);
 
     this.audit(session.identity, "set", `${object}#${port}`);
-    const overridden = links.filter((link) => !link.isMulti && !link.info.overridden);
-    for (const link of overridden) link.setOverridden(true);
-    try {
-      await owner.request({
+    await this.#override(`${object}#${port}`, () =>
+      owner.request({
         op: "set",
         object,
         port,
         ...(hasValue ? { value: message.value as Json } : { patch: message.patch as Json }),
         by: session.identity,
-      });
+      }),
+    );
+  }
+
+  /** Something other than the link that an in follows sets it. The link shows that. */
+  async #override(to: string, set: () => Promise<unknown>): Promise<void> {
+    const overridden = this.#linksTo(to).filter(
+      (link) => !link.isMulti && !link.isEvent && !link.info.overridden,
+    );
+    for (const link of overridden) link.setOverridden(true);
+    try {
+      await set();
     } catch (error) {
       for (const link of overridden) link.setOverridden(false);
       throw error;
@@ -900,8 +913,14 @@ export class Broker {
     if (existing.some((link) => link.from === from)) {
       throw new MixionError("port_linked", `${from} is already linked to ${to}`);
     }
-    if (!to.includes("#calls.") && existing.length > 0 && !this.#isMulti(to)) {
+    const isEvent = from.includes("#events.");
+    const isIn = to.includes("#ins.");
+    if (isIn && !isEvent && existing.some((link) => !link.isEvent) && !this.#isMulti(to)) {
       throw new MixionError("port_linked", `${to} already has a link`);
+    }
+    const isExclusive = message.exclusive === true || existing.some(({ stored }) => stored.exclusive);
+    if (isIn && existing.length > 0 && isExclusive) {
+      throw new MixionError("port_linked", `An exclusive link to ${to} must be the only one`);
     }
 
     const id = `link-${randomId()}`;
@@ -935,7 +954,7 @@ export class Broker {
     this.#linkTypes.unlink(id);
     this.#deactivate(link);
     const { object, port } = link.target;
-    if (port.startsWith("ins.")) {
+    if (port.startsWith("ins.") && !link.isEvent) {
       this.#objects
         .get(object)
         ?.session?.send({ op: "in.unlinked", object, port, source: link.from });

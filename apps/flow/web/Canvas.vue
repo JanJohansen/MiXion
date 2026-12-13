@@ -2,13 +2,14 @@
 // The diagram: moving nodes, drawing links, and looking around.
 import type { Json } from "@mixion/core";
 import { computed, onMounted, onScopeDispose, reactive, ref, shallowRef, watch } from "vue";
-import { type FlowContent, type FlowNode, splitEnd } from "../shared/flow";
+import { type FlowContent, splitEnd } from "../shared/flow";
 import {
   anchor,
   type Change,
   connect,
   curve,
   heightOf,
+  isSameNode,
   NODE_WIDTH,
   type NodePorts,
   obstacle,
@@ -76,11 +77,10 @@ const nodes = computed(() =>
       kind: node.object ? (item?.descriptor.type ?? node.object) : (type?.id ?? node.create!),
       ports: portsOf(id, props.draft, around),
       problem: problemAt(`nodes.${id}`),
-      isChanged: !isSame(node, props.active?.nodes?.[id]),
+      isChanged: !isSameNode(node, props.active?.nodes?.[id]),
     };
   }),
 );
-const isSame = (a: FlowNode, b: FlowNode | undefined) => JSON.stringify(a) === JSON.stringify(b);
 const byId = computed(() => new Map(nodes.value.map((node) => [node.id, node])));
 
 const add = (a: Point, b: Point): Point => ({ x: a.x + b.x, y: a.y + b.y });

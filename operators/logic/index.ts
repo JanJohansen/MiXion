@@ -7,7 +7,7 @@ const Constant = defineOperator(
     name: "logic.Constant",
     version: 1,
     description: "Always has the same value",
-    ins: { value: "$T" },
+    ins: { value: { type: "$T", setting: true } },
     outs: { value: "$T" },
   },
   { label: "Constant", category, compute: ({ value }) => ({ value }) },
@@ -75,8 +75,8 @@ const Fallback = defineOperator(
     description: "Replaces a value that has been missing or stale for a time",
     ins: {
       value: "$T",
-      fallback: "$T",
-      after: { type: "number", unit: "s", min: 0, max: 2_000_000, default: 30 },
+      fallback: { type: "$T", setting: true },
+      after: { type: "number", unit: "s", min: 0, max: 2_000_000, default: 30, setting: true },
     },
     outs: { value: "$T" },
   },
@@ -106,11 +106,70 @@ const Fallback = defineOperator(
   },
 );
 
+const Initial = defineOperator(
+  {
+    name: "logic.Initial",
+    version: 1,
+    description: "Has a first value until it gets another one",
+    ins: { value: "$T", initial: { type: "$T", setting: true } },
+    outs: { value: "$T" },
+  },
+  {
+    label: "Initial",
+    category,
+    run({ ins, outs }) {
+      let hasValue = false;
+      const update = () => {
+        hasValue ||= ins.value.value !== null;
+        const { value, stale } = hasValue ? ins.value : ins.initial;
+        outs.value.set(value, { stale });
+      };
+      for (const port of [ins.value, ins.initial]) port.onUpdate(update);
+      update();
+    },
+  },
+);
+
+const Start = defineOperator(
+  {
+    name: "logic.Start",
+    version: 1,
+    description: "Sends an event when the flow starts, and when somebody asks for it",
+    // The flow server calls `start` in operators with this tag when everything has been linked.
+    tags: ["start"],
+    events: { started: {} },
+    calls: { start: { description: "Send the event now" } },
+  },
+  { label: "Start", category, run: ({ calls, events }) => calls.start.handle(() => events.started.emit()) },
+);
+
+const Send = defineOperator(
+  {
+    name: "logic.Send",
+    version: 1,
+    description: "Sends its value as an event, which can set an in",
+    ins: { value: { type: "$T", setting: true } },
+    events: { sent: { data: { value: "$T" } } },
+    calls: { send: {} },
+  },
+  {
+    label: "Send",
+    category,
+    run({ ins, events, calls }) {
+      calls.send.handle(() => {
+        const { value } = ins.value;
+        if (value === null) throw new Error("There is no value to send");
+        events.sent.emit({ value });
+      });
+    },
+  },
+);
+
 const OnChange = defineOperator(
   {
     name: "logic.OnChange",
     version: 1,
-    description: "Turns a new value into an event, which can start a call",
+    description: "Turns a new value into an event, which can make a call or set an in",
     ins: { input: "$T" },
     events: {
       changed: { description: "The value is different", data: { value: "$T" } },
@@ -189,4 +248,4 @@ function toBoolean(value: unknown): boolean | null {
   return ["false", "off", "no", "0"].includes(word) ? false : null;
 }
 
-export default [Constant, And, Or, Not, Equals, Select, Fallback, OnChange, Convert, Log];
+export default [Constant, And, Or, Not, Equals, Select, Fallback, Initial, Start, Send, OnChange, Convert, Log];

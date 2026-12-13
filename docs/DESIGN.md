@@ -133,6 +133,7 @@ An in can **follow** one out, unless it is declared `"multi": true`. This suits 
 - A child may change an inherited port's `default`, `label` and `description`, and mark it with `setting` or `persist`, but nothing else.
 - If two parents define the same port differently, the type is rejected. Inheriting the same port twice from one shared ancestor is fine.
 - A type also has the tags of its parents, so a search for `light` finds `acme.Lamp` if it extends `Lamp`.
+- A `Switchable` has the call `toggle`. The SDK handles it by setting `ins.on`, unless the program does something else.
 - Prefer small parents that describe one ability (`Switchable`, `AudioSource`) over large ones.
 
 ### 4.4 Versions
@@ -582,7 +583,7 @@ for await (const frame of mic.outs.audio.open({ maxLatencyMs: 200 })) play(frame
 
 - The types must match as described in 5.2.
 - **Event to call:** the event's data must match the call's arguments. A call without required arguments accepts any event. Two buttons can thus be linked to the `toggle` of one lamp.
-- **Event to in:** the event's data must have exactly one field, and the type of that field must match. A button without data needs a Send operator in between, which holds the value to send.
+- **Event to in:** the event's data must have exactly one field, and the type of that field must match. An in with `multi` combines values that it follows, so events cannot set it. A button without data needs a Send operator in between, which holds the value to send.
 - An event happens once and is not repeated after a restart, so the latest one wins. With several *values* for one in, the result would depend on which device answered first. That is why an in follows only one.
 - To turn a *value* into an event, use an OnChange operator.
 - A link is stored in the hub. It stays after the client that made it has gone, and continues when an offline object returns or the hub restarts.

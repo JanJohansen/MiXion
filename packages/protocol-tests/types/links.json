@@ -18,7 +18,9 @@
       },
       "events": {
         "pressed": {},
-        "turned": { "data": { "steps": "integer", "fast": "boolean" } }
+        "turned": { "data": { "steps": "integer", "fast": "boolean" } },
+        "dialed": { "data": { "steps": "integer" } },
+        "switched": { "data": { "on": "boolean" } }
       }
     },
     {
@@ -30,6 +32,7 @@
         "number": "number",
         "string": "string",
         "any": "any",
+        "all": { "type": "boolean", "multi": true },
         "audio": "audio"
       },
       "calls": {
@@ -78,7 +81,7 @@
   },
   "cases": [
     {
-      "name": "9 a link goes from an out to an in, or from an event to a call",
+      "name": "9 a link goes from an out to an in, or from an event to an in or a call",
       "steps": [
         { "link": "1", "from": "source#outs.boolean", "to": "target#ins.boolean", "ok": true },
         { "link": "2", "from": "source#events.pressed", "to": "target#calls.identify", "ok": true },
@@ -94,6 +97,27 @@
         { "link": "1", "from": "source#events.turned", "to": "target#calls.move", "ok": true },
         { "link": "2", "from": "source#events.turned", "to": "target#calls.rename", "ok": false },
         { "link": "3", "from": "source#events.pressed", "to": "target#calls.move", "ok": false }
+      ]
+    },
+    {
+      "name": "9 an event can set an in if it carries exactly one value that fits",
+      "steps": [
+        { "link": "1", "from": "source#events.dialed", "to": "target#ins.number", "ok": true },
+        { "link": "2", "from": "source#events.dialed", "to": "target#ins.any", "ok": true },
+        { "link": "3", "from": "source#events.dialed", "to": "target#ins.boolean", "ok": false },
+        { "link": "4", "from": "source#events.pressed", "to": "target#ins.boolean", "ok": false },
+        { "link": "5", "from": "source#events.turned", "to": "target#ins.number", "ok": false },
+        { "link": "6", "from": "source#events.switched", "to": "target#ins.all", "ok": false }
+      ]
+    },
+    {
+      "name": "5.3 an event decides a variable, and is decided by one",
+      "steps": [
+        { "link": "1", "from": "source#events.dialed", "to": "f#ins.value", "ok": true },
+        { "expect": { "f#outs.value": "integer" } },
+        { "link": "2", "from": "change#events.changed", "to": "target#ins.boolean", "ok": true },
+        { "expect": { "change#ins.input": "boolean" } },
+        { "link": "3", "from": "source#outs.string", "to": "change#ins.input", "ok": false }
       ]
     },
     {
