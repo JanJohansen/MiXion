@@ -84,6 +84,7 @@ export function describePermissions(permissions: Permissions): string[] {
     (action) => `${TEXTS[action]}: ${permissions[action].join(", ")}`,
   );
   if (permissions.record) lines.push("record the history of other devices");
+  if (permissions.code) lines.push("WRITE CODE THAT RUNS IN THE FLOW SERVER");
   if (permissions.admin) lines.push("APPROVE DEVICES AND CHANGE PERMISSIONS");
   return lines.length > 0 ? lines : ["nothing"];
 }

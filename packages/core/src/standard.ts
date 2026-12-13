@@ -13,6 +13,7 @@ const PERMISSIONS = {
     control: { type: "list", items: "string", default: [] },
     create: { type: "list", items: "string", default: [] },
     record: { type: "boolean", default: false },
+    code: { type: "boolean", default: false },
     admin: { type: "boolean", default: false },
   },
 } as const;
@@ -63,6 +64,31 @@ const CODE = {
   outs: { type: "map", items: "any" },
   code: "string",
 } as const;
+const SCRIPT = {
+  ...CODE,
+  events: { type: "map", items: "any", default: {} },
+  calls: { type: "map", items: "any", default: {} },
+} as const;
+
+/** By name, the newest version and the earlier ones. */
+const versionsOf = <const F>(fields: F) =>
+  ({
+    type: "map",
+    default: {},
+    items: {
+      type: "struct",
+      fields: {
+        type: { type: "string", description: "The type with its newest version" },
+        ...fields,
+        old: {
+          type: "map",
+          items: { type: "struct", fields },
+          default: {},
+          description: "Earlier versions that flows still use, by number",
+        },
+      },
+    },
+  }) as const;
 
 export const STANDARD_TYPES = [
   {
@@ -230,32 +256,21 @@ export const STANDARD_TYPES = [
   {
     name: "Functions",
     version: 1,
-    description: "Operators whose code is written by the user. Only administrators can see it",
+    description: "Function blocks and scripts, with their code. They need the permission `code`",
     tags: ["system"],
     outs: {
-      functions: {
-        type: "map",
-        items: {
-          type: "struct",
-          fields: {
-            type: { type: "string", description: "The type with its newest version" },
-            ...CODE,
-            old: {
-              type: "map",
-              items: { type: "struct", fields: CODE },
-              default: {},
-              description: "Earlier versions that flows still use, by number",
-            },
-          },
-        },
-      },
+      functions: versionsOf(CODE),
+      scripts: versionsOf(SCRIPT),
     },
     calls: {
       save: {
-        args: {
-          name: "string",
-          ...CODE,
-        },
+        description: "Make a function block, or a new version of it for all flows",
+        args: { name: "string", ...CODE },
+        result: { type: "string" },
+      },
+      saveScript: {
+        description: "Make a script, or a new version of it. The flow must then be told to use it",
+        args: { name: "string", ...SCRIPT },
         result: { type: "string" },
       },
       remove: { args: { name: "string" } },

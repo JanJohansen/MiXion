@@ -2,11 +2,11 @@
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
 import { computed, nextTick, ref } from "vue";
 import FlowEditor from "./FlowEditor.vue";
-import FunctionEditor from "./FunctionEditor.vue";
-import { newKey } from "./logic";
+import { newKey, readFlowFile, writeFlowFile } from "./logic";
+import type { FlowContent } from "../shared/flow";
 import { type FlowObject, useStore } from "./store";
 
-const { hub, flows, lists, functions } = useStore();
+const { hub, flows, lists } = useStore();
 const status = useStatus();
 const STATUS_TEXT = { online: "", waiting: "Not approved", connecting: "Connecting…", offline: "No connection" };
 
@@ -19,10 +19,6 @@ const current = computed(() =>
 );
 const canCreate = computed(() => [...lists.offers.value.values()].some(({ type }) => type === "Flow@1"));
 
-/** The function that is being edited. An empty name is for a new one. */
-const edited = ref<string | null>(null);
-const functionName = (type = "") => /^function\.(.+)@\d+$/.exec(type)?.[1] ?? "";
-
 const isNaming = ref(false);
 const name = ref("");
 const nameField = ref<HTMLInputElement>();
@@ -32,28 +28,54 @@ async function startNaming() {
   await nextTick();
   nameField.value?.focus();
 }
-async function create() {
+async function attempt(action: () => Promise<unknown>) {
   problem.value = "";
-  const isTaken = (key: string) => flows.value.some(({ descriptor }) => descriptor.id.endsWith(`/${key}`));
   try {
-    const flow = await hub.create("Flow@1", { key: newKey(name.value, isTaken), name: name.value.trim() });
-    location.hash = `/${flow.id}`;
-    name.value = "";
-    isNaming.value = false;
+    await action();
   } catch (error) {
     problem.value = (error as Error).message;
   }
 }
-async function removeFlow() {
-  const { object, descriptor } = current.value!;
-  if (!confirm(`Remove "${descriptor.name}"? This cannot be undone.`)) return;
-  try {
+async function create(name: string, draft?: FlowContent) {
+  const isTaken = (key: string) => flows.value.some(({ descriptor }) => descriptor.id.endsWith(`/${key}`));
+  const flow = await hub.create("Flow@1", { key: newKey(name, isTaken), name, ...(draft && { ins: { draft } }) });
+  location.hash = `/${flow.id}`;
+  isNaming.value = false;
+}
+const createEmpty = () =>
+  attempt(async () => {
+    await create(name.value.trim());
+    name.value = "";
+  });
+
+const fileField = ref<HTMLInputElement>();
+const importFlow = () =>
+  attempt(async () => {
+    const { files } = fileField.value!;
+    const text = await files?.[0]?.text();
+    fileField.value!.value = ""; // So that the same file can be chosen again.
+    if (text === undefined) return;
+    const { name, draft } = readFlowFile(text);
+    await create(name, draft);
+  });
+const exportFlow = () =>
+  attempt(async () => {
+    const { object, descriptor } = current.value!;
+    const draft = await (object as unknown as FlowObject).ins.draft.get();
+    const text = writeFlowFile({ name: descriptor.name, draft: draft ?? {} });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    link.download = `${descriptor.id.split("/")[1]}.flow.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  });
+const removeFlow = () =>
+  attempt(async () => {
+    const { object, descriptor } = current.value!;
+    if (!confirm(`Remove "${descriptor.name}"? This cannot be undone.`)) return;
     await object.remove();
     location.hash = "";
-  } catch (error) {
-    problem.value = (error as Error).message;
-  }
-}
+  });
 </script>
 
 <template>
@@ -69,14 +91,23 @@ async function removeFlow() {
         >
           {{ descriptor.name }}
         </a>
-        <form v-if="isNaming" @submit.prevent="create" @keydown.esc="isNaming = false">
+        <form v-if="isNaming" @submit.prevent="createEmpty" @keydown.esc="isNaming = false">
           <input ref="nameField" v-model="name" type="text" placeholder="Name of the flow" aria-label="Name of the flow" />
           <button type="submit" class="main" :disabled="!name.trim()">Create</button>
         </form>
-        <button v-else type="button" class="quiet" :disabled="!canCreate" @click="startNaming">New flow</button>
+        <template v-else>
+          <button type="button" class="quiet" :disabled="!canCreate" @click="startNaming">New flow</button>
+          <button type="button" class="quiet" :disabled="!canCreate" @click="fileField?.click()">Import</button>
+        </template>
+        <input ref="fileField" type="file" accept=".json" hidden aria-label="File with a flow" @change="importFlow" />
         <span class="space" />
         <span v-if="STATUS_TEXT[status]" class="status">{{ STATUS_TEXT[status] }}</span>
-        <button v-if="current" type="button" class="quiet" @click="removeFlow">Remove this flow</button>
+        <template v-if="current">
+          <button type="button" class="quiet" title="Save the draft in a file. Code is not included" @click="exportFlow">
+            Export
+          </button>
+          <button type="button" class="quiet" @click="removeFlow">Remove this flow</button>
+        </template>
         <a href="../explorer/">Explorer</a>
       </nav>
       <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
@@ -86,33 +117,12 @@ async function removeFlow() {
         :flow="current.object as unknown as FlowObject"
         :name="current.descriptor.name"
         :online="current.descriptor.online"
-      >
-        <template v-if="functions.object.value" #palette>
-          <button type="button" @click="edited = ''">New function</button>
-        </template>
-        <template #item="{ type }">
-          <button
-            v-if="functions.list.value[functionName(type)]"
-            type="button"
-            class="quiet"
-            :aria-label="`Edit the function ${functionName(type)}`"
-            @click="edited = functionName(type)"
-          >
-            Edit
-          </button>
-        </template>
-        <template #function="{ type }">
-          <button v-if="functions.list.value[functionName(type)]" type="button" @click="edited = functionName(type)">
-            Edit the function
-          </button>
-        </template>
-      </FlowEditor>
+      />
       <main v-else class="dim">
         <p v-if="chosen">There is no flow with the address {{ chosen }}.</p>
         <p v-else-if="canCreate">There are no flows yet. Make one with “New flow”.</p>
         <p v-else>The flow server is not running, or this browser may not create flows.</p>
       </main>
-      <FunctionEditor v-if="edited !== null && functions.object.value" :key="edited" :name="edited" @close="edited = null" />
     </div>
   </ApprovalGate>
 </template>

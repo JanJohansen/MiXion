@@ -6,17 +6,22 @@ import { newId } from "@mixion/ui/text";
 import type { FlowContent, Surroundings } from "../shared/flow";
 import {
   addNode,
+  carryingPortsOfRows,
+  carryingRowsOf,
   connect,
   isDeployed,
   isShownSetting,
   newestOnly,
   newKey,
+  newScriptName,
   obstacle,
   portsOf,
   portsOfRows,
+  readFlowFile,
   removeItems,
   rowsOf,
   showSetting,
+  writeFlowFile,
 } from "../web/logic";
 
 const types = new TypeRegistry();
@@ -130,4 +135,25 @@ test("settings are only inputs when somebody has chosen that, or has linked them
   const linked = { ...start, links: { l1: { from: "lamp.brightness", to: "d.seconds" } } };
   expect(names(linked)).toEqual(["input", "seconds"]);
   expect(isShownSetting(linked, "d", "seconds")).toBe(true);
+});
+
+test("the ports of a script are kept by its form", () => {
+  const events = { done: {}, off: { data: { value: "number" } }, odd: { data: { a: "number", b: "string" } } };
+  const rows = carryingRowsOf(events, "data");
+  expect(rows.map(({ kind }) => kind)).toEqual(["nothing", "number", "other"]);
+  expect(carryingPortsOfRows(rows, "data")).toEqual(events);
+  const described = { reset: { description: "Begin again" }, set: { args: { level: "number" } } };
+  expect(carryingPortsOfRows(carryingRowsOf(described, "args"), "args")).toEqual(described);
+  expect(carryingPortsOfRows([{ name: "set", kind: "boolean" }], "args")).toEqual({ set: { args: { value: "boolean" } } });
+  const isTaken = (name: string) => name === "hall-light";
+  expect([" Hall light", "2nd", "é"].map((name) => newScriptName(name, isTaken))).toEqual(["hall-light-2", "script-2nd", "e"]);
+});
+
+test("a flow can be written to a file and read again", () => {
+  const file = { name: "Hall", draft: { nodes: { lamp: { object: "lamp" } }, links: {}, layout: { lamp: [1, 2] } } };
+  expect(readFlowFile(writeFlowFile(file))).toEqual(file);
+  for (const text of ["", "null", "{}", '{"mixion":"flow"}']) {
+    expect(() => readFlowFile(text)).toThrow("does not contain a flow");
+  }
+  expect(() => readFlowFile('{"mixion":"flow","version":2,"draft":{}}')).toThrow("newer version");
 });

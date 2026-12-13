@@ -4,7 +4,7 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import type { StoredState, StoredValues } from "@mixion/core";
+import { NOTHING, type StoredState, type StoredValues } from "@mixion/core";
 import type { StoredDevice } from "./devices";
 
 const TABLES = ["types", "objects", "links"] as const;
@@ -64,7 +64,12 @@ export class Store {
 
   loadDevices(): StoredDevice[] {
     const rows = this.#db.query("SELECT data FROM devices").all() as { data: string }[];
-    return rows.map(({ data }) => JSON.parse(data));
+    // What was saved by an earlier version may lack a permission that is new.
+    return rows.map(({ data }) => {
+      const device = JSON.parse(data) as StoredDevice;
+      const { permissions, answered } = device;
+      return { ...device, permissions: { ...NOTHING, ...permissions }, answered: { ...NOTHING, ...answered } };
+    });
   }
 
   saveDevice(device: StoredDevice): void {

@@ -25,7 +25,10 @@ test("only ports that fit are candidates for a link, and taken ones cannot be ch
   expect(find("outs.value")).toEqual([["ins.brightness", null]]);
   expect(find("outs.on")).toEqual([["ins.on", null]]);
   const link = { from: "c/x#outs.on", to: "b/lamp#ins.on" } as LinkInfo;
-  expect(find("outs.on", [link])).toEqual([["ins.on", "has another link"]]);
+  expect(find("outs.on", [link])).toEqual([["ins.on", "follows another value"]]);
+  const event = { from: "c/x#events.pressed", to: "b/lamp#ins.on" } as LinkInfo;
+  expect(find("outs.on", [event])).toEqual([["ins.on", null]]);
+  expect(find("outs.on", [{ ...event, exclusive: true }])).toEqual([["ins.on", "has an exclusive link"]]);
   const own = { from: "a/knob#outs.on", to: "b/lamp#ins.on" } as LinkInfo;
   expect(find("outs.on", [own])).toEqual([["ins.on", "linked already"]]);
 

@@ -12,15 +12,34 @@ export type FlowObject = RemoteObject<DefinitionOf<"Flow@1">>;
 
 type FunctionsType = DefinitionOf<"Functions@1">;
 
-/** The function blocks. Only administrators can see them, and for others the object is missing. */
+/** Functions and scripts. Without the permission `code`, the object is missing and the lists are empty. */
 function useFunctions(objects: { value: Map<string, ObjectItem> }) {
   const object = computed(() => {
     const items = [...objects.value.values()];
     const found = items.find(({ descriptor }) => descriptor.lineage.includes("Functions@1") && descriptor.online);
     return found?.object as unknown as RemoteObject<FunctionsType> | undefined;
   });
-  const { value } = useValue<ValueOf<FunctionsType["outs"]["functions"]>>(() => object.value?.outs.functions);
-  return { object, list: computed(() => value.value ?? {}) };
+  const { value: list } = useValue<ValueOf<FunctionsType["outs"]["functions"]>>(() => object.value?.outs.functions);
+  const { value: scripts } = useValue<ValueOf<FunctionsType["outs"]["scripts"]>>(() => object.value?.outs.scripts);
+  return { object, list: computed(() => list.value ?? {}), scripts: computed(() => scripts.value ?? {}) };
+}
+
+export interface Code {
+  name: string;
+  ins: Record<string, Json>;
+  outs: Record<string, Json>;
+  events?: Record<string, Json>;
+  calls?: Record<string, Json>;
+  code: string;
+}
+
+/** What "function.Sum@2" or "script.hall-light@1" consists of, or undefined for other types. */
+export function codeOf({ list, scripts }: Store["functions"], type = ""): Code | undefined {
+  const [, kind, name = "", version = ""] = /^(function|script)\.(.+)@(\d+)$/.exec(type) ?? [];
+  const all = (kind === "script" ? scripts.value : list.value) as Record<string, any>;
+  const found = kind && Object.hasOwn(all, name) ? all[name] : undefined;
+  const content = found?.type === type ? found : found?.old?.[version];
+  return content && { ...content, name };
 }
 
 export function createStore(hub: Hub) {

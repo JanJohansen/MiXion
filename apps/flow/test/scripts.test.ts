@@ -1,0 +1,148 @@
+// Script nodes: code that belongs to one node (DESIGN 11.4).
+
+import { expect, test } from "bun:test";
+import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
+import { waitFor } from "@mixion/sdk/testing";
+import type { FlowContent } from "../shared/flow";
+import { type Flow, Setup, until } from "./helpers";
+
+type Functions = RemoteObject<DefinitionOf<"Functions@1">>;
+
+/** Switches off some time after the last movement, and counts with a timer. */
+const LIGHT = {
+  name: "light",
+  ins: { motion: "boolean", ms: { type: "number", default: 20 } },
+  outs: { on: "boolean", ticks: "number" },
+  events: { off: { data: { after: "number" } } },
+  calls: { reset: {} },
+  code: `
+    let count: number = 0;
+    let off;
+    outs.ticks.set(0);
+    setInterval(() => outs.ticks.set(++count), 5);
+    ins.motion.onChange((motion) => {
+      clearTimeout(off);
+      if (motion) return outs.on.set(true);
+      off = setTimeout(() => {
+        outs.on.set(false);
+        events.off.emit({ after: ins.ms.value });
+      }, ins.ms.value);
+    });
+    calls.reset.handle(() => outs.ticks.set((count = 0)));
+    onStop(() => { globalThis.stopped = (globalThis.stopped ?? 0) + 1; });`,
+};
+const stopped = () => (globalThis as any).stopped ?? 0;
+
+async function start() {
+  const setup = await Setup.start();
+  const functions = setup.user.object("flow/Functions", "Functions@1") as Functions;
+  const save = async (changes: object = {}) => (await functions.calls.saveScript({ ...LIGHT, ...changes })).type;
+  const node = (id = "flow/hall.light") => setup.user.object(id) as any;
+  return { setup, save, node };
+}
+const flowWith = (create: string, ins = {}): FlowContent => ({ nodes: { light: { create, ins } }, links: {} });
+const problemsOf = async (flow: Flow) => (await flow.outs.problems.get()) as Record<string, string>;
+
+test("a script remembers, waits, and stops completely together with its node", async () => {
+  const { setup, save, node } = await start();
+  const type = await save();
+  expect(type).toBe("script.light@1");
+  const flow = await setup.newFlow("hall", flowWith(type));
+  await flow.calls.deploy();
+  const light = node();
+  const off: unknown[] = [];
+  light.port("events.off").subscribe((data: unknown) => off.push(data));
+  await light.port("ins.motion").set(true);
+  await waitFor(light.port("outs.on"), true);
+  await light.port("ins.motion").set(false);
+  await waitFor(light.port("outs.on"), false);
+  await until(() => off.length === 1);
+  expect(off).toEqual([{ after: 20 }]);
+  await until(async () => (await light.port("outs.ticks").get()) > 8, "it ticks");
+  await light.port("calls.reset")();
+  expect(await light.port("outs.ticks").get()).toBeLessThan(8);
+
+  const before = stopped();
+  await flow.ins.draft.patch({ nodes: { light: null } });
+  await flow.calls.deploy();
+  expect(stopped()).toBe(before + 1);
+  // A timer that went on would fail, since its out is gone.
+  await Bun.sleep(30);
+  expect(await problemsOf(flow)).toEqual({});
+  expect(setup.warnings).toEqual([]);
+});
+
+test("a script is there after a restart, until no flow has it", async () => {
+  const { setup, save, node } = await start();
+  const flow = await setup.newFlow("hall", flowWith(await save()));
+  await flow.calls.deploy();
+  // Another flow has a copy of the node, and only one of them is changed.
+  const other = await setup.newFlow("cellar", flowWith("script.light@1"));
+  await other.calls.deploy();
+  expect(await save({ code: "outs.ticks.set(-1)" })).toBe("script.light@2");
+  expect((await other.ins.draft.get())!.nodes!.light!.create).toBe("script.light@1");
+  await flow.ins.draft.set(flowWith("script.light@2"));
+  await flow.calls.deploy();
+  await waitFor(node().port("outs.ticks"), -1);
+  await until(async () => (await node("flow/cellar.light").port("outs.ticks").get()) > 0, "the copy ticks");
+
+  await setup.restartAll();
+  const again = setup.user.object("flow/hall.light").port("outs.ticks") as any;
+  await waitFor(again, -1);
+  const saved = setup.user.object("flow/Functions").port("outs.scripts") as any;
+  const entry = (await saved.get()).light;
+  expect([entry.type, Object.keys(entry.old), entry.old[1].code]).toEqual(["script.light@2", ["1"], LIGHT.code]);
+
+  for (const key of ["hall", "cellar"]) await setup.user.object(`flow/${key}`).remove();
+  expect(Object.keys(await saved.get())).toEqual(["light"]); // until the next restart
+  await setup.restartAll();
+  expect(await (setup.user.object("flow/Functions").port("outs.scripts") as any).get()).toEqual({});
+});
+
+test("what goes wrong in a script is a problem of its node", async () => {
+  const { setup, save, node } = await start();
+  await expect(save({ code: "const x = ;" })).rejects.toThrow("line 1: ");
+  await expect(save({ name: "Light" })).rejects.toThrow("must start with a-z");
+  const type = await save({
+    code: `
+      ins.motion.onChange((motion) => {
+        if (motion) throw new Error("too bright");
+        outs.ticks.set(1);
+      });
+      calls.reset.handle(async () => {
+        await Bun.sleep(1);
+        outs.ticks.set("no");
+      });`,
+  });
+  const flow = await setup.newFlow("hall", flowWith(type));
+  await flow.calls.deploy();
+  expect(await problemsOf(flow)).toEqual({});
+  await node().port("ins.motion").set(true);
+  const text = "The code failed: too bright";
+  await until(async () => (await problemsOf(flow))["nodes.light"] === text, "the problem");
+  await expect(node().port("calls.reset")()).rejects.toThrow("ticks");
+  await node().port("ins.motion").set(false);
+  await until(async () => (await problemsOf(flow))["nodes.light"]?.includes("ticks"), "the other problem");
+
+  // Code that fails at once, also after it has waited.
+  const second = await save({ code: "await 1; nothing.here();" });
+  await flow.ins.draft.set(flowWith(second));
+  await flow.calls.deploy();
+  await until(async () => (await problemsOf(flow))["nodes.light"]?.includes("nothing"), "the last problem");
+  expect(setup.warnings).toEqual([]);
+});
+
+test("a loop that waits ends when the node has gone", async () => {
+  const { setup, save, node } = await start();
+  const type = await save({
+    code: "for (let i = 0; ; i++) { globalThis.rounds = i; outs.ticks.set(i); await Bun.sleep(1); }",
+  });
+  const flow = await setup.newFlow("hall", flowWith(type));
+  await flow.calls.deploy();
+  await until(async () => (await node().port("outs.ticks").get()) > 3, "it runs");
+  await flow.calls.stop();
+  await Bun.sleep(10);
+  const { rounds } = globalThis as any;
+  await Bun.sleep(20);
+  expect((globalThis as any).rounds).toBe(rounds);
+});

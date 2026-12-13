@@ -57,11 +57,12 @@ export function candidates(
 function obstacleFor(from: LinkEnd, to: LinkEnd, linksByPort: Map<string, LinkInfo[]>): string | null {
   const links = linksByPort.get(`${to.object}#${to.port}`) ?? [];
   if (links.some((link) => link.from === `${from.object}#${from.port}`)) return "linked already";
-  const name = to.port.slice("ins.".length);
-  if (to.port.startsWith("ins.") && links.length > 0 && !to.type.ins[name]?.multi) {
-    return "has another link";
-  }
-  return null;
+  if (!to.port.startsWith("ins.")) return null;
+  if (links.some(({ exclusive }) => exclusive)) return "has an exclusive link";
+  // Any number of events can set an in, next to the one value that it follows.
+  const isValue = (ref: string) => ref.includes("#outs.");
+  const isFollowing = links.some((link) => isValue(link.from)) && !to.type.ins[to.port.slice("ins.".length)]?.multi;
+  return isFollowing && from.port.startsWith("outs.") ? "follows another value" : null;
 }
 
 function usesStream({ type, port }: LinkEnd): boolean {
@@ -81,6 +82,7 @@ export function describePermissions(permissions: Permissions): string {
   const join = (words: string[]) => words.join(", ").replace(/, ([^,]*)$/, " and $1");
   const parts = [...groups].map(([types, actions]) => `${join(actions)} ${types}`);
   if (permissions.record) parts.push("record history");
+  if (permissions.code && !permissions.admin) parts.push("write code for flows");
   if (permissions.admin) parts.push("approve devices");
   return parts.join("; ") || "nothing";
 }

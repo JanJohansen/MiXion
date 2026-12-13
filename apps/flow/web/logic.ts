@@ -212,13 +212,13 @@ export function newestOnly<T extends { type: string }>(offers: readonly T[]): T[
   return offers.filter(({ type }) => newest.get(split(type)[0]) === split(type)[1]);
 }
 
-// --- Function blocks. A form has a row for each port. ---
+// --- Function blocks and scripts. A form has a row for each port. ---
 
 export interface PortRow {
   name: string;
   /** One of PORT_KINDS, or OTHER for a type that was made in another way. */
   kind: string;
-  /** What it was when the form was opened. */
+  /** For OTHER, what it was when the form was opened. */
   def?: unknown;
 }
 export const PORT_KINDS: Record<string, string> = {
@@ -231,13 +231,40 @@ export const PORT_KINDS: Record<string, string> = {
   any: "anything",
 };
 export const OTHER = "other";
+/** For events and calls, which can carry one value. */
+export const NOTHING = "nothing";
+const CARRIED = "value";
 
 export function kindOf(def: unknown): string {
   return typeof def === "string" && Object.hasOwn(PORT_KINDS, def) ? def : OTHER;
 }
 
 export function rowsOf(ports: Record<string, unknown>): PortRow[] {
-  return Object.entries(ports).map(([name, def]) => ({ name, kind: kindOf(def), def }));
+  return Object.entries(ports).map(([name, def]) => rowOf(name, kindOf(def), def));
+}
+
+const rowOf = (name: string, kind: string, def: unknown): PortRow => ({ name, kind, ...(kind === OTHER && { def }) });
+
+/** The same for events, whose fields are in "data", and calls, whose fields are in "args". */
+export function carryingRowsOf(ports: Record<string, unknown>, fields: "data" | "args"): PortRow[] {
+  return Object.entries(ports).map(([name, def]) => {
+    const others = Object.keys(def as object).filter((key) => key !== fields);
+    const carried = Object.entries((def as Record<string, object>)[fields] ?? {});
+    if (others.length > 0 || carried.length > 1) return rowOf(name, OTHER, def);
+    if (carried.length === 0) return rowOf(name, NOTHING, def);
+    const [[field, type]] = carried as [[string, unknown]];
+    return rowOf(name, field === CARRIED ? kindOf(type) : OTHER, def);
+  });
+}
+
+export function carryingPortsOfRows(rows: readonly PortRow[], fields: "data" | "args"): Record<string, Json> | string {
+  const ports = portsOfRows(rows);
+  if (typeof ports === "string") return ports;
+  const carry = (kind: Json): Json => {
+    if (typeof kind !== "string") return kind; // As it was.
+    return kind === NOTHING ? {} : { [fields]: { [CARRIED]: kind } };
+  };
+  return Object.fromEntries(Object.entries(ports).map(([name, kind]) => [name, carry(kind)]));
 }
 
 /** A text tells what is wrong. Rows without a name do not count. */
@@ -248,10 +275,43 @@ export function portsOfRows(rows: readonly PortRow[]): Record<string, Json> | st
   return Object.fromEntries(named.map(({ name, kind, def }) => [name, kind === OTHER ? (def as Json) : kind]));
 }
 
+// --- Files ---
+
+export interface FlowFile {
+  name: string;
+  draft: FlowContent;
+}
+const FILE_VERSION = 1;
+
+export function writeFlowFile({ name, draft }: FlowFile): string {
+  return `${JSON.stringify({ mixion: "flow", version: FILE_VERSION, name, draft }, null, 2)}\n`;
+}
+
+/** The hub checks the draft itself, when the flow is created. */
+export function readFlowFile(text: string): FlowFile {
+  let file: Partial<Record<"mixion" | "version" | "name" | "draft", unknown>> | null = null;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    // It is something else.
+  }
+  if (file?.mixion !== "flow" || typeof file.draft !== "object" || !file.draft) {
+    throw new Error("This file does not contain a flow");
+  }
+  if (file.version !== FILE_VERSION) throw new Error("This file was made by a newer version of MiXion");
+  return { name: String(file.name || "Flow"), draft: file.draft as FlowContent };
+}
+
 /** "Hall light" becomes "hall-light", which can be the key of a flow. */
 export function newKey(name: string, isTaken: (key: string) => boolean): string {
   const plain = name.normalize("NFKD").replace(/[̀-ͯ]/g, "");
   const key = (plain.toLowerCase().match(/[a-z0-9]+/g)?.join("-") ?? "flow").slice(0, 40);
   if (!isTaken(key)) return key;
   for (let number = 2; ; number++) if (!isTaken(`${key}-${number}`)) return `${key}-${number}`;
+}
+
+/** The types of scripts begin with a letter after "script.". */
+export function newScriptName(name: string, isTaken: (name: string) => boolean): string {
+  const start = /^\p{L}/u.test(name.trim()) ? name : `script ${name}`;
+  return newKey(start, isTaken);
 }

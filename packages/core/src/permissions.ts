@@ -3,7 +3,7 @@
 //   "Lamp"              every version of the type, and the types that extend it
 //   "Lamp@1"            one version
 //   "homeassistant.*"   every type with this prefix
-//   "*"                 everything, except the types that only an administrator may use
+//   "*"                 everything, except the types that need `admin` or `code`
 
 import { MixionError } from "./errors";
 import type { Identity } from "./protocol";
@@ -16,7 +16,9 @@ export type Action = (typeof ACTIONS)[number];
 export interface Permissions extends Record<Action, string[]> {
   /** May answer history requests for the ports of other devices. */
   record: boolean;
-  /** May approve devices and change permissions. */
+  /** May see and change the code of function blocks and scripts. */
+  code: boolean;
+  /** May approve devices and change permissions. Includes `code`. */
   admin: boolean;
 }
 
@@ -29,6 +31,7 @@ export const NOTHING: Permissions = {
   control: [],
   create: [],
   record: false,
+  code: false,
   admin: false,
 };
 export const EVERYTHING: Permissions = {
@@ -37,11 +40,15 @@ export const EVERYTHING: Permissions = {
   control: ["*"],
   create: ["*"],
   record: true,
+  code: true,
   admin: true,
 };
 
-/** Objects of these types need `admin`, whatever the lists say. */
-const ADMIN_TYPES = new Set(["Devices", "Functions"]);
+/** Objects of these types need this permission, whatever the lists say. */
+const GUARDED_TYPES: ReadonlyMap<string, "admin" | "code"> = new Map([
+  ["Devices", "admin"],
+  ["Functions", "code"],
+]);
 
 /** What the rules need to know about types. */
 export interface TypeFacts {
@@ -65,10 +72,11 @@ export function isPermitted(
   lineage: readonly TypeId[],
   types: TypeFacts,
 ): boolean {
-  if (lineage.some((id) => ADMIN_TYPES.has(nameOf(id)))) {
-    // A program that shares one does not have to be an administrator, but "*" is not enough.
+  const guards = lineage.flatMap((id) => GUARDED_TYPES.get(nameOf(id)) ?? []);
+  if (guards.length > 0) {
+    // A program that shares one does not need it, but "*" is not enough.
     const isNamed = action === "share" && permissions.share.includes(nameOf(lineage[0]!));
-    return permissions.admin || isNamed;
+    return permissions.admin || isNamed || guards.every((flag) => permissions[flag]);
   }
   if (action === "share") return missingToShare(permissions, lineage, types).length === 0;
   const patterns = permissions[action];
@@ -118,7 +126,7 @@ export function parsePermissions(given: unknown): Permissions {
     }
     result[action] = [...new Set(patterns as string[])];
   }
-  for (const flag of ["record", "admin"] as const) {
+  for (const flag of ["record", "code", "admin"] as const) {
     const value = given[flag] ?? false;
     if (typeof value !== "boolean") fail(flag, "must be true or false");
     result[flag] = value as boolean;
@@ -137,6 +145,7 @@ export function joinPermissions(a: Permissions, b: Permissions): Permissions {
     control: join("control"),
     create: join("create"),
     record: a.record || b.record,
+    code: a.code || b.code,
     admin: a.admin || b.admin,
   };
 }
@@ -151,14 +160,14 @@ export function permissionsBeyond(wanted: Permissions, given: Permissions): Perm
     control: rest("control"),
     create: rest("create"),
     record: wanted.record && !given.record,
+    code: wanted.code && !given.code && !given.admin,
     admin: wanted.admin && !given.admin,
   };
 }
 
 export function isNothing(permissions: Permissions): boolean {
-  return (
-    ACTIONS.every((action) => permissions[action].length === 0) && !permissions.record && !permissions.admin
-  );
+  const { record, code, admin } = permissions;
+  return ACTIONS.every((action) => permissions[action].length === 0) && !record && !code && !admin;
 }
 
 /** Something that the log should tell about (DESIGN 13.5). */

@@ -20,16 +20,15 @@ const texts = ref(
   >,
 );
 const record = ref(props.permissions.record);
+const code = ref(props.permissions.code);
 const admin = ref(props.permissions.admin);
 const problem = ref("");
 
 function submit() {
   const lists = ACTIONS.map((action) => [action, texts.value[action].split(/[\s,]+/).filter(Boolean)]);
   try {
-    emit(
-      "submit",
-      parsePermissions({ ...Object.fromEntries(lists), record: record.value, admin: admin.value }),
-    );
+    const flags = { record: record.value, code: code.value, admin: admin.value };
+    emit("submit", parsePermissions({ ...Object.fromEntries(lists), ...flags }));
     problem.value = "";
   } catch (error) {
     problem.value = (error as Error).message;
@@ -50,7 +49,11 @@ function submit() {
     </p>
     <div class="flags">
       <label><input v-model="record" type="checkbox" /> Record the history of other devices</label>
-      <label><input v-model="admin" type="checkbox" /> Approve devices and change permissions</label>
+      <label>
+        <input v-model="code" type="checkbox" /> See and change the code of functions and scripts, which can do everything
+        that the flow server can
+      </label>
+      <label><input v-model="admin" type="checkbox" /> Approve devices and change permissions. This includes code</label>
     </div>
     <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
     <div class="chips">

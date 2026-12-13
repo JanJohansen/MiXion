@@ -679,6 +679,7 @@ A created node can also have `shown`, a list of the settings that the editor sho
 - **Problems are listed by place,** such as `nodes.lamp` or `links.l1`. The draft is checked all the time, and its problems have `draft.` in front.
 - Only nodes that have changed are restarted. A timer in an unchanged node continues.
 - A missing device does not stop a flow. The status becomes `problem`, and the flow recovers when the device returns.
+- **A flow can be exported** to a JSON file with its name and draft, and imported as a new flow. The file has the names of functions and scripts, but not their code. On another hub, those nodes are shown as problems.
 - Operator state, such as a running timer, is lost if the flow server restarts. Version 1 accepts this.
 
 ### 11.4 Operators
@@ -697,6 +698,7 @@ Start and Send together set an in once at startup. If the in also follows a sens
 
 **Settings** are ordinary ins. A changed setting is used without restarting the node.
 
+**How operators compute:**
 
 - An operator computes again when any of its ins changes.
 - If an in it needs is `null`, the out is `null`.
@@ -710,6 +712,22 @@ Start and Send together set an in once at startup. If the in also follows a sens
 - If the code fails, it is a problem of the node in its flow, and the outs are `null`.
 
 **Script nodes** also contain code, but belong to one node in one flow. The code runs once, when the node starts, and says what the node does: it listens to ins and calls, sets outs and sends events. It can remember things and use timers, which end together with the node.
+
+```ts
+let timer;
+ins.motion.onChange((motion) => {
+  clearTimeout(timer);
+  if (motion) outs.on.set(true);
+  else timer = setTimeout(() => outs.on.set(false), ins.seconds.value * 1000);
+});
+calls.reset.handle(() => outs.on.set(false));
+```
+
+- The code has `ins`, `outs`, `events` and `calls`, which work as in the SDK. `setTimeout` and `setInterval` belong to the node, and `onStop` is told when it ends. After that, using a port fails, which also ends a loop that waits.
+- Its ports are chosen in the editor. An event or a call can carry one value.
+- If a part of the code fails, it is a problem of the node until the same part succeeds.
+- A change makes a new version of its type, such as `script.hall-light@2`, for this node only. A copy of the node, for example in an imported flow, keeps the version that it has.
+- Scripts are not in the palette. One that no flow uses is forgotten when the flow server starts, so that undo works until then.
 
 **Who may write code:** only identities with the permission `code` (12.3) can see or change the code of function blocks and scripts. A flow contains only the name of a script and not its code, since everybody who may edit flows could otherwise run code. The flow server shares the code through an object with the standard type `Functions@1`.
 

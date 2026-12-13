@@ -8,11 +8,14 @@ import {
   type Gate,
   type HubMessage,
   type Identity,
+  isNothing,
   isPermitted,
+  joinPermissions,
   missingToShare,
   NOTHING,
   parsePermissions,
   type Permissions,
+  permissionsBeyond,
   type Session,
   TypeRegistry,
 } from "../src";
@@ -83,9 +86,24 @@ describe("a permission for a type", () => {
     }
   });
 
-  test("a program that shares something for administrators must ask for it by name", () => {
+  test("code needs a permission of its own, which administrators have", () => {
     const { lineage } = registry.get("Functions@1")!;
-    const given = { ...EVERYTHING, admin: false };
+    for (const action of ["read", "control"] as const) {
+      expect(isPermitted({ ...EVERYTHING, admin: false, code: false }, action, lineage, registry)).toBeFalse();
+      expect(isPermitted({ ...NOTHING, code: true }, action, lineage, registry)).toBeTrue();
+      expect(isPermitted({ ...NOTHING, admin: true }, action, lineage, registry)).toBeTrue();
+    }
+    const devices = registry.get("Devices@1")!.lineage;
+    expect(isPermitted({ ...EVERYTHING, admin: false }, "read", devices, registry)).toBeFalse();
+    const wanted = { ...NOTHING, code: true };
+    expect(isNothing(permissionsBeyond(wanted, NOTHING))).toBeFalse();
+    expect(isNothing(permissionsBeyond(wanted, { ...NOTHING, admin: true }))).toBeTrue();
+    expect(joinPermissions(wanted, NOTHING)).toEqual(parsePermissions({ code: true }));
+  });
+
+  test("a program that shares such a type must ask for it by name", () => {
+    const { lineage } = registry.get("Functions@1")!;
+    const given = { ...EVERYTHING, admin: false, code: false };
     const named = { ...given, share: ["*", "Functions"], read: ["Functions"], control: ["Functions"] };
     expect(isPermitted(given, "share", lineage, registry)).toBeFalse();
     expect(isPermitted(named, "share", lineage, registry)).toBeTrue();
@@ -367,6 +385,28 @@ test("a user is another kind of identity, and the checks are the same", async ()
   expect(await bo.ask(set)).toBe("denied");
   expect(owner.log.find(({ op }) => op === "set").by).toEqual({ device: "tablet", user: "anna" });
   expect(audit).toEqual(["anna set owner/lamp#ins.on"]);
+});
+
+test("the hub gives code only to those with the permission, and takes it back", async () => {
+  const everythingElse = { ...EVERYTHING, admin: false, code: false };
+  const { connect, gate, permit, broker } = setUp({ owner: { share: ["Functions"] }, user: everythingElse });
+  const owner = connect("owner");
+  await owner.ask({ op: "share", key: "code", type: "Functions@1" });
+  const user = connect("user");
+  const read = { op: "subscribe", object: "owner/code", ports: ["outs.scripts"] };
+  const change = { op: "call", object: "owner/code", call: "remove", args: { name: "X" } };
+  expect(await user.ask({ op: "discover", type: "*" })).toBe("ok");
+  expect(user.log.some((message) => JSON.stringify(message).includes("owner/code"))).toBeFalse();
+  for (const message of [read, change]) expect(await user.ask(message)).not.toBe("ok");
+
+  permit("user", { ...everythingElse, code: true });
+  broker.permissionsChanged("user");
+  for (const message of [read, change]) expect(await user.ask(message)).toBe("ok");
+  expect(gate.asked).toEqual([]);
+
+  permit("user", everythingElse);
+  broker.permissionsChanged("user");
+  for (const message of [read, change]) expect(await user.ask(message)).not.toBe("ok");
 });
 
 test("a client that has not been let in cannot do anything", async () => {

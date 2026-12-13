@@ -1,24 +1,22 @@
-// Function blocks: operators whose code is written by the user (DESIGN 11.4).
+// Function blocks and scripts: operators whose code is written by the user (DESIGN 11.4).
 //
-// The code is the body of a function that gets the ins and returns the outs, such as
-// `return { output: ins.a + ins.b }`. It runs in this process and can do everything that the
-// flow server can, so the hub only lets administrators see and use the object that is shared here.
+// The code of a function block is the body of a function that gets the ins and returns the outs,
+// such as `return { output: ins.a + ins.b }`. All flows can use it. A script belongs to one node,
+// and script.ts tells what its code is like. Both run in this process and can do everything that
+// the flow server can, so using the object that is shared here needs the permission `code`.
 
-import { checkValue, isEqual, isPlainObject, type Json, MixionError, type TypeDef } from "@mixion/core";
+import { checkValue, isEqual, isPlainObject, type Json, MixionError, type ResolvedType, type TypeDef } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject, ValueOf } from "@mixion/sdk";
 import { computeOuts, NOT_SET } from "@mixion/sdk/operator";
+import { compile, failureText } from "./compile";
 import type { Engine } from "./engine";
 import type { Flows } from "./flows";
 import type { OldFiles } from "./old-files";
+import { compileScript, runScript } from "./script";
 import type { World } from "./world";
 
-type PortDefs = NonNullable<TypeDef["ins"]>;
-
-interface Content {
-  ins: PortDefs;
-  outs: PortDefs;
-  code: string;
-}
+/** A function block has no events and calls. */
+type Content = Pick<TypeDef, "events" | "calls"> & Required<Pick<TypeDef, "ins" | "outs">> & { code: string };
 
 /**
  * Each change makes a new version, also when only the code is different. Active flows keep the
@@ -29,16 +27,19 @@ export interface Versions {
   versions: Record<string, Content>;
 }
 
-type Shared = ValueOf<DefinitionOf<"Functions@1">["outs"]["functions"]>;
+type Shared = DefinitionOf<"Functions@1">["outs"];
 
 type Offered = Awaited<ReturnType<Hub["offer"]>>;
 
-const NAME = /^[A-Z][A-Za-z0-9]{0,63}$/;
-const PREFIX = "function.";
+const FUNCTION = "function.";
+const FUNCTION_NAME = /^[A-Z][A-Za-z0-9]{0,63}$/;
+const SCRIPT = "script.";
+const SCRIPT_NAME = /^[a-z][a-z0-9-]{0,63}$/;
+const isScript = (key: string) => key.startsWith(SCRIPT);
 const nameOf = (type: string) => type.slice(0, type.lastIndexOf("@"));
 
 export class Functions {
-  /** By type name, such as "function.Sum". */
+  /** By type name, such as "function.Sum" or "script.hall-light". */
   readonly #functions = new Map<string, Versions>();
   readonly #offered = new Map<string, Offered>();
   #object!: OwnedObject<DefinitionOf<"Functions@1">>;
@@ -51,15 +52,16 @@ export class Functions {
     readonly flows: Flows,
   ) {}
 
-  /** Offers all functions. Call it before the flows start, since they need them. */
+  /** Offers everything. Call it before the flows start, since they need them. */
   async start(old: OldFiles<Versions>): Promise<void> {
     // The keys of flows are in lower case, so this one is free.
-    const options = { key: "Functions", name: "Function blocks", persist: true };
+    const options = { key: "Functions", name: "Functions and scripts", persist: true };
     this.#object = await this.hub.share("Functions@1", options);
     for (const [key, versions] of old.found) this.#functions.set(key, versions);
-    for (const [name, { type, old, ...newest }] of Object.entries(this.#object.outs.functions.value ?? {})) {
+    const { functions, scripts } = this.#object.outs;
+    for (const { type, old, ...newest } of Object.values({ ...functions.value, ...scripts.value })) {
       const version = Number(type.split("@")[1]);
-      this.#functions.set(PREFIX + name, { version, versions: { ...old, [version]: newest } as Versions["versions"] });
+      this.#functions.set(nameOf(type), { version, versions: { ...old, [version]: newest } as Versions["versions"] });
     }
     this.#publish();
     old.finish();
@@ -71,25 +73,32 @@ export class Functions {
         );
       }
     }
-    const { save, remove } = this.#object.calls;
-    save.handle(async (given) => {
-      const type = await this.#inTurn(() => this.#save(given as unknown as Content & { name: string }));
-      return { type };
-    });
+    const { save, saveScript, remove } = this.#object.calls;
+    save.handle(async ({ name, ...content }) => ({
+      type: await this.#inTurn(() => this.#saveFunction(name, content as Content)),
+    }));
+    saveScript.handle(async ({ name, ...content }) => ({
+      type: await this.#inTurn(() => this.#saveScript(name, content as Content)),
+    }));
     remove.handle(({ name }) => this.#inTurn(() => this.#remove(name)));
   }
 
-  /** Forgets old versions that no flow has. They are kept until a restart, so that undo works. */
+  /**
+   * Forgets old versions that no flow has, and scripts without a node. They are kept until a
+   * restart, so that undo works. Call it when all flows are there.
+   */
   async prune(): Promise<void> {
+    if (!this.flows.isComplete) return; // Nobody could get the code back.
     for (const [key, stored] of this.#functions) {
       const isUsed = (version: string) => this.flows.using((type) => type === `${key}@${version}`).length > 0;
       const old = Object.keys(stored.versions).filter(
-        (version) => Number(version) !== stored.version && !isUsed(version),
+        (version) => (Number(version) !== stored.version || isScript(key)) && !isUsed(version),
       );
       for (const version of old) {
         delete stored.versions[version];
         await this.#withdraw(`${key}@${version}`);
       }
+      if (Object.keys(stored.versions).length === 0) this.#functions.delete(key);
     }
     this.#publish();
   }
@@ -101,18 +110,35 @@ export class Functions {
     return result;
   }
 
-  async #save({ name, ins, outs, code }: Content & { name: string }): Promise<string> {
-    if (!NAME.test(name)) {
+  async #saveFunction(name: string, content: Content): Promise<string> {
+    if (!FUNCTION_NAME.test(name)) {
       throw new MixionError("invalid_value", "The name must start with A-Z, and have only letters and digits");
     }
-    const key = PREFIX + name;
+    const key = FUNCTION + name;
     const other = [...this.#functions.keys()].find((used) => used.toLowerCase() === key.toLowerCase());
     if (other && other !== key) {
-      throw new MixionError("invalid_value", `The name is too close to ${other.slice(PREFIX.length)}`);
+      throw new MixionError("invalid_value", `The name is too close to ${other.slice(FUNCTION.length)}`);
     }
-    if (Object.keys(outs).length === 0) throw new MixionError("invalid_value", "It needs at least one out");
+    if (Object.keys(content.outs).length === 0) {
+      throw new MixionError("invalid_value", "It needs at least one out");
+    }
+    const type = await this.#save(key, content);
+    await this.flows.upgrade(key, await this.hub.describe(type));
+    return type;
+  }
 
-    const content: Content = { ins, outs, code };
+  /**
+   * Flows that contain a copy of the node keep the version that they have, so a change is only
+   * for the node that was edited.
+   */
+  async #saveScript(name: string, content: Content): Promise<string> {
+    if (!SCRIPT_NAME.test(name)) {
+      throw new MixionError("invalid_value", "The name must start with a-z, and have only a-z, digits and -");
+    }
+    return this.#save(SCRIPT + name, content);
+  }
+
+  async #save(key: string, content: Content): Promise<string> {
     const stored = this.#functions.get(key) ?? { version: 0, versions: {} };
     if (isEqual(stored.versions[stored.version], content)) return `${key}@${stored.version}`;
     // The hub remembers the types of functions that were removed, and they cannot be changed.
@@ -124,12 +150,11 @@ export class Functions {
     stored.versions[version] = content;
     this.#functions.set(key, stored);
     this.#publish();
-    await this.flows.upgrade(key, await this.hub.describe(type));
     return type;
   }
 
   async #remove(name: string): Promise<void> {
-    const key = PREFIX + name;
+    const key = FUNCTION + name;
     const stored = this.#functions.get(key);
     if (!stored) throw new MixionError("not_found", `There is no function ${name}`);
     const flows = this.flows.using((type) => nameOf(type) === key);
@@ -139,38 +164,42 @@ export class Functions {
     this.#publish();
   }
 
-  async #offer(key: string, version: number, { ins, outs, code }: Content): Promise<string> {
-    const run = compile(code);
-    const label = key.slice(PREFIX.length);
-    const type = await this.hub.defineType({ name: key, version, description: "A function block", ins, outs });
-    const { outs: ports } = await this.hub.describe(type);
-    const offered = await this.hub.offer(type as string, { label, category: "Functions" }, (given) => {
-      const node = given as unknown as OwnedObject<any>;
+  async #offer(key: string, version: number, { code, ...ports }: Content): Promise<string> {
+    const start = isScript(key) ? this.#scriptStarter(code) : this.#functionStarter(code);
+    const description = isScript(key) ? "A script" : "A function block";
+    const type: string = await this.hub.defineType({ name: key, version, description, ...ports });
+    const { outs } = await this.hub.describe(type);
+    const label = key.slice(key.indexOf(".") + 1);
+    const category = isScript(key) ? "Scripts" : "Functions";
+    const offered = await this.hub.offer(type, { label, category }, (given) =>
+      start(given as unknown as OwnedObject<any>, outs),
+    );
+    this.#offered.set(type, offered);
+    return type;
+  }
+
+  #scriptStarter(code: string): Starter {
+    const script = compileScript(code);
+    return (node) => runScript(script, node, (text) => this.engine.setFailure(node.id, text));
+  }
+
+  #functionStarter(code: string): Starter {
+    const run = compile(code, ["ins"]) as (ins: Record<string, unknown>) => unknown;
+    return (node, outs) => {
       computeOuts(node, (ins) => {
         try {
           const result = run(copyOf(ins));
-          check(result);
+          checkOuts(result, outs);
           this.engine.setFailure(node.id, null);
           return result;
         } catch (error) {
           if (error === NOT_SET) throw error;
-          this.engine.setFailure(node.id, `The code failed: ${(error as Error)?.message ?? error}`);
+          this.engine.setFailure(node.id, failureText(error));
           return {};
         }
       });
       return () => this.engine.setFailure(node.id, null);
-    });
-    this.#offered.set(type, offered);
-    return type;
-
-    function check(result: unknown): asserts result is Record<string, unknown> {
-      if (!isPlainObject(result)) throw new Error("it must return the outs, as in: return { output: 1 }");
-      for (const [name, value] of Object.entries(result)) {
-        if (!Object.hasOwn(ports, name)) throw new Error(`there is no out "${name}"`);
-        const problem = checkValue(ports[name]!, value ?? null);
-        if (problem) throw new Error(`${[name, problem.path].filter(Boolean).join(".")} ${problem.message}`);
-      }
-    }
+    };
   }
 
   async #withdraw(type: string): Promise<void> {
@@ -179,29 +208,29 @@ export class Functions {
   }
 
   #publish(): void {
-    const list = [...this.#functions].map(([key, { version, versions }]) => {
-      const { [version]: newest, ...old } = versions;
-      return [key.slice(PREFIX.length), { type: `${key}@${version}`, ...newest!, old }];
-    });
-    this.#object.outs.functions.set(Object.fromEntries(list) as Shared);
+    const listOf = (prefix: string) => {
+      const found = [...this.#functions].filter(([key]) => key.startsWith(prefix));
+      const list = found.map(([key, { version, versions }]) => {
+        const { [version]: newest, ...old } = versions;
+        return [key.slice(prefix.length), { type: `${key}@${version}`, ...newest!, old }];
+      });
+      return Object.fromEntries(list);
+    };
+    const { functions, scripts } = this.#object.outs;
+    functions.set(listOf(FUNCTION) as ValueOf<Shared["functions"]>);
+    scripts.set(listOf(SCRIPT) as ValueOf<Shared["scripts"]>);
   }
 }
 
-type Run = (ins: Record<string, unknown>) => unknown;
+/** Gives the node something to do, and returns what ends it. */
+type Starter = (node: OwnedObject<any>, outs: ResolvedType["outs"]) => () => void;
 
-/** The types are removed, and not checked. */
-function compile(code: string): Run {
-  try {
-    const js = new Bun.Transpiler({ loader: "ts", target: "bun" }).transformSync(`function run(ins) {\n${code}\n}`);
-    return new Function(`"use strict";\n${js}\nreturn run;`)() as Run;
-  } catch (error) {
-    // Bun gives one mistake as it is, and several in a list.
-    const mistakes = error instanceof AggregateError ? error.errors : [error];
-    const list = mistakes.map(({ message, position }) => {
-      const line = position?.line ? `line ${position.line - 1}: ` : "";
-      return { path: "code", message: `${line}${message}` };
-    });
-    throw new MixionError("invalid_value", "The code has mistakes", list);
+function checkOuts(result: unknown, outs: ResolvedType["outs"]): asserts result is Record<string, unknown> {
+  if (!isPlainObject(result)) throw new Error("it must return the outs, as in: return { output: 1 }");
+  for (const [name, value] of Object.entries(result)) {
+    if (!Object.hasOwn(outs, name)) throw new Error(`there is no out "${name}"`);
+    const problem = checkValue(outs[name]!, value ?? null);
+    if (problem) throw new Error(`${[name, problem.path].filter(Boolean).join(".")} ${problem.message}`);
   }
 }
 

@@ -3,15 +3,16 @@
 import { useValue } from "@mixion/sdk/vue";
 import { computed, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import type { FlowContent } from "../shared/flow";
+import CodeEditor from "./CodeEditor.vue";
 import Canvas, { type Selection } from "./Canvas.vue";
 import Inspector from "./Inspector.vue";
 import { addNode, type Change, isDeployed, type Point, removeItems } from "./logic";
 import Palette, { type PaletteItem } from "./Palette.vue";
-import { type FlowObject, useDraft, useStore } from "./store";
+import { codeOf, type FlowObject, useDraft, useStore } from "./store";
 
 const props = defineProps<{ flow: FlowObject; name: string; online: boolean }>();
 
-const { around } = useStore();
+const { around, functions } = useStore();
 const { draft, isLoaded, problem, change, undo, redo, canUndo, canRedo } = useDraft(props.flow);
 const { value: active } = useValue<FlowContent>(props.flow.outs.active);
 const { value: status } = useValue(props.flow.outs.status);
@@ -50,6 +51,19 @@ function remove() {
   const { nodes, links } = selection.value;
   selection.value = NOTHING;
   edit(removeItems(draft.value, nodes, links));
+}
+
+/** The code that is being edited. Without a type, it is for a new function or script. */
+const edited = ref<{ kind: "function" | "script"; type?: string; node?: string } | null>(null);
+const canCode = computed(() => functions.object.value !== undefined);
+const hasCode = (type: string | undefined) => codeOf(functions, type) !== undefined;
+const editCode = (type: string, node?: string) =>
+  (edited.value = { kind: type.startsWith("script.") ? "script" : "function", type, ...(node && { node }) });
+/** A function has been changed in all flows already, but a script is only for this node. */
+function useScript({ type, name }: { type: string; name: string }) {
+  const { node } = edited.value!;
+  if (node) edit({ nodes: { [node]: { create: type } } });
+  else add({ id: type, label: name, hint: "", node: { create: type, name } });
 }
 
 const isBusy = ref(false);
@@ -110,8 +124,21 @@ function show(place: string) {
     <p v-if="problem || message" class="note problem" role="alert">{{ problem || message }}</p>
 
     <Palette class="palette" @add="add">
-      <template #item="{ type }"><slot name="item" :type /></template>
-      <slot name="palette" />
+      <template #item="{ type, label }">
+        <button
+          v-if="type && hasCode(type)"
+          type="button"
+          class="quiet"
+          :aria-label="`Edit the function ${label}`"
+          @click="editCode(type)"
+        >
+          Edit
+        </button>
+      </template>
+      <div v-if="canCode" class="new">
+        <button type="button" @click="edited = { kind: 'script' }">New script</button>
+        <button type="button" @click="edited = { kind: 'function' }">New function</button>
+      </div>
     </Palette>
     <Canvas
       v-if="isLoaded"
@@ -152,8 +179,13 @@ function show(place: string) {
         </ul>
       </section>
       <p v-else class="dim">Select a node or a link to see and change it.</p>
-      <template #function="{ type }"><slot name="function" :type /></template>
+      <template #code="{ type, id }">
+        <button v-if="type && hasCode(type)" type="button" @click="editCode(type, id)">
+          {{ type.startsWith("script.") ? "Edit the script" : "Edit the function" }}
+        </button>
+      </template>
     </Inspector>
+    <CodeEditor v-if="edited" :kind="edited.kind" :type="edited.type" @close="edited = null" @saved="useScript" />
   </div>
 </template>
 
@@ -203,6 +235,10 @@ function show(place: string) {
 .palette {
   background: var(--panel);
   border-right: 1px solid var(--line);
+}
+.new {
+  display: grid;
+  gap: 0.4rem;
 }
 .inspector {
   background: var(--panel);

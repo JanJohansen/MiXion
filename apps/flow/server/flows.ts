@@ -66,6 +66,14 @@ export class Flows {
     old.finish();
   }
 
+  /** False if the hub has saved a flow that could not be started again. */
+  get isComplete(): boolean {
+    const isOurFlow = ({ id, type }: { id: string; type: string }) =>
+      type.startsWith("Flow@") && id.startsWith(`${this.hub.uid}/`);
+    const saved = [...this.world.objects.values()].filter(isOurFlow);
+    return this.world.isReady && saved.every(({ id }) => this.#flows.has(id.slice(id.indexOf("/") + 1)));
+  }
+
   /** The names of the flows that create nodes of such a type, in the draft or the active flow. */
   using(isWanted: (type: string) => boolean): string[] {
     const uses = (flow: FlowContent | null) =>
