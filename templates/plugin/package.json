@@ -27,6 +27,7 @@
     "title": "Example",
     "server": "./server/index.ts",
     "web": "./web/dist",
+    "operators": "./operators/index.ts",
     "permissions": {
       "share": ["example.*"],
       "read": ["example.*"],

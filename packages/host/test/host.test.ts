@@ -166,6 +166,10 @@ test(
     expect(await code.text()).toContain("my-plugin.Counter@1");
     expect(await (await fetch(`${url}/mixion.json`)).json()).toEqual({ hub: server.url });
     expect(await (await fetch(url)).text()).toContain('href="/apps/my-plugin/"');
+
+    const { operators } = findPlugins(root, () => {})[0]!;
+    const { default: nodes } = await import(operators!);
+    expect(nodes.map(({ type }: { type: { name: string } }) => type.name)).toEqual(["my-plugin.Average"]);
   },
   60_000,
 );

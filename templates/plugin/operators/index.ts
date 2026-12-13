@@ -1,0 +1,20 @@
+// Nodes for the flow editor. They run in the flow server, so they can do everything it can.
+
+import { defineOperator } from "@mixion/sdk/operator";
+
+const Average = defineOperator(
+  {
+    name: "example.Average",
+    version: 1,
+    description: "The average of all numbers that are linked to it",
+    ins: { input: { type: "number", multi: true } },
+    outs: { output: "number" },
+  },
+  {
+    label: "Average",
+    category: "Example",
+    compute: ({ input }) => ({ output: input.reduce((sum, value) => sum + value, 0) / input.length }),
+  },
+);
+
+export default [Average];

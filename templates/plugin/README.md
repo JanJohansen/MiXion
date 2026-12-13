@@ -3,9 +3,12 @@
 A plugin for MiXion.
 
 - `server/` is the background program. The Host starts it, and restarts it if it fails.
+- `operators/` has nodes for the flow editor. They run in the flow server.
 - `web/` is the web app, at `/apps/example/`. The Host builds it when something has changed.
 
 Restart MiXion (`bun mixion start`) after a change.
+
+Remove the parts that you do not need, here and under `mixion` in `package.json`.
 
 What the plugin may do is under `mixion.permissions` in `package.json`. If you ask for more there,
 approve it with `bun mixion plugin approve example`.
