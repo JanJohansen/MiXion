@@ -15,7 +15,9 @@ export type ErrorCode =
   | "denied"
   | "awaiting_approval"
   | "too_slow"
-  | "timeout";
+  | "timeout"
+  /** The owner could not do what a call asked for. */
+  | "failed";
 
 /** What is wrong, and where: { path: "ins.brightness.max", message: "..." }. */
 export interface Problem {

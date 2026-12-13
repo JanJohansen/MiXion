@@ -8,15 +8,23 @@
     "operators/*",
     "connectors/*",
     "templates/*",
-    "examples"
+    "examples",
+    "scripts/vue-check"
   ],
   "scripts": {
-    "check": "bun run check:boundaries && bun run check:types && bun test",
+    "check": "bun run check:boundaries && bun run check:types && bun run check:vue && bun test",
     "check:boundaries": "bun scripts/check-boundaries.ts",
-    "check:types": "tsc -p . && tsc -p packages/core"
+    "check:types": "tsc -p . && tsc -p packages/core",
+    "check:vue": "bun run --cwd scripts/vue-check check",
+    "demo": "bun run --cwd examples dev",
+    "mixion": "bun packages/host/src/cli.ts"
   },
   "devDependencies": {
+    "@mixion/sdk": "workspace:*",
     "@types/bun": "^1.4.5",
-    "typescript": "^7.0.2"
+    "@vitejs/plugin-vue": "^6.1.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vue": "^3.5.47"
   }
 }

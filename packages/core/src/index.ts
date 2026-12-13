@@ -1,8 +1,20 @@
+export {
+  Broker,
+  type BrokerOptions,
+  type Connection,
+  randomId,
+  type Session,
+  type StoredState,
+} from "./broker";
 export { type ErrorCode, MixionError, type Problem } from "./errors";
 export { LinkTypes, type PortRef } from "./link-types";
+export type { StoredLink } from "./links";
 export { type IsA, matchTypes } from "./match";
 export { parseDefinition, parsePortType, parseTypeId } from "./parse";
+export { applyPatch, copyJson, diff, type Update, updateFor } from "./patch";
+export * from "./protocol";
 export { type DefineResult, TypeRegistry } from "./registry";
 export { STANDARD_TYPES } from "./standard";
 export * from "./types";
-export { checkValue } from "./values";
+export { isEqual, isPlainObject, own } from "./util";
+export { checkPatched, checkValue } from "./values";

@@ -1,0 +1,12 @@
+{
+  "name": "@mixion/vue-check",
+  "private": true,
+  "description": "Type checks Vue components. vue-tsc needs the JavaScript API that TypeScript 7 no longer has.",
+  "scripts": {
+    "check": "vue-tsc -p ../../tsconfig.vue.json"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.0",
+    "vue-tsc": "^3.4.1"
+  }
+}

@@ -3,5 +3,17 @@
   "version": "0.0.0",
   "private": true,
   "description": "Example programs and pages",
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "dev": "vite demo --open",
+    "build": "vite build demo"
+  },
+  "dependencies": {
+    "@mixion/sdk": "workspace:*",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.1",
+    "vite": "^8.4.2"
+  }
 }

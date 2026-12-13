@@ -1,7 +1,22 @@
 {
   "name": "@mixion/sdk",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "createHub(), WebSocket client and reconnect",
-  "type": "module"
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./vue": "./src/vue.ts"
+  },
+  "dependencies": {
+    "@mixion/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    }
+  }
 }

@@ -1,0 +1,391 @@
+// Objects that this program shares, and the values it keeps for them.
+
+import {
+  applyPatch,
+  checkPatched,
+  checkValue,
+  copyJson,
+  type Entry,
+  type HistoryPage,
+  type HistoryQuery,
+  type HubMessage,
+  isPlainObject,
+  isStream,
+  type Json,
+  MixionError,
+  own,
+  type Port,
+  type PortType,
+  type Problem,
+  type ResolvedType,
+  type ShareOptions as ShareMessage,
+  updateFor,
+} from "@mixion/core";
+import type { Client } from "./client";
+import { callHandle, RemoteObjectHandle, RemotePort } from "./remote";
+import type { Cause } from "./typed";
+
+const HISTORY_PAGE = 500;
+
+export interface ShareOptions extends Partial<Omit<ShareMessage, "created">> {
+  /** Starting values for ins. */
+  ins?: Record<string, unknown>;
+  /** How many entries of history to keep in memory, by port: { "events.line": 1000 }. */
+  keep?: Record<string, number>;
+}
+
+type SetMessage = Extract<HubMessage, { op: "set" }>;
+type CallMessage = Extract<HubMessage, { op: "call" }>;
+
+/** A port with numbered values or events that others can subscribe to. */
+abstract class SourcePort extends RemotePort {
+  protected seq = 0;
+  protected time = 0;
+  /** The hub's subscription, while somebody receives from this port. */
+  #upstream: number | null = null;
+  readonly #entries: Entry[] = [];
+  readonly #demandListeners = new Set<(demand: { active: boolean }) => void>();
+
+  constructor(
+    client: Client,
+    object: string,
+    port: string,
+    readonly valueType: PortType,
+    readonly keep: number,
+  ) {
+    super(client, object, port);
+  }
+
+  onDemand(listener: (demand: { active: boolean }) => void): () => void {
+    this.#demandListeners.add(listener);
+    if (this.#upstream !== null) listener({ active: true });
+    return () => this.#demandListeners.delete(listener);
+  }
+
+  start(sub: number): void {
+    this.#upstream = sub;
+    const { run } = this.client;
+    this.client.send({ op: "subscribed", sub, port: this.port, run, seq: this.seq });
+    this.sendCurrent(sub);
+    for (const listener of this.#demandListeners) listener({ active: true });
+  }
+
+  stop(): void {
+    if (this.#upstream === null) return;
+    this.#upstream = null;
+    for (const listener of this.#demandListeners) listener({ active: false });
+  }
+
+  get sub(): number | null {
+    return this.#upstream;
+  }
+
+  protected abstract sendCurrent(sub: number): void;
+
+  protected record(value: Json): void {
+    this.seq++;
+    this.time = this.client.now();
+    if (this.keep === 0) return;
+    this.#entries.push({ run: this.client.run, seq: this.seq, time: this.time, value });
+    if (this.#entries.length > this.keep) this.#entries.shift();
+  }
+
+  readHistory({ last, from, to, cursor }: HistoryQuery): HistoryPage {
+    if (this.keep === 0) throw new MixionError("no_history", `${this.ref} has no history`);
+    let entries = this.#entries;
+    if (cursor) entries = entries.filter((entry) => entry.seq >= Number(cursor));
+    else if (last !== undefined) entries = last > 0 ? entries.slice(-last) : [];
+    if (from !== undefined) entries = entries.filter((entry) => entry.time >= from);
+    if (to !== undefined) entries = entries.filter((entry) => entry.time < to);
+    const next = entries[HISTORY_PAGE];
+    return { entries: entries.slice(0, HISTORY_PAGE), next: next ? String(next.seq) : "" };
+  }
+}
+
+/** An in or an out. */
+export class ValuePort extends SourcePort {
+  #value: Json;
+  #isStale = false;
+  readonly #listeners = new Set<(value: any, cause: Cause) => void>();
+  readonly sources = new Map<string, { value: Json; stale: boolean }>();
+
+  constructor(
+    client: Client,
+    object: string,
+    port: string,
+    readonly type: Port,
+    keep: number,
+  ) {
+    super(client, object, port, type, keep);
+    this.#value = type.default ?? null;
+  }
+
+  get value(): any {
+    return this.#value;
+  }
+  get stale(): boolean {
+    return this.#isStale;
+  }
+
+  // For outs, which only the owner sets. An in is set through the hub, like everyone else does.
+
+  override set(value: any, { stale = false }: { stale?: boolean } = {}): any {
+    if (this.port.startsWith("ins.")) return super.set(value);
+    refuse(checkValue(this.type, value), this.ref);
+    this.#commit(copyJson(value), stale);
+  }
+
+  override patch(change: any): any {
+    if (this.port.startsWith("ins.")) return super.patch(change);
+    this.#commit(this.#patched(change), this.#isStale);
+  }
+
+  // For ins.
+
+  onChange(listener: (value: any, cause: Cause) => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  /** Somebody has set this in, by hand or through a link. */
+  receive(message: SetMessage): void {
+    let value: Json;
+    if ("patch" in message) {
+      value = this.#patched(message.patch);
+    } else {
+      refuse(checkValue(this.valueType, message.value), this.ref);
+      value = message.value;
+    }
+    value ??= this.type.default ?? null;
+    const { by, source, stale = false } = message;
+    const isMulti = this.type.multi === true && source !== undefined;
+    if (isMulti) this.sources.set(source, { value, stale });
+    if (this.#commit(value, stale) || isMulti) {
+      this.#tell(value, { by, ...(source && { source }), stale });
+    }
+  }
+
+  receiveStale(source: string, stale: boolean): void {
+    const entry = this.sources.get(source);
+    if (entry) entry.stale = stale;
+    this.#commit(this.#value, stale);
+  }
+
+  receiveUnlinked(source: string): void {
+    this.sources.delete(source);
+    this.#commit(this.#value, false);
+  }
+
+  protected sendCurrent(sub: number): void {
+    this.client.send({
+      op: "value",
+      sub,
+      port: this.port,
+      seq: this.seq,
+      time: this.time,
+      value: this.#value,
+      ...(this.#isStale && { stale: true }),
+    });
+  }
+
+  #patched(change: Json): Json {
+    const value = applyPatch(this.#value, copyPatch(change));
+    refuse(checkPatched(this.type, this.#value, value, change), this.ref);
+    return value;
+  }
+
+  /** Returns false if the value was the same already. */
+  #commit(value: Json, stale: boolean): boolean {
+    const update = updateFor(this.#value, value);
+    const { sub, port } = this;
+    if (!update) {
+      if (stale !== this.#isStale && sub !== null) this.client.send({ op: "stale", sub, port, stale });
+      this.#isStale = stale;
+      return false;
+    }
+    this.#value = value;
+    this.#isStale = stale;
+    this.record(value);
+    if (sub === null) return true;
+    const moment = { sub, port, seq: this.seq, time: this.time, ...(stale && { stale }) };
+    if ("patch" in update) this.client.send({ op: "patch", ...moment, patch: update.patch });
+    else this.client.send({ op: "value", ...moment, value: update.value });
+    return true;
+  }
+
+  #tell(value: Json, cause: Cause): void {
+    for (const listener of [...this.#listeners]) {
+      try {
+        listener(value, cause);
+      } catch (error) {
+        this.client.onWarning(`A listener to ${this.ref} failed: ${(error as Error).stack}`);
+      }
+    }
+  }
+}
+
+export class EventPort extends SourcePort {
+  emit(data: any = {}): void {
+    refuse(checkValue(this.valueType, data ?? {}), this.ref);
+    const copy = copyJson(data);
+    this.record(copy);
+    const { sub, port, seq, time } = this;
+    if (sub !== null) this.client.send({ op: "event", sub, port, seq, time, data: copy });
+  }
+
+  protected sendCurrent(): void {} // An event has no current value.
+}
+
+type CallHandler = (args: any, cause: Omit<Cause, "stale">) => unknown;
+
+export class OwnedObjectHandle extends RemoteObjectHandle {
+  readonly #sourcePorts = new Map<string, SourcePort>();
+  readonly #handlers = new Map<string, CallHandler>();
+  #stopSharing: (() => void) | null = null;
+  onRemove: (() => void) | null = null;
+
+  constructor(
+    client: Client,
+    id: string,
+    readonly definition: ResolvedType,
+    readonly options: ShareOptions & { key: string; created?: boolean },
+  ) {
+    super(client, {
+      id,
+      type: definition.id,
+      lineage: definition.lineage,
+      name: options.name ?? options.key,
+      labels: options.labels ?? {},
+      parent: options.parent ?? null,
+      scope: options.scope ?? "lan",
+      online: true,
+      internal: options.internal ?? false,
+      created: options.created ?? false,
+      missing: [],
+    });
+    for (const [name, value] of Object.entries(options.ins ?? {})) {
+      this.#value(`ins.${name}`).receive({
+        op: "set",
+        id: 0,
+        object: id,
+        port: `ins.${name}`,
+        value: value as Json,
+        by: { device: client.uid },
+      });
+    }
+    for (const port of Object.keys(options.keep ?? {})) this.#source(port);
+  }
+
+  async share(): Promise<void> {
+    const { ins: _, keep: __, ...options } = this.options;
+    const { result, stop } = this.client.declare({
+      build: () => ({ op: "share", type: this.type, ...options }),
+      onResult: ({ object }) => (this.descriptor = object as typeof this.descriptor),
+    });
+    this.#stopSharing = stop;
+    await result;
+  }
+
+  override async remove(): Promise<void> {
+    if (!this.#stopSharing) return;
+    this.#stopSharing();
+    this.#stopSharing = null;
+    this.onRemove?.();
+    this.goOffline();
+    if (this.client.status === "online") await super.remove();
+  }
+
+  goOffline(): void {
+    for (const port of this.#sourcePorts.values()) port.stop();
+  }
+
+  override async describe(): Promise<ResolvedType> {
+    return this.definition;
+  }
+
+  protected override createPort(name: string): unknown {
+    if (!name.startsWith("calls.")) return this.#source(name);
+    const call = name.slice("calls.".length);
+    if (!own(this.definition.calls, call)) throw this.#unknown(name);
+    const handle = (handler: CallHandler) => void this.#handlers.set(call, handler);
+    return Object.assign(callHandle(this.client, this.id, name), { handle });
+  }
+
+  /** Answers a request from the hub about this object. */
+  handle(message: HubMessage): Record<string, unknown> | void | Promise<Record<string, unknown>> {
+    switch (message.op) {
+      case "subscribe":
+        return this.#source(message.ports[0]!).start(message.id);
+      case "set":
+        this.#value(message.port).receive(message);
+        return {};
+      case "in.stale":
+        return this.#value(message.port).receiveStale(message.source, message.stale);
+      case "in.unlinked":
+        return this.#value(message.port).receiveUnlinked(message.source);
+      case "history":
+        return { ...this.#source(message.port).readHistory(message) };
+      case "call":
+        return this.#call(message);
+      case "remove":
+        return this.remove().then(() => ({}));
+    }
+  }
+
+  /** Returns true if the subscription was to a port of this object. */
+  stopSubscription(sub: number): boolean {
+    for (const port of this.#sourcePorts.values()) {
+      if (port.sub !== sub) continue;
+      port.stop();
+      return true;
+    }
+    return false;
+  }
+
+  async #call({ call, args, by, source }: CallMessage): Promise<Record<string, unknown>> {
+    const handler = this.#handlers.get(call);
+    if (!handler) throw new MixionError("not_implemented", `${this.id} does not handle ${call}`);
+    const value = await handler(args, { by, ...(source && { source }) });
+    return { value: isPlainObject(value) ? value : {} };
+  }
+
+  #value(name: string): ValuePort {
+    const port = this.#source(name);
+    if (port instanceof ValuePort) return port;
+    throw this.#unknown(name);
+  }
+
+  #source(name: string): SourcePort {
+    let port = this.#sourcePorts.get(name);
+    if (port) return port;
+    const [kind = "", id = ""] = name.split(".", 2);
+    const keep = this.options.keep?.[name] ?? 0;
+    if (kind === "ins" || kind === "outs") {
+      const type = own(this.definition[kind], id);
+      if (!type) throw this.#unknown(name);
+      if (isStream(type)) {
+        throw new MixionError("not_implemented", `${name} is a stream, which is not supported yet`);
+      }
+      port = new ValuePort(this.client, this.id, name, type, keep);
+    } else {
+      const event = kind === "events" ? own(this.definition.events, id) : undefined;
+      if (!event) throw this.#unknown(name);
+      port = new EventPort(this.client, this.id, name, { type: "struct", fields: event.data }, keep);
+    }
+    this.#sourcePorts.set(name, port);
+    return port;
+  }
+
+  #unknown(name: string): MixionError {
+    return new MixionError("not_found", `${this.type} has no ${name}`);
+  }
+}
+
+function refuse(problem: Problem | null, ref: string): void {
+  if (problem) throw new MixionError("invalid_value", `${ref} cannot have this value`, [problem]);
+}
+
+/** Like copyJson, but the patch may contain null. */
+function copyPatch(change: Json): Json {
+  return isPlainObject(change) ? copyJson(change as Json) : change;
+}

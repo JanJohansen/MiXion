@@ -1,0 +1,1064 @@
+// Brings clients together: it knows all types, objects, offers and links, and passes values,
+// events, calls and requests between their owners and users. The hub runs a broker for the
+// network, and a page without a hub runs one for itself.
+//
+// Messages come from other machines, so every field is checked before it is used.
+
+import { type ErrorCode, MixionError, type Problem } from "./errors";
+import { Feed, type Outlet, Subscriber } from "./feeds";
+import { LinkTypes, type PortRef } from "./link-types";
+import { Link, type LinkContext, type StoredLink, type Target, type Unnumbered } from "./links";
+import { parseDefinition } from "./parse";
+import { applyPatch } from "./patch";
+import {
+  type ClientMessage,
+  type Descriptor,
+  type DiscoverQuery,
+  type Found,
+  type HubMessage,
+  type Identity,
+  type Labels,
+  type Offer,
+  PROTOCOL_VERSION,
+  splitPortRef,
+  type WatchTopic,
+} from "./protocol";
+import { TypeRegistry } from "./registry";
+import {
+  type Definition,
+  isStream,
+  type Json,
+  PORT_KINDS,
+  type PortType,
+  type ResolvedType,
+  type TypeDef,
+  type TypeId,
+} from "./types";
+import { isEqual, isPlainObject, own, type PlainObject } from "./util";
+import { checkPatched, checkValue } from "./values";
+
+declare function setTimeout(run: () => void, ms: number): unknown;
+declare function clearTimeout(timer: unknown): void;
+
+/** The transport to one client. */
+export interface Connection {
+  send(message: HubMessage): void;
+  /** True if much is waiting to be sent. Call `session.drain()` when that is over. */
+  isCongested?(): boolean;
+  /** Called when the broker ends the session. */
+  close?(code: ErrorCode, message: string): void;
+}
+
+/** What must survive a restart (DESIGN 13): links, and the objects and types they involve. */
+export interface StoredState {
+  types: Definition[];
+  objects: Descriptor[];
+  links: StoredLink[];
+}
+
+export interface BrokerOptions {
+  stored?: StoredState;
+  /** Called when `snapshot()` has something new. */
+  onStoredChange?: () => void;
+  onWarning?: (text: string) => void;
+  /** The highest update rate for values to one subscriber. */
+  maxHz?: number;
+  removeAfterMs?: number;
+  requestTimeoutMs?: number;
+}
+
+interface ObjectEntry {
+  descriptor: Descriptor;
+  /** The owner, or null while it is offline. */
+  session: Session | null;
+  removeTimer: unknown;
+}
+
+interface Watcher {
+  topic: WatchTopic;
+  send(op: "added" | "changed" | "removed", found: Found): void;
+}
+
+const UID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+const KEY = /^[^\s#]{1,200}$/;
+
+export class Broker {
+  readonly types = new TypeRegistry();
+  readonly #linkTypes = new LinkTypes(this.types.isA);
+  readonly #sessions = new Set<Session>();
+  readonly #objects = new Map<string, ObjectEntry>();
+  readonly #offers = new Map<string, { offer: Offer; session: Session }>();
+  readonly #links = new Map<string, Link>();
+  readonly #feeds = new Map<string, Feed>();
+  readonly #discoveries = new Set<Discovery>();
+  readonly #watchers = new Set<Watcher>();
+  readonly #options: BrokerOptions;
+  readonly #linkContext: LinkContext;
+
+  constructor(options: BrokerOptions = {}) {
+    this.#options = options;
+    this.#linkContext = {
+      target: (object) => this.#objects.get(object)?.session ?? null,
+      typeOf: (ref) => this.#typeOf(ref),
+      argsOf: (ref) => {
+        const type = this.#typeOf(ref);
+        return type?.type === "struct" ? type.fields : undefined;
+      },
+      onChange: (link) => {
+        if (this.#links.has(link.stored.id)) this.#notify("links", "changed", { link: link.info });
+      },
+    };
+    if (options.stored) this.#restore(options.stored);
+  }
+
+  connect(connection: Connection): Session {
+    return new Session(this, connection);
+  }
+
+  get stats(): { clients: number; objects: number; links: number } {
+    return { clients: this.#sessions.size, objects: this.#objects.size, links: this.#links.size };
+  }
+
+  clients(): { uid: string; name: string; since: number }[] {
+    return [...this.#sessions].map(({ uid, name, since }) => ({ uid, name, since }));
+  }
+
+  close(): void {
+    for (const session of [...this.#sessions]) session.close();
+    for (const entry of this.#objects.values()) clearTimeout(entry.removeTimer);
+  }
+
+  warn(text: string): void {
+    this.#options.onWarning?.(text);
+  }
+
+  get requestTimeoutMs(): number {
+    return this.#options.requestTimeoutMs ?? 30_000;
+  }
+
+  // --- Sessions ---
+
+  addSession(session: Session): void {
+    for (const other of [...this.#sessions]) {
+      // The same program again: its old connection was lost, but nobody has noticed yet.
+      if (other.uid === session.uid && other.instance === session.instance) other.close();
+    }
+    this.#sessions.add(session);
+  }
+
+  removeSession(session: Session): void {
+    this.#sessions.delete(session);
+    for (const [id, { offer, session: owner }] of [...this.#offers]) {
+      if (owner !== session) continue;
+      this.#offers.delete(id);
+      this.#notify("offers", "removed", { offer });
+    }
+    for (const entry of [...this.#objects.values()]) {
+      if (entry.session === session) this.#goOffline(entry);
+    }
+  }
+
+  // --- Types ---
+
+  define(session: Session, def: unknown) {
+    const given = parseDefinition(def);
+    const { status, type, changed, warnings } = this.types.define(def as TypeDef);
+    session.definitions.set(type.id, given);
+    for (const id of changed) {
+      const op = status === "stored" ? "added" : "changed";
+      this.#notify("types", op, { type: this.types.get(id)! });
+    }
+    if (status === "merged") {
+      for (const entry of this.#objects.values()) {
+        if (changed.includes(entry.descriptor.type)) this.#refreshDescriptor(entry);
+      }
+      this.#storedChange();
+    }
+    return { type: type.id, status, warnings };
+  }
+
+  describe(query: { type?: TypeId; object?: string }): ResolvedType {
+    if (query.object === undefined) {
+      const type = this.types.get(query.type ?? "");
+      if (!type) throw new MixionError("type_unknown", `The type ${query.type} is not registered`);
+      return type;
+    }
+    const { descriptor } = this.#object(query.object);
+    const type = this.types.get(descriptor.type)!;
+    const resolved = (kind: "ins" | "outs") =>
+      Object.fromEntries(
+        Object.keys(type[kind]).map((name) => [
+          name,
+          this.#linkTypes.typeOf({ object: descriptor.id, type, port: `${kind}.${name}` })!,
+        ]),
+      );
+    return { ...type, ins: resolved("ins"), outs: resolved("outs") };
+  }
+
+  // --- Objects ---
+
+  share(session: Session, message: PlainObject): Descriptor {
+    const key = text(message, "key");
+    if (!KEY.test(key)) invalid("key", "must not contain spaces or #");
+    const type = this.types.get(text(message, "type"));
+    if (!type) throw new MixionError("type_unknown", `The type ${message.type} is not registered`);
+
+    const id = `${session.uid}/${key}`;
+    const existing = this.#objects.get(id);
+    if (existing?.session) throw new MixionError("object_exists", `${id} is already shared`);
+
+    const scope = optional(message, "scope", text) ?? "lan";
+    if (scope !== "lan" && scope !== "public") invalid("scope", 'must be "lan" or "public"');
+    const descriptor: Descriptor = {
+      id,
+      type: type.id,
+      lineage: type.lineage,
+      name: optional(message, "name", text) ?? key,
+      labels: optional(message, "labels", labels) ?? {},
+      parent: optional(message, "parent", text) ?? null,
+      scope,
+      online: true,
+      internal: message.internal === true,
+      created: message.created === true,
+      missing: this.#missing(type, session),
+    };
+    const entry: ObjectEntry = existing ?? { descriptor, session, removeTimer: null };
+    const before = existing?.descriptor;
+    entry.descriptor = descriptor;
+    entry.session = session;
+    clearTimeout(entry.removeTimer);
+    entry.removeTimer = null;
+    this.#objects.set(id, entry);
+    this.#announce(descriptor);
+
+    if (before && before.type !== descriptor.type) this.#recheckLinks(id);
+    for (const feed of this.#feeds.values()) {
+      if (feed.object === id) this.#startFeed(feed);
+    }
+    for (const link of this.#linksOf(id)) {
+      if (link.target.object === id) link.refresh();
+    }
+    if (before && !isEqual({ ...before, online: true }, descriptor)) this.#storedChange();
+    return descriptor;
+  }
+
+  async remove(session: Session, id: string): Promise<void> {
+    const entry = this.#object(id);
+    if (entry.session !== session && entry.session) {
+      if (!entry.descriptor.created) {
+        throw new MixionError("denied", `${id} was not made from an offer, so only its owner can remove it`);
+      }
+      await entry.session.request({ op: "remove", object: id });
+      return;
+    }
+    // An object that is offline can be removed by anybody, to clean up.
+    for (const link of this.#linksOf(id)) this.unlink(link.stored.id);
+    entry.session = null;
+    this.#forget(entry);
+  }
+
+  #goOffline(entry: ObjectEntry): void {
+    entry.session = null;
+    entry.descriptor = { ...entry.descriptor, online: false };
+    this.#announce(entry.descriptor);
+    for (const feed of this.#feeds.values()) {
+      if (feed.object === entry.descriptor.id) feed.goOffline();
+    }
+    entry.removeTimer = setTimeout(() => {
+      entry.removeTimer = null;
+      this.#forgetIfUnused(entry);
+    }, this.#options.removeAfterMs ?? 10_000);
+  }
+
+  /** An offline object stays listed as long as it has links, so that editors can show it. */
+  #forgetIfUnused(entry: ObjectEntry): void {
+    if (entry.session || entry.removeTimer !== null) return;
+    if (this.#linksOf(entry.descriptor.id).length === 0) this.#forget(entry);
+  }
+
+  #forget(entry: ObjectEntry): void {
+    const { id } = entry.descriptor;
+    clearTimeout(entry.removeTimer);
+    this.#objects.delete(id);
+    for (const feed of this.#feeds.values()) {
+      if (feed.object === id) feed.goOffline();
+    }
+    for (const discovery of this.#discoveries) discovery.remove(entry.descriptor);
+  }
+
+  #object(id: string): ObjectEntry {
+    const entry = this.#objects.get(id);
+    if (!entry) throw new MixionError("not_found", `There is no object ${id}`);
+    return entry;
+  }
+
+  #owner(id: string): Session {
+    const { session } = this.#object(id);
+    if (!session) throw new MixionError("offline", `${id} is offline`);
+    return session;
+  }
+
+  #announce(descriptor: Descriptor): void {
+    for (const discovery of this.#discoveries) discovery.update(descriptor);
+  }
+
+  /** The ports that a type has, but that the program of this session does not know. */
+  #missing(type: ResolvedType, session: Session): string[] {
+    const known = new Set<string>();
+    for (const id of type.lineage) {
+      const def = session.definitions.get(id) ?? this.types.definition(id)!;
+      for (const kind of PORT_KINDS) {
+        for (const name of Object.keys(def[kind])) known.add(`${kind}.${name}`);
+      }
+    }
+    return PORT_KINDS.flatMap((kind) => Object.keys(type[kind]).map((name) => `${kind}.${name}`)).filter(
+      (port) => !known.has(port),
+    );
+  }
+
+  #refreshDescriptor(entry: ObjectEntry): void {
+    if (!entry.session) return;
+    const type = this.types.get(entry.descriptor.type)!;
+    const missing = this.#missing(type, entry.session);
+    if (isEqual(missing, entry.descriptor.missing)) return;
+    entry.descriptor = { ...entry.descriptor, missing };
+    this.#announce(entry.descriptor);
+  }
+
+  // --- Discovery ---
+
+  discover(query: DiscoverQuery, send: Watcher["send"]): () => void {
+    const discovery = new Discovery(query, this.types, send);
+    this.#discoveries.add(discovery);
+    for (const { descriptor } of this.#objects.values()) discovery.update(descriptor);
+    return () => this.#discoveries.delete(discovery);
+  }
+
+  watch(topic: WatchTopic, send: Watcher["send"]): () => void {
+    const watcher = { topic, send };
+    this.#watchers.add(watcher);
+    if (topic === "types") for (const type of this.types.list()) send("added", { type });
+    if (topic === "offers") for (const { offer } of this.#offers.values()) send("added", { offer });
+    if (topic === "links") for (const { info } of this.#links.values()) send("added", { link: info });
+    return () => this.#watchers.delete(watcher);
+  }
+
+  #notify(topic: WatchTopic, op: "added" | "changed" | "removed", found: Found): void {
+    for (const watcher of this.#watchers) {
+      if (watcher.topic === topic) watcher.send(op, found);
+    }
+  }
+
+  // --- Offers ---
+
+  offer(session: Session, message: PlainObject): Offer {
+    const type = text(message, "type");
+    if (!this.types.get(type)) {
+      throw new MixionError("type_unknown", `The type ${type} is not registered`);
+    }
+    const id = `${session.uid}/${type}`;
+    if (this.#offers.has(id)) throw new MixionError("object_exists", `${id} is already offered`);
+    const offer = {
+      id,
+      type,
+      label: optional(message, "label", text) ?? type,
+      category: optional(message, "category", text) ?? "",
+    };
+    this.#offers.set(id, { offer, session });
+    this.#notify("offers", "added", { offer });
+    return offer;
+  }
+
+  removeOffer(session: Session, type: string): void {
+    const id = `${session.uid}/${type}`;
+    const found = this.#offers.get(id);
+    if (found?.session !== session) throw new MixionError("not_found", `There is no offer ${id}`);
+    this.#offers.delete(id);
+    this.#notify("offers", "removed", { offer: found.offer });
+  }
+
+  async create(session: Session, message: PlainObject): Promise<Descriptor> {
+    const typeId = text(message, "type");
+    const found = [...this.#offers.values()].find(({ offer }) => offer.type === typeId);
+    if (!found) throw new MixionError("not_found", `Nobody offers to create ${typeId}`);
+
+    const type = this.types.get(typeId)!;
+    const ins = message.ins === undefined ? {} : message.ins;
+    if (!isPlainObject(ins)) invalid("ins", "must be an object");
+    for (const [name, value] of Object.entries(ins)) {
+      const port = own(type.ins, name);
+      if (!port) throw new MixionError("not_found", `${typeId} has no ins.${name}`);
+      refuse(checkValue(port, value), `ins.${name}`);
+    }
+    const key = optional(message, "key", text) ?? `new-${randomId()}`;
+    if (!KEY.test(key)) invalid("key", "must not contain spaces or #");
+    const object = `${found.session.uid}/${key}`;
+    if (this.#objects.get(object)?.session) {
+      throw new MixionError("object_exists", `${object} is already shared`);
+    }
+
+    await found.session.request({
+      op: "create",
+      type: typeId,
+      key,
+      ins: ins as Record<string, Json>,
+      by: session.identity,
+      name: optional(message, "name", text) ?? found.offer.label,
+      labels: optional(message, "labels", labels) ?? {},
+      ...(message.parent !== undefined && { parent: text(message, "parent") }),
+      ...(message.internal === true && { internal: true }),
+    });
+    return this.#object(object).descriptor;
+  }
+
+  // --- Values, events and calls ---
+
+  subscribe(outlet: Outlet, sub: number, message: PlainObject): () => void {
+    const object = text(message, "object");
+    const ports = message.ports;
+    if (!Array.isArray(ports) || !ports.every((port) => typeof port === "string")) {
+      invalid("ports", "must be a list of ports");
+    }
+    const given = message.maxHz;
+    if (given !== undefined && !(Number.isFinite(given) && (given as number) > 0)) {
+      invalid("maxHz", "must be larger than 0");
+    }
+    const type = this.types.get(this.#objects.get(object)?.descriptor.type ?? "");
+    for (const port of new Set(ports)) {
+      // An object that does not exist may come later, for example after the hub has restarted.
+      if (type) this.#requirePort(type, port, ["ins", "outs", "events"]);
+    }
+
+    const maxHz = Math.min((given as number | undefined) ?? Infinity, this.#options.maxHz ?? Infinity);
+    const subscribers = [...new Set(ports as string[])].map((port) => {
+      const subscriber = new Subscriber(sub, outlet, 1000 / maxHz);
+      return { subscriber, feed: this.#attach(object, port, subscriber) };
+    });
+    return () => {
+      for (const { subscriber, feed } of subscribers) {
+        subscriber.stop();
+        this.#detach(feed, subscriber);
+      }
+    };
+  }
+
+  async set(session: Session, message: PlainObject): Promise<void> {
+    const object = text(message, "object");
+    const port = text(message, "port");
+    const { descriptor } = this.#object(object);
+    this.#requirePort(this.types.get(descriptor.type)!, port, ["ins"]);
+    const owner = this.#owner(object);
+
+    const links = this.#linksTo(`${object}#${port}`);
+    if (links.some((link) => link.stored.exclusive)) {
+      throw new MixionError("port_linked", `${port} is controlled by an exclusive link`);
+    }
+    const hasValue = "value" in message;
+    if (!hasValue && !("patch" in message)) invalid("value", "is missing");
+    // The owner checks a patch, since only the owner is sure to know the value it applies to.
+    if (hasValue) refuse(checkValue(this.#typeOf(`${object}#${port}`)!, message.value), port);
+
+    const overridden = links.filter((link) => !link.isMulti && !link.info.overridden);
+    for (const link of overridden) link.setOverridden(true);
+    try {
+      await owner.request({
+        op: "set",
+        object,
+        port,
+        ...(hasValue ? { value: message.value as Json } : { patch: message.patch as Json }),
+        by: session.identity,
+      });
+    } catch (error) {
+      for (const link of overridden) link.setOverridden(false);
+      throw error;
+    }
+  }
+
+  async call(session: Session, message: PlainObject): Promise<Json> {
+    const object = text(message, "object");
+    const name = text(message, "call");
+    const type = this.types.get(this.#object(object).descriptor.type)!;
+    const call = own(type.calls, name);
+    if (!call) throw new MixionError("not_found", `${type.id} has no calls.${name}`);
+    const owner = this.#owner(object);
+
+    const given = message.args ?? {};
+    if (!isPlainObject(given)) invalid("args", "must be an object");
+    refuse(checkValue({ type: "struct", fields: call.args }, given), "args");
+    const defaults = Object.entries(call.args).filter(([, field]) => field.default !== undefined);
+    const args = {
+      ...Object.fromEntries(defaults.map(([key, field]) => [key, field.default])),
+      ...given,
+    } as Record<string, Json>;
+
+    const result = await owner.request({ op: "call", object, call: name, args, by: session.identity });
+    const value = isPlainObject(result.value) ? (result.value as Json) : {};
+    refuse(checkValue({ type: "struct", fields: call.result }, value), "result");
+    return value;
+  }
+
+  async history(message: PlainObject): Promise<PlainObject> {
+    const object = text(message, "object");
+    const port = text(message, "port");
+    const type = this.types.get(this.#object(object).descriptor.type)!;
+    this.#requirePort(type, port, ["ins", "outs", "events"]);
+    const { last, from, to, cursor } = message;
+    const { entries, next } = await this.#owner(object).request({
+      op: "history",
+      object,
+      port,
+      ...(typeof last === "number" && { last }),
+      ...(typeof from === "number" && { from }),
+      ...(typeof to === "number" && { to }),
+      ...(typeof cursor === "string" && { cursor }),
+    });
+    return { entries: entries ?? [], next: next ?? "" };
+  }
+
+  /** Something about a port that the hub subscribes to, from its owner. */
+  receive(session: Session, message: PlainObject): void {
+    const feed = session.upstreams.get(message.sub as number);
+    if (!feed) return; // It was stopped while the message was on its way.
+    const seq = number(message, "seq", message.op === "stale");
+    const time = number(message, "time", message.op === "stale" || message.op === "subscribed");
+    const isStale = message.stale === true;
+    const type = this.#typeOf(`${feed.object}#${feed.port}`)!;
+
+    switch (message.op) {
+      case "subscribed":
+        return feed.start(text(message, "run"), seq);
+      case "stale":
+        return feed.setStale(isStale);
+      case "value":
+        refuse(checkValue(type, message.value), feed.port);
+        return feed.setValue(message.value as Json, seq, time, isStale);
+      case "patch": {
+        if (!feed.hasValue) return;
+        const patch = message.patch as Json;
+        const problem = checkPatched(type, feed.value, applyPatch(feed.value, patch), patch);
+        if (problem) this.#restartFeed(feed); // Later changes would no longer fit.
+        refuse(problem, feed.port);
+        return feed.patchValue(patch, seq, time, isStale);
+      }
+      case "event":
+        refuse(checkValue(type, message.data), feed.port);
+        return feed.emit(message.data as Json, seq, time);
+    }
+  }
+
+  #attach(object: string, port: string, receiver: Subscriber | Link): Feed {
+    const key = `${object}#${port}`;
+    let feed = this.#feeds.get(key);
+    if (!feed) {
+      feed = new Feed(object, port);
+      this.#feeds.set(key, feed);
+    }
+    this.#startFeed(feed);
+    feed.add(receiver);
+    return feed;
+  }
+
+  #detach(feed: Feed, receiver: Subscriber | Link): void {
+    feed.receivers.delete(receiver);
+    if (feed.receivers.size > 0) return;
+    this.#feeds.delete(`${feed.object}#${feed.port}`);
+    const owner = this.#objects.get(feed.object)?.session;
+    if (owner && feed.upstream !== null) {
+      owner.upstreams.delete(feed.upstream);
+      owner.send({ op: "stop", sub: feed.upstream });
+    }
+  }
+
+  #startFeed(feed: Feed): void {
+    const entry = this.#objects.get(feed.object);
+    if (!entry?.session || feed.upstream !== null) return;
+    if (!hasPort(this.types.get(entry.descriptor.type)!, feed.port)) return;
+    feed.upstream = entry.session.nextId();
+    entry.session.upstreams.set(feed.upstream, feed);
+    entry.session.send({ op: "subscribe", id: feed.upstream, object: feed.object, ports: [feed.port] });
+  }
+
+  /** Asks the owner for the whole value again. */
+  #restartFeed(feed: Feed): void {
+    const owner = this.#objects.get(feed.object)?.session;
+    if (!owner || feed.upstream === null) return;
+    owner.upstreams.delete(feed.upstream);
+    owner.send({ op: "stop", sub: feed.upstream });
+    feed.upstream = null;
+    this.#startFeed(feed);
+  }
+
+  #requirePort(type: ResolvedType, port: string, kinds: string[]): void {
+    if (!kinds.includes(port.split(".", 1)[0]!) || !hasPort(type, port)) {
+      throw new MixionError("not_found", `${type.id} has no ${port} that can be used here`);
+    }
+    const [kind, name] = [port.slice(0, port.indexOf(".")), port.slice(port.indexOf(".") + 1)];
+    if ((kind === "ins" || kind === "outs") && isStream(type[kind][name]!)) {
+      throw new MixionError("not_implemented", `${port} is a stream, which is not supported yet`);
+    }
+  }
+
+  /** The type of a port, with type variables replaced. Events and calls give a struct. */
+  #typeOf(ref: string): PortType | undefined {
+    const found = this.#portRef(ref);
+    return found && this.#linkTypes.typeOf(found);
+  }
+
+  #portRef(ref: string): PortRef | undefined {
+    const { object, port } = splitPortRef(ref);
+    const entry = this.#objects.get(object);
+    return entry && { object, port, type: this.types.get(entry.descriptor.type)! };
+  }
+
+  // --- Links ---
+
+  link(createdBy: Identity, message: PlainObject): Link {
+    const from = text(message, "from");
+    const to = text(message, "to");
+    for (const ref of [from, to]) {
+      const { object, port } = splitPortRef(ref);
+      const type = this.types.get(this.#object(object).descriptor.type)!;
+      this.#requirePort(type, port, [...PORT_KINDS]);
+    }
+    const existing = this.#linksTo(to);
+    if (existing.some((link) => link.from === from)) {
+      throw new MixionError("port_linked", `${from} is already linked to ${to}`);
+    }
+    if (!to.includes("#calls.") && existing.length > 0 && !this.#isMulti(to)) {
+      throw new MixionError("port_linked", `${to} already has a link`);
+    }
+
+    const id = `link-${randomId()}`;
+    const problem = this.#linkTypes.link(id, this.#portRef(from)!, this.#portRef(to)!);
+    if (problem) {
+      throw new MixionError("link_mismatch", `${from} cannot be linked to ${to}`, [problem]);
+    }
+    const stored = { id, from, to, exclusive: message.exclusive === true, createdBy };
+    const link = new Link(stored, this.#isMulti(to), this.#linkContext);
+    this.#links.set(id, link);
+    this.#notify("links", "added", { link: link.info });
+    this.#activate(link);
+    this.#storedChange();
+    return link;
+  }
+
+  unlink(id: string): void {
+    const link = this.#links.get(id);
+    if (!link) throw new MixionError("not_found", `There is no link ${id}`);
+    this.#links.delete(id);
+    this.#linkTypes.unlink(id);
+    this.#deactivate(link);
+    const { object, port } = link.target;
+    if (port.startsWith("ins.")) {
+      this.#objects
+        .get(object)
+        ?.session?.send({ op: "in.unlinked", object, port, source: link.from });
+    }
+    this.#notify("links", "removed", { link: link.info });
+    for (const ref of [link.from, link.to]) {
+      const entry = this.#objects.get(splitPortRef(ref).object);
+      if (entry) this.#forgetIfUnused(entry);
+    }
+    this.#storedChange();
+  }
+
+  #activate(link: Link): void {
+    const { object, port } = splitPortRef(link.from);
+    link.feed = this.#attach(object, port, link);
+  }
+
+  #deactivate(link: Link): void {
+    if (link.feed) this.#detach(link.feed, link);
+    link.feed = null;
+  }
+
+  /** An object has come back with another type, so its links may no longer fit. */
+  #recheckLinks(object: string): void {
+    const links = this.#linksOf(object);
+    for (const link of links) this.#linkTypes.unlink(link.stored.id);
+    for (const link of links) {
+      const problem = this.#tryLink(link);
+      if (problem) this.#deactivate(link);
+      else if (!link.feed) this.#activate(link);
+      link.setProblem(problem ? "link_mismatch" : null, problem?.message);
+    }
+  }
+
+  #tryLink(link: Link): Problem | null {
+    const from = this.#portRef(link.from);
+    const to = this.#portRef(link.to);
+    if (!from || !to) return { path: "", message: "an object is missing" };
+    return this.#linkTypes.link(link.stored.id, from, to);
+  }
+
+  #linksTo(ref: string): Link[] {
+    return [...this.#links.values()].filter((link) => link.to === ref);
+  }
+
+  #linksOf(object: string): Link[] {
+    return [...this.#links.values()].filter(
+      (link) => link.from.startsWith(`${object}#`) || link.to.startsWith(`${object}#`),
+    );
+  }
+
+  #isMulti(ref: string): boolean {
+    const found = this.#portRef(ref);
+    const port = found?.port.startsWith("ins.") && own(found.type.ins, found.port.slice(4));
+    return port ? port.multi === true : false;
+  }
+
+  // --- Storage ---
+
+  snapshot(): StoredState {
+    const links = [...this.#links.values()].map((link) => link.stored);
+    const ids = new Set(links.flatMap(({ from, to }) => [from, to].map((ref) => splitPortRef(ref).object)));
+    const objects = [...ids].flatMap((id) => this.#objects.get(id)?.descriptor ?? []);
+    const types = new Set(objects.flatMap((object) => object.lineage));
+    return {
+      types: this.types.list().flatMap(({ id }) => (types.has(id) ? this.types.definition(id)! : [])),
+      objects: objects.map((object) => ({ ...object, online: false })),
+      links,
+    };
+  }
+
+  #storedChange(): void {
+    this.#options.onStoredChange?.();
+  }
+
+  #restore({ types, objects, links }: StoredState): void {
+    for (const def of types) {
+      try {
+        this.types.define(def);
+      } catch (error) {
+        this.warn(`A stored type is not used: ${(error as Error).message}`);
+      }
+    }
+    for (const descriptor of objects) {
+      if (!this.types.get(descriptor.type)) continue;
+      this.#objects.set(descriptor.id, { descriptor, session: null, removeTimer: null });
+    }
+    for (const stored of links) {
+      const link = new Link(stored, this.#isMulti(stored.to), this.#linkContext);
+      const problem = this.#tryLink(link);
+      if (problem) link.setProblem("link_mismatch", problem.message);
+      this.#links.set(stored.id, link);
+      if (!problem) this.#activate(link);
+    }
+  }
+}
+
+/** One discovery by one client, and what it has been told so far. */
+class Discovery {
+  readonly #known = new Map<string, Descriptor>();
+
+  constructor(
+    readonly query: DiscoverQuery,
+    readonly types: TypeRegistry,
+    readonly send: Watcher["send"],
+  ) {}
+
+  update(object: Descriptor): void {
+    if (!this.#matches(object)) return this.remove(object);
+    const known = this.#known.get(object.id);
+    if (known && isEqual(known, object)) return;
+    this.#known.set(object.id, object);
+    this.send(known ? "changed" : "added", { object });
+  }
+
+  remove(object: Descriptor): void {
+    if (this.#known.delete(object.id)) this.send("removed", { object });
+  }
+
+  #matches(object: Descriptor): boolean {
+    const { type, where = {}, tags = [], parent, object: id, internal } = this.query;
+    if (object.internal && !internal) return false;
+    if (id !== undefined && object.id !== id) return false;
+    if (parent !== undefined && object.parent !== parent) return false;
+    if (!Object.entries(where).every(([key, value]) => own(object.labels, key) === value)) return false;
+    const objectTags = this.types.get(object.type)?.tags ?? [];
+    if (!tags.every((tag) => objectTags.includes(tag))) return false;
+    // "Lamp" without a version matches every version.
+    const isMatch = (id: string) => id === type || id.slice(0, id.lastIndexOf("@")) === type;
+    return type === "*" || object.lineage.some(isMatch);
+  }
+}
+
+/** The broker's side of one connection. */
+export class Session implements Outlet, Target {
+  uid = "";
+  name = "";
+  instance = "";
+  readonly since = Date.now();
+  /** The definitions that this client has sent, which tell what its objects can do. */
+  readonly definitions = new Map<TypeId, Definition>();
+  /** The broker's subscriptions at this client. */
+  readonly upstreams = new Map<number, Feed>();
+
+  #lastId = 0;
+  #isClosed = false;
+  readonly #subscriptions = new Map<number, () => void>();
+  readonly #waiting = new Set<Subscriber>();
+  readonly #requests = new Map<
+    number,
+    { resolve(result: PlainObject): void; reject(error: Error): void; timer: unknown }
+  >();
+
+  constructor(
+    readonly broker: Broker,
+    readonly connection: Connection,
+  ) {}
+
+  get identity(): Identity {
+    return { device: this.uid };
+  }
+
+  nextId(): number {
+    return ++this.#lastId;
+  }
+
+  send(message: HubMessage): void {
+    if (!this.#isClosed) this.connection.send(message);
+  }
+
+  request(message: Unnumbered<HubMessage>): Promise<PlainObject> {
+    return new Promise((resolve, reject) => {
+      if (this.#isClosed) return reject(new MixionError("offline", `${this.uid} is offline`));
+      const id = this.nextId();
+      const timer = setTimeout(() => {
+        this.#requests.delete(id);
+        reject(new MixionError("timeout", `${this.uid} did not answer in time`));
+      }, this.broker.requestTimeoutMs);
+      this.#requests.set(id, { resolve, reject, timer });
+      this.send({ ...message, id } as HubMessage);
+    });
+  }
+
+  isCongested(): boolean {
+    return this.connection.isCongested?.() ?? false;
+  }
+
+  whenReady(subscriber: Subscriber): void {
+    this.#waiting.add(subscriber);
+  }
+
+  /** The transport has sent what was waiting. */
+  drain(): void {
+    for (const subscriber of [...this.#waiting]) {
+      if (this.isCongested()) return;
+      this.#waiting.delete(subscriber);
+      subscriber.flush();
+    }
+  }
+
+  close(): void {
+    if (this.#isClosed) return;
+    this.#isClosed = true;
+    for (const stop of this.#subscriptions.values()) stop();
+    this.#subscriptions.clear();
+    this.#waiting.clear();
+    this.broker.removeSession(this);
+    for (const { reject, timer } of this.#requests.values()) {
+      clearTimeout(timer);
+      reject(new MixionError("offline", `${this.uid} went offline before it answered`));
+    }
+    this.#requests.clear();
+    this.connection.close?.("offline", "The session has ended");
+  }
+
+  receive(message: unknown): void {
+    if (this.#isClosed) return;
+    const given = isPlainObject(message) ? message : {};
+    const id = Number.isSafeInteger(given.id) ? (given.id as number) : undefined;
+    const fail = (error: unknown) => {
+      const known = error instanceof MixionError ? error : null;
+      if (!known) this.broker.warn(`A message from ${this.uid} failed: ${(error as Error).stack}`);
+      this.send({
+        op: "error",
+        ...(id !== undefined && { id }),
+        code: known?.code ?? "invalid_value",
+        message: known?.message ?? "The message could not be handled",
+        ...(known?.problems.length && { problems: known.problems }),
+      });
+    };
+    const reply = (result: object | void) => {
+      if (result && id !== undefined) this.send({ ...result, op: "result", id });
+    };
+    try {
+      const result = this.#handle(given, id);
+      if (result instanceof Promise) result.then(reply).catch(fail);
+      else reply(result);
+    } catch (error) {
+      fail(error);
+    }
+  }
+
+  /** Returns what to answer, or nothing for messages that are not requests. */
+  #handle(message: PlainObject, id = 0): object | void | Promise<object | void> {
+    const { broker } = this;
+    const op = message.op as ClientMessage["op"];
+    if (!this.uid && op !== "hello") invalid("op", 'must be "hello" in the first message');
+
+    switch (op) {
+      case "hello":
+        return this.#hello(message);
+
+      case "result":
+      case "error": {
+        const request = this.#requests.get(id);
+        if (!request) {
+          if (op === "error") broker.warn(`${this.uid} reports: ${message.message}`);
+          return;
+        }
+        this.#requests.delete(id);
+        clearTimeout(request.timer);
+        if (op === "result") return request.resolve(message);
+        return request.reject(
+          new MixionError((message.code as ErrorCode) ?? "invalid_value", String(message.message)),
+        );
+      }
+
+      case "subscribed":
+      case "value":
+      case "patch":
+      case "stale":
+      case "event":
+        return broker.receive(this, message);
+
+      case "type.define":
+        return broker.define(this, message.def);
+      case "describe":
+        return { type: broker.describe(message) };
+      case "share":
+        return { object: broker.share(this, message) };
+      case "remove":
+        return broker.remove(this, text(message, "object")).then(() => ({}));
+      case "offer":
+        return { offer: broker.offer(this, message) };
+      case "offer.remove":
+        broker.removeOffer(this, text(message, "type"));
+        return {};
+      case "create":
+        return broker.create(this, message).then((object) => ({ object }));
+
+      case "discover": {
+        const query: DiscoverQuery = {
+          type: text(message, "type"),
+          where: optional(message, "where", labels),
+          tags: optional(message, "tags", texts),
+          parent: optional(message, "parent", text),
+          object: optional(message, "object", text),
+          internal: message.internal === true,
+        };
+        return this.#subscribe(id, () =>
+          broker.discover(query, (op, found) => this.send({ op, sub: id, ...found })),
+        );
+      }
+      case "watch": {
+        const topic = text(message, "topic") as WatchTopic;
+        if (!["types", "offers", "links"].includes(topic)) invalid("topic", "is not known");
+        return this.#subscribe(id, () =>
+          broker.watch(topic, (op, found) => this.send({ op, sub: id, ...found })),
+        );
+      }
+      case "subscribe":
+        return this.#subscribe(id, () => broker.subscribe(this, id, message));
+      case "stop": {
+        const sub = message.sub as number;
+        this.#subscriptions.get(sub)?.();
+        this.#subscriptions.delete(sub);
+        return;
+      }
+
+      case "set":
+        return broker.set(this, message).then(() => ({}));
+      case "call":
+        return broker.call(this, message).then((value) => ({ value }));
+      case "history":
+        return broker.history(message);
+      case "link":
+        return { link: broker.link(this.identity, message).info };
+      case "unlink":
+        broker.unlink(text(message, "link"));
+        return {};
+
+      default:
+        throw new MixionError("not_implemented", `The message "${op}" is not known`);
+    }
+  }
+
+  #hello(message: PlainObject): void {
+    if (this.uid) invalid("op", "must be sent only once");
+    if (message.protocol !== PROTOCOL_VERSION) {
+      throw new MixionError("not_implemented", `Protocol ${message.protocol} is not supported`);
+    }
+    const uid = text(message, "uid");
+    if (!UID.test(uid)) invalid("uid", "must be letters, digits, and . _ : -");
+    this.instance = optional(message, "instance", text) ?? randomId();
+    this.name = optional(message, "name", text) ?? uid;
+    this.uid = uid;
+    this.broker.addSession(this);
+    this.send({ op: "hello", protocol: PROTOCOL_VERSION, uid, time: Date.now() });
+  }
+
+  #subscribe(id: number, start: () => () => void): object {
+    if (!id || this.#subscriptions.has(id)) invalid("id", "must be a new number");
+    this.#subscriptions.set(id, start());
+    return {};
+  }
+}
+
+// --- Reading messages ---
+
+function text(message: PlainObject, key: string): string {
+  const value = message[key];
+  return typeof value === "string" && value !== "" ? value : invalid(key, "must be a text");
+}
+
+function texts(message: PlainObject, key: string): string[] {
+  const value = message[key];
+  return Array.isArray(value) && value.every((item) => typeof item === "string")
+    ? value
+    : invalid(key, "must be a list of texts");
+}
+
+function labels(message: PlainObject, key: string): Labels {
+  const value = message[key];
+  return isPlainObject(value) && Object.values(value).every((item) => typeof item === "string")
+    ? (value as Labels)
+    : invalid(key, "must be an object with texts");
+}
+
+function number(message: PlainObject, key: string, isOptional: boolean): number {
+  const value = message[key];
+  if (value === undefined && isOptional) return 0;
+  return Number.isFinite(value) ? (value as number) : invalid(key, "must be a number");
+}
+
+function optional<T>(
+  message: PlainObject,
+  key: string,
+  read: (message: PlainObject, key: string) => T,
+): T | undefined {
+  return message[key] === undefined || message[key] === null ? undefined : read(message, key);
+}
+
+function hasPort(type: ResolvedType, port: string): boolean {
+  const at = port.indexOf(".");
+  const kind = PORT_KINDS.find((item) => item === port.slice(0, at));
+  return kind !== undefined && Object.hasOwn(type[kind], port.slice(at + 1));
+}
+
+function invalid(path: string, message: string): never {
+  throw new MixionError("invalid_value", "The message is not valid", [{ path, message }]);
+}
+
+function refuse(problem: Problem | null, at: string): void {
+  if (!problem) return;
+  const path = problem.path ? `${at}.${problem.path}` : at;
+  throw new MixionError("invalid_value", "The value is not valid", [{ path, message: problem.message }]);
+}
+
+/** Not for secrets. */
+export function randomId(): string {
+  return Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+}

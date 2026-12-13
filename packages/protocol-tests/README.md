@@ -32,3 +32,7 @@ Links between objects, including events, calls and type variables. All cases use
 - `link` with `from`, `to` and `ok`: try to add a link with this name
 - `unlink`: remove the link with this name
 - `expect`: the type that ports have at this point. Compare all keys except `label`, `description` and `multi`. A variable that is still free is written `"$T"`.
+
+## updates.json
+
+`patch` turns `before` into `after`. Applying it must give exactly `after`, and must also work for a client that gets the patch from somebody else. A client that sends changes may send another patch with the same effect, or the whole value.

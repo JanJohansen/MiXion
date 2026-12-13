@@ -1,7 +1,12 @@
 {
   "name": "@mixion/hub",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Bun server with SQLite and gateway",
-  "type": "module"
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@mixion/core": "workspace:*",
+    "@mixion/sdk": "workspace:*"
+  }
 }

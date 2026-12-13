@@ -19,6 +19,38 @@ export function checkValue(type: PortType, value: unknown): Problem | null {
   return check(type, value, "", 0);
 }
 
+/**
+ * Checks only what a change has touched, so that one new entry in a large map is cheap.
+ * `before` must be valid, and `after` the result of applying `patch` to it.
+ */
+export function checkPatched(
+  type: PortType,
+  before: unknown,
+  after: unknown,
+  patch: unknown,
+  path = "",
+): Problem | null {
+  const hasParts = type.type === "map" || type.type === "struct";
+  if (!hasParts || !isPlainObject(before) || !isPlainObject(after) || !isPlainObject(patch)) {
+    const problem = after === undefined ? null : checkValue(type, after);
+    return problem && { path: problem.path ? join(path, problem.path) : path, message: problem.message };
+  }
+  for (const key of Object.keys(patch)) {
+    const at = join(path, key);
+    const field = type.type === "struct" ? own(type.fields, key) : undefined;
+    const part = type.type === "struct" ? field : type.items;
+    if (!part) continue;
+    const item = own(after, key);
+    if (item === undefined) {
+      if (!field || field.default !== undefined) continue;
+      return { path: at, message: "is missing" };
+    }
+    const problem = checkPatched(part, own(before, key), item, own(patch, key), at);
+    if (problem) return problem;
+  }
+  return null;
+}
+
 function check(type: PortType, value: unknown, path: string, depth: number): Problem | null {
   const problem = (message: string): Problem => ({ path, message });
 

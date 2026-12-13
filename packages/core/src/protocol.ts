@@ -1,0 +1,177 @@
+// The control messages between a client and the hub (DESIGN 13.2).
+//
+// Both sides send requests with an `id` of their own, and the other side answers with
+// `result` or `error` and the same id. Messages with a `sub` belong to a subscription, and
+// carry the id of the request that started it.
+
+import type { ErrorCode, Problem } from "./errors";
+import type { Definition, Json, ResolvedType, TypeDef, TypeId } from "./types";
+
+export const PROTOCOL_VERSION = 1;
+
+/** Who is behind an action. A user can be added later (DESIGN 12.4). */
+export interface Identity {
+  device: string;
+}
+
+export type Labels = Record<string, string>;
+
+/** What discovery tells about an object (DESIGN 7.1). */
+export interface Descriptor {
+  id: string;
+  type: TypeId;
+  lineage: TypeId[];
+  name: string;
+  labels: Labels;
+  parent: string | null;
+  scope: "lan" | "public";
+  online: boolean;
+  internal: boolean;
+  /** True if it was made from an offer, and can therefore be removed by others. */
+  created: boolean;
+  /** Ports that the type has, but this object lacks because its program is older. */
+  missing: string[];
+}
+
+export interface Offer {
+  /** "uid/type", such as "flow/logic.Delay@1" */
+  id: string;
+  type: TypeId;
+  label: string;
+  category: string;
+}
+
+export interface LinkInfo {
+  id: string;
+  /** "object#port", such as "knob-1/main#outs.value" */
+  from: string;
+  to: string;
+  exclusive: boolean;
+  createdBy: Identity;
+  /** True if somebody has set the in by hand since the link last did. */
+  overridden: boolean;
+  problem: { code: ErrorCode; message: string } | null;
+}
+
+/** An entry in the history of a port (DESIGN 6.4). */
+export interface Entry {
+  run: string;
+  seq: number;
+  time: number;
+  value: Json;
+}
+
+/** A period for which there is nothing. */
+export interface Gap {
+  gap: true;
+  from: number;
+  to: number;
+}
+
+export interface HistoryQuery {
+  last?: number;
+  from?: number;
+  to?: number;
+  cursor?: string;
+}
+
+export interface HistoryPage {
+  entries: (Entry | Gap)[];
+  /** Where the next page starts. Empty on the last page. */
+  next: string;
+}
+
+export interface DiscoverQuery {
+  type: string;
+  where?: Labels;
+  tags?: string[];
+  parent?: string;
+  object?: string;
+  /** Also find objects that are marked internal. */
+  internal?: boolean;
+}
+
+export interface ShareOptions {
+  key: string;
+  name?: string;
+  labels?: Labels;
+  parent?: string;
+  scope?: "lan" | "public";
+  internal?: boolean;
+  /** The object was made from an offer. */
+  created?: boolean;
+}
+
+export type WatchTopic = "types" | "offers" | "links";
+
+type Update = { value: Json } | { patch: Json };
+type Moment = { seq: number; time: number };
+
+/** Sent by both sides. */
+type CommonMessage =
+  | { op: "result"; id: number; [key: string]: unknown }
+  | { op: "error"; id?: number; code: ErrorCode; message: string; problems?: Problem[] }
+  // About a subscribed port. The owner sends these to the hub, and the hub to subscribers.
+  | { op: "subscribed"; sub: number; port: string; run: string; seq: number }
+  | ({ op: "value"; sub: number; port: string; value: Json; stale?: boolean } & Moment)
+  | ({ op: "patch"; sub: number; port: string; patch: Json; stale?: boolean } & Moment)
+  | { op: "stale"; sub: number; port: string; stale: boolean }
+  | ({ op: "event"; sub: number; port: string; data: Json } & Moment)
+  // Requests that the hub passes on to the owner.
+  | { op: "subscribe"; id: number; object: string; ports: string[]; maxHz?: number }
+  | { op: "stop"; sub: number }
+  | ({ op: "history"; id: number; object: string; port: string } & HistoryQuery)
+  | { op: "remove"; id: number; object: string };
+
+export type ClientMessage =
+  | CommonMessage
+  | { op: "hello"; protocol: number; uid: string; name?: string; instance?: string }
+  | { op: "type.define"; id: number; def: TypeDef | Definition }
+  | { op: "describe"; id: number; type?: TypeId; object?: string }
+  | ({ op: "share"; id: number; type: TypeId } & ShareOptions)
+  | { op: "offer"; id: number; type: TypeId; label?: string; category?: string }
+  | { op: "offer.remove"; id: number; type: TypeId }
+  | ({ op: "create"; id: number; type: TypeId; ins?: Record<string, Json> } & Partial<ShareOptions>)
+  | ({ op: "discover"; id: number } & DiscoverQuery)
+  | { op: "watch"; id: number; topic: WatchTopic }
+  | ({ op: "set"; id: number; object: string; port: string } & Update)
+  | { op: "call"; id: number; object: string; call: string; args?: Json }
+  | { op: "link"; id: number; from: string; to: string; exclusive?: boolean }
+  | { op: "unlink"; id: number; link: string };
+
+/** The part of a discover or watch answer that differs by what is being watched. */
+export interface Found {
+  object?: Descriptor;
+  type?: ResolvedType;
+  offer?: Offer;
+  link?: LinkInfo;
+}
+
+export type HubMessage =
+  | CommonMessage
+  | { op: "hello"; protocol: number; uid: string; time: number }
+  | ({ op: "added" | "changed" | "removed"; sub: number } & Found)
+  | ({
+      op: "set";
+      id: number;
+      object: string;
+      port: string;
+      by: Identity;
+      /** The port that the value comes from, if a link set it. */
+      source?: string;
+      stale?: boolean;
+    } & Update)
+  /** An in is stale, or no longer, because the source of its link is. */
+  | { op: "in.stale"; object: string; port: string; source: string; stale: boolean }
+  /** A link to an in is gone. */
+  | { op: "in.unlinked"; object: string; port: string; source: string }
+  | { op: "call"; id: number; object: string; call: string; args: Json; by: Identity; source?: string }
+  | ({ op: "create"; id: number; type: TypeId; ins: Record<string, Json>; by: Identity } & ShareOptions);
+
+export type Message = ClientMessage | HubMessage;
+
+/** Splits "esp32-a1b2c3/ceiling#outs.on" into the object and the port. */
+export function splitPortRef(ref: string): { object: string; port: string } {
+  const at = ref.lastIndexOf("#");
+  return { object: ref.slice(0, at), port: ref.slice(at + 1) };
+}

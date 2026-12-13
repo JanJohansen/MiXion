@@ -32,17 +32,17 @@ export type ValueType =
   | { type: "boolean" | "time" | "color" | "any" }
   | ({ type: "integer" | "number" } & NumberOptions)
   | { type: "string"; maxLength?: number }
-  | { type: "enum"; options: string[] }
+  | { type: "enum"; options: readonly string[] }
   | { type: "ref"; of?: TypeId }
   | { type: "struct"; fields: Record<string, Field> }
   | { type: "list" | "map"; items: ValueType }
   | Variable;
 
 export type StreamType =
-  | { type: "audio"; formats?: string[]; sampleRate?: number; channels?: number }
+  | { type: "audio"; formats?: readonly string[]; sampleRate?: number; channels?: number }
   | {
       type: "video";
-      formats?: string[];
+      formats?: readonly string[];
       maxWidth?: number;
       maxHeight?: number;
       maxFrameRate?: number;
@@ -119,7 +119,7 @@ type StreamTypeInput =
   | Exclude<StreamType, { type: "records" }>
   | { type: "records"; items: ValueTypeInput };
 
-type Options<T> = T extends string ? T : T & Texts & { default?: Json };
+type Options<T> = T extends string ? T : T & Texts & { default?: unknown };
 
 export type FieldInput = Options<ValueTypeInput>;
 export type PortInput =
@@ -131,9 +131,9 @@ export interface TypeDef {
   name: string;
   /** Whole number, raised only for breaking changes (DESIGN 4.4). */
   version: number;
-  extends?: TypeId | TypeId[];
+  extends?: TypeId | readonly TypeId[];
   description?: string;
-  tags?: string[];
+  tags?: readonly string[];
   ins?: Record<string, PortInput>;
   outs?: Record<string, PortInput>;
   events?: Record<string, Texts & { data?: Record<string, FieldInput> }>;

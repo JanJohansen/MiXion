@@ -1,0 +1,38 @@
+[
+  {
+    "name": "6.1 change, delete and add entries",
+    "before": { "dr1": { "title": "DR1", "number": 1 }, "tv2": { "title": "TV 2", "number": 2 } },
+    "after": { "dr1": { "title": "DR1", "number": 3 }, "dr2": { "title": "DR2", "number": 2 } },
+    "patch": { "tv2": null, "dr1": { "number": 3 }, "dr2": { "title": "DR2", "number": 2 } }
+  },
+  {
+    "name": "6.1 a list is replaced as a whole",
+    "before": { "a": [1, 2, 3], "b": 1 },
+    "after": { "a": [1, 3], "b": 1 },
+    "patch": { "a": [1, 3] }
+  },
+  {
+    "name": "6.1 an object that becomes empty",
+    "before": { "a": { "x": 1 } },
+    "after": { "a": {} },
+    "patch": { "a": { "x": null } }
+  },
+  {
+    "name": "6.1 a new empty object",
+    "before": {},
+    "after": { "a": {} },
+    "patch": { "a": {} }
+  },
+  {
+    "name": "6.1 an object that becomes something else, and the other way",
+    "before": { "a": { "x": 1 }, "b": [1], "c": 1 },
+    "after": { "a": 1, "b": { "x": 1 }, "c": { "y": { "z": 1 } } },
+    "patch": { "a": 1, "b": { "x": 1 }, "c": { "y": { "z": 1 } } }
+  },
+  {
+    "name": "6.1 a key named __proto__ is like any other",
+    "before": { "a": 1 },
+    "after": { "a": 1, "__proto__": { "x": 1 } },
+    "patch": { "__proto__": { "x": 1 } }
+  }
+]

@@ -37,6 +37,11 @@ export class TypeRegistry {
     return [...this.#types.values()];
   }
 
+  /** What was registered for a type, without what it inherits. It can be registered again. */
+  definition(id: TypeId): Definition | undefined {
+    return this.#definitions.get(id);
+  }
+
   /** True if `id` is `ancestor`, or extends it directly or through other types. */
   isA = (id: TypeId, ancestor: TypeId): boolean =>
     id === ancestor || (this.#types.get(id)?.lineage.includes(ancestor) ?? false);
@@ -45,7 +50,7 @@ export class TypeRegistry {
    * Adds a type, or merges compatible additions into one that exists. If anything does not
    * fit, it throws a MixionError and nothing is changed.
    */
-  define(input: TypeDef): DefineResult {
+  define(input: TypeDef | Definition): DefineResult {
     const warnings: Problem[] = [];
     const given = parseDefinition(input, warnings);
     const id = typeId(given);

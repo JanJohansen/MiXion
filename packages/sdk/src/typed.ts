@@ -1,0 +1,218 @@
+// What handles look like to TypeScript. Types known when the program is written get exact
+// ports and values. For other types, use `object.port("outs.on")`, which is checked when used.
+
+import type {
+  Descriptor,
+  Entry,
+  Gap,
+  HistoryPage,
+  HistoryQuery,
+  Identity,
+  ResolvedType,
+  STANDARD_TYPES,
+} from "@mixion/core";
+
+// --- From a definition to the types of its values ---
+
+declare const definition: unique symbol;
+
+/** A type id, such as "acme.Lamp@1", that also carries its definition for TypeScript. */
+export type TypeRef<D> = string & { readonly [definition]: D };
+
+type StandardTypes = {
+  [D in (typeof STANDARD_TYPES)[number] as `${D["name"]}@${D["version"]}`]: D;
+};
+
+/** Stands for a type that is not known until run time. */
+type Unknown = { unknown: true };
+
+/** Offers the ids of the standard types as completions, but accepts any text. */
+export type TypeName = keyof StandardTypes | (string & {});
+
+export type DefinitionOf<T> = T extends { readonly [definition]: infer D }
+  ? D
+  : T extends keyof StandardTypes
+    ? StandardTypes[T]
+    : Unknown;
+
+export type ValueOf<T> =
+  T extends "boolean" ? boolean
+  : T extends "integer" | "number" | "time" ? number
+  : T extends "string" | "color" | "ref" ? string
+  : T extends string ? any
+  : T extends { type: "enum"; options: readonly (infer O)[] } ? O
+  : T extends { type: "struct"; fields: infer F } ? Fields<F>
+  : T extends { type: "list"; items: infer I } ? ValueOf<I>[]
+  : T extends { type: "map"; items: infer I } ? Record<string, ValueOf<I>>
+  : T extends { type: infer N extends string } ? ValueOf<N>
+  : any;
+
+type Simplify<T> = { -readonly [K in keyof T]: T[K] };
+
+/** Fields with a default can be left out. */
+type Fields<F> = Simplify<
+  { [K in keyof F as F[K] extends { default: unknown } ? never : K]: ValueOf<F[K]> } & {
+    [K in keyof F as F[K] extends { default: unknown } ? K : never]?: ValueOf<F[K]>;
+  }
+>;
+
+type FieldsIn<P, K extends string> = P extends { [key in K]: infer F } ? Fields<F> : {};
+type Intersection<U> = (U extends unknown ? (item: U) => void : never) extends (all: infer I) => void
+  ? I
+  : never;
+
+type ParentIds<D> = D extends { extends: infer E } ? (E extends readonly (infer I)[] ? I : E) : never;
+type Section<D, K extends string> = (D extends { [key in K]: infer P } ? P : {}) &
+  ([ParentIds<D>] extends [never] ? {} : Intersection<ParentSection<ParentIds<D>, K>>);
+type ParentSection<I, K extends string> = I extends unknown
+  ? DefinitionOf<I> extends Unknown
+    ? {}
+    : Section<DefinitionOf<I>, K>
+  : never;
+
+// --- Ports ---
+
+export interface ValueInfo {
+  /** The owner, or the source the value comes from, is offline. */
+  stale: boolean;
+  run: string;
+  seq: number;
+  time: number;
+}
+
+/** Where a change comes from. */
+export interface Cause {
+  by: Identity;
+  /** The port that a link took the value or event from, such as "knob-1/main#outs.value". */
+  source?: string;
+  stale: boolean;
+}
+
+export interface FollowOptions {
+  /** How many earlier entries to start with. */
+  last?: number;
+}
+
+type Stop = () => void;
+
+interface Recorded<T> {
+  /** "object#port", as used by `hub.link`. */
+  readonly ref: string;
+  history(query?: HistoryQuery): Promise<HistoryPage>;
+  /** Earlier entries, then live ones, each exactly once. A period that was missed is a gap. */
+  follow(options?: FollowOptions): AsyncGenerator<(Entry & { value: T }) | Gap, void>;
+}
+
+export interface Readable<T> extends Recorded<T> {
+  /** Calls `listener` with the current value, and again each time it changes or becomes stale. */
+  subscribe(
+    listener: (value: T | null, info: ValueInfo) => void,
+    options?: { maxHz?: number },
+  ): Stop;
+  /** Reads the value once. */
+  get(): Promise<T | null>;
+}
+
+export interface RemoteIn<T> extends Readable<T> {
+  /** `null` sets it back to its default. */
+  set(value: T | null): Promise<void>;
+  /** Changes a part of a struct or map. `null` deletes. */
+  patch(change: unknown): Promise<void>;
+}
+
+export type RemoteOut<T> = Readable<T>;
+
+export interface RemoteEvent<T> extends Recorded<T> {
+  subscribe(listener: (data: T, info: ValueInfo) => void): Stop;
+}
+
+export interface RemoteCall<A, R> {
+  (...args: {} extends A ? [args?: A] : [args: A]): Promise<R>;
+  readonly ref: string;
+}
+
+interface Demand {
+  /** Calls `listener` when the first receiver comes, and when the last one leaves. */
+  onDemand(listener: (demand: { active: boolean }) => void): Stop;
+}
+
+export interface OwnedIn<T> extends RemoteIn<T> {
+  readonly value: T | null;
+  readonly stale: boolean;
+  /** For ins with `multi`: the latest value from each link. */
+  readonly sources: ReadonlyMap<string, { value: T | null; stale: boolean }>;
+  /** Calls `listener` each time the value changes, but not with the value it has now. */
+  onChange(listener: (value: T | null, cause: Cause) => void): Stop;
+}
+
+export interface OwnedOut<T> extends Readable<T>, Demand {
+  readonly value: T | null;
+  set(value: T | null, options?: { stale?: boolean }): void;
+  patch(change: unknown): void;
+}
+
+export interface OwnedEvent<T> extends RemoteEvent<T>, Demand {
+  emit(...data: {} extends T ? [data?: T] : [data: T]): void;
+}
+
+export interface OwnedCall<A, R> extends RemoteCall<A, R> {
+  /** Arguments that the caller leaves out have their defaults. */
+  handle(
+    handler: (args: Required<A>, cause: Omit<Cause, "stale">) => HandlerResult<R> | Promise<HandlerResult<R>>,
+  ): void;
+}
+
+type HandlerResult<R> = {} extends R ? R | void : R;
+
+// --- Objects ---
+
+type AnyPorts<P> = Record<string, P>;
+type IsUnknown<D> = D extends Unknown ? true : false;
+
+interface ObjectInfo {
+  readonly id: string;
+  readonly descriptor: Descriptor;
+  readonly type: string;
+  readonly name: string;
+  readonly labels: Record<string, string>;
+  readonly online: boolean;
+  /** False if the type has this port, but the object lacks it because its program is older. */
+  has(port: string): boolean;
+  /** The full definition, with everything it inherits. */
+  describe(): Promise<ResolvedType>;
+  /** Removes an object that was made from an offer, or one of your own. */
+  remove(): Promise<void>;
+}
+
+export interface RemoteObject<D = Unknown> extends ObjectInfo {
+  readonly ins: IsUnknown<D> extends true ? AnyPorts<RemoteIn<any>>
+    : { readonly [K in keyof Section<D, "ins">]: RemoteIn<ValueOf<Section<D, "ins">[K]>> };
+  readonly outs: IsUnknown<D> extends true ? AnyPorts<RemoteOut<any>>
+    : { readonly [K in keyof Section<D, "outs">]: RemoteOut<ValueOf<Section<D, "outs">[K]>> };
+  readonly events: IsUnknown<D> extends true ? AnyPorts<RemoteEvent<any>>
+    : { readonly [K in keyof Section<D, "events">]: RemoteEvent<FieldsIn<Section<D, "events">[K], "data">> };
+  readonly calls: IsUnknown<D> extends true ? AnyPorts<RemoteCall<any, any>>
+    : { readonly [K in keyof Section<D, "calls">]:
+        RemoteCall<FieldsIn<Section<D, "calls">[K], "args">, FieldsIn<Section<D, "calls">[K], "result">> };
+  /** An in or out by its full name, such as "outs.on". */
+  port(name: `ins.${string}`): RemoteIn<any>;
+  port(name: `outs.${string}`): RemoteOut<any>;
+  port(name: `events.${string}`): RemoteEvent<any>;
+  port(name: `calls.${string}`): RemoteCall<any, any>;
+}
+
+export interface OwnedObject<D = Unknown> extends ObjectInfo {
+  readonly ins: IsUnknown<D> extends true ? AnyPorts<OwnedIn<any>>
+    : { readonly [K in keyof Section<D, "ins">]: OwnedIn<ValueOf<Section<D, "ins">[K]>> };
+  readonly outs: IsUnknown<D> extends true ? AnyPorts<OwnedOut<any>>
+    : { readonly [K in keyof Section<D, "outs">]: OwnedOut<ValueOf<Section<D, "outs">[K]>> };
+  readonly events: IsUnknown<D> extends true ? AnyPorts<OwnedEvent<any>>
+    : { readonly [K in keyof Section<D, "events">]: OwnedEvent<FieldsIn<Section<D, "events">[K], "data">> };
+  readonly calls: IsUnknown<D> extends true ? AnyPorts<OwnedCall<any, any>>
+    : { readonly [K in keyof Section<D, "calls">]:
+        OwnedCall<FieldsIn<Section<D, "calls">[K], "args">, FieldsIn<Section<D, "calls">[K], "result">> };
+  port(name: `ins.${string}`): OwnedIn<any>;
+  port(name: `outs.${string}`): OwnedOut<any>;
+  port(name: `events.${string}`): OwnedEvent<any>;
+  port(name: `calls.${string}`): OwnedCall<any, any>;
+}

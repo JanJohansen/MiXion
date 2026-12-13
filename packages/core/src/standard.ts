@@ -1,11 +1,11 @@
 // The standard types. Their names are reserved (DESIGN 4.5).
 //
 // Changing one of these affects every client, so types are added when a step in the plan
-// needs them. `Hub@1` comes with the hub, and `Flow@1` with the flow server.
+// needs them. `Flow@1` comes with the flow server.
 
 import type { TypeDef } from "./types";
 
-export const STANDARD_TYPES: readonly TypeDef[] = [
+export const STANDARD_TYPES = [
   {
     name: "Switchable",
     version: 1,
@@ -60,4 +60,31 @@ export const STANDARD_TYPES: readonly TypeDef[] = [
       get: { args: { id: "string" }, result: { item: "any" } },
     },
   },
-];
+  {
+    name: "Hub",
+    version: 1,
+    description: "The hub itself",
+    tags: ["system"],
+    outs: {
+      version: "string",
+      started: "time",
+      clients: {
+        type: "map",
+        items: { type: "struct", fields: { name: "string", since: "time" } },
+      },
+      objects: "integer",
+      links: "integer",
+      traffic: {
+        type: "struct",
+        fields: {
+          received: { type: "number", unit: "messages/s" },
+          sent: { type: "number", unit: "messages/s" },
+        },
+      },
+      warnings: {
+        type: "list",
+        items: { type: "struct", fields: { time: "time", text: "string" } },
+      },
+    },
+  },
+] as const satisfies readonly TypeDef[];

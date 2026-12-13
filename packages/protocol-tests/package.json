@@ -5,6 +5,7 @@
   "description": "Test cases as JSON, for clients in any language",
   "type": "module",
   "exports": {
-    "./types/*": "./types/*"
+    "./types/*": "./types/*",
+    "./updates.json": "./updates.json"
   }
 }
