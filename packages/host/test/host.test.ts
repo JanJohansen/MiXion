@@ -18,6 +18,8 @@ import { type HubServer, startHub } from "@mixion/hub";
 import { NOTHING } from "@mixion/core";
 import { createHub, type Hub, memoryKey } from "@mixion/sdk";
 import { addPlugin, Approvals, createPlugin, findPlugins, type Host, startHost } from "../src";
+import { aboutOf } from "../src/about";
+import { describePlugin } from "../src/approvals";
 import { findFile } from "../src/web";
 
 const HUB_KEY = "the key of the Host";
@@ -328,6 +330,7 @@ test("a plugin with mistakes is reported, and the others are used", () => {
   write("plugins/ok/package.json", { mixion: { api: 1, web: "./web" } });
   write("plugins/future/package.json", { mixion: { api: 2 } });
   write("plugins/outside/package.json", { mixion: { api: 1, server: "../ok/index.ts" } });
+  write("plugins/picture/package.json", { mixion: { api: 1, icon: "../../secret.svg" } });
   write("plugins/broken/package.json", "{");
   write("plugins/Wrong Name/package.json", { mixion: { api: 1 } });
   write("plugins/other/package.json", { name: "not a plugin" });
@@ -335,7 +338,70 @@ test("a plugin with mistakes is reported, and the others are used", () => {
   const problems: string[] = [];
   const plugins = findPlugins(root, (text) => problems.push(text));
   expect(plugins.map(({ id }) => id)).toEqual(["ok"]);
-  expect(problems).toHaveLength(5);
+  expect(problems).toHaveLength(6);
+});
+
+test("a plugin tells what it is, and its icon is shown when it has been approved", async () => {
+  const manifest = {
+    version: "1.2.0",
+    description: "Plays \u001b  music",
+    author: "Ann <ann@example.com> (https://example.com)",
+    license: "MIT",
+    homepage: "javascript:alert(1)",
+    repository: { type: "git", url: "git+https://example.com/radio.git" },
+    mixion: { api: 1, title: "Radio", icon: "./icon.svg", server: "./index.ts", permissions: { share: ["Lamp"] } },
+  };
+  write("plugins/radio/package.json", manifest);
+  write("plugins/radio/icon.svg", "<svg/>");
+  write("operators/own/package.json", { mixion: { api: 1, operators: "./index.ts", icon: "./missing.png" } });
+  const about = async () => {
+    await until(() => user.status === "online");
+    const found = user.discover("mixion.Host");
+    await until(() => found.objects[0]?.online);
+    found.stop();
+    return (await user.object("host/host").port("outs.about").get()) as Record<string, any>;
+  };
+  const radio = {
+    title: "Radio",
+    description: "Plays music",
+    version: "1.2.0",
+    author: "Ann",
+    license: "MIT",
+    homepage: "",
+    repository: "https://example.com/radio",
+    icon: "",
+    isOwn: false,
+    parts: ["server"],
+    asksFor: ["share or offer: Lamp"],
+  };
+  let { url } = await start();
+  expect((await about()).radio).toEqual(radio);
+  expect((await about()).own).toMatchObject({ title: "own", icon: "", isOwn: true, parts: ["operators"], asksFor: [] });
+  expect((await fetch(`${url}/plugins/radio/icon`)).status).toBe(404);
+  await host!.stop();
+
+  write("plugins/radio/index.ts", "setInterval(() => {}, 1000)");
+  approve("radio");
+  ({ url } = await start());
+  expect((await about()).radio).toEqual({ ...radio, icon: "/plugins/radio/icon" });
+  const icon = await fetch(`${url}/plugins/radio/icon`);
+  expect(icon.headers.get("content-type")).toContain("image/svg+xml");
+  expect(icon.headers.get("content-security-policy")).toContain("sandbox");
+  expect(await icon.text()).toBe("<svg/>");
+  const [plugin] = findPlugins(root, () => {}).filter(({ id }) => id === "radio");
+  expect(describePlugin(plugin!).slice(0, 3)).toEqual([
+    "Plays music",
+    "version 1.2.0, by Ann, licence MIT",
+    "https://example.com/radio",
+  ]);
+}, 40_000);
+
+test("where the source of a plugin is can be written in several ways", () => {
+  const address = (repository: unknown) => aboutOf({ repository }).repository;
+  expect(address("github:ann/radio")).toBe("https://github.com/ann/radio");
+  expect(address("ann/radio")).toBe("https://github.com/ann/radio");
+  expect(address({ url: "https://example.com/radio.git" })).toBe("https://example.com/radio");
+  for (const other of ["git@example.com:ann/radio.git", "file:///etc", 7, null, undefined]) expect(address(other)).toBe("");
 });
 
 test("only files inside the web app are served", () => {

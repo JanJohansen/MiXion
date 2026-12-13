@@ -2,6 +2,9 @@
   "name": "mixion-plugin-example",
   "version": "0.1.0",
   "private": true,
+  "description": "What this plugin is for",
+  "author": "",
+  "homepage": "",
   "type": "module",
   "scripts": {
     "build": "vite build web",
@@ -25,6 +28,7 @@
   "mixion": {
     "api": 1,
     "title": "Example",
+    "icon": "./icon.svg",
     "server": "./server/index.ts",
     "web": "./web/dist",
     "operators": "./operators/index.ts",

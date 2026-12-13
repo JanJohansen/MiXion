@@ -24,6 +24,7 @@
   "mixion": {
     "api": 1,
     "title": "Flows",
+    "icon": "./icon.svg",
     "server": "./server/index.ts",
     "web": "./web/dist",
     "permissions": {

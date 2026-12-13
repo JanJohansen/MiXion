@@ -11,6 +11,7 @@
   "mixion": {
     "api": 1,
     "title": "Math",
+    "icon": "./icon.svg",
     "operators": "./index.ts"
   }
 }

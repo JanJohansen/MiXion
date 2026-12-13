@@ -989,7 +989,7 @@ The name of the plugin's folder is its id. It is a part of the address of its we
 }
 ```
 
-The Explorer shows what each plugin is and offers: its description, author, licence, homepage and repository from the normal fields of `package.json`, and its icon, parts, types and permissions. The icon is a file in the plugin, so that no other server is contacted, and it is only shown once the plugin has been approved.
+The Explorer shows what each plugin is and offers: its description, author, licence, homepage and repository from the normal fields of `package.json`, and its icon, parts, types and permissions. The icon is a file in the plugin, so that no other server is contacted, and it is only shown once the plugin has been approved. The Host tells all this in the out `about` of its object, for those who may read `mixion.Host`. The nodes of a plugin are found by their names, so operators must be named after the plugin's id, such as `time.Delay`.
 
 ### 14.2 The Host
 

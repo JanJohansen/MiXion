@@ -67,8 +67,15 @@ const TEXTS = {
 } as const;
 
 /** What somebody should know before they approve a plugin. */
-export function describePlugin({ title, permissions, server, web, operators }: Plugin): string[] {
+export function describePlugin({ title, about, permissions, server, web, operators }: Plugin): string[] {
+  const { description, version, author, license, homepage, repository } = about;
+  const facts = [
+    description,
+    [version && `version ${version}`, author && `by ${author}`, license && `licence ${license}`].filter(Boolean).join(", "),
+    ...new Set([homepage, repository]),
+  ];
   return [
+    ...facts.filter(Boolean),
     `${title} asks to:`,
     ...describePermissions(permissions).map((line) => `  ${line}`),
     "It contains:",

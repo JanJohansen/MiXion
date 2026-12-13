@@ -11,6 +11,7 @@
   "mixion": {
     "api": 1,
     "title": "Time",
+    "icon": "./icon.svg",
     "operators": "./index.ts"
   }
 }

@@ -14,6 +14,7 @@ export interface WebOptions {
 }
 
 export function serveWeb({ listenOn, port, hubUrl, tls }: WebOptions, plugins: Plugin[]) {
+  const icons = new Map(plugins.map((plugin) => [iconAddress(plugin), plugin.icon]));
   const apps = new Map(plugins.filter(({ web }) => web).map((plugin) => [plugin.id, plugin]));
   return Bun.serve({
     hostname: listenOn,
@@ -25,6 +26,9 @@ export function serveWeb({ listenOn, port, hubUrl, tls }: WebOptions, plugins: P
       // Browsers cannot search for the hub, so web apps ask for its address here.
       if (pathname === "/mixion.json") return Response.json({ hub: hubUrl });
 
+      const icon = icons.get(pathname);
+      if (icon) return new Response(Bun.file(icon), { headers: ICON_HEADERS });
+
       const [, id = "", path] = /^\/apps\/([^/]+)(\/.*)?$/.exec(pathname) ?? [];
       const app = apps.get(id);
       if (!app) return new Response("Not found", { status: 404 });
@@ -35,6 +39,20 @@ export function serveWeb({ listenOn, port, hubUrl, tls }: WebOptions, plugins: P
         : new Response("Not found", { status: 404 });
     },
   });
+}
+
+/** An SVG file can contain a program, which would have the permissions of the browser if it ran. */
+const ICON_HEADERS = {
+  "cache-control": "no-cache",
+  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+  "x-content-type-options": "nosniff",
+};
+const ICON_TYPES = [".svg", ".png", ".jpg", ".webp"];
+
+/** Empty if the plugin has no picture that can be shown. */
+export function iconAddress({ id, icon }: Plugin): string {
+  const isUsable = icon && ICON_TYPES.includes(extname(icon)) && existsSync(icon);
+  return isUsable ? `/plugins/${id}/icon` : "";
 }
 
 /** Returns null for anything outside the folder. */

@@ -1,7 +1,16 @@
 import { expect, test } from "bun:test";
-import { checkValue, EVERYTHING, type LinkInfo, NOTHING, parsePortType, TypeRegistry } from "@mixion/core";
+import {
+  checkValue,
+  type Descriptor,
+  EVERYTHING,
+  type LinkInfo,
+  NOTHING,
+  type Offer,
+  parsePortType,
+  TypeRegistry,
+} from "@mixion/core";
 import { describeType, groupByDevice, initialValue, matchesText } from "@mixion/ui/text";
-import { candidates, describePermissions } from "../web/logic";
+import { candidates, contentsOf, describePermissions } from "../web/logic";
 import { parseRoute, routeTo } from "../web/route";
 
 test("only ports that fit are candidates for a link, and taken ones cannot be chosen", () => {
@@ -93,4 +102,24 @@ test("permissions are described in words", () => {
   expect(describePermissions(EVERYTHING)).toBe(
     "share, read, control and create everything; record history; approve devices",
   );
+});
+
+test("the contents of a plugin are found by its name", () => {
+  const plugins = { time: { parts: ["operators"] }, flow: { parts: ["server", "web"] }, radio: { parts: ["server"] } };
+  const types = ["time.Delay@1", "timer.Other@1", "Flow@1", "function.Sum@1"];
+  const all = {
+    offers: types.map((type) => ({ id: `plugin-flow/${type}`, type }) as Offer),
+    objects: [
+      { id: "plugin-radio/one" },
+      { id: "plugin-radio/two", internal: true },
+      { id: "plugin-radio2/one" },
+    ] as Descriptor[],
+  };
+  const namesOf = (id: string) => {
+    const { nodes, offers, objects } = contentsOf(id, plugins as never, all);
+    return [nodes.map(({ type }) => type), offers.map(({ type }) => type), objects.map(({ id }) => id)];
+  };
+  expect(namesOf("time")).toEqual([["time.Delay@1"], [], []]);
+  expect(namesOf("flow")).toEqual([[], ["timer.Other@1", "Flow@1", "function.Sum@1"], []]);
+  expect(namesOf("radio")).toEqual([[], [], ["plugin-radio/one"]]);
 });

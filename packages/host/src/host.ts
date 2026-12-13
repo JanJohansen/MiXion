@@ -2,11 +2,12 @@
 
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { isNothing } from "@mixion/core";
 import { createHub, type Hub, type TypeDef } from "@mixion/sdk";
-import { Approvals } from "./approvals";
+import { Approvals, describePermissions } from "./approvals";
 import { findPlugins, needsBuild, type Plugin } from "./plugins";
 import { type ProcessStatus, Supervisor } from "./supervisor";
-import { serveWeb } from "./web";
+import { iconAddress, serveWeb } from "./web";
 
 /** Makes the web apps reachable from other machines, always encrypted (DESIGN 12.6). */
 export interface HostNetworkOptions {
@@ -65,6 +66,27 @@ const HOST_TYPE = {
         },
       },
     },
+    about: {
+      type: "map",
+      description: "What each plugin is, and what it contains",
+      items: {
+        type: "struct",
+        fields: {
+          title: "string",
+          description: "string",
+          version: "string",
+          author: "string",
+          license: "string",
+          homepage: "string",
+          repository: "string",
+          /** Its address at the Host. Empty without one, or before it has been approved. */
+          icon: "string",
+          isOwn: { type: "boolean", description: "It belongs to MiXion, and needs no approval" },
+          parts: { type: "list", items: { type: "enum", options: ["server", "web", "operators"] } },
+          asksFor: { type: "list", items: "string", description: "The permissions that it wants" },
+        },
+      },
+    },
   },
   events: { crashed: { data: { plugin: "string", exitCode: "integer" } } },
   calls: { restart: { args: { plugin: "string" }, description: "Restart the program of a plugin" } },
@@ -102,6 +124,12 @@ export async function startHost(options: HostOptions): Promise<Host> {
   for (const { id, title } of plugins.filter((plugin) => !approved.includes(plugin))) {
     log(`${title} has not been approved. See what it asks for: bun mixion plugin approve ${id}`);
   }
+  const describe = (plugin: Plugin) => {
+    const { title, about, isOwn, permissions } = plugin;
+    const parts = (["server", "web", "operators"] as const).filter((part) => plugin[part]);
+    const asksFor = isNothing(permissions) ? [] : describePermissions(permissions);
+    return { title, ...about, icon: approved.includes(plugin) ? iconAddress(plugin) : "", isOwn, parts, asksFor };
+  };
   const operators = approved.flatMap(({ id, operators }) => (operators ? { plugin: id, file: operators } : []));
   let publish = (): void => {};
   let onCrash = (_plugin: string, _exitCode: number): void => {};
@@ -148,6 +176,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
   void (async () => {
     const self = await hub.share(await hub.defineType(HOST_TYPE), { key: "host", name: "Host" });
     self.outs.address.set(url);
+    self.outs.about.set(Object.fromEntries(plugins.map((plugin) => [plugin.id, describe(plugin)])));
     publish = () => self.outs.plugins.set(Object.fromEntries(state));
     publish();
     onCrash = (plugin, exitCode) => self.events.crashed.emit({ plugin, exitCode });

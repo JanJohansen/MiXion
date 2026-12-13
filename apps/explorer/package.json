@@ -21,6 +21,7 @@
   "mixion": {
     "api": 1,
     "title": "Explorer",
+    "icon": "./icon.svg",
     "web": "./web/dist",
     "permissions": {
       "read": ["*"],

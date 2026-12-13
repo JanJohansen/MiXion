@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { parsePermissions, type Permissions } from "@mixion/core";
+import { type About, aboutOf, text } from "./about";
 
 /** The plugin format that this Host understands. */
 const API_VERSION = 1;
@@ -20,6 +21,9 @@ export interface Plugin {
   folder: string;
   /** True for what belongs to MiXion, which needs no approval. */
   isOwn: boolean;
+  about: About;
+  /** A picture in the plugin. */
+  icon?: string;
   /** What its background program wants to do. */
   permissions: Permissions;
   /** The background program. */
@@ -66,7 +70,7 @@ export function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | 
   if (mixion.api !== API_VERSION) {
     throw new Error(`it needs plugin format ${mixion.api}, and this Host has ${API_VERSION}`);
   }
-  const path = (key: "server" | "web" | "operators") => {
+  const path = (key: "server" | "web" | "operators" | "icon") => {
     if (mixion[key] === undefined) return {};
     const full = resolve(folder, String(mixion[key]));
     if (!full.startsWith(folder + sep)) throw new Error(`"${key}" is outside the plugin`);
@@ -75,12 +79,14 @@ export function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | 
   return {
     id,
     folder,
-    title: String(mixion.title ?? id),
+    title: text(mixion.title) || id,
+    about: aboutOf(manifest),
     permissions: parsePermissions(mixion.permissions ?? {}),
     canBuild: manifest.scripts?.build !== undefined,
     ...path("server"),
     ...path("web"),
     ...path("operators"),
+    ...path("icon"),
   };
 }
 
