@@ -206,14 +206,15 @@ Small client that connects, asks for approval, and shares a lamp and a sensor. D
 - Each flow in a process of its own, with its own key
 - Flows with the permissions of whoever deployed them, when there are several users
 - Loop detection: stop code that never ends, and find links that go in a circle through devices or several flows. Today, only a loop of operators in one flow is found
-- Plugins can provide visuals that are shown on their nodes in the flow editor, such as a graph or a picture. They would run in the browser with its permissions, so it must be decided how to limit them
-- A plugin browser: find plugins in a list, and see what they are before they are installed
+- Plugins can provide visuals that are shown on their nodes in the flow editor, such as a graph, a picture or a button that sends an event output on the node.
+- A plugin browser: find plugins in a list, and see what they are before they are installed. Implement a plugin registry somehow - maybe on github?
 - Management of plugins in the browser: install from an address, update and remove, also with the settings and stored values of the plugin
-- Publishing: a way for others to offer their plugins, with versions that can be checked, and the SDK on npm
+- Publishing: a way to offer locally developed plugins, with versions that can be checked, and the SDK on npm
 - Python function blocks
 - Several users with roles such as family and guest
 - WebRTC, if measurements in steps 10 to 12 show a need
 - Live pages sent by the provider, instead of read again by the SDK
+- Recorder to influxDB interface to allow use of influxDB (maybe with Grafana) - or could interface Grafana directly to MiXion recorder?
 - Averages per hour or day from the Recorder
 - Recording of audio and video
 
