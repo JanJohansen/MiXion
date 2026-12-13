@@ -11,8 +11,18 @@ const { values } = parseArgs({
   },
 });
 
-const hub = startHub({ port: Number(values.port), file: join(values.data, "hub.sqlite") });
+const hub = start();
 console.log(`Hub: ${hub.url}`);
+
+function start() {
+  try {
+    return startHub({ port: Number(values.port), file: join(values.data, "hub.sqlite") });
+  } catch (error) {
+    if ((error as { code?: string }).code !== "EADDRINUSE") throw error;
+    console.error(`Port ${values.port} is in use. Is MiXion running already?`);
+    process.exit(2);
+  }
+}
 
 const stop = async () => {
   await hub.stop();

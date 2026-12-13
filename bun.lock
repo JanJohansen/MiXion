@@ -15,7 +15,16 @@
     },
     "apps/explorer": {
       "name": "@mixion/explorer",
-      "version": "0.0.0",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/core": "workspace:*",
+        "@mixion/sdk": "workspace:*",
+        "vue": "^3.5.47",
+      },
+      "devDependencies": {
+        "@vitejs/plugin-vue": "^6.1.1",
+        "vite": "^8.4.2",
+      },
     },
     "apps/flow": {
       "name": "@mixion/flow",
@@ -58,7 +67,11 @@
     },
     "packages/host": {
       "name": "@mixion/host",
-      "version": "0.0.0",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/hub": "workspace:*",
+        "@mixion/sdk": "workspace:*",
+      },
     },
     "packages/hub": {
       "name": "@mixion/hub",
@@ -94,7 +107,20 @@
     },
     "templates/plugin": {
       "name": "mixion-plugin-example",
-      "version": "0.0.0",
+      "version": "0.1.0",
+      "dependencies": {
+        "vue": "^3.5.47",
+      },
+      "devDependencies": {
+        "@vitejs/plugin-vue": "^6.1.1",
+        "vite": "^8.4.2",
+      },
+      "peerDependencies": {
+        "@mixion/sdk": "^0.1.0",
+      },
+      "optionalPeers": [
+        "@mixion/sdk",
+      ],
     },
   },
   "packages": {

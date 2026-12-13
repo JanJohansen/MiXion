@@ -4,7 +4,10 @@
   "private": true,
   "description": "Bun server with SQLite and gateway",
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./main": "./src/main.ts"
+  },
   "dependencies": {
     "@mixion/core": "workspace:*",
     "@mixion/sdk": "workspace:*"

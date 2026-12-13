@@ -1,0 +1,131 @@
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#f6f7f9, #14161a);
+  --panel: light-dark(#ffffff, #1c1f25);
+  --text: light-dark(#1b1f27, #e7e9ee);
+  --dim: light-dark(#667085, #949cab);
+  --line: light-dark(#dfe3ea, #30353f);
+  --accent: light-dark(#2563eb, #5b8def);
+  --accent-back: light-dark(#e8effd, #24304a);
+  --good: light-dark(#15803d, #4ade80);
+  --warn: light-dark(#b45309, #fbbf24);
+  --bad: light-dark(#c62828, #f87171);
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--back);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.3;
+}
+h1 {
+  font-size: 1.5rem;
+}
+h2 {
+  font-size: 1.05rem;
+}
+p {
+  margin: 0;
+}
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+code {
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+select,
+textarea,
+input:not([type="range"], [type="color"], [type="checkbox"]) {
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: var(--panel);
+}
+button {
+  cursor: pointer;
+}
+button:hover:enabled {
+  border-color: var(--accent);
+}
+button.main {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: light-dark(white, #10131a);
+}
+button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+}
+:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+input[type="range"],
+input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+.dim {
+  color: var(--dim);
+}
+.problem {
+  color: var(--bad);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.chip {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 1rem;
+  background: var(--accent-back);
+  font-size: 0.82rem;
+}
+.chip.warn {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--warn);
+  color: var(--warn);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+}
+.view {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}

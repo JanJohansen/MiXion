@@ -1,7 +1,36 @@
 {
   "name": "mixion-plugin-example",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
-  "description": "Example plugin with server, web and operators",
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "build": "vite build web",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.1",
+    "vite": "^8.4.2"
+  },
+  "peerDependencies": {
+    "@mixion/sdk": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@mixion/sdk": {
+      "optional": true
+    }
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Example",
+    "server": "./server/index.ts",
+    "web": "./web/dist",
+    "permissions": {
+      "share": ["example.*"],
+      "read": ["example.*"],
+      "control": ["example.*"]
+    }
+  }
 }
