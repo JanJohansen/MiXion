@@ -168,7 +168,7 @@ Any approved device can register a type. Sharing *objects* of that type is what 
 - **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
 - **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
 - **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.
-- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource` and `Collection`. `Hub` and `Flow` are added in the steps of the plan that need them.
+- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource` `Collection`, `Hub` and `Devices`. `Flow` is added in the step of the plan that needs it.
 - **During development,** `hub --dev` allows an incompatible replacement if no other client is sharing objects of that type.
 
 Types other than the standard ones normally live in the hub's memory only. Clients register them again when they reconnect.
@@ -677,6 +677,8 @@ UIDs are not secret. They are part of object ids, and other clients can see them
 
 A random key is used instead of a JWT because permissions are then looked up in the hub on each connection. They can be changed or withdrawn at once, while a JWT is valid until it expires. The hub stores only a hash of each key.
 
+Browsers keep their key in localStorage. Other programs keep it in a file in `~/.mixion/keys`, or in the folder that `MIXION_KEYS` names. A program that the Host starts gets its key from there.
+
 ### 12.2 Approval
 
 1. A device connects with an unknown UID and says which types it wants to share and use.
@@ -686,7 +688,13 @@ A random key is used instead of a JWT because permissions are then looked up in 
 
 A known UID with a missing or wrong key must be approved again. A reflashed lamp gets its links back this way, but nobody can take over its identity.
 
-The first administrator is the browser that enters the setup code printed by the hub on its first start.
+The first administrator is the browser that enters the setup code printed by the hub on its first start. If that browser is lost, `bun mixion start --setup` gives a new code.
+
+The administrator sees and approves devices through an object of the hub, `hub/devices`, with the standard type `Devices@1`. Only identities with `admin` can see or use it, so `read: ["*"]` does not include it.
+
+- A refused device is not listed again for an hour. It would otherwise ask again at once, each time it reconnects.
+- The last device with `admin` can neither be removed nor lose that permission.
+- When a device is removed, the links that it made stop working, because it no longer has the permissions they need. They stay listed and show why.
 
 ### 12.3 Types are free, sharing is approved
 
@@ -718,6 +726,8 @@ A type definition is only a description and needs no approval. But a type name i
 - Objects without `read` permission do not appear in discovery.
 - `record` is a permission of its own because a device that has it could present false history. It also needs `read` for what it records.
 - Permission for a type includes the types that extend it. If a type has several parents, **every** type in its lineage must be related to a permitted one. Otherwise, a device allowed to share `Lamp` could define a type extending both `Lamp` and `DoorLock`, and get in that way.
+- **Sharing is stricter.** Anybody can define a type, so `share: ["acme.*"]` is not enough for an `acme.Thing` that extends `DoorLock`: each parent must be permitted as well. The exception is a parent that comes with a permitted standard type, since nobody can change those. Permission for `Lamp` therefore includes `Switchable`.
+- Removing an object that was made from an offer needs `create`. Removing an offline object or a link needs `control`, for a link on its target.
 - The hub checks all values, arguments and message sizes. Owners can rely on what they receive matching the type.
 
 An AI agent is a device like any other. It can be given `control` of lamps but not of locks.
@@ -780,6 +790,8 @@ Each client has a **control** WebSocket, and opens a second one for **streams** 
 All relayed media uses WebSocket in version 1. On a poor Wi-Fi connection this can cause short stalls. WebRTC can be added later as another route, mainly for calls and internet video.
 
 **Finding the hub:** the hub announces itself on the LAN with mDNS, as `_mixion._tcp`. Devices and programs can then find it without configuration, and a fixed address can always be given instead. Browsers cannot search with mDNS. They get the hub's address from the Host that served the page.
+
+**Ports:** programs on the same machine use port 7420 for the hub and 7400 for the Host, without encryption. These ports cannot be reached from other machines. Other machines use 7421 and 7401, which are always encrypted. The hub and the Host open them, and the hub announces itself, only if they are given a certificate.
 
 **Reconnecting**
 
@@ -897,7 +909,7 @@ The name of the plugin's folder is its id. It is a part of the address of its we
 
 The Host installs plugins, starts and restarts their background programs, and serves all web apps from one address, such as `/apps/flow/`. One command starts both the hub and the Host, but they are separate programs, so a faulty plugin cannot stop the hub.
 
-- **Approval happens at installation.** The administrator sees the parts of the plugin and the permissions it asks for. The `server` part then gets its key without a code. An update that asks for more permissions must be approved again.
+- **Approval happens at installation.** The administrator sees the parts of the plugin and the permissions it asks for. The `server` part then gets its key without a code. An update that asks for more permissions must be approved again. Plugins in `plugins/` are approved at the terminal, with `bun mixion plugin approve <name>`. Our own apps in `apps/` need no approval.
 - **Settings** use the normal value types. The Host stores them and gives them to the `server` part when it starts. Secret settings are never shown again or shared as ports.
 - **All web apps in one browser share the browser's key**, because they come from the same address. A browser is therefore approved once, not once per app. It also means that the web apps in a browser all have the same permissions.
 - **A separate process is not a sandbox.** A plugin's key limits what it can do in MiXion, but its code can still reach files and the network on the machine. Only install plugins you trust.
