@@ -1,0 +1,7 @@
+{
+  "name": "@mixion/sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "createHub(), WebSocket client and reconnect",
+  "type": "module"
+}

@@ -1,0 +1,110 @@
+[
+  {
+    "name": "5.1 boolean",
+    "type": "boolean",
+    "valid": [true, false, null],
+    "invalid": [0, 1, "true", [], {}]
+  },
+  {
+    "name": "5.1 integer",
+    "type": { "type": "integer", "min": -5, "max": 10 },
+    "valid": [-5, 0, 10, null],
+    "invalid": [-6, 11, 1.5, "1", true]
+  },
+  {
+    "name": "5.1 number",
+    "type": { "type": "number", "min": 0, "max": 100, "unit": "%" },
+    "valid": [0, 0.5, 100],
+    "invalid": [-0.1, 100.1, "50"]
+  },
+  {
+    "name": "5.1 step is a hint and not checked",
+    "type": { "type": "number", "step": 0.1 },
+    "valid": [0.1, 0.30000000000000004, 0.05],
+    "invalid": []
+  },
+  {
+    "name": "5.1 string, where maxLength counts Unicode characters",
+    "type": { "type": "string", "maxLength": 3 },
+    "valid": ["", "abc", "æøå", "💡💡💡"],
+    "invalid": ["abcd", "💡💡💡💡", 1]
+  },
+  {
+    "name": "5.1 enum",
+    "type": { "type": "enum", "options": ["low", "high"] },
+    "valid": ["low", "high"],
+    "invalid": ["medium", "", 0]
+  },
+  {
+    "name": "5.1 time",
+    "type": "time",
+    "valid": [0, 1765627200000, -1000],
+    "invalid": [1.5, "2026-12-13"]
+  },
+  {
+    "name": "5.1 color",
+    "type": "color",
+    "valid": ["#ff8800", "#FF8800"],
+    "invalid": ["ff8800", "#f80", "#ff88000", "red"]
+  },
+  {
+    "name": "5.1 ref",
+    "type": { "type": "ref", "of": "Lamp@1" },
+    "valid": ["esp32-a1b2c3/ceiling"],
+    "invalid": ["", 1, {}]
+  },
+  {
+    "name": "5.1 struct, where a field with a default can be left out and extra fields are ignored",
+    "type": {
+      "type": "struct",
+      "fields": {
+        "title": "string",
+        "number": { "type": "integer", "default": 0 }
+      }
+    },
+    "valid": [{ "title": "DR1", "number": 1 }, { "title": "DR1" }, { "title": "DR1", "extra": 1 }],
+    "invalid": [{}, { "number": 1 }, { "title": 1 }, { "title": "DR1", "number": "1" }, [], "DR1"]
+  },
+  {
+    "name": "5.1 list",
+    "type": { "type": "list", "items": "integer" },
+    "valid": [[], [1, 2]],
+    "invalid": [[1, "2"], { "0": 1 }, 1]
+  },
+  {
+    "name": "5.1 map",
+    "type": { "type": "map", "items": { "type": "struct", "fields": { "title": "string" } } },
+    "valid": [{}, { "dr1": { "title": "DR1" }, "any key / at all": { "title": "x" } }],
+    "invalid": [{ "dr1": {} }, { "dr1": "DR1" }, []]
+  },
+  {
+    "name": "5.1 any",
+    "type": "any",
+    "valid": [true, 1, "a", [1, "a", [true]], { "a": { "b": [] } }, null],
+    "invalid": []
+  },
+  {
+    "name": "6.1 null cannot be stored inside a value",
+    "type": "any",
+    "valid": [],
+    "invalid": [[null], { "a": null }, { "a": { "b": null } }]
+  },
+  {
+    "name": "6.1 null cannot be stored inside a struct",
+    "type": { "type": "struct", "fields": { "a": { "type": "integer", "default": 0 } } },
+    "valid": [{}],
+    "invalid": [{ "a": null }]
+  },
+  {
+    "name": "5.3 a type variable that is still free accepts any value",
+    "type": "$T",
+    "valid": [true, 1, "a", {}, null],
+    "invalid": [[null]]
+  },
+  {
+    "name": "5.1 a stream has no value",
+    "type": "audio",
+    "valid": [],
+    "invalid": [1, "a", {}, null]
+  }
+]

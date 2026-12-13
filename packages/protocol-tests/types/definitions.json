@@ -1,0 +1,778 @@
+[
+  {
+    "name": "4.1 short form, full form and empty sections give the same type",
+    "steps": [
+      { "define": { "name": "acme.A", "version": 1, "ins": { "on": "boolean" } }, "status": "stored" },
+      {
+        "define": {
+          "name": "acme.A",
+          "version": 1,
+          "extends": [],
+          "tags": [],
+          "ins": { "on": { "type": "boolean", "default": null, "multi": false } },
+          "outs": {},
+          "events": {},
+          "calls": {}
+        },
+        "status": "unchanged"
+      }
+    ],
+    "result": {
+      "acme.A@1": { "lineage": ["acme.A@1"], "ins": { "on": { "type": "boolean", "default": null } } }
+    }
+  },
+  {
+    "name": "4.1 an in and an out may share a name",
+    "steps": [
+      {
+        "define": { "name": "A", "version": 1, "ins": { "on": "boolean" }, "outs": { "on": "boolean" } },
+        "status": "stored"
+      }
+    ]
+  },
+  {
+    "name": "4.1 an in and a call may not share a name",
+    "steps": [
+      {
+        "define": { "name": "A", "version": 1, "ins": { "on": "boolean" }, "calls": { "on": {} } },
+        "error": "type_conflict",
+        "paths": ["ins.on"]
+      }
+    ]
+  },
+  {
+    "name": "4.1 an out and an event may not share a name",
+    "steps": [
+      {
+        "define": { "name": "A", "version": 1, "outs": { "on": "boolean" }, "events": { "on": {} } },
+        "error": "type_conflict",
+        "paths": ["outs.on"]
+      }
+    ]
+  },
+  {
+    "name": "4.1 malformed definitions are refused",
+    "steps": [
+      { "define": { "version": 1 }, "error": "invalid_value", "paths": ["name"] },
+      { "define": { "name": "A@1", "version": 1 }, "error": "invalid_value", "paths": ["name"] },
+      { "define": { "name": "A" }, "error": "invalid_value", "paths": ["version"] },
+      { "define": { "name": "A", "version": 0 }, "error": "invalid_value", "paths": ["version"] },
+      { "define": { "name": "A", "version": 1.5 }, "error": "invalid_value", "paths": ["version"] },
+      {
+        "define": { "name": "A", "version": 1, "extends": "B" },
+        "error": "invalid_value",
+        "paths": ["extends"]
+      },
+      {
+        "define": { "name": "A", "version": 1, "ins": { "a.b": "boolean" } },
+        "error": "invalid_value",
+        "paths": ["ins.a.b"]
+      },
+      {
+        "define": { "name": "A", "version": 1, "ins": { "a": "bool" } },
+        "error": "invalid_value",
+        "paths": ["ins.a.type"]
+      },
+      {
+        "define": { "name": "A", "version": 1, "ins": { "a": "enum" } },
+        "error": "invalid_value",
+        "paths": ["ins.a.options"]
+      },
+      {
+        "define": { "name": "A", "version": 1, "ins": { "a": { "type": "number", "min": 2, "max": 1 } } },
+        "error": "invalid_value",
+        "paths": ["ins.a"]
+      },
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "ins": { "a": { "type": "number", "max": 1, "default": 2 } }
+        },
+        "error": "invalid_value",
+        "paths": ["ins.a.default"]
+      }
+    ]
+  },
+  {
+    "name": "4.1 unknown options are ignored with a warning",
+    "steps": [
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "inputs": {},
+          "ins": {
+            "a": { "type": "number", "maximum": 100 },
+            "b": { "type": "list", "items": { "type": "string", "label": "Item", "default": "x" } }
+          },
+          "outs": { "a": { "type": "boolean", "max": 1, "multi": true } },
+          "events": { "e": { "data": { "x": { "type": "string", "color": "red" } }, "loud": true } },
+          "calls": { "c": { "arguments": {} } }
+        },
+        "status": "stored",
+        "warnings": [
+          "inputs",
+          "ins.a.maximum",
+          "ins.b.items.label",
+          "ins.b.items.default",
+          "outs.a.max",
+          "outs.a.multi",
+          "events.e.loud",
+          "events.e.data.x.color",
+          "calls.c.arguments"
+        ]
+      },
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "ins": { "a": "number", "b": { "type": "list", "items": "string" } },
+          "outs": { "a": "boolean" },
+          "events": { "e": { "data": { "x": "string" } } },
+          "calls": { "c": {} }
+        },
+        "status": "unchanged",
+        "warnings": []
+      }
+    ],
+    "result": {
+      "A@1": {
+        "inputs": null,
+        "ins": { "a": { "type": "number", "maximum": null }, "b": { "items": { "type": "string" } } },
+        "outs": { "a": { "type": "boolean", "max": null, "multi": null } }
+      }
+    }
+  },
+  {
+    "name": "5.1 a stream is an in or an out, and not part of a value",
+    "steps": [
+      {
+        "define": { "name": "A", "version": 1, "ins": { "a": "audio" }, "outs": { "v": "video" } },
+        "status": "stored"
+      },
+      {
+        "define": { "name": "B", "version": 1, "outs": { "a": { "type": "list", "items": "audio" } } },
+        "error": "invalid_value",
+        "paths": ["outs.a.items.type"]
+      },
+      {
+        "define": { "name": "B", "version": 1, "events": { "e": { "data": { "a": "audio" } } } },
+        "error": "invalid_value",
+        "paths": ["events.e.data.a.type"]
+      },
+      {
+        "define": { "name": "B", "version": 1, "ins": { "a": { "type": "audio", "default": "x" } } },
+        "error": "invalid_value",
+        "paths": ["ins.a.default"]
+      }
+    ]
+  },
+  {
+    "name": "5.3 a type variable has no default",
+    "steps": [
+      {
+        "define": { "name": "A", "version": 1, "ins": { "a": { "type": "$T", "default": 1 } } },
+        "error": "invalid_value",
+        "paths": ["ins.a.default"]
+      }
+    ]
+  },
+
+  {
+    "name": "4.3 a type has the ports and tags of all its ancestors",
+    "types": [
+      {
+        "name": "Switchable",
+        "version": 1,
+        "tags": ["switch"],
+        "ins": { "on": "boolean" },
+        "outs": { "on": "boolean" }
+      },
+      {
+        "name": "Lamp",
+        "version": 1,
+        "extends": "Switchable@1",
+        "tags": ["light"],
+        "ins": { "brightness": { "type": "number", "default": 100 } }
+      }
+    ],
+    "steps": [
+      {
+        "define": { "name": "acme.Lamp", "version": 1, "extends": "Lamp@1", "calls": { "identify": {} } },
+        "status": "stored"
+      }
+    ],
+    "result": {
+      "acme.Lamp@1": {
+        "lineage": ["acme.Lamp@1", "Lamp@1", "Switchable@1"],
+        "tags": ["light", "switch"],
+        "ins": { "on": { "type": "boolean" }, "brightness": { "type": "number", "default": 100 } },
+        "outs": { "on": { "type": "boolean" } },
+        "calls": { "identify": {} }
+      }
+    }
+  },
+  {
+    "name": "4.3 a parent must be registered",
+    "steps": [
+      { "define": { "name": "Lamp", "version": 1, "extends": "Switchable@1" }, "error": "type_unknown" },
+      { "define": { "name": "Lamp", "version": 1, "extends": "Lamp@1" }, "error": "type_unknown" }
+    ]
+  },
+  {
+    "name": "4.3 a child may change the default, label and description of an inherited port",
+    "types": [
+      {
+        "name": "Lamp",
+        "version": 1,
+        "ins": {
+          "brightness": {
+            "type": "number",
+            "max": 100,
+            "default": 100,
+            "label": "Brightness",
+            "description": "How bright the light is"
+          }
+        }
+      }
+    ],
+    "steps": [
+      {
+        "define": {
+          "name": "acme.NightLamp",
+          "version": 1,
+          "extends": "Lamp@1",
+          "ins": { "brightness": { "type": "number", "max": 100, "default": 5, "description": "Dim" } }
+        },
+        "status": "stored"
+      }
+    ],
+    "result": {
+      "acme.NightLamp@1": {
+        "ins": {
+          "brightness": {
+            "type": "number",
+            "max": 100,
+            "default": 5,
+            "label": "Brightness",
+            "description": "Dim"
+          }
+        }
+      },
+      "Lamp@1": { "ins": { "brightness": { "default": 100, "description": "How bright the light is" } } }
+    }
+  },
+  {
+    "name": "4.3 a child may change nothing else of an inherited port",
+    "types": [
+      {
+        "name": "Lamp",
+        "version": 1,
+        "ins": { "brightness": { "type": "number", "max": 100 } },
+        "calls": { "blink": { "args": { "times": "integer" } } }
+      }
+    ],
+    "steps": [
+      {
+        "define": {
+          "name": "B",
+          "version": 1,
+          "extends": "Lamp@1",
+          "ins": { "brightness": { "type": "number", "max": 255 } }
+        },
+        "error": "type_conflict",
+        "paths": ["ins.brightness"]
+      },
+      {
+        "define": {
+          "name": "B",
+          "version": 1,
+          "extends": "Lamp@1",
+          "ins": { "brightness": { "type": "integer", "max": 100 } }
+        },
+        "error": "type_conflict",
+        "paths": ["ins.brightness"]
+      },
+      {
+        "define": {
+          "name": "B",
+          "version": 1,
+          "extends": "Lamp@1",
+          "calls": {
+            "blink": { "args": { "times": "integer", "speed": { "type": "number", "default": 1 } } }
+          }
+        },
+        "error": "type_conflict",
+        "paths": ["calls.blink"]
+      }
+    ]
+  },
+  {
+    "name": "4.3 two parents with conflicting ports are rejected",
+    "types": [
+      { "name": "A", "version": 1, "outs": { "level": { "type": "number", "unit": "%" } } },
+      { "name": "B", "version": 1, "outs": { "level": { "type": "number", "unit": "dB" } } }
+    ],
+    "steps": [
+      {
+        "define": { "name": "C", "version": 1, "extends": ["A@1", "B@1"] },
+        "error": "type_conflict",
+        "paths": ["outs.level"]
+      }
+    ]
+  },
+  {
+    "name": "4.3 two parents where an in of one has the name of a call of the other are rejected",
+    "types": [
+      { "name": "A", "version": 1, "ins": { "reset": "boolean" } },
+      { "name": "B", "version": 1, "calls": { "reset": {} } }
+    ],
+    "steps": [
+      {
+        "define": { "name": "C", "version": 1, "extends": ["A@1", "B@1"] },
+        "error": "type_conflict",
+        "paths": ["ins.reset"]
+      }
+    ]
+  },
+  {
+    "name": "4.3 the same port from a shared ancestor is fine",
+    "types": [
+      { "name": "Switchable", "version": 1, "ins": { "on": "boolean" } },
+      { "name": "A", "version": 1, "extends": "Switchable@1" },
+      { "name": "B", "version": 1, "extends": "Switchable@1" }
+    ],
+    "steps": [
+      { "define": { "name": "C", "version": 1, "extends": ["A@1", "B@1"] }, "status": "stored" }
+    ],
+    "result": {
+      "C@1": {
+        "lineage": ["C@1", "A@1", "B@1", "Switchable@1"],
+        "ins": { "on": { "type": "boolean" } }
+      }
+    }
+  },
+
+  {
+    "name": "4.4 add an in with a default, an out with a default, or a stream: same version",
+    "types": [{ "name": "A", "version": 1 }],
+    "steps": [
+      {
+        "define": { "name": "A", "version": 1, "ins": { "a": { "type": "number", "default": 0 } } },
+        "status": "merged"
+      },
+      {
+        "define": { "name": "A", "version": 1, "outs": { "b": { "type": "number", "default": 0 } } },
+        "status": "merged"
+      },
+      {
+        "define": { "name": "A", "version": 1, "ins": { "c": "audio" }, "outs": { "c": "audio" } },
+        "status": "merged"
+      }
+    ],
+    "result": {
+      "A@1": {
+        "ins": { "a": { "type": "number", "default": 0 }, "c": { "type": "audio" } },
+        "outs": { "b": { "type": "number", "default": 0 }, "c": { "type": "audio" } }
+      }
+    }
+  },
+  {
+    "name": "4.4 add an in or out without a default: new version",
+    "types": [{ "name": "A", "version": 1 }],
+    "steps": [
+      {
+        "define": { "name": "A", "version": 1, "ins": { "a": "number" }, "outs": { "b": "number" } },
+        "error": "type_conflict",
+        "paths": ["ins.a", "outs.b"]
+      },
+      {
+        "define": { "name": "A", "version": 2, "ins": { "a": "number" }, "outs": { "b": "number" } },
+        "status": "stored"
+      }
+    ],
+    "result": { "A@1": { "ins": { "a": null }, "outs": { "b": null } } }
+  },
+  {
+    "name": "4.4 add an event or call: same version",
+    "types": [{ "name": "A", "version": 1 }],
+    "steps": [
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "events": { "opened": { "data": { "by": "string" } } },
+          "calls": { "open": { "args": { "code": "string" } } }
+        },
+        "status": "merged"
+      }
+    ],
+    "result": {
+      "A@1": {
+        "events": { "opened": { "data": { "by": { "type": "string" } } } },
+        "calls": { "open": { "args": { "code": { "type": "string" } } } }
+      }
+    }
+  },
+  {
+    "name": "4.4 add an optional call argument with a default: same version",
+    "types": [{ "name": "A", "version": 1, "calls": { "blink": {} } }],
+    "steps": [
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "calls": { "blink": { "args": { "times": { "type": "integer", "default": 3 } } } }
+        },
+        "status": "merged"
+      }
+    ],
+    "result": {
+      "A@1": { "calls": { "blink": { "args": { "times": { "type": "integer", "default": 3 } } } } }
+    }
+  },
+  {
+    "name": "4.4 add a required call argument, or change event data or a result: new version",
+    "types": [
+      {
+        "name": "A",
+        "version": 1,
+        "events": { "opened": {} },
+        "calls": { "blink": { "result": { "done": "boolean" } } }
+      }
+    ],
+    "steps": [
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "events": { "opened": { "data": { "by": "string" } } },
+          "calls": { "blink": { "args": { "times": "integer" } } }
+        },
+        "error": "type_conflict",
+        "paths": ["events.opened.data.by", "calls.blink.args.times", "calls.blink.result.done"]
+      },
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "events": { "opened": { "data": { "by": { "type": "string", "default": "" } } } },
+          "calls": {
+            "blink": { "result": { "done": "boolean", "count": { "type": "integer", "default": 0 } } }
+          }
+        },
+        "error": "type_conflict",
+        "paths": ["events.opened.data.by", "calls.blink.result.count"]
+      }
+    ]
+  },
+  {
+    "name": "4.4 change a description, label or tag: same version",
+    "anyOrder": true,
+    "steps": [
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "description": "A light",
+          "tags": ["light"],
+          "ins": { "on": { "type": "boolean", "label": "On" } },
+          "calls": { "blink": { "args": { "times": { "type": "integer", "default": 3 } } } }
+        }
+      },
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "description": "A light that can blink",
+          "tags": ["home", "light"],
+          "ins": { "on": { "type": "boolean", "label": "Switched on" } },
+          "calls": {
+            "blink": { "args": { "times": { "type": "integer", "default": 3, "label": "Times" } } }
+          }
+        }
+      }
+    ],
+    "result": {
+      "A@1": {
+        "description": "A light",
+        "tags": ["home", "light"],
+        "ins": { "on": { "label": "On" } },
+        "calls": { "blink": { "args": { "times": { "label": "Times" } } } }
+      }
+    }
+  },
+  {
+    "name": "4.4 rename a port, or change its type, range or direction: new version",
+    "types": [{ "name": "A", "version": 1, "ins": { "a": { "type": "number", "min": 0, "max": 100 } } }],
+    "steps": [
+      {
+        "define": { "name": "A", "version": 1, "ins": { "b": { "type": "number", "min": 0, "max": 100 } } },
+        "error": "type_conflict",
+        "paths": ["ins.a", "ins.b"]
+      },
+      {
+        "define": { "name": "A", "version": 1, "ins": { "a": { "type": "integer", "min": 0, "max": 100 } } },
+        "error": "type_conflict",
+        "paths": ["ins.a.type"]
+      },
+      {
+        "define": { "name": "A", "version": 1, "ins": { "a": { "type": "number", "min": 0, "max": 255 } } },
+        "error": "type_conflict",
+        "paths": ["ins.a.max"]
+      },
+      {
+        "define": { "name": "A", "version": 1, "ins": { "a": { "type": "number", "min": 0 } } },
+        "error": "type_conflict",
+        "paths": ["ins.a.max"]
+      },
+      {
+        "define": { "name": "A", "version": 1, "outs": { "a": { "type": "number", "min": 0, "max": 100 } } },
+        "error": "type_conflict",
+        "paths": ["ins.a", "outs.a"]
+      }
+    ],
+    "result": { "A@1": { "ins": { "a": { "max": 100 }, "b": null }, "outs": { "a": null } } }
+  },
+  {
+    "name": "4.4 change the default of a port: new version",
+    "types": [{ "name": "A", "version": 1, "ins": { "a": { "type": "number", "default": 1 } } }],
+    "steps": [
+      {
+        "define": { "name": "A", "version": 1, "ins": { "a": { "type": "number", "default": 2 } } },
+        "error": "type_conflict",
+        "paths": ["ins.a.default"]
+      }
+    ]
+  },
+  {
+    "name": "4.4 change extends: new version",
+    "types": [
+      { "name": "Switchable", "version": 1, "ins": { "on": "boolean" } },
+      { "name": "A", "version": 1, "extends": "Switchable@1" }
+    ],
+    "steps": [
+      { "define": { "name": "A", "version": 1 }, "error": "type_conflict", "paths": ["extends"] },
+      { "define": { "name": "A", "version": 2 }, "status": "stored" }
+    ],
+    "result": { "A@1": { "lineage": ["A@1", "Switchable@1"] }, "A@2": { "lineage": ["A@2"] } }
+  },
+
+  {
+    "name": "4.5 new: stored",
+    "steps": [{ "define": { "name": "acme.Lamp", "version": 1 }, "status": "stored" }],
+    "result": { "acme.Lamp@1": { "name": "acme.Lamp", "version": 1 } }
+  },
+  {
+    "name": "4.5 identical, or a subset: accepted, nothing changes",
+    "types": [
+      {
+        "name": "A",
+        "version": 1,
+        "description": "Text",
+        "ins": { "a": "number", "b": { "type": "number", "default": 0 } },
+        "calls": { "identify": {} }
+      }
+    ],
+    "steps": [
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "description": "Text",
+          "ins": { "b": { "type": "number", "default": 0 }, "a": "number" },
+          "calls": { "identify": {} }
+        },
+        "status": "unchanged"
+      },
+      { "define": { "name": "A", "version": 1, "ins": { "a": "number" } }, "status": "unchanged" }
+    ],
+    "result": {
+      "A@1": { "description": "Text", "ins": { "b": { "default": 0 } }, "calls": { "identify": {} } }
+    }
+  },
+  {
+    "name": "4.5 leaving out a port that could not have been added later: rejected",
+    "types": [{ "name": "A", "version": 1, "ins": { "a": "number" } }],
+    "steps": [
+      { "define": { "name": "A", "version": 1 }, "error": "type_conflict", "paths": ["ins.a"] }
+    ]
+  },
+  {
+    "name": "4.5 compatible additions on both sides: merged",
+    "anyOrder": true,
+    "steps": [
+      { "define": { "name": "A", "version": 1, "events": { "a": {} } } },
+      { "define": { "name": "A", "version": 1, "events": { "b": {} } } },
+      { "define": { "name": "A", "version": 1, "events": { "a": {} }, "calls": { "c": {} } } }
+    ],
+    "result": { "A@1": { "events": { "a": {}, "b": {} }, "calls": { "c": {} } } }
+  },
+  {
+    "name": "4.5 incompatible: rejected with all the differences, and nothing is changed",
+    "types": [{ "name": "A", "version": 1, "ins": { "a": "number", "b": "number" } }],
+    "steps": [
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "description": "New",
+          "ins": { "a": "string", "b": "boolean" },
+          "calls": { "c": {} }
+        },
+        "error": "type_conflict",
+        "paths": ["ins.a.type", "ins.b.type"]
+      }
+    ],
+    "result": { "A@1": { "description": null, "ins": { "a": { "type": "number" } }, "calls": { "c": null } } }
+  },
+  {
+    "name": "4.5 an old and a new Lamp@1 can be registered in either order",
+    "types": [
+      { "name": "Switchable", "version": 1, "ins": { "on": "boolean" }, "outs": { "on": "boolean" } }
+    ],
+    "anyOrder": true,
+    "steps": [
+      {
+        "define": {
+          "name": "Lamp",
+          "version": 1,
+          "extends": "Switchable@1",
+          "description": "A light",
+          "outs": { "brightness": "number" }
+        }
+      },
+      {
+        "define": {
+          "name": "Lamp",
+          "version": 1,
+          "extends": "Switchable@1",
+          "description": "A light with adjustable brightness",
+          "tags": ["light"],
+          "ins": { "on": { "type": "boolean", "description": "Whether the light should be on" } },
+          "outs": { "brightness": "number", "watts": { "type": "number", "default": 0 } },
+          "calls": { "identify": { "description": "Blink so a person can find it" } }
+        }
+      }
+    ],
+    "result": {
+      "Lamp@1": {
+        "lineage": ["Lamp@1", "Switchable@1"],
+        "description": "A light",
+        "tags": ["light"],
+        "ins": { "on": { "type": "boolean", "description": "Whether the light should be on" } },
+        "outs": {
+          "on": { "type": "boolean" },
+          "brightness": { "type": "number" },
+          "watts": { "type": "number", "default": 0 }
+        },
+        "calls": { "identify": { "description": "Blink so a person can find it" } }
+      }
+    }
+  },
+  {
+    "name": "4.5 an addition to a parent reaches its descendants",
+    "types": [
+      { "name": "Switchable", "version": 1 },
+      { "name": "Lamp", "version": 1, "extends": "Switchable@1" },
+      { "name": "acme.Lamp", "version": 1, "extends": "Lamp@1" }
+    ],
+    "steps": [
+      {
+        "define": { "name": "Switchable", "version": 1, "calls": { "toggle": {} } },
+        "status": "merged"
+      }
+    ],
+    "result": { "Lamp@1": { "calls": { "toggle": {} } }, "acme.Lamp@1": { "calls": { "toggle": {} } } }
+  },
+  {
+    "name": "4.5 an argument added to an inherited call reaches a child that has changed its texts",
+    "types": [
+      { "name": "A", "version": 1, "calls": { "blink": { "description": "Blink" } } },
+      {
+        "name": "B",
+        "version": 1,
+        "extends": "A@1",
+        "calls": { "blink": { "description": "Blink the display" } }
+      }
+    ],
+    "steps": [
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "calls": { "blink": { "args": { "times": { "type": "integer", "default": 3 } } } }
+        },
+        "status": "merged"
+      }
+    ],
+    "result": {
+      "B@1": {
+        "calls": { "blink": { "description": "Blink the display", "args": { "times": { "default": 3 } } } }
+      }
+    }
+  },
+  {
+    "name": "4.5 an addition to a parent that clashes with a child is rejected",
+    "types": [
+      { "name": "Switchable", "version": 1 },
+      { "name": "Lamp", "version": 1, "extends": "Switchable@1" },
+      {
+        "name": "acme.Lamp",
+        "version": 1,
+        "extends": "Lamp@1",
+        "ins": { "level": "string" },
+        "calls": { "toggle": {} }
+      }
+    ],
+    "steps": [
+      {
+        "define": {
+          "name": "Switchable",
+          "version": 1,
+          "ins": { "level": { "type": "number", "default": 0 } }
+        },
+        "error": "type_conflict",
+        "paths": ["ins.level"]
+      },
+      {
+        "define": { "name": "Switchable", "version": 1, "calls": { "toggle": {} } },
+        "error": "type_conflict",
+        "paths": ["calls.toggle"]
+      },
+      {
+        "define": {
+          "name": "Switchable",
+          "version": 1,
+          "ins": { "toggle": { "type": "boolean", "default": false } }
+        },
+        "error": "type_conflict",
+        "paths": ["ins.toggle"]
+      }
+    ],
+    "result": {
+      "Switchable@1": { "ins": { "level": null, "toggle": null }, "calls": { "toggle": null } },
+      "Lamp@1": { "ins": { "level": null, "toggle": null }, "calls": { "toggle": null } }
+    }
+  },
+  {
+    "name": "4.5 an addition to a parent that clashes with another parent of a child is rejected",
+    "types": [
+      { "name": "A", "version": 1 },
+      { "name": "B", "version": 1, "outs": { "level": { "type": "number", "default": 0 } } },
+      { "name": "C", "version": 1, "extends": ["A@1", "B@1"] }
+    ],
+    "steps": [
+      {
+        "define": { "name": "A", "version": 1, "outs": { "level": { "type": "string", "default": "" } } },
+        "error": "type_conflict",
+        "paths": ["outs.level"]
+      },
+      {
+        "define": { "name": "A", "version": 1, "outs": { "level": { "type": "number", "default": 0 } } },
+        "status": "merged"
+      }
+    ]
+  }
+]

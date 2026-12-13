@@ -1,0 +1,22 @@
+{
+  "name": "mixion",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "operators/*",
+    "connectors/*",
+    "templates/*",
+    "examples"
+  ],
+  "scripts": {
+    "check": "bun run check:boundaries && bun run check:types && bun test",
+    "check:boundaries": "bun scripts/check-boundaries.ts",
+    "check:types": "tsc -p . && tsc -p packages/core"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}

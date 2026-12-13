@@ -1,0 +1,252 @@
+{
+  "types": [
+    {
+      "name": "test.Source",
+      "version": 1,
+      "outs": {
+        "boolean": "boolean",
+        "integer": "integer",
+        "number": "number",
+        "percent": { "type": "number", "unit": "%", "min": 0, "max": 100 },
+        "celsius": { "type": "number", "unit": "°C" },
+        "string": "string",
+        "ab": { "type": "enum", "options": ["a", "b"] },
+        "bc": { "type": "enum", "options": ["b", "c"] },
+        "integers": { "type": "list", "items": "integer" },
+        "any": "any",
+        "audio": "audio"
+      },
+      "events": {
+        "pressed": {},
+        "turned": { "data": { "steps": "integer", "fast": "boolean" } }
+      }
+    },
+    {
+      "name": "test.Target",
+      "version": 1,
+      "ins": {
+        "boolean": "boolean",
+        "integer": "integer",
+        "number": "number",
+        "string": "string",
+        "any": "any",
+        "audio": "audio"
+      },
+      "calls": {
+        "identify": {},
+        "blink": { "args": { "times": { "type": "integer", "default": 3 } } },
+        "move": { "args": { "steps": "number" } },
+        "rename": { "args": { "name": "string" } }
+      }
+    },
+    {
+      "name": "test.Fallback",
+      "version": 1,
+      "ins": {
+        "value": "$T",
+        "fallback": "$T",
+        "after": { "type": "number", "unit": "s", "default": 30 }
+      },
+      "outs": { "value": "$T" }
+    },
+    {
+      "name": "test.OnChange",
+      "version": 1,
+      "ins": { "input": "$T" },
+      "events": { "changed": { "data": { "value": "$T" } } }
+    },
+    {
+      "name": "test.First",
+      "version": 1,
+      "ins": { "list": { "type": "list", "items": "$T" } },
+      "outs": { "item": "$T" }
+    },
+    {
+      "name": "test.Setter",
+      "version": 1,
+      "calls": { "set": { "args": { "value": "integer" } } }
+    }
+  ],
+  "objects": {
+    "source": "test.Source@1",
+    "target": "test.Target@1",
+    "f": "test.Fallback@1",
+    "g": "test.Fallback@1",
+    "change": "test.OnChange@1",
+    "first": "test.First@1",
+    "setter": "test.Setter@1"
+  },
+  "cases": [
+    {
+      "name": "9 a link goes from an out to an in, or from an event to a call",
+      "steps": [
+        { "link": "1", "from": "source#outs.boolean", "to": "target#ins.boolean", "ok": true },
+        { "link": "2", "from": "source#events.pressed", "to": "target#calls.identify", "ok": true },
+        { "link": "3", "from": "source#outs.boolean", "to": "target#calls.identify", "ok": false },
+        { "link": "4", "from": "source#events.pressed", "to": "target#ins.any", "ok": false },
+        { "link": "5", "from": "target#ins.boolean", "to": "target#ins.boolean", "ok": false },
+        { "link": "6", "from": "source#outs.missing", "to": "target#ins.any", "ok": false }
+      ]
+    },
+    {
+      "name": "9 the data of an event must match the arguments of the call",
+      "steps": [
+        { "link": "1", "from": "source#events.turned", "to": "target#calls.move", "ok": true },
+        { "link": "2", "from": "source#events.turned", "to": "target#calls.rename", "ok": false },
+        { "link": "3", "from": "source#events.pressed", "to": "target#calls.move", "ok": false }
+      ]
+    },
+    {
+      "name": "9 a call without required arguments accepts any event",
+      "steps": [
+        { "link": "1", "from": "source#events.turned", "to": "target#calls.identify", "ok": true },
+        { "link": "2", "from": "source#events.turned", "to": "target#calls.blink", "ok": true }
+      ]
+    },
+    {
+      "name": "5.3 linking a boolean to one $T port makes the others boolean, and removing it frees them",
+      "steps": [
+        { "expect": { "f#ins.value": "$T", "f#ins.fallback": "$T", "f#outs.value": "$T" } },
+        { "link": "1", "from": "source#outs.boolean", "to": "f#ins.value", "ok": true },
+        {
+          "expect": {
+            "f#ins.value": "boolean",
+            "f#ins.fallback": "boolean",
+            "f#outs.value": "boolean",
+            "f#ins.after": { "type": "number", "unit": "s", "default": 30 },
+            "g#ins.value": "$T"
+          }
+        },
+        { "link": "2", "from": "source#outs.string", "to": "f#ins.fallback", "ok": false },
+        { "link": "3", "from": "f#outs.value", "to": "target#ins.number", "ok": false },
+        { "link": "4", "from": "f#outs.value", "to": "target#ins.boolean", "ok": true },
+        { "unlink": "1" },
+        { "expect": { "f#ins.value": "boolean" } },
+        { "unlink": "4" },
+        { "expect": { "f#ins.value": "$T", "f#ins.fallback": "$T", "f#outs.value": "$T" } },
+        { "link": "5", "from": "source#outs.string", "to": "f#ins.fallback", "ok": true },
+        { "expect": { "f#ins.value": "string" } }
+      ]
+    },
+    {
+      "name": "5.3 the target can decide the type",
+      "steps": [
+        { "link": "1", "from": "f#outs.value", "to": "target#ins.boolean", "ok": true },
+        { "expect": { "f#ins.value": "boolean" } },
+        { "link": "2", "from": "source#outs.number", "to": "f#ins.value", "ok": false }
+      ]
+    },
+    {
+      "name": "5.3 a later link may widen integer to number",
+      "steps": [
+        { "link": "1", "from": "source#outs.integer", "to": "f#ins.value", "ok": true },
+        { "link": "2", "from": "source#outs.number", "to": "f#ins.fallback", "ok": true },
+        { "expect": { "f#ins.value": "number", "f#outs.value": "number" } },
+        { "unlink": "2" },
+        { "expect": { "f#ins.value": "integer" } }
+      ]
+    },
+    {
+      "name": "5.3 a later link may not widen if an existing link no longer fits",
+      "steps": [
+        { "link": "1", "from": "source#outs.integer", "to": "f#ins.value", "ok": true },
+        { "link": "2", "from": "f#outs.value", "to": "target#ins.integer", "ok": true },
+        { "link": "3", "from": "source#outs.number", "to": "f#ins.fallback", "ok": false },
+        { "expect": { "f#ins.fallback": "integer" } }
+      ]
+    },
+    {
+      "name": "5.3 a later link may widen enum to string",
+      "steps": [
+        { "link": "1", "from": "source#outs.ab", "to": "f#ins.value", "ok": true },
+        { "expect": { "f#outs.value": { "type": "enum", "options": ["a", "b"] } } },
+        { "link": "2", "from": "source#outs.string", "to": "f#ins.fallback", "ok": true },
+        { "expect": { "f#outs.value": "string" } }
+      ]
+    },
+    {
+      "name": "5.3 two enums with different options become a string",
+      "steps": [
+        { "link": "1", "from": "source#outs.ab", "to": "f#ins.value", "ok": true },
+        { "link": "2", "from": "source#outs.bc", "to": "f#ins.fallback", "ok": true },
+        { "expect": { "f#outs.value": "string" } }
+      ]
+    },
+    {
+      "name": "5.3 a variable takes the unit of a port, but not its range",
+      "steps": [
+        { "link": "1", "from": "source#outs.percent", "to": "f#ins.value", "ok": true },
+        { "expect": { "f#outs.value": { "type": "number", "unit": "%" } } },
+        { "link": "2", "from": "source#outs.celsius", "to": "f#ins.fallback", "ok": false }
+      ]
+    },
+    {
+      "name": "5.3 a variable does not stand for a stream",
+      "steps": [
+        { "link": "1", "from": "source#outs.audio", "to": "f#ins.value", "ok": false },
+        { "link": "2", "from": "f#outs.value", "to": "target#ins.audio", "ok": false }
+      ]
+    },
+    {
+      "name": "5.3 a target of type any does not decide the type, but a source does",
+      "steps": [
+        { "link": "1", "from": "f#outs.value", "to": "target#ins.any", "ok": true },
+        { "expect": { "f#ins.value": "$T" } },
+        { "link": "2", "from": "source#outs.any", "to": "f#ins.value", "ok": true },
+        { "expect": { "f#ins.value": "any" } },
+        { "link": "3", "from": "f#outs.value", "to": "target#ins.boolean", "ok": false }
+      ]
+    },
+    {
+      "name": "5.3 a type spreads through links between generic objects, and leaves again",
+      "steps": [
+        { "link": "1", "from": "f#outs.value", "to": "g#ins.value", "ok": true },
+        { "expect": { "f#ins.value": "$T", "g#outs.value": "$T" } },
+        { "link": "2", "from": "g#outs.value", "to": "target#ins.boolean", "ok": true },
+        { "expect": { "f#ins.value": "boolean", "g#outs.value": "boolean" } },
+        { "link": "3", "from": "source#outs.string", "to": "f#ins.value", "ok": false },
+        { "unlink": "2" },
+        { "expect": { "f#ins.value": "$T", "g#outs.value": "$T" } }
+      ]
+    },
+    {
+      "name": "5.3 widening spreads through links between generic objects",
+      "steps": [
+        { "link": "1", "from": "source#outs.integer", "to": "f#ins.value", "ok": true },
+        { "link": "2", "from": "f#outs.value", "to": "g#ins.value", "ok": true },
+        { "link": "3", "from": "g#outs.value", "to": "target#ins.number", "ok": true },
+        { "expect": { "g#outs.value": "integer" } },
+        { "link": "4", "from": "source#outs.number", "to": "f#ins.fallback", "ok": true },
+        { "expect": { "g#outs.value": "number" } }
+      ]
+    },
+    {
+      "name": "5.3 a variable in event data",
+      "steps": [
+        { "link": "1", "from": "source#outs.integer", "to": "change#ins.input", "ok": true },
+        { "link": "2", "from": "change#events.changed", "to": "setter#calls.set", "ok": true },
+        { "unlink": "1" },
+        { "expect": { "change#ins.input": "integer" } },
+        { "link": "3", "from": "source#outs.string", "to": "change#ins.input", "ok": false }
+      ]
+    },
+    {
+      "name": "5.3 a variable inside a list",
+      "steps": [
+        { "link": "1", "from": "source#outs.boolean", "to": "first#ins.list", "ok": false },
+        { "link": "2", "from": "source#outs.integers", "to": "first#ins.list", "ok": true },
+        { "expect": { "first#outs.item": "integer", "first#ins.list": { "type": "list", "items": "integer" } } }
+      ]
+    },
+    {
+      "name": "5.3 the remaining links keep a type that only a removed link gave",
+      "steps": [
+        { "link": "1", "from": "source#outs.any", "to": "f#ins.value", "ok": true },
+        { "link": "2", "from": "source#outs.boolean", "to": "f#ins.fallback", "ok": true },
+        { "link": "3", "from": "source#outs.string", "to": "f#ins.fallback", "ok": true },
+        { "unlink": "1" },
+        { "expect": { "f#outs.value": "any" } }
+      ]
+    }
+  ]
+}

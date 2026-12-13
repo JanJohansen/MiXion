@@ -1,0 +1,10 @@
+{
+  // The core does no I/O and must run in browsers, Bun and Node alike.
+  // Without DOM and Bun types, code that uses fetch, process or node:fs fails here.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext"],
+    "types": []
+  },
+  "include": ["src"]
+}

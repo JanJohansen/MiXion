@@ -1,0 +1,7 @@
+{
+  "name": "@mixion/hub",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Bun server with SQLite and gateway",
+  "type": "module"
+}

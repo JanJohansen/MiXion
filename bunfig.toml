@@ -1,0 +1,3 @@
+[test]
+# Plugins from other repositories have their own tests.
+pathIgnorePatterns = ["plugins/**"]

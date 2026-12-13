@@ -1,0 +1,11 @@
+{
+  "name": "@mixion/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Types, matching, objects, updates, links and permissions. No I/O.",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "devDependencies": {
+    "@mixion/protocol-tests": "workspace:*"
+  }
+}

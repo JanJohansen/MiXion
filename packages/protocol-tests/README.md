@@ -1,0 +1,34 @@
+# Protocol tests
+
+Test cases as JSON, so that clients in every language can be checked against the same rules. The section numbers in the case names refer to [DESIGN.md](../../docs/DESIGN.md).
+
+Every file is a list of cases, except `links.json`, where the list is under `cases`. A case starts from an empty registry, without the standard types. `types` lists the types to register before the case runs.
+
+## types/definitions.json
+
+Registers types in order. Each step has a `define` and one of:
+
+- `status`: `stored`, `unchanged` or `merged`
+- `error`: the error code. `paths`, if present, lists the path of every problem, in any order.
+
+`warnings`, if present, lists the path of every option that is ignored, in any order.
+
+After the steps, `result` gives the expected types by id, with everything they inherit. Only the keys that are listed need to be compared, at any depth. A key with the value `null` must be absent.
+
+If `anyOrder` is true, run the case once for every possible order of `steps`. The steps then have no `status`, because it depends on the order, but `result` must be the same every time.
+
+## types/values.json
+
+`valid` values must be accepted by `type`, and `invalid` ones refused.
+
+## types/matching.json
+
+`ok` tells whether a link from a port of type `from` to a port of type `to` is allowed.
+
+## types/links.json
+
+Links between objects, including events, calls and type variables. All cases use the same `types` and `objects`, which gives the type of each object. A port is written as in the protocol: `object#outs.name`. The steps are:
+
+- `link` with `from`, `to` and `ok`: try to add a link with this name
+- `unlink`: remove the link with this name
+- `expect`: the type that ports have at this point. Compare all keys except `label`, `description` and `multi`. A variable that is still free is written `"$T"`.

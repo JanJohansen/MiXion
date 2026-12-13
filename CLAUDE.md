@@ -1,0 +1,30 @@
+# MiXion
+
+Read these before changing anything:
+
+- [docs/DESIGN.md](docs/DESIGN.md): what MiXion is and how it works. Section 3 has the vocabulary.
+- [docs/PLAN.md](docs/PLAN.md): the build order, and what must be true before each step is done.
+
+The code follows the design. If something in the design is wrong, unclear or missing, say so and
+agree on a change to the document first. Do not quietly build something else.
+
+## Commands
+
+- `bun install`
+- `bun run check`: everything below; run it before saying that work is done
+- `bun test`: tests only
+- `bun run check:types`: TypeScript
+- `bun run check:boundaries`: which folders may depend on which
+
+## Main rules
+
+- `packages/` never depends on `apps/`, `operators/` or `connectors/`.
+- `packages/core` does no I/O and runs in browsers, Bun and Node. It has no runtime dependencies.
+- The hub knows nothing about flows, lamps or Plex. Connectors and apps are ordinary clients.
+- The value types and matching rules in DESIGN 5 are fixed for version 1.
+- Behaviour that clients in other languages must share is tested with JSON cases in
+  `packages/protocol-tests`.
+- Permissions belong to identities. Never ask "is this the administrator?", ask for a permission.
+- The hub must not be reachable from other machines before step 5 of the plan is done.
+- `plugins/` holds other repositories. It is ignored by Git and is not a workspace.
+- Write `MiXion` in text and `mixion` in code.

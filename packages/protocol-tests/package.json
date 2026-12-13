@@ -1,0 +1,10 @@
+{
+  "name": "@mixion/protocol-tests",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Test cases as JSON, for clients in any language",
+  "type": "module",
+  "exports": {
+    "./types/*": "./types/*"
+  }
+}

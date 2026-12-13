@@ -1,0 +1,7 @@
+{
+  "name": "@mixion/operators-time",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Time operators for flows",
+  "type": "module"
+}

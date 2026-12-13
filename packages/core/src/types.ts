@@ -1,0 +1,156 @@
+// The shapes of type definitions (DESIGN 4 and 5).
+//
+// "Input" shapes are what people write: sections can be left out, and "boolean" is short
+// for { type: "boolean" }. Parsing turns them into the full shapes, which the rest of the
+// core uses. Full shapes are shared between callers and must be treated as read-only.
+
+/** A type name with its version, such as "Lamp@1". */
+export type TypeId = string;
+
+/** Any JSON value. */
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+
+export interface Texts {
+  label?: string;
+  description?: string;
+}
+
+interface NumberOptions {
+  min?: number;
+  max?: number;
+  /** A hint for controls. Values between steps are accepted, since 0.1 + 0.2 is not 0.3. */
+  step?: number;
+  unit?: string;
+}
+
+// --- Full shapes ---
+
+/** A type variable such as "$T" (DESIGN 5.3). */
+export type Variable = { type: `$${string}` };
+
+export type ValueType =
+  | { type: "boolean" | "time" | "color" | "any" }
+  | ({ type: "integer" | "number" } & NumberOptions)
+  | { type: "string"; maxLength?: number }
+  | { type: "enum"; options: string[] }
+  | { type: "ref"; of?: TypeId }
+  | { type: "struct"; fields: Record<string, Field> }
+  | { type: "list" | "map"; items: ValueType }
+  | Variable;
+
+export type StreamType =
+  | { type: "audio"; formats?: string[]; sampleRate?: number; channels?: number }
+  | {
+      type: "video";
+      formats?: string[];
+      maxWidth?: number;
+      maxHeight?: number;
+      maxFrameRate?: number;
+    }
+  | { type: "text" }
+  | { type: "records"; items: ValueType }
+  | { type: "bytes"; mime?: string };
+
+export type PortType = ValueType | StreamType;
+
+/** A named value inside a struct, an event or a call. It may be left out if it has a default. */
+export type Field = ValueType & Texts & { default?: Json };
+
+/** An in or an out. `multi` is for ins only. */
+export type Port = PortType & Texts & { default?: Json; multi?: true };
+export type EventPort = Texts & { data: Record<string, Field> };
+export type CallPort = Texts & { args: Record<string, Field>; result: Record<string, Field> };
+
+export interface Ports {
+  ins: Record<string, Port>;
+  outs: Record<string, Port>;
+  events: Record<string, EventPort>;
+  calls: Record<string, CallPort>;
+}
+
+export type PortKind = keyof Ports;
+export const PORT_KINDS: readonly PortKind[] = ["ins", "outs", "events", "calls"];
+
+/** One parsed definition, without what it inherits. */
+export interface Definition extends Ports {
+  name: string;
+  version: number;
+  description?: string;
+  extends: TypeId[];
+  tags: string[];
+}
+
+/** A registered type with everything it inherits. */
+export interface ResolvedType extends Ports {
+  id: TypeId;
+  name: string;
+  version: number;
+  description?: string;
+  /** The type itself first, then all its ancestors. */
+  lineage: TypeId[];
+  /** Includes the tags of all ancestors. */
+  tags: string[];
+}
+
+// --- Input shapes ---
+
+type SimpleName =
+  | "boolean"
+  | "integer"
+  | "number"
+  | "string"
+  | "time"
+  | "color"
+  | "ref"
+  | "any"
+  | `$${string}`;
+
+export type ValueTypeInput =
+  | SimpleName
+  | Exclude<ValueType, { type: "struct" | "list" | "map" }>
+  | { type: "struct"; fields: Record<string, FieldInput> }
+  | { type: "list" | "map"; items: ValueTypeInput };
+
+type StreamTypeInput =
+  | "audio"
+  | "video"
+  | "text"
+  | "bytes"
+  | Exclude<StreamType, { type: "records" }>
+  | { type: "records"; items: ValueTypeInput };
+
+type Options<T> = T extends string ? T : T & Texts & { default?: Json };
+
+export type FieldInput = Options<ValueTypeInput>;
+export type PortInput =
+  | Extract<ValueTypeInput | StreamTypeInput, string>
+  | (Exclude<Options<ValueTypeInput | StreamTypeInput>, string> & { multi?: boolean });
+
+export interface TypeDef {
+  /** "Lamp" or "acme.Lamp" */
+  name: string;
+  /** Whole number, raised only for breaking changes (DESIGN 4.4). */
+  version: number;
+  extends?: TypeId | TypeId[];
+  description?: string;
+  tags?: string[];
+  ins?: Record<string, PortInput>;
+  outs?: Record<string, PortInput>;
+  events?: Record<string, Texts & { data?: Record<string, FieldInput> }>;
+  calls?: Record<
+    string,
+    Texts & { args?: Record<string, FieldInput>; result?: Record<string, FieldInput> }
+  >;
+}
+
+// --- Helpers ---
+
+const STREAMS: ReadonlySet<string> = new Set(["audio", "video", "text", "records", "bytes"]);
+
+export function isStream(type: PortType): type is StreamType {
+  return STREAMS.has(type.type);
+}
+
+export function isVariable(type: PortType): type is Variable {
+  return type.type.startsWith("$");
+}

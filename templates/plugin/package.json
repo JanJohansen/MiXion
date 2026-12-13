@@ -1,0 +1,7 @@
+{
+  "name": "mixion-plugin-example",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Example plugin with server, web and operators",
+  "type": "module"
+}

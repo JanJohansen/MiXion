@@ -1,0 +1,925 @@
+# MiXion design
+
+Status: draft 6, 2026-12-13. The type system (sections 4 and 5) is implemented. The build order is in [PLAN.md](PLAN.md).
+
+## 1. Purpose
+
+The name is said "MiX-ION": MiX, I/O and Nodes.
+
+MiXion lets programs and devices share live objects, such as a lamp, a microphone or an AI chat session. Other clients find those objects at run time by type, then read, control and connect them. Data is sent only when somebody has asked for it.
+
+Typical systems built on it are home automation and AI agents with voice and images.
+
+**Requirements**
+
+- Clients are a mix of browser pages, Bun/Node programs, native apps and ESP32 devices.
+- Components inside one browser page use the same API, without a network.
+- Clients need no advance knowledge of object names, and can handle types they have never seen.
+- Clients can publish new types at run time.
+- Mainly LAN. Selected objects can be made available on the internet.
+- Hundreds of clients and tens of simultaneous streams.
+
+**Not in version 1:** clustered hubs, recording of audio and video, flows inside flows, and several users. The design is prepared for several users from the start (12.4).
+
+## 2. Parts of the system
+
+| Part | Contains |
+|---|---|
+| **MiXion** | Hub, protocol, SDK, standard types, links, permissions |
+| **Connectors** | Bridges to other systems: Home Assistant, Energinet, Plex, a video library, AI models |
+| **Apps** | Explorer, flow server with editor, Recorder, dashboards |
+| **Host** | Installs and starts connectors and apps, and serves their web pages (section 14) |
+
+**To the hub, connectors and apps are ordinary clients.** They use the same protocol and the same permissions as any device. They can be written in any language, run on any machine, and fail without taking the hub down. The hub knows nothing about flows, lamps or Plex.
+
+```
+ Explorer    Flow editor (browser)     Dashboards      Recorder
+     │              │                      │         (stores history)
+     │        Flow server                  │              │
+     │        (runs operators)             │              │
+     └──────────────┼──────────────────────┴──────────────┘
+                 ┌──┴──┐
+                 │ Hub │
+                 └──┬──┘
+     ┌──────────────┼───────────────┬──────────────┐
+   ESP32     Home Assistant      AI models       Plex
+             connector           connector       connector
+```
+
+## 3. Vocabulary
+
+| Term | Meaning |
+|---|---|
+| **Type** | A named, versioned definition, such as `Lamp@1` |
+| **Object** | A live instance of a type, belonging to one client. Shown as a node in a flow |
+| **Port** | A named connection point on an object: an in, out, event or call |
+| **Value type** | What a port carries: `number`, `boolean`, `audio` and so on |
+| **Link** | A lasting connection from one object's port to another's |
+| **Offer** | A client's promise that it can create new objects of a type on request |
+| **Flow** | A saved set of nodes and links that together do a job |
+| **Operator** | A node that computes something, such as AND, Compare or Delay |
+| **Plugin** | An installable package with a background program, a web app, operators, or any mix of them |
+| **Host** | The program that installs and runs plugins |
+| **History** | Earlier values or events from a port |
+| **Recorder** | The app that stores history for selected ports |
+| **Device** | An identity known to the hub: an ESP32, a browser or a program |
+| **User** | A person with their own permissions; comes after version 1 |
+
+## 4. Types
+
+### 4.1 Definition format
+
+```ts
+interface TypeDef {
+  name: string;                 // "Lamp" or "acme.Lamp"
+  version: number;              // whole number, raised only for breaking changes
+  extends?: string | string[];  // "Switchable@1"
+  description?: string;
+  tags?: string[];              // "light", "audio"
+
+  ins?:    Record<string, Port>;      // others may set or feed these
+  outs?:   Record<string, Port>;      // the object provides these
+  events?: Record<string, EventPort>; // things that happen, with no current value
+  calls?:  Record<string, CallPort>;  // request and reply
+}
+```
+
+Example:
+
+```json
+{
+  "name": "Lamp",
+  "version": 1,
+  "extends": "Switchable@1",
+  "description": "A light with adjustable brightness",
+  "tags": ["light"],
+  "ins":    { "brightness": { "type": "number", "min": 0, "max": 100, "unit": "%", "default": 100 } },
+  "outs":   { "brightness": { "type": "number", "min": 0, "max": 100, "unit": "%" } },
+  "events": { "overheated": { "data": { "temperature": { "type": "number", "unit": "°C" } } } },
+  "calls":  { "identify": { "description": "Blink so a person can find it" } }
+}
+```
+
+- **The key is the port's id.** Ports may also have a `label` for display.
+- **A type has a `default`, an object has a `value`.** The definition is shared by every lamp, while the value belongs to one lamp.
+- **`null` means "not set".** A port without a default is `null` until it gets a value, so a sensor that has not reported yet does not look like it measured 0.
+- **Short form:** `"on": "boolean"` means `"on": { "type": "boolean" }`.
+- **Names:** an in and a call may not share a name, and neither may an out and an event. This lets a flow refer to a port simply as `lamp.on`.
+- **Unknown options are ignored with a warning** to the program that registers the type. A program made for a later version of MiXion can then still use an older hub, and a spelling mistake such as `maximum` for `max` is noticed. An unknown *type* is refused.
+
+### 4.2 The four kinds of port
+
+| Kind | Set by | Use for |
+|---|---|---|
+| `ins` | other clients or a link | settings, and streams to consume |
+| `outs` | the object's owner | reported state, and streams produced |
+| `events` | the object's owner | occurrences: button pressed |
+| `calls` | other clients or a linked event | actions that need arguments or a reply |
+
+In a flow diagram, ins and calls are on the left of a node, and outs and events are on the right.
+
+**Streams are ordinary ins and outs.** The type decides how the port behaves: a `number` has a current value, and `audio` is a flow of frames. A microphone has an `audio` out, and a speaker has an `audio` in.
+
+**An in and an out may have the same name.** The in is what was *requested*, and the out is what is *actually the case*. A lamp that has lost power has `ins.on = true` and `outs.on = false`.
+
+An in accepts one link, unless it is declared `"multi": true`. This suits AND, OR and mixers. The owner then receives each value or frame together with its source.
+
+### 4.3 Inheritance
+
+- `extends` takes one or more types, which must already be registered.
+- A type has all the ports of its parents, and its objects are found when someone searches for a parent. A client that knows `Switchable` can therefore control lamps, sockets and types added later.
+- A child may change an inherited port's `default`, `label` and `description`, but nothing else.
+- If two parents define the same port differently, the type is rejected. Inheriting the same port twice from one shared ancestor is fine.
+- A type also has the tags of its parents, so a search for `light` finds `acme.Lamp` if it extends `Lamp`.
+- Prefer small parents that describe one ability (`Switchable`, `AudioSource`) over large ones.
+
+### 4.4 Versions
+
+The version changes only when existing clients would break.
+
+| Change | Version |
+|---|---|
+| Add an in or out **with a default**, or a stream | same |
+| Add an event or call | same |
+| Add an optional call argument with a default | same |
+| Change a description, label or tag | same |
+| Add an in or out without a default, or a required call argument | new |
+| Rename or remove a port, or change its type, range, default or direction | new |
+| Change the data of an event or the result of a call | new |
+| Change `extends` | new |
+
+An object can offer `Lamp@1` and `Lamp@2` together while clients move over.
+
+### 4.5 Publishing types at run time
+
+Any approved device can register a type. Sharing *objects* of that type is what needs approval (section 12). The hub compares the definition with what it already has:
+
+| The definition is | Result |
+|---|---|
+| new | stored |
+| identical to the stored one, or lacks only ports that could be added without a new version | accepted, nothing changes |
+| the stored one plus compatible additions | merged, and clients using the type are told |
+| incompatible | rejected with `type_conflict` and a list of the differences |
+
+- **Old and new programs can run together.** If a lamp was built before `identify` existed, the hub lists that port as `missing` in the lamp's descriptor. Clients can check `lamp.has("calls.identify")`.
+- **Leaving out a port does not remove it.** The hub cannot tell a removal from an older program, so a removal needs a new version.
+- **The order does not matter.** If the new `acme.Plug@1` has an out without a default that the old one lacks, the second to register is refused, whichever it is. Otherwise the same two programs would work or fail depending on which connected first.
+- **If descriptions or labels differ, the shortest is used.** The hub cannot tell which is newer, and using the last one would change the text each time a device reconnects. Tags are combined.
+- **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
+- **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
+- **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.
+- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource` and `Collection`. `Hub` and `Flow` are added in the steps of the plan that need them.
+- **During development,** `hub --dev` allows an incompatible replacement if no other client is sharing objects of that type.
+
+Types other than the standard ones normally live in the hub's memory only. Clients register them again when they reconnect.
+
+## 5. Value types
+
+### 5.1 Standard types
+
+**Values**
+
+| Type | Options |
+|---|---|
+| `boolean` | |
+| `integer`, `number` | `min`, `max`, `step`, `unit` |
+| `string` | `maxLength` |
+| `enum` | `options` |
+| `time` | milliseconds since 1970 |
+| `color` | `#rrggbb` |
+| `ref` | `of`: the type of object it refers to |
+| `struct` | `fields`: a fixed set of named value types |
+| `list` | `items`: a value type. Ordered, always sent whole |
+| `map` | `items`: a value type. Entries have a key and are updated one by one |
+| `any` | any of the above |
+
+**Streams**
+
+| Type | Options | Default delivery |
+|---|---|---|
+| `audio` | `formats`, sample rate, channels | realtime |
+| `video` | `formats`, maximum size and frame rate | realtime |
+| `text` | | reliable |
+| `records` | `items`: a value type | reliable |
+| `bytes` | `mime` | reliable |
+
+**Realtime** drops old frames when a client is slow. **Reliable** drops nothing, but disconnects a client that falls too far behind.
+
+This small set is used instead of full JSON Schema because an ESP32 can check it, and a generic UI can choose a control from it: a slider for a `number` with a range, a switch for a `boolean`. It can be exported to JSON Schema, for example to offer calls as tools to an AI model.
+
+- `step` is a hint for controls and is not checked, since decimal numbers are rarely exact.
+- `maxLength` counts Unicode characters, not bytes, so every language gets the same answer.
+- `null` is refused inside a value, also in `any`, because it means "delete" in a change (6.1). What is not set is left out.
+
+### 5.2 Matching: what may be linked to what
+
+The question is always: *can every value from this out be used by that in?* It works like assignment in TypeScript and compares structure, not names.
+
+| From | To | Allowed |
+|---|---|---|
+| a type | the same type | yes |
+| any value type | `any` | yes |
+| `any` | a specific type | no, use a Convert operator |
+| `integer` | `number` | yes |
+| `enum` | `string` | yes |
+| `enum` | `enum` | if the target has all the options |
+| `struct` | `struct` | if all required target fields are present and match; extra fields are ignored. A field with a default is not required, but if the source may leave it out, it does not satisfy a required one |
+| `list`, `map` | same kind | if the items match |
+| `ref` of `Lamp@1` | `ref` of `Switchable@1` | yes, when the first extends the second |
+| `audio`, `video` | same type | yes; formats are agreed when the stream opens |
+| `bytes` | `bytes` | unless both have a `mime` and they differ |
+
+- **Units** must be equal if both ports have one. Nothing is converted silently.
+- **Ranges** do not prevent a link. A value outside the target's range is refused, the in keeps its previous value, and the link shows the problem. An editor should warn when the ranges differ.
+
+### 5.3 Generic ports
+
+`any` is not enough for an operator such as Fallback. If its ins and out were all `any`, the out could not be linked to a lamp, because the type would be lost.
+
+Such operators use a **type variable**, written with `$`:
+
+```json
+{
+  "name": "logic.Fallback",
+  "version": 1,
+  "ins": {
+    "value":    { "type": "$T" },
+    "fallback": { "type": "$T" },
+    "after":    { "type": "number", "unit": "s", "default": 30 }
+  },
+  "outs": { "value": { "type": "$T" } }
+}
+```
+
+- All ports marked `$T` on one object have the same type. This is the same idea as `<T>` in TypeScript.
+- The first link decides what `T` is. If a `boolean` is linked to `value`, the other two become `boolean` as well.
+- A later link may widen `T` from `integer` to `number`, or from `enum` to `string`, if all existing links still fit. Two enums with different options give `string`.
+- `T` becomes free again when the last link is removed.
+- `T` takes the unit of the linked port, but not its range. Otherwise an operator linked to a sensor with the range 0–100 would refuse values from a second source that goes to 120.
+- Linking an out to an in of type `any` does not decide `T`, since `any` accepts everything. A Fallback linked to a Log can therefore still be linked to a lamp.
+- A `$T` port cannot have a default in the type, because the type of the default would be unknown. Each object can still be given a value.
+- In version 1, a type variable can stand for a value type but not for a stream.
+
+So use **`any`** when the type does not matter (Log, Display), and **`$T`** when it must be the same in several places (Fallback, Select, Equals).
+
+**Left out of version 1:** unions such as "number or string", conditions on `$T`, and any kind of computed type. These make matching hard to explain in an editor.
+
+## 6. Values and updates
+
+### 6.1 First the whole value, then changes
+
+A subscriber first receives the complete value, and after that only what has changed. A change has the same shape as the value, with `null` for anything deleted:
+
+```json
+{ "dr1": { "title": "DR1", "number": 1 }, "tv2": { "title": "TV 2", "number": 2 } }
+```
+
+Changing the number of `dr1`, deleting `tv2` and adding `dr2` is sent as:
+
+```json
+{ "dr1": { "number": 3 }, "tv2": null, "dr2": { "title": "DR2", "number": 2 } }
+```
+
+This is the existing standard JSON Merge Patch (RFC 7386). Its two known limitations are handled like this:
+
+- **`null` cannot be stored as a value.** This fits MiXion, where `null` and "not set" already mean the same.
+- **A list is always replaced as a whole.** Collections that change one entry at a time should therefore be a `map`. If the order matters, give the entries a field to sort by, like `number` above.
+
+**Details**
+
+- The SDK works out the change itself when the owner calls `set(newValue)`. An owner that knows what changed can call `patch(change)` instead.
+- If a change would be larger than the whole value, the whole value is sent.
+- Every value change and event has a **sequence number** and a **time**. The owner numbers them per port. Numbering starts again when the owner restarts, so each start also gets a random `run` id. Times are in hub time, which the SDK adjusts for.
+- After a reconnect, the subscriber gets the whole value again.
+- For a slow client, the hub combines waiting value changes into one. A subscriber may therefore see sequence numbers skip.
+- **Events are never combined or skipped.** A client that falls too far behind is disconnected with `too_slow`. Log lines must therefore be events or a `records` stream, not values.
+- Ins work the same way, so two people can edit different parts of the same struct or map. If they change the same field, the last change wins.
+
+### 6.2 Stale values
+
+Every value has a `stale` flag. When the object behind a value goes offline, the last value is kept and marked stale. The flag follows the value through links.
+
+An operator's out is stale if any in it depends on is stale. If something else should happen, the flow uses a **Fallback** node, which replaces a value that has been stale for a given time. This keeps the fallback visible in the diagram, instead of hidden in a link setting.
+
+### 6.3 Long lists
+
+Changes are cheap, but the first complete value is not: 5,000 titles at 300 bytes each is 1.5 MB per subscriber. **The provider decides** how to offer a list:
+
+| Provider offers | Suits | Example |
+|---|---|---|
+| a `map` out | up to a few hundred entries | TV channels, playlists, lights in a room |
+| a collection, read in pages | more than that | Plex library, photo archive |
+| a collection with live pages | providers that can track changes | a list of open tasks |
+
+The hub refuses values above a configurable limit, 1 MB to begin with.
+
+Objects with large lists extend this standard type:
+
+```json
+{
+  "name": "Collection",
+  "version": 1,
+  "outs": {
+    "count":    "integer",
+    "revision": "integer",
+    "live":     { "type": "boolean", "default": false }
+  },
+  "calls": {
+    "query": {
+      "args": {
+        "search": { "type": "string", "default": "" },
+        "sort":   { "type": "string", "default": "" },
+        "cursor": { "type": "string", "default": "" },
+        "limit":  { "type": "integer", "min": 1, "max": 200, "default": 50 }
+      },
+      "result": {
+        "items": { "type": "list", "items": "any" },
+        "next":  "string"
+      }
+    },
+    "get": { "args": { "id": "string" }, "result": { "item": "any" } }
+  }
+}
+```
+
+- `next` is a cursor: a marker for where the next page starts. Unlike page numbers, it does not skip or repeat entries when others are added. It is empty on the last page.
+- `revision` changes whenever the content does.
+- `live` tells whether the provider can send changes to a page.
+
+**App developers do not need to know the difference.** They open a page through the SDK, which keeps it up to date:
+
+```ts
+const page = openPage(library, { search: "alien", limit: 50 });
+page.subscribe(items => render(items));
+```
+
+If the provider has no live pages, the SDK reads the page again when `revision` changes. Version 1 works this way for all collections.
+
+Live pages come later, as an added `watch` call with the same arguments as `query`. It returns a temporary object with the page in a `map` out, so changes are sent as described in 6.1. The provider removes the object when its last subscriber leaves. Adding the call does not change the version of `Collection`.
+
+### 6.4 History
+
+The core defines how to **ask** for history. **Storing** it is done by others. This keeps the hub small, and a busy log cannot slow down a light switch.
+
+```ts
+await port.history({ last: 100 });      // the latest 100
+await port.history({ from, to });       // a period, in pages with a cursor
+
+for await (const entry of log.events.line.follow({ last: 100 })) {
+  print(entry);                         // 100 earlier entries, then live
+}
+```
+
+**Who answers**
+
+1. The **Recorder**, if it records the port.
+2. Otherwise the **owner**, if it has history of its own. Home Assistant does, for example, and the SDK can keep the latest entries in memory: `hub.share("Program@1", { keep: { "events.line": 1000 } })`.
+3. Otherwise the answer is `no_history`.
+
+The Recorder is only a role: any client with the `record` permission can fill it, so it can be replaced by another database later. Home Assistant answers for its own entities only. If you want to keep those for longer than Home Assistant does, let the Recorder record them too.
+
+The client does not need to know which one it was. The request goes to the hub, which checks that the client has `read` permission for the port before passing it on. The Recorder can therefore not be used to get around permissions.
+
+**What an entry looks like**
+
+```json
+{ "run": "k3f9", "seq": 8, "time": 1765627200000, "value": true }
+```
+
+Values are always returned whole, not as changes. A period in which nothing was recorded is returned as a gap, so a graph does not draw a line across it:
+
+```json
+{ "gap": true, "from": 1765627200000, "to": 1765630800000 }
+```
+
+**`follow`** joins history and live data without losing or repeating anything. Reading the history first and subscribing afterwards could miss entries in between. The SDK therefore:
+
+1. subscribes, and holds back what arrives
+2. reads the history up to that point
+3. delivers the history, then the live entries, using `run` and `seq` to remove duplicates
+
+**History is not a `Collection`.** Both are read in pages with a cursor, but a collection is searched and sorted and its entries can change, while history is read by time and only grows.
+
+### 6.5 Recorder
+
+The Recorder is an ordinary client that subscribes to selected ports and stores what it receives, to begin with in SQLite. It stores values, events and `records` streams, but not audio or video.
+
+What to record is described by rules. A rule selects one port, or every port that matches a type and labels:
+
+```json
+{
+  "temperatures": {
+    "select": { "type": "TemperatureSensor@1", "port": "outs.temperature" },
+    "minInterval": 60,
+    "keepDays": 365
+  },
+  "front-door": {
+    "select": { "object": "esp32-a1b2c3/door", "port": "events.opened" },
+    "keepDays": 30
+  }
+}
+```
+
+- The rules are a `map` in on the Recorder, so any editor can change them. The flow editor and Explorer can offer "Record this port" as a simple choice that adds a rule.
+- `minInterval` is in seconds and applies to values only. Every event is stored.
+- Limits matter: 100 ports recorded once a second give 8.6 million entries a day.
+- Recording counts as a subscription, so a recorded sensor keeps sending even when nobody is watching.
+- The Recorder has only what happened while it was running.
+- Averages per hour or day, for graphs over long periods, come later.
+
+## 7. Objects
+
+### 7.1 Descriptor
+
+This is all that discovery sends:
+
+```json
+{
+  "id": "esp32-a1b2c3/ceiling",
+  "type": "Lamp@1",
+  "lineage": ["Lamp@1", "Switchable@1"],
+  "name": "Ceiling light",
+  "labels": { "room": "kitchen" },
+  "parent": null,
+  "scope": "lan",
+  "online": true,
+  "internal": false,
+  "missing": []
+}
+```
+
+- **Id:** the device's UID plus a key chosen by the owner. It is stable across restarts, and the hub can verify ownership because the first part must match the connected device. Without a key, the SDK generates a temporary one.
+- **Tags and labels:** tags belong to the type ("light"), and labels belong to the object ("kitchen").
+- **Parent:** groups objects, such as the channels of a mixer. This is how an object gets a variable number of parts, since the ports of a type are fixed.
+- **Scope:** `local` stays in the page or process, `lan` reaches the hub, `public` may pass the gateway.
+- **Internal:** left out of discovery unless the query asks for it. Used for operators inside a flow, so a search for switches does not return hundreds of them.
+- **Disconnects:** the object is marked offline at once and removed after 10 seconds. If it has links or recorded history, it stays listed as offline, so an editor can still show it and its history can be read.
+
+### 7.2 Offers: creating objects on request
+
+Some objects do not exist until somebody needs them: a Delay operator, a chat session, a player for one Plex title. A client **offers** the types it can create:
+
+```ts
+hub.offer("logic.Delay@1", { label: "Delay", category: "Time" }, node => {
+  // called once for each new object
+});
+```
+
+Offers can be discovered, so **an editor's palette is simply the list of offers plus the list of live objects**. Operators in a plugin appear in every editor as soon as the plugin is running.
+
+Created objects are ordinary objects. They can be inspected, linked and monitored like any other. Their starting values are given as ins, which also serve as the node's settings. An in without a link shows an editable field.
+
+Secrets such as API keys must not be ins, since others could read them. They belong in the connector's own configuration.
+
+## 8. API
+
+The examples are approximate. Objects look the same to their owner and to everyone else.
+
+**Share**
+
+```ts
+const hub = createHub({ url: "wss://hub.lan" });   // no url: in-page only
+
+await hub.defineType(lampDef);
+
+const lamp = await hub.share("Lamp@1", {
+  key: "ceiling",
+  name: "Ceiling light",
+  labels: { room: "kitchen" },
+});
+lamp.ins.on.onChange(on => { relay(on); lamp.outs.on.set(on); });
+lamp.calls.identify.handle(() => blink());
+lamp.events.overheated.emit({ temperature: 92 });
+```
+
+**Discover and use**
+
+```ts
+const found = hub.discover("Switchable@1", { where: { room: "kitchen" } });
+
+found.on("added", obj => {
+  addToUI(obj.name);                                        // descriptor only
+  obj.outs.on.subscribe((on, { stale }) => show(on, stale)); // values flow from here
+});
+found.on("removed", obj => removeFromUI(obj.id));
+
+lamp.ins.on.set(true);
+await lamp.calls.identify();
+```
+
+Discovery can filter on type, labels, tags, parent and id. `"Lamp"` without a version matches every version. `"*"` matches everything.
+
+**Explore what is available**
+
+```ts
+hub.types.watch(def => console.log(def.name));      // types
+hub.offers.watch(offer => addToPalette(offer));     // what can be created
+const def = await obj.describe();                   // full definition, parents included
+```
+
+**Create and link**
+
+```ts
+const delay = await hub.create("logic.Delay@1", { ins: { seconds: 5 } });
+
+const link = await hub.link(mic.outs.audio, speaker.ins.audio);
+link.on("problem", p => console.warn(p.code));
+link.remove();
+delay.remove();
+```
+
+**Streams**
+
+```ts
+mic.outs.audio.onDemand(d => d.active ? start(d) : stop());
+mic.outs.audio.write(frame, { timestamp });
+
+for await (const frame of mic.outs.audio.open({ maxLatencyMs: 200 })) play(frame);
+```
+
+**Lists and history:** see 6.3 and 6.4.
+
+**When something goes wrong**
+
+- A call is delivered at most once. If the connection breaks, the caller gets an error and the SDK does **not** try again, since repeating "open the garage door" could be harmful.
+- Setting an in on an offline object fails with `offline`. It is not saved for later, so a lamp does not suddenly react to something from yesterday.
+- Work that takes a long time should not be one long call. The call returns a reference to an object that shows progress in its outs, and has a `cancel` call.
+
+`defineType` infers the port types in TypeScript, so known types get completion and compile-time checks. Types discovered at run time use the same handles and are checked when used.
+
+## 9. Links
+
+- A link goes from an out to an in, or from an event to a call. The types must match as described in 5.2.
+- For an event linked to a call, the event's data must match the call's arguments. A call without required arguments accepts any event.
+- To start a call when a *value* changes, use an OnChange operator, which turns a value into an event.
+- A link is stored in the hub. It stays after the client that made it has gone, and continues when an offline object returns or the hub restarts.
+- **A linked in can still be set by hand.** The lamp in a flow can be switched off in an app, and stays off until the flow sends a new value. The link shows that it is overridden.
+- Where this is not wanted, the link is made with `exclusive: true`. Setting the in directly then fails with `port_linked`.
+- If both objects belong to the same client, the hub lets that client carry the data itself. Chains of operators in the flow server therefore do not load the network.
+- An out sends only when its value changes. The hub also limits the update rate per port.
+
+## 10. Streams
+
+**All streams are linked through the hub, but the data can take different routes:**
+
+| Route | Data goes | Used for |
+|---|---|---|
+| **Relay** | source → hub → consumers | live microphones, cameras, AI tokens |
+| **Direct** | the consumer fetches it from the source's URL | films, Plex, files |
+| **Local** | inside one page or process | nodes that live together |
+
+A film and a camera both have a `video` out, and a link looks the same for both. When a stream opens:
+
+1. The consumer says which routes and formats it can use.
+2. The source picks one and answers with a channel (relay) or a URL (direct).
+3. If they have nothing in common, the link shows `no_common_format`. The hub does not convert media. A converter would be a node of its own.
+
+With the direct route, the consumer can pause, seek and buffer. URLs must be temporary, because the hub's permissions no longer apply once a URL has been handed out. For a consumer in a browser, the URL must also be HTTPS.
+
+**Only on demand:** the hub tells the owner when the first consumer appears and when the last one leaves, so a microphone or encoder runs only in between. However many consumers there are, the owner sends each relayed stream once per requested quality.
+
+**Objects with a selection:** if a Plex object had one `title` in, two viewers would change the film for each other. Plex therefore *offers* a player type, and each viewer or flow creates its own.
+
+## 11. Flows
+
+Flows belong to the flow server, not to the hub. `Flow@1` is a standard type, so any editor can show and change any flow.
+
+### 11.1 Flow server
+
+The flow app is a plugin (section 14) with two parts:
+
+- **The editor** is a web app for the palette, drawing and monitoring.
+- **The flow server** is a background program that runs the flows and their operators, so they continue when the editor is closed.
+
+The flow server stores the flows and shares each one as an object. If the flow server is down, direct links between devices still work because they live in the hub, but operators stop.
+
+### 11.2 The Flow type
+
+```json
+{
+  "name": "Flow",
+  "version": 1,
+  "ins": {
+    "draft":     { "type": "struct", "fields": { "nodes": "any", "links": "any", "layout": "any" } },
+    "autostart": { "type": "boolean", "default": true }
+  },
+  "outs": {
+    "active":   { "type": "struct", "fields": { "nodes": "any", "links": "any", "layout": "any" } },
+    "status":   { "type": "enum", "options": ["stopped", "starting", "running", "problem"] },
+    "problems": { "type": "map", "items": "string" }
+  },
+  "calls": { "deploy": {}, "start": {}, "stop": {} }
+}
+```
+
+The fields of `nodes` and `links` are simplified to `any` here. The final definition will describe them fully.
+
+An example of the content of `draft`:
+
+```json
+{
+  "nodes": {
+    "motion": { "object": "esp32-a1b2c3/motion" },
+    "delay":  { "create": "logic.OffDelay@1", "ins": { "seconds": 120 } },
+    "lamp":   { "object": "esp32-a1b2c3/lamp" }
+  },
+  "links": {
+    "l1": { "from": "motion.active", "to": "delay.input" },
+    "l2": { "from": "delay.output", "to": "lamp.on" }
+  },
+  "layout": { "motion": [40, 80], "delay": [240, 80], "lamp": [440, 80] }
+}
+```
+
+A node is either an existing object (`object`) or created for this flow (`create`). Nodes and links are maps, so moving or adding one sends only that change.
+
+### 11.3 Editing and deploying
+
+- Editors change the **draft**. Nothing happens in the real world until someone calls **deploy**.
+- Deploying first checks the whole flow. If something does not match, the active flow keeps running and the problems are listed.
+- Only nodes that have changed are restarted. A timer in an unchanged node continues.
+- A missing device does not stop a flow. The status becomes `problem`, and the flow recovers when the device returns.
+- Operator state, such as a running timer, is lost if the flow server restarts. Version 1 accepts this.
+
+### 11.4 Operators
+
+Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math and time. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, OnChange, Scale, Convert, Fallback and Log.
+
+- An operator computes again when any of its ins changes.
+- If an in it needs is `null`, the out is `null`.
+- A loop is refused when deploying, unless it passes through a Delay.
+- Log uses `follow`, so it shows earlier entries first and then live ones.
+
+**Function blocks** contain code written by the user. The ports are chosen in the editor, and each block registers its own type. While only its own flow uses that type, its ports can be changed without a new version. TypeScript comes first. Python comes later, with a runner of its own.
+
+### 11.5 Trusting operators
+
+In version 1, operators and function blocks run inside the flow server's process. They can then do everything the flow server can, so **installing an operator package or writing a function block means trusting that code completely**. Only the administrator can do either.
+
+Later, operator packages can run in separate processes with their own keys. Because they only use the normal MiXion API, they will not need to change.
+
+### 11.6 Flows as nodes, later
+
+A flow could have ports of its own and be used as a node in another flow. `Flow@1` leaves room for this: such a flow would register its own type that extends `Flow@1`, with the chosen ports added.
+
+## 12. Identity and permissions
+
+### 12.1 UID and key
+
+- The **UID** says who a device claims to be. It can be a MAC address or another fixed number. Browsers cannot read their MAC address, so they generate a random UID and store it.
+- The **key** proves it. It is a random secret that the hub gives to the device once, when it is approved.
+
+UIDs are not secret. They are part of object ids, and other clients can see them.
+
+A random key is used instead of a JWT because permissions are then looked up in the hub on each connection. They can be changed or withdrawn at once, while a JWT is valid until it expires. The hub stores only a hash of each key.
+
+### 12.2 Approval
+
+1. A device connects with an unknown UID and says which types it wants to share and use.
+2. The hub shows it as waiting, with a short code that the device also displays or logs.
+3. The administrator compares the code, adjusts the permissions and approves.
+4. The hub sends the key. The device stores it and uses it from then on.
+
+A known UID with a missing or wrong key must be approved again. A reflashed lamp gets its links back this way, but nobody can take over its identity.
+
+The first administrator is the browser that enters the setup code printed by the hub on its first start.
+
+### 12.3 Types are free, sharing is approved
+
+A type definition is only a description and needs no approval. But a type name is also a claim: without a check, anything on the network could share a `ChatService` and receive people's prompts, or share a fake `DoorLock`. Permissions are therefore given per device and type:
+
+```json
+{
+  "uid": "esp32-a1b2c3",
+  "name": "Kitchen controller",
+  "share":   ["Lamp"],
+  "read":    [],
+  "control": [],
+  "create":  []
+}
+```
+
+| Permission | Allows |
+|---|---|
+| `share` | share objects of a type, or offer it |
+| `read` | discover objects, read values, events, streams and history |
+| `control` | set ins, make calls |
+| `create` | create objects from an offer |
+| `record` | answer history requests for other devices' ports |
+| `admin` | approve devices, change permissions, install plugins |
+
+- If a device later wants to share another type, that request waits for approval. Compatible additions to an approved type do not.
+- Patterns such as `homeassistant.*` can be used for connectors with many types.
+- A link needs `read` on the source and `control` on the target. Links are checked again when permissions change.
+- Objects without `read` permission do not appear in discovery.
+- `record` is a permission of its own because a device that has it could present false history. It also needs `read` for what it records.
+- Permission for a type includes the types that extend it. If a type has several parents, **every** type in its lineage must be related to a permitted one. Otherwise, a device allowed to share `Lamp` could define a type extending both `Lamp` and `DoorLock`, and get in that way.
+- The hub checks all values, arguments and message sizes. Owners can rely on what they receive matching the type.
+
+An AI agent is a device like any other. It can be given `control` of lamps but not of locks.
+
+### 12.4 Users
+
+Version 1 has one person, the administrator. Several users come later, and these rules make sure nothing has to be rebuilt:
+
+- **Permissions belong to an identity, not to a device.** In version 1 every identity is a device. A user becomes another kind of identity, with the same permissions.
+- **Code never asks "is this the administrator?"** It asks whether the identity has a certain permission. Roles such as family and guest are then just named sets of permissions.
+- **Every action carries the identity behind it.** An object can see who set an in or made a call, and the hub's log records it (13.5).
+- **`hello` has room for a user** next to the device, because several people may share one tablet. How the rights of the user and the device are combined is decided when users are added.
+- **Links, flows and recording rules store who created them.**
+
+### 12.5 Internet gateway
+
+- The LAN hub connects out to a public hub, so no port has to be opened in the firewall.
+- Nothing is passed on by default. An owner can request `scope: "public"`, but the administrator must also approve the object.
+- Internet clients get `read` only, unless `control` is granted for a specific object.
+- Only the relay route works from outside, since direct URLs point to the LAN.
+
+### 12.6 Certificates
+
+Keys are sent when connecting, so connections must be encrypted. Browsers also allow microphone and camera access only over HTTPS, or on localhost. The hub and the Host therefore need a certificate that clients trust.
+
+**Preferred: a domain name you own.** This works without making the hub reachable from the internet:
+
+1. A DNS record such as `hub.home.example.com` points to the hub's LAN address.
+2. Let's Encrypt checks that you own the domain by asking for a certain DNS record (the DNS-01 method). It never connects to the hub.
+3. The certificate is renewed automatically, which requires a DNS provider with an API.
+
+Nothing has to be installed on phones, tablets or ESP32 devices. Two things to know: some routers block names that point to LAN addresses and need an exception, and names in certificates are publicly listed. A certificate for `*.home.example.com` avoids showing the individual names.
+
+**Alternative:** a private certificate authority, which must be installed on every client.
+
+The details are settled in step 5 of the plan. Until then, everything runs on localhost.
+
+## 13. Architecture
+
+```
+ Browser page                            LAN                        Internet
+┌──────────────────────┐        ┌──────────────────┐        ┌─────────────────┐
+│ components           │        │ Hub (Bun)        │        │ Public hub      │
+│    ↕ direct          │        │  core            │  WSS   │  core           │
+│ SDK: core + transport│──WSS──▶│  + WebSocket     │───────▶│  approved       │
+└──────────────────────┘        │  + SQLite        │ (out)  │  objects only   │
+ Bun program ────────────WSS───▶│                  │        └─────────────────┘
+ ESP32 ──────────────────WSS───▶└──────────────────┘
+```
+
+- **Core** is plain TypeScript without any I/O: types, matching, objects, updates, links and permissions. The SDK and the hub run the same code.
+- **In one page,** values are passed by reference and must be treated as read-only.
+- **Storage:** the hub keeps links, devices and permissions in SQLite, along with the descriptors and types of objects that have links or recorded history. Everything else is in memory. The flow server stores its own flows, and the Recorder stores history.
+- **Language:** Bun and TypeScript. The protocol is language-neutral, so the hub could be rewritten in Rust later.
+
+### 13.1 Transport
+
+Each client has a **control** WebSocket, and opens a second one for **streams** when needed. This keeps a large video frame from delaying a button press.
+
+All relayed media uses WebSocket in version 1. On a poor Wi-Fi connection this can cause short stalls. WebRTC can be added later as another route, mainly for calls and internet video.
+
+**Finding the hub:** the hub announces itself on the LAN with mDNS, as `_mixion._tcp`. Devices and programs can then find it without configuration, and a fixed address can always be given instead. Browsers cannot search with mDNS. They get the hub's address from the Host that served the page.
+
+### 13.2 Control messages
+
+Control messages are JSON. `hello` gives the protocol version. The hub supports the current version and the one before it, so devices do not all have to be updated on the same day. Unknown fields are ignored.
+
+One message per line here:
+
+```jsonl
+{"op":"hello","protocol":1,"uid":"esp32-a1b2c3","key":"..."}
+{"op":"type.define","id":1,"def":{"name":"acme.Lamp","version":1}}
+{"op":"share","id":2,"key":"ceiling","type":"Lamp@1","name":"Ceiling light"}
+{"op":"offer","id":3,"type":"logic.Delay@1","label":"Delay","category":"Time"}
+{"op":"create","id":4,"type":"logic.Delay@1","key":"evening.delay","ins":{"seconds":5}}
+{"op":"discover","id":5,"type":"Switchable@1","where":{"room":"kitchen"}}
+{"op":"added","sub":5,"object":{"id":"esp32-a1b2c3/ceiling","type":"Lamp@1"}}
+{"op":"subscribe","id":6,"object":"esp32-a1b2c3/ceiling","ports":["outs.on"],"maxHz":10}
+{"op":"subscribed","id":6,"run":"k3f9"}
+{"op":"value","sub":6,"port":"outs.on","seq":8,"time":1765627200000,"value":true}
+{"op":"patch","sub":7,"port":"outs.channels","seq":9,"time":1765627201000,"patch":{"tv2":null}}
+{"op":"stale","sub":6,"port":"outs.on","stale":true}
+{"op":"set","id":8,"object":"esp32-a1b2c3/ceiling","port":"ins.on","value":false}
+{"op":"call","id":9,"object":"esp32-a1b2c3/ceiling","call":"identify","args":{}}
+{"op":"link","id":10,"from":"knob-1/main#outs.value","to":"esp32-a1b2c3/ceiling#ins.brightness"}
+{"op":"open","id":11,"object":"plex/player-7","port":"outs.video","accept":[{"route":"direct","formats":["mp4"]}]}
+{"op":"history.provide","id":12,"object":"esp32-a1b2c3/ceiling","ports":["outs.on"]}
+{"op":"history","id":13,"object":"esp32-a1b2c3/ceiling","port":"outs.on","last":100}
+{"op":"result","id":13,"entries":[{"run":"k3f9","seq":8,"time":1765627200000,"value":true}],"next":""}
+{"op":"error","id":8,"code":"port_linked","message":"ins.on is controlled by an exclusive link"}
+```
+
+### 13.3 Stream frames
+
+Relayed frames are binary, with a 20-byte header followed by the data:
+
+| Bytes | Content |
+|---|---|
+| 1 | header version |
+| 1 | flags: keyframe, end of stream |
+| 2 | reserved |
+| 4 | channel number, assigned by the hub |
+| 4 | frame number, also used as the sequence number in history |
+| 8 | capture time, in hub time (ms) |
+
+Each stream quality has one channel number across the whole hub, so the same bytes can go to every consumer without being rewritten.
+
+### 13.4 Error codes
+
+`type_unknown`, `type_conflict`, `object_exists`, `not_found`, `offline`, `not_implemented`, `invalid_value`, `value_too_large`, `port_linked`, `link_mismatch`, `no_common_format`, `no_history`, `denied`, `awaiting_approval`, `too_slow`, `timeout`.
+
+### 13.5 The hub as an object
+
+The hub shares itself as `Hub@1`. Its outs show connected clients, traffic, warnings and version, and its event `audit` reports who approved a device, changed a permission, made a link, or controlled something. The Explorer can show this without special code, and the Recorder can store it.
+
+## 14. Plugins and the Host
+
+Connectors and apps are packaged as **plugins**. The Explorer, the flow app and the Recorder use the same format, so the format is tested by our own apps.
+
+### 14.1 What a plugin contains
+
+| Part | What it is | Where it runs |
+|---|---|---|
+| `server` | a background program, such as a connector | its own process, with its own UID and key |
+| `web` | a web app | the browser, served by the Host |
+| `operators` | nodes for the flow editor | the flow server |
+
+All parts are optional. They are described in the plugin's `package.json`:
+
+```json
+{
+  "name": "mixion-plugin-example",
+  "version": "0.1.0",
+  "peerDependencies": { "@mixion/sdk": "^0.1.0" },
+  "peerDependenciesMeta": { "@mixion/sdk": { "optional": true } },
+  "mixion": {
+    "api": 1,
+    "title": "Example",
+    "server": "./server/index.ts",
+    "web": "./web/dist",
+    "operators": "./operators/index.ts",
+    "permissions": { "share": ["example.*"], "read": ["Switchable"] },
+    "settings": {
+      "url": "string",
+      "apiKey": { "type": "string", "secret": true }
+    }
+  }
+}
+```
+
+### 14.2 The Host
+
+The Host installs plugins, starts and restarts their background programs, and serves all web apps from one address, such as `/apps/flow/`. One command starts both the hub and the Host, but they are separate programs, so a faulty plugin cannot stop the hub.
+
+- **Approval happens at installation.** The administrator sees the parts of the plugin and the permissions it asks for. The `server` part then gets its key without a code. An update that asks for more permissions must be approved again.
+- **Settings** use the normal value types. The Host stores them and gives them to the `server` part when it starts. Secret settings are never shown again or shared as ports.
+- **All web apps in one browser share the browser's key**, because they come from the same address. A browser is therefore approved once, not once per app. It also means that the web apps in a browser all have the same permissions.
+- **A separate process is not a sandbox.** A plugin's key limits what it can do in MiXion, but its code can still reach files and the network on the machine. Only install plugins you trust.
+
+The Host is a convenience. A connector can also be started by hand or on another machine, and is then approved like any other device.
+
+### 14.3 Plugins in their own repositories
+
+The main repository has a `plugins/` folder that Git ignores. Each plugin in it is a repository of its own:
+
+```
+bun mixion plugin add https://example.com/my-plugin.git
+bun mixion plugin new my-plugin        (copies the template)
+```
+
+- `plugin add` downloads a fixed version, installs its dependencies and asks for approval.
+- Each plugin has its own lockfile. It finds the SDK in the main repository, because Bun looks for packages in the folders above.
+- **Plugins are not Bun workspaces.** This was tested with Bun 1.4.2: a workspace in an ignored folder changes the main lockfile, and installing with `--frozen-lockfile` then fails.
+- **The SDK is an optional peer dependency** until it has been published. Otherwise Bun tries to download it and the installation fails. This was also tested.
+
+## 15. Decisions
+
+| Topic | Decision |
+|---|---|
+| Name | MiXion in text, `mixion` in code; packages under `@mixion` |
+| Common word for ins, outs, events and calls | port |
+| Parents per type | one or more |
+| Streams | ordinary ins and outs, no separate section |
+| Compatible additions to a type | keep the version number |
+| Unknown options in a type definition | ignored with a warning |
+| Identity | UID plus random key, approved with a code |
+| What is approved | sharing a type, not defining it |
+| People | one administrator in version 1; permissions belong to identities, so users can be added |
+| Updates | whole value first, then changes, `null` deletes |
+| Source goes offline | keep the last value, marked stale; Fallback is a node |
+| Long lists | the provider chooses a `map` or a `Collection`; the SDK keeps pages up to date |
+| History | requested through the core, stored by the Recorder app or the owner |
+| History followed by live data | one SDK call, `follow` |
+| Where flows run | in a separate flow server, part of the flow app |
+| Setting a linked in by hand | allowed until the link sends a new value, unless the link is exclusive |
+| Operators | MiXion objects, created from offers |
+| Editing flows | draft, then deploy |
+| Language | Bun and TypeScript |
+| Media transport | WebSocket or direct URL |
+| Finding the hub | mDNS, or a fixed address |
+| Repository | one repository for MiXion; plugins may have their own |
+| Plugins | background program, web app and operators in one format, also used by our own apps |
+
+### Still open
+
+| Question | Proposal | Needed before |
+|---|---|---|
+| Certificates | own domain with Let's Encrypt (12.6) | step 5, use from other machines |
+| Trademarks | search the EU and Danish registers for "MiXion" | publishing or selling it |

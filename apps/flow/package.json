@@ -1,0 +1,7 @@
+{
+  "name": "@mixion/flow",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Flow server and flow editor",
+  "type": "module"
+}

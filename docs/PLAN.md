@@ -1,0 +1,201 @@
+# MiXion plan
+
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Implementation starts after these documents have been moved to their own repository.
+
+## Approach
+
+The order puts the hardest things to change first: the type system and the API. Both can be built and tested in one process, without a network. Each step ends with something that runs, and a check that shows it works.
+
+## Planned layout
+
+```
+mixion/
+├── docs/
+│   ├── DESIGN.md
+│   └── PLAN.md
+├── packages/
+│   ├── core/          types, matching, objects, updates, links, permissions; no I/O
+│   ├── sdk/           createHub(), WebSocket client, reconnect
+│   ├── hub/           Bun server, SQLite, gateway
+│   ├── host/          installs and runs plugins, serves web apps
+│   └── protocol-tests/  test cases as JSON, for clients in any language
+├── apps/              each in plugin format
+│   ├── explorer/      browse, control, link, approve devices
+│   ├── flow/
+│   │   ├── server/    runs flows and operators
+│   │   └── web/       flow editor
+│   └── recorder/      stores history for selected ports
+├── operators/         packages of nodes for the flow editor
+│   ├── logic/
+│   ├── math/
+│   └── time/
+├── connectors/        Energinet, Home Assistant, Plex, AI models
+├── templates/
+│   └── plugin/        example with server, web and operators
+├── plugins/           ignored by Git: plugins from other repositories
+├── examples/
+└── firmware/          ESP32 client
+```
+
+Tools: Bun workspaces, `bun test`, TypeScript in strict mode, and Vue 3 with Vite for the web apps.
+
+`packages/` must never depend on `apps/`, `operators/` or `connectors/`. This keeps the hub free of knowledge about flows, and means any app or connector can be moved to its own repository later. All folders except `plugins/` and `firmware/` are Bun workspaces. DESIGN 14.3 explains why `plugins/` is not.
+
+## Steps
+
+### 0. Repository
+Register the npm scope `@mixion`, the GitHub organisation `mixion-dev` and the domain `mixion.dev`. All three were free on 2026-12-13. The GitHub name `mixion` and `mixion.com` are taken.
+
+Move these documents, set up the workspaces, tests and automatic checks. Add a `CLAUDE.md` that points to the two documents and states the main rules, so later work follows the design.
+
+**Done when** an empty test runs in every package, and an automatic check stops `packages/` from depending on `apps/`.
+
+### 1. Types
+Definition format, value checking, inheritance, version comparison and merging, matching, type variables, standard types.
+
+**Done when** tests cover every row in the tables in DESIGN 4.4, 4.5 and 5.2, including:
+- two parents with conflicting ports are rejected
+- an addition to a parent that clashes with a child is rejected
+- an old and a new `Lamp@1` can be registered in either order, with the same result
+- linking a `boolean` to one `$T` port makes the others `boolean`, and removing the link frees them
+
+The test cases are stored as JSON, so clients in other languages can use the same ones.
+
+### 2. Objects in one process
+Sharing, discovery, ins, outs, events, calls, changes, stale values, links, offers, and the typed API. Also sequence numbers, the `history` request answered by the owner, and `follow`, since these are hard to add later.
+
+**Done when**
+- a demo page has two independent components that find each other by type
+- a client uses an object whose type it has never seen, through `describe()` only
+- an object with no subscribers causes no value traffic
+- random sequences of changes give every subscriber the same value as the owner, including when changes are combined for a slow subscriber
+- `follow` on a port with constant new events delivers every event exactly once, in order
+- an in with a link can be set by hand and follows the link again at its next change, while an exclusive link refuses it
+- every set and call shows the identity behind it
+
+**Review the API here**, before the network is added. Changes are still cheap.
+
+### 3. Hub and network
+WebSocket protocol, SDK transport, reconnect, offline handling, slow clients, stored links, and `Hub@1`. The hub has no approval yet, and listens on localhost only.
+
+**Done when**
+- the demo from step 2 works across two browsers and a Bun program, with no change to the component code
+- restarting the hub restores objects, subscriptions and links
+- a deliberately slow client gets the newest value and does not delay the others
+- the `follow` test from step 2 also passes over the network, and after the owner restarts
+
+### 4. Host and Explorer
+The Host with the plugin format, and the Explorer as the first plugin. The Explorer is a generic web app: live list of types, objects and offers, controls generated from the type, and linking two ports. The plugin template has a `server` and a `web` part.
+
+**Done when**
+- a type defined at run time by another client can be viewed and controlled without changing the Explorer
+- a new plugin made from the template shows its web app and shares an object
+- a crashing plugin is restarted and does not affect the hub
+
+### 5. Devices and permissions
+UIDs and keys, approval with a code, permission checks, first administrator, the `audit` event, certificates, and finding the hub with mDNS. Permissions belong to identities, as described in DESIGN 12.4.
+
+**Done when**
+- a device cannot share, see, control or create anything beyond its permissions, including through a type with several parents
+- a known UID without its key has to be approved again, and then gets its links back
+- changing a permission takes effect without a reconnect
+- a test adds a second kind of identity, a user, without changes to the permission checks
+- a phone can open the Explorer over HTTPS without a warning
+
+**The hub must not be reachable from other machines before this step.**
+
+### 6. Flows
+Flow server, editor, draft and deploy, monitoring of live values, and the first operator packages. Also installing plugins from other repositories, and `operators` in the template. TypeScript function blocks come last in this step.
+
+**Done when**
+- a motion sensor, OffDelay and lamp work as a flow with the editor closed
+- deploying an invalid flow lists the problems and leaves the active one running
+- changing one node does not reset a timer in another
+- a plugin installed from another repository adds its operators to the palette, and leaves the main repository unchanged
+- a lamp in a flow can be switched by hand
+
+### 7. Recorder
+Rules, storage in SQLite, removal of old entries, backup and restore of the whole system, gaps, and "Record this port" in the Explorer and flow editor. Values and events first. `records` streams follow with step 9.
+
+This comes before the connectors, so their data can be recorded from the start.
+
+**Done when**
+- a graph shows a recorded temperature with a visible gap for the time the Recorder was stopped
+- a client without `read` permission for a port cannot get its history
+- the history of a device that is offline can still be read, also after a hub restart
+- heavy recording does not noticeably delay other traffic through the hub
+- a backup can be restored on an empty machine
+
+### 8. First connectors
+Energinet first, since it only needs to read public data, then Home Assistant, which also involves control and many objects. Check the current API of each before starting.
+
+**Done when** a flow uses live data from one of them to control something in the other.
+
+**At this point MiXion is useful for home automation.**
+
+### 9. Streams and AI chat
+Stream socket, relay route, start and stop on demand, realtime and reliable delivery. The first use is an AI chat session with `text` streams, created from an offer.
+
+**Done when**
+- the source starts with the first consumer and stops after the last
+- a second client can join a running chat session
+- a slow consumer of a realtime stream loses frames but stays connected
+- an agent can use calls on discovered objects as tools, within its permissions
+
+### 10. Audio and voice
+Browser microphone and speaker. PCM first, at about 0.8 Mbps for 48 kHz mono, then Opus. Then speech-to-text and text-to-speech as nodes.
+
+**Done when** microphone → speech-to-text → agent → text-to-speech → speaker runs as a flow with measured delay, and the microphone is released when nobody is listening.
+
+### 11. Video and direct streams
+The direct route with temporary URLs, a video library, then Plex. Live JPEG from cameras, then H.264 in a low and a high quality. Long lists through `Collection`.
+
+**Done when**
+- a film can be paused and searched through, and two viewers do not affect each other
+- a camera and a film can be linked to the same player type
+- a library of 5,000 titles can be browsed without downloading all of it, and an open page is updated when the library changes
+
+### 12. Internet gateway
+Public hub, outbound connection, approval per object.
+
+**Done when** only approved objects can be discovered from outside, and closing the last outside viewer stops the stream from the LAN.
+
+### Any time after step 5: ESP32
+Small client that connects, asks for approval, and shares a lamp and a sensor. Doing this early tests whether the protocol is simple enough for small devices.
+
+**Done when** a real board can be approved and controlled, and recovers after power and Wi-Fi loss.
+
+### Later
+- Flows as nodes in other flows
+- Python function blocks
+- Operator packages in separate processes, with their own keys
+- Several users with roles such as family and guest
+- WebRTC, if measurements in steps 10 to 12 show a need
+- Live pages sent by the provider, instead of read again by the SDK
+- Averages per hour or day from the Recorder
+- Recording of audio and video
+
+## Load test
+
+Run from step 9 onwards, on one hub: 300 clients, 30 streams, 200 views, and 100 recorded ports. Measure delay, memory, and frames dropped.
+
+At 0.4 Mbps per view, 200 views is 80 Mbps. At 4 Mbps per view it is 800 Mbps, which nearly fills a 1 Gbps network, so low quality has to be the default for overviews.
+
+If Bun cannot keep up, moving the hub to Rust affects only `packages/hub` and its copy of the core. Clients stay the same.
+
+## Main risks
+
+| Risk | What we do |
+|---|---|
+| The type system grows too complicated | Keep the value types and matching rules in DESIGN 5 fixed for version 1 |
+| The API is awkward in practice | Review after step 2, before the network exists |
+| Plugins and function blocks can do anything the flow server can | Administrator only, approval at installation, separate processes later |
+| Certificates are a nuisance on a LAN | Choose the method before step 5 |
+| Wi-Fi stalls over WebSocket | Measure in steps 10 and 11, add WebRTC if needed |
+| Data is lost when a disk fails | One command backs up the hub, flows, settings and history; made in step 7 |
+| History fills the disk | Every rule has a limit in days, and the Recorder reports its size |
+| The hub fails and everything stops | Fast restart and automatic reconnect; clustering is not in version 1 |
+
+## First delivery
+
+Steps 1 and 2: the type system, the in-process API and a demo page. That is enough to judge whether the model feels right.

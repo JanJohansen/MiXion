@@ -1,0 +1,231 @@
+[
+  { "name": "5.2 same type: boolean", "from": "boolean", "to": "boolean", "ok": true },
+  { "name": "5.2 same type: integer", "from": "integer", "to": "integer", "ok": true },
+  { "name": "5.2 same type: number", "from": "number", "to": "number", "ok": true },
+  { "name": "5.2 same type: string", "from": "string", "to": "string", "ok": true },
+  { "name": "5.2 same type: time", "from": "time", "to": "time", "ok": true },
+  { "name": "5.2 same type: color", "from": "color", "to": "color", "ok": true },
+  { "name": "5.2 same type: any", "from": "any", "to": "any", "ok": true },
+  { "name": "5.2 same type: text stream", "from": "text", "to": "text", "ok": true },
+  { "name": "5.2 same type: bytes stream", "from": "bytes", "to": "bytes", "ok": true },
+
+  { "name": "5.2 value to any: boolean", "from": "boolean", "to": "any", "ok": true },
+  {
+    "name": "5.2 value to any: struct",
+    "from": { "type": "struct", "fields": { "a": "string" } },
+    "to": "any",
+    "ok": true
+  },
+  { "name": "5.2 value to any: a stream is not a value", "from": "audio", "to": "any", "ok": false },
+  { "name": "5.2 any to a specific type: boolean", "from": "any", "to": "boolean", "ok": false },
+  { "name": "5.2 any to a specific type: string", "from": "any", "to": "string", "ok": false },
+  { "name": "5.2 any to a specific type: stream", "from": "any", "to": "audio", "ok": false },
+
+  { "name": "5.2 integer to number", "from": "integer", "to": "number", "ok": true },
+  { "name": "5.2 number to integer", "from": "number", "to": "integer", "ok": false },
+
+  {
+    "name": "5.2 enum to string",
+    "from": { "type": "enum", "options": ["a"] },
+    "to": "string",
+    "ok": true
+  },
+  {
+    "name": "5.2 string to enum",
+    "from": "string",
+    "to": { "type": "enum", "options": ["a"] },
+    "ok": false
+  },
+  {
+    "name": "5.2 enum to enum: the target has all the options",
+    "from": { "type": "enum", "options": ["a", "b"] },
+    "to": { "type": "enum", "options": ["c", "b", "a"] },
+    "ok": true
+  },
+  {
+    "name": "5.2 enum to enum: the target lacks an option",
+    "from": { "type": "enum", "options": ["a", "b"] },
+    "to": { "type": "enum", "options": ["a", "c"] },
+    "ok": false
+  },
+
+  {
+    "name": "5.2 struct to struct: extra fields are ignored",
+    "from": { "type": "struct", "fields": { "a": "integer", "b": "string" } },
+    "to": { "type": "struct", "fields": { "a": "number" } },
+    "ok": true
+  },
+  {
+    "name": "5.2 struct to struct: a required field is missing",
+    "from": { "type": "struct", "fields": { "a": "integer" } },
+    "to": { "type": "struct", "fields": { "a": "integer", "b": "string" } },
+    "ok": false
+  },
+  {
+    "name": "5.2 struct to struct: a field with a default is not required",
+    "from": { "type": "struct", "fields": { "a": "integer" } },
+    "to": {
+      "type": "struct",
+      "fields": { "a": "integer", "b": { "type": "string", "default": "" } }
+    },
+    "ok": true
+  },
+  {
+    "name": "5.2 struct to struct: a field that is not required must still match",
+    "from": { "type": "struct", "fields": { "a": "boolean" } },
+    "to": { "type": "struct", "fields": { "a": { "type": "string", "default": "" } } },
+    "ok": false
+  },
+  {
+    "name": "5.2 struct to struct: the source may leave out a required field",
+    "from": { "type": "struct", "fields": { "a": { "type": "string", "default": "" } } },
+    "to": { "type": "struct", "fields": { "a": "string" } },
+    "ok": false
+  },
+  {
+    "name": "5.2 struct to struct: a field does not match",
+    "from": { "type": "struct", "fields": { "a": "string" } },
+    "to": { "type": "struct", "fields": { "a": "integer" } },
+    "ok": false
+  },
+
+  {
+    "name": "5.2 list to list: the items match",
+    "from": { "type": "list", "items": "integer" },
+    "to": { "type": "list", "items": "number" },
+    "ok": true
+  },
+  {
+    "name": "5.2 list to list: the items do not match",
+    "from": { "type": "list", "items": "string" },
+    "to": { "type": "list", "items": "number" },
+    "ok": false
+  },
+  {
+    "name": "5.2 map to map: the items match",
+    "from": { "type": "map", "items": "integer" },
+    "to": { "type": "map", "items": "any" },
+    "ok": true
+  },
+  {
+    "name": "5.2 map to map: the items do not match",
+    "from": { "type": "map", "items": "any" },
+    "to": { "type": "map", "items": "integer" },
+    "ok": false
+  },
+  {
+    "name": "5.2 list to map",
+    "from": { "type": "list", "items": "integer" },
+    "to": { "type": "map", "items": "integer" },
+    "ok": false
+  },
+  {
+    "name": "5.2 records to records: the items do not match",
+    "from": { "type": "records", "items": "string" },
+    "to": { "type": "records", "items": "number" },
+    "ok": false
+  },
+  {
+    "name": "5.2 a records stream is not a list",
+    "from": { "type": "records", "items": "string" },
+    "to": { "type": "list", "items": "string" },
+    "ok": false
+  },
+
+  {
+    "name": "5.2 ref to ref: the source extends the target",
+    "types": [
+      { "name": "Switchable", "version": 1 },
+      { "name": "Lamp", "version": 1, "extends": "Switchable@1" },
+      { "name": "acme.Lamp", "version": 1, "extends": "Lamp@1" }
+    ],
+    "from": { "type": "ref", "of": "acme.Lamp@1" },
+    "to": { "type": "ref", "of": "Switchable@1" },
+    "ok": true
+  },
+  {
+    "name": "5.2 ref to ref: the target extends the source",
+    "types": [
+      { "name": "Switchable", "version": 1 },
+      { "name": "Lamp", "version": 1, "extends": "Switchable@1" }
+    ],
+    "from": { "type": "ref", "of": "Switchable@1" },
+    "to": { "type": "ref", "of": "Lamp@1" },
+    "ok": false
+  },
+  {
+    "name": "5.2 ref to ref: the same type, which is not registered",
+    "from": { "type": "ref", "of": "Lamp@1" },
+    "to": { "type": "ref", "of": "Lamp@1" },
+    "ok": true
+  },
+  {
+    "name": "5.2 ref to ref: another version",
+    "from": { "type": "ref", "of": "Lamp@1" },
+    "to": { "type": "ref", "of": "Lamp@2" },
+    "ok": false
+  },
+  {
+    "name": "5.2 ref to ref: the target accepts any object",
+    "from": { "type": "ref", "of": "Lamp@1" },
+    "to": "ref",
+    "ok": true
+  },
+  {
+    "name": "5.2 ref to ref: the source can be any object",
+    "from": "ref",
+    "to": { "type": "ref", "of": "Lamp@1" },
+    "ok": false
+  },
+
+  {
+    "name": "5.2 audio to audio: formats are agreed later",
+    "from": { "type": "audio", "formats": ["opus"] },
+    "to": { "type": "audio", "formats": ["pcm"] },
+    "ok": true
+  },
+  {
+    "name": "5.2 video to video: formats are agreed later",
+    "from": { "type": "video", "formats": ["h264"], "maxWidth": 1920 },
+    "to": { "type": "video", "formats": ["jpeg"], "maxWidth": 640 },
+    "ok": true
+  },
+  { "name": "5.2 audio to video", "from": "audio", "to": "video", "ok": false },
+
+  { "name": "5.2 anything else: boolean to number", "from": "boolean", "to": "number", "ok": false },
+  { "name": "5.2 anything else: number to string", "from": "number", "to": "string", "ok": false },
+  { "name": "5.2 anything else: time to integer", "from": "time", "to": "integer", "ok": false },
+  { "name": "5.2 anything else: color to string", "from": "color", "to": "string", "ok": false },
+  { "name": "5.2 anything else: text to string", "from": "text", "to": "string", "ok": false },
+
+  {
+    "name": "5.2 units: equal",
+    "from": { "type": "number", "unit": "°C" },
+    "to": { "type": "number", "unit": "°C" },
+    "ok": true
+  },
+  {
+    "name": "5.2 units: different",
+    "from": { "type": "number", "unit": "°F" },
+    "to": { "type": "number", "unit": "°C" },
+    "ok": false
+  },
+  {
+    "name": "5.2 units: different, from integer to number",
+    "from": { "type": "integer", "unit": "s" },
+    "to": { "type": "number", "unit": "ms" },
+    "ok": false
+  },
+  {
+    "name": "5.2 units: only one port has one",
+    "from": "number",
+    "to": { "type": "number", "unit": "°C" },
+    "ok": true
+  },
+  {
+    "name": "5.2 ranges do not prevent a link",
+    "from": { "type": "number", "min": 0, "max": 1000 },
+    "to": { "type": "number", "min": 0, "max": 100 },
+    "ok": true
+  }
+]
