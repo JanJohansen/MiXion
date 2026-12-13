@@ -115,10 +115,9 @@ section:first-child h2 {
   flex: 1;
   min-width: 0;
   padding: 0.25rem 0.6rem;
-  overflow: hidden;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* All of it, since names often differ only at the end: "Button (1)" and "Button (2)". */
+  overflow-wrap: anywhere;
   cursor: grab;
 }
 </style>

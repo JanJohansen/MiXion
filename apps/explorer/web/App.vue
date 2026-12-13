@@ -92,7 +92,7 @@ const isSelected = (section: Section, id: string) =>
               >
                 <span class="dot" :title="descriptor.online ? 'online' : 'offline'" />
                 <span class="name">{{ descriptor.name }}</span>
-                <small>{{ descriptor.type }}</small>
+                <small :title="descriptor.type">{{ descriptor.type }}</small>
               </a>
             </section>
             <p v-if="groups.length === 0" class="dim empty">
@@ -219,8 +219,13 @@ small {
   background: var(--accent-back);
 }
 .name {
+  /* All of it, since names often differ only at the end: "Button (1)" and "Button (2)". */
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+.list a > small {
+  max-width: 45%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
