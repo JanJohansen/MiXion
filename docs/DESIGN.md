@@ -102,7 +102,7 @@ Example:
 
 - **The key is the port's id.** Ports may also have a `label` for display.
 - **A type has a `default`, an object has a `value`.** The definition is shared by every lamp, while the value belongs to one lamp.
-- **`null` means "not set".** A port without a default is `null` until it gets a value, so a sensor that has not reported yet does not look like it measured 0.
+- **`null` means "not set".** A port without a default is `null` until it gets a value, so a sensor that has not reported yet does not look like it measured 0. Setting an in to `null` gives it its default again.
 - **Short form:** `"on": "boolean"` means `"on": { "type": "boolean" }`.
 - **Names:** an in and a call may not share a name, and neither may an out and an event. This lets a flow refer to a port simply as `lamp.on`.
 - **Unknown options are ignored with a warning** to the program that registers the type. A program made for a later version of MiXion can then still use an older hub, and a spelling mistake such as `maximum` for `max` is noticed. An unknown *type* is refused.
@@ -444,15 +444,17 @@ This is all that discovery sends:
   "scope": "lan",
   "online": true,
   "internal": false,
+  "created": false,
   "missing": []
 }
 ```
 
-- **Id:** the device's UID plus a key chosen by the owner. It is stable across restarts, and the hub can verify ownership because the first part must match the connected device. Without a key, the SDK generates a temporary one.
+- **Id:** the device's UID plus a key chosen by the owner. It is stable across restarts, and the hub can verify ownership because the first part must match the connected device. Without a key, the SDK generates a temporary one. A key may not contain spaces or `#`, since `#` separates the object from the port in a reference such as `esp32-a1b2c3/ceiling#outs.on`.
 - **Tags and labels:** tags belong to the type ("light"), and labels belong to the object ("kitchen").
 - **Parent:** groups objects, such as the channels of a mixer. This is how an object gets a variable number of parts, since the ports of a type are fixed.
 - **Scope:** `local` stays in the page or process, `lan` reaches the hub, `public` may pass the gateway.
 - **Internal:** left out of discovery unless the query asks for it. Used for operators inside a flow, so a search for switches does not return hundreds of them.
+- **Created:** the object was made from an offer (7.2).
 - **Disconnects:** the object is marked offline at once and removed after 10 seconds. If it has links or recorded history, it stays listed as offline, so an editor can still show it and its history can be read.
 
 ### 7.2 Offers: creating objects on request
@@ -468,6 +470,8 @@ hub.offer("logic.Delay@1", { label: "Delay", category: "Time" }, node => {
 Offers can be discovered, so **an editor's palette is simply the list of offers plus the list of live objects**. Operators in a plugin appear in every editor as soon as the plugin is running.
 
 Created objects are ordinary objects. They can be inspected, linked and monitored like any other. Their starting values are given as ins, which also serve as the node's settings. An in without a link shows an editable field.
+
+**Removing objects:** others can remove an object that was made from an offer, and an offline object that is still listed because of its links or history. Any other object can only be removed by its owner.
 
 Secrets such as API keys must not be ins, since others could read them. They belong in the connector's own configuration.
 
@@ -777,6 +781,12 @@ All relayed media uses WebSocket in version 1. On a poor Wi-Fi connection this c
 
 **Finding the hub:** the hub announces itself on the LAN with mDNS, as `_mixion._tcp`. Devices and programs can then find it without configuration, and a fixed address can always be given instead. Browsers cannot search with mDNS. They get the hub's address from the Host that served the page.
 
+**Reconnecting**
+
+- The SDK reconnects by itself, and repeats what should hold for as long as the program runs: its types, objects, offers and subscriptions. Anything that happens once, such as a call, is not repeated (section 8).
+- Each start of a program has a random `instance` in its `hello`. If the same UID and instance connect again, the new connection replaces the old one, which must have been lost. The same UID with another instance, such as a second browser tab, is a connection of its own.
+- After a reconnect, the SDK waits 10 seconds before it reports objects, offers and links that have not returned as removed. A restart of the hub therefore does not empty every list.
+
 ### 13.2 Control messages
 
 Control messages are JSON. `hello` gives the protocol version. The hub supports the current version and the one before it, so devices do not all have to be updated on the same day. Unknown fields are ignored.
@@ -784,7 +794,8 @@ Control messages are JSON. `hello` gives the protocol version. The hub supports 
 One message per line here:
 
 ```jsonl
-{"op":"hello","protocol":1,"uid":"esp32-a1b2c3","key":"..."}
+{"op":"hello","protocol":1,"uid":"esp32-a1b2c3","key":"...","name":"Kitchen controller","instance":"x7k2"}
+{"op":"hello","protocol":1,"uid":"esp32-a1b2c3","time":1765627200000}
 {"op":"type.define","id":1,"def":{"name":"acme.Lamp","version":1}}
 {"op":"share","id":2,"key":"ceiling","type":"Lamp@1","name":"Ceiling light"}
 {"op":"offer","id":3,"type":"logic.Delay@1","label":"Delay","category":"Time"}
@@ -792,19 +803,35 @@ One message per line here:
 {"op":"discover","id":5,"type":"Switchable@1","where":{"room":"kitchen"}}
 {"op":"added","sub":5,"object":{"id":"esp32-a1b2c3/ceiling","type":"Lamp@1"}}
 {"op":"subscribe","id":6,"object":"esp32-a1b2c3/ceiling","ports":["outs.on"],"maxHz":10}
-{"op":"subscribed","id":6,"run":"k3f9"}
+{"op":"subscribed","sub":6,"port":"outs.on","run":"k3f9","seq":7}
 {"op":"value","sub":6,"port":"outs.on","seq":8,"time":1765627200000,"value":true}
 {"op":"patch","sub":7,"port":"outs.channels","seq":9,"time":1765627201000,"patch":{"tv2":null}}
 {"op":"stale","sub":6,"port":"outs.on","stale":true}
+{"op":"event","sub":8,"port":"events.overheated","seq":3,"time":1765627202000,"data":{"temperature":92}}
+{"op":"stop","sub":6}
+{"op":"watch","id":14,"topic":"offers"}
+{"op":"describe","id":15,"object":"esp32-a1b2c3/ceiling"}
+{"op":"remove","id":16,"object":"flow/evening.delay"}
+{"op":"offer.remove","id":17,"type":"logic.Delay@1"}
 {"op":"set","id":8,"object":"esp32-a1b2c3/ceiling","port":"ins.on","value":false}
+{"op":"set","id":18,"object":"tv/main","port":"ins.channels","patch":{"tv2":null}}
+{"op":"in.stale","object":"esp32-a1b2c3/ceiling","port":"ins.on","source":"knob-1/main#outs.on","stale":true}
+{"op":"in.unlinked","object":"esp32-a1b2c3/ceiling","port":"ins.on","source":"knob-1/main#outs.on"}
 {"op":"call","id":9,"object":"esp32-a1b2c3/ceiling","call":"identify","args":{}}
 {"op":"link","id":10,"from":"knob-1/main#outs.value","to":"esp32-a1b2c3/ceiling#ins.brightness"}
+{"op":"unlink","id":19,"link":"link-4f9a"}
 {"op":"open","id":11,"object":"plex/player-7","port":"outs.video","accept":[{"route":"direct","formats":["mp4"]}]}
 {"op":"history.provide","id":12,"object":"esp32-a1b2c3/ceiling","ports":["outs.on"]}
 {"op":"history","id":13,"object":"esp32-a1b2c3/ceiling","port":"outs.on","last":100}
 {"op":"result","id":13,"entries":[{"run":"k3f9","seq":8,"time":1765627200000,"value":true}],"next":""}
 {"op":"error","id":8,"code":"port_linked","message":"ins.on is controlled by an exclusive link"}
 ```
+
+- Both sides send requests with an `id` of their own, and get a `result` or an `error` with the same `id`.
+- `subscribe`, `discover` and `watch` start a subscription. Messages that belong to it have the `id` of that request as `sub`, and `stop` ends it.
+- The hub passes `subscribe`, `stop`, `set`, `call`, `create`, `history` and `remove` on to the owner of the object. `set`, `call` and `create` then also have `by`, which tells who is behind them, and `source` if a link did it.
+- `watch` reports types, offers or links with `added`, `changed` and `removed`, in the same way as `discover` does for objects.
+- `in.stale` and `in.unlinked` tell the owner of a linked in what happens to the source of the link.
 
 ### 13.3 Stream frames
 
@@ -823,7 +850,9 @@ Each stream quality has one channel number across the whole hub, so the same byt
 
 ### 13.4 Error codes
 
-`type_unknown`, `type_conflict`, `object_exists`, `not_found`, `offline`, `not_implemented`, `invalid_value`, `value_too_large`, `port_linked`, `link_mismatch`, `no_common_format`, `no_history`, `denied`, `awaiting_approval`, `too_slow`, `timeout`.
+`type_unknown`, `type_conflict`, `object_exists`, `not_found`, `offline`, `not_implemented`, `invalid_value`, `value_too_large`, `port_linked`, `link_mismatch`, `no_common_format`, `no_history`, `denied`, `awaiting_approval`, `too_slow`, `timeout`, `failed`.
+
+`failed` means that the owner could not do what a call asked for. The message says why. The other codes mean that the request did not get that far.
 
 ### 13.5 The hub as an object
 
@@ -841,7 +870,7 @@ Connectors and apps are packaged as **plugins**. The Explorer, the flow app and 
 | `web` | a web app | the browser, served by the Host |
 | `operators` | nodes for the flow editor | the flow server |
 
-All parts are optional. They are described in the plugin's `package.json`:
+The name of the plugin's folder is its id. It is a part of the address of its web app, `/apps/example/`, and of the UID of its `server` part, `plugin-example`. All parts are optional. They are described in the plugin's `package.json`:
 
 ```json
 {
