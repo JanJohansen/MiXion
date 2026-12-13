@@ -34,6 +34,14 @@ const keepFrame = (id: string, frame: unknown) => {
 };
 const shownIn = (id: string) => addressIn(frames.get(id)?.contentWindow?.location.href ?? "", location.origin);
 
+// An app that has been built again since it was opened, for example after an update.
+watch(apps, (now, before) => {
+  for (const { id, version } of now ?? []) {
+    const old = before?.find((other) => other.id === id);
+    if (old && old.version !== version) frames.get(id)?.contentWindow?.location.reload();
+  }
+});
+
 watch(
   [current, apps],
   ([address]) => {

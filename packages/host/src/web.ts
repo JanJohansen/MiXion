@@ -1,7 +1,7 @@
 // Serves the web apps of all plugins from one address: /apps/explorer/ and so on. One of them is
 // the page around the others.
 
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import type { Plugin } from "./plugins";
 
@@ -33,7 +33,13 @@ export function serveWeb({ listenOn, port, hubUrl, tls }: WebOptions, plugins: (
       // For the page around the apps. Whoever opens it may not be allowed to see the Host.
       if (pathname === "/apps.json") {
         const others = [...apps.values()].filter(({ id }) => id !== HOME);
-        return Response.json(others.map((plugin) => ({ id: plugin.id, title: plugin.title, icon: iconAddress(plugin) })));
+        return Response.json({
+          version: versionOf(apps.get(HOME)),
+          apps: others.map((plugin) => {
+            const { id, title } = plugin;
+            return { id, title, icon: iconAddress(plugin), version: versionOf(plugin) };
+          }),
+        });
       }
       // Browsers cannot search for the hub, so web apps ask for its address here.
       if (pathname === "/mixion.json") return Response.json({ hub: hubUrl, started });
@@ -51,6 +57,12 @@ export function serveWeb({ listenOn, port, hubUrl, tls }: WebOptions, plugins: (
         : new Response("Not found", { status: 404 });
     },
   });
+}
+
+/** Changes when the app is built, so that a page that is open can see that it is old. */
+function versionOf(app: Plugin | undefined): number {
+  const file = app && findFile(app.web!, "/");
+  return file ? statSync(file).mtimeMs : 0;
 }
 
 /** The app that shows the others. */

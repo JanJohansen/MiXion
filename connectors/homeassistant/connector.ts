@@ -114,6 +114,18 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
     show(id);
   }
 
+  /** Tells what is missing, for somebody who looks for it. */
+  function countLeftOut(): void {
+    const counts: Record<string, number> = {};
+    for (const [id, state] of states) {
+      const isHidden = places.get(id)?.isLeftOut;
+      if (!isHidden && (entities.has(id) || kindOf(id, state, include, unit))) continue;
+      const what = isHidden ? "hidden or for setup" : id.split(".")[0]!;
+      counts[what] = (counts[what] ?? 0) + 1;
+    }
+    self.leftOut.set(counts);
+  }
+
   const goneTimer = setInterval(() => {
     for (const [id, since] of gone) {
       const entity = entities.get(id);
@@ -144,6 +156,7 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
         try {
           await readRegistries(opened);
           for (const id of states.keys()) show(id);
+          countLeftOut();
         } catch (error) {
           if (connection === opened) log(`The rooms in Home Assistant cannot be read: ${(error as Error).message}`);
         }
@@ -159,6 +172,7 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
       for (const id of changed) show(id);
       // Those that were removed while there was no connection.
       if (isFirst) for (const id of entities.keys()) if (!states.has(id)) show(id);
+      if (isFirst) countLeftOut();
       isFirst = false;
     });
   }

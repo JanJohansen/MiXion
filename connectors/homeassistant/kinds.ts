@@ -25,6 +25,8 @@ export interface Kind {
   /** What to do when ins have been set. `isOn` is what it will be when earlier commands are done. */
   plan?(wanted: Values, state: EntityState, isOn: boolean): { commands: Command[]; later?: string[] };
   calls?: Record<string, (state: EntityState) => Command>;
+  /** For entities whose state is the time when something last happened: which events that was. */
+  events?(state: EntityState): { event: string; data?: Values }[];
   /** It is on its way, so what it is now is not what it will be. */
   isMoving?(state: EntityState): boolean;
 }
@@ -49,6 +51,11 @@ export function kindOf(id: string, entity: EntityState, choices: Choices = {}, u
       return sensorKind(entity);
     case "binary_sensor":
       return binaryKind(entity);
+    case "event":
+      return eventKind(entity);
+    case "button":
+    case "input_button":
+      return buttonKind(domain);
     case "cover":
       return coverKind(entity);
     case "climate":
@@ -240,6 +247,58 @@ function binaryKind(entity: EntityState): Kind | undefined {
     return { type: "homeassistant.ContactSensor@1", read: ({ state }) => ({ open: onOff(state) }) };
   }
   return { type: "homeassistant.BinarySensor@1", ...(kind && { label: String(kind) }), read: readOn };
+}
+
+// --- Buttons and other events ---
+
+const readTime = ({ state }: EntityState) => ({ time: numberOf(Date.parse(state)) });
+
+const buttonKind = (domain: string): Kind => ({
+  type: "homeassistant.Button@1",
+  read: readTime,
+  events: () => [{ event: "pressed" }],
+  calls: { press: () => ({ domain, service: "press" }) },
+});
+
+/**
+ * What makers call the same thing. Many tell about one press several times, such as when it begins
+ * and ends, so only the first of these that a button has is used.
+ */
+const PRESSES = {
+  single: [
+    ...["single", "single_press", "single_push", "single_click", "click", "ring", "multi_press_1", "short_release"],
+    ...["press_end", "short_press", "press", "pressed", "button_press", "initial_press", "press_start"],
+  ],
+  double: ["double", "double_press", "double_push", "double_click", "multi_press_2"],
+  long: ["long", "long_press", "long_push", "long_click", "hold", "long_press_start", "long_press_end"],
+};
+/** The number of presses is told in `multi_press_count`. */
+const COUNTED = "multi_press_end";
+
+function eventKind(entity: EntityState): Kind | undefined {
+  const { event_types: types, device_class: kind } = entity.attributes;
+  if (!Array.isArray(types)) return undefined;
+  const names = new Map<string, string>();
+  for (const [event, known] of Object.entries(PRESSES)) {
+    const name = known.find((other) => types.includes(other));
+    if (name) names.set(name, event);
+  }
+  const hasSingle = [...names.values()].includes("single");
+  const pressOf = ({ event_type: type, multi_press_count: count }: Record<string, any>): string | undefined => {
+    if (type !== COUNTED) return names.get(type);
+    return count === 2 ? "double" : count === 1 && !hasSingle ? "single" : undefined;
+  };
+  const isButton = kind === "button" || kind === "doorbell" || (kind === undefined && names.size > 0);
+  return {
+    type: `homeassistant.${isButton ? "ButtonSensor" : "EventSensor"}@1`,
+    ...(typeof kind === "string" && kind !== "button" && { label: kind }),
+    read: readTime,
+    events: ({ attributes }) => {
+      const press = isButton && pressOf(attributes);
+      const happened = { event: "happened", data: { type: String(attributes.event_type ?? "") } };
+      return [happened, ...(press ? [{ event: press }] : [])];
+    },
+  };
 }
 
 // --- Covers and thermostats ---

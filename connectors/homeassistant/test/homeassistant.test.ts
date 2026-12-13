@@ -62,16 +62,16 @@ async function start(options: Partial<ConnectorOptions> = {}, home = new FakeHom
 /** With everything that the fake one has. */
 async function connected(options: Partial<ConnectorOptions> = {}, home?: FakeHome): Promise<Trial> {
   const trial = await start(options, home);
-  await until(() => trial.at("connection outs.status") === "connected" && trial.at("connection outs.entities") >= 13);
+  await until(() => trial.at("connection outs.status") === "connected" && trial.at("connection outs.entities") >= 15);
   return trial;
 }
 
 const lamp = (user: Hub, id: string) => user.object(`plugin-homeassistant/${id}`);
 
 test("the entities become objects with a fitting type, a name and a room", async () => {
-  const { user } = await connected();
+  const { user, at } = await connected();
   const all = user.discover("*");
-  await until(() => all.objects.length >= 15);
+  await until(() => all.objects.length >= 17);
   const found = Object.fromEntries(
     all.objects
       .filter(({ id }) => id.startsWith("plugin-homeassistant/"))
@@ -91,10 +91,14 @@ test("the entities become objects with a fitting type, a name and a room", async
     "binary_sensor.hall": ["homeassistant.MotionSensor@1", "Hall motion", {}],
     "binary_sensor.door": ["homeassistant.ContactSensor@1", "Front door", {}],
     "binary_sensor.smoke": ["homeassistant.BinarySensor@1", "Smoke", { kind: "smoke" }],
+    "event.remote": ["homeassistant.ButtonSensor@1", "Remote", {}],
+    "input_button.party": ["homeassistant.Button@1", "Party", {}],
     "cover.blind": ["homeassistant.PositionCover@1", "Blind", {}],
     "cover.gate": ["homeassistant.Cover@1", "Gate", {}],
     "climate.living": ["homeassistant.Thermostat@1", "Living room", {}],
   });
+  await until(() => at("connection outs.leftOut")?.sun === 1);
+  expect(at("connection outs.leftOut")).toEqual({ "hidden or for setup": 4, lock: 1, alarm_control_panel: 1, sun: 1 });
   // Lamps of all sorts are found as lamps.
   const lamps = user.discover("Lamp@1");
   await until(() => lamps.objects.length === 2);
@@ -217,6 +221,79 @@ test("a switch can be linked to a lamp, and a sensor to a lamp in another system
   home.set("binary_sensor.door", "off");
   await until(() => at("light.cellar outs.on") === false);
   expect(home.calls.map(({ service }) => service)).toEqual(["turn_on", "turn_off"]);
+});
+
+test("a button switches a lamp once for each press", async () => {
+  const { home, user, at } = await connected();
+  const events: string[] = [];
+  const remote = lamp(user, "event.remote");
+  for (const name of ["single", "double", "long"]) remote.events[name]!.subscribe(() => events.push(name));
+  remote.events.happened!.subscribe(({ type }) => events.push(type));
+  await user.link("plugin-homeassistant/event.remote#events.single", "plugin-homeassistant/light.hall#calls.toggle");
+  await Bun.sleep(50);
+  // What was pressed before is not told again.
+  expect(events).toEqual([]);
+
+  home.press("event.remote", "initial_press");
+  home.press("event.remote", "short_release", {}, Date.now() + 1);
+  await until(() => at("light.hall outs.on") === true);
+  home.press("event.remote", "long_press", {}, Date.now() + 2);
+  await until(() => events.includes("long"));
+  expect(events).toEqual(["initial_press", "short_release", "single", "long_press", "long"]);
+  // Another attribute changes, but nobody has pressed it.
+  const { state } = home.states.get("event.remote")!;
+  home.set("event.remote", state, { friendly_name: "Remote 2" });
+
+  // Pressed while there was no connection, which is too late when it is back.
+  events.length = 0;
+  home.states.set("event.remote", {
+    state: new Date(Date.now() - 60_000).toISOString(),
+    attributes: { ...home.states.get("event.remote")!.attributes, event_type: "short_release" },
+  });
+  home.disconnect();
+  await until(() => at("connection outs.status") === "connecting");
+  await until(() => at("connection outs.status") === "connected");
+  await Bun.sleep(50);
+  expect(events).toEqual([]);
+  // A button that sleeps, and is only there when it is pressed.
+  home.set("event.remote", "unavailable");
+  home.press("event.remote", "short_release");
+  await until(() => events.includes("single"));
+  expect(home.calls.map(({ service }) => service)).toEqual(["turn_on", "turn_off"]);
+});
+
+test("a button in Home Assistant can be pressed from both sides", async () => {
+  const { home, user, at } = await connected();
+  let count = 0;
+  const party = lamp(user, "input_button.party");
+  party.events.pressed!.subscribe(() => count++);
+  await Bun.sleep(20);
+  await party.calls.press!();
+  await until(() => count === 1 && at("input_button.party outs.time") > 0);
+  expect(home.calls).toEqual([{ domain: "input_button", service: "press", entity: "input_button.party", data: {} }]);
+  home.set("input_button.party", new Date(Date.now() + 5).toISOString());
+  await until(() => count === 2);
+});
+
+test("buttons of different makes are understood in the same way", () => {
+  const read = (event_types: string[], events: [string, number?][], device_class: string | undefined = "button") => {
+    const kind = kindOf("event.x", { state: "unknown", attributes: { event_types, device_class } })!;
+    const told = events.flatMap(([event_type, multi_press_count]) =>
+      kind.events!({ state: "", attributes: { event_type, multi_press_count } }).map(({ event }) => event),
+    );
+    return told.filter((event) => event !== "happened");
+  };
+  const shelly = ["btn_down", "btn_up", "single_push", "double_push", "triple_push", "long_push"];
+  expect(read(shelly, shelly.map((type) => [type]))).toEqual(["single", "double", "long"]);
+  const matter = ["multi_press_1", "multi_press_2", "long_press", "long_release"];
+  expect(read(matter, matter.map((type) => [type]))).toEqual(["single", "double", "long"]);
+  const standard = ["press_start", "press_end", "long_press_start", "long_press_end", "multi_press_end"];
+  const all: [string, number?][] = [...standard.map((type): [string] => [type]), ["multi_press_end", 1], ["multi_press_end", 2]];
+  expect(read(standard, all)).toEqual(["single", "long", "double"]);
+  expect(read(["multi_press_end"], [["multi_press_end", 1]])).toEqual(["single"]);
+  expect(read(["ring"], [["ring"]], "doorbell")).toEqual(["single"]);
+  const motion = kindOf("event.x", { state: "unknown", attributes: { event_types: ["motion"], device_class: "motion" } })!;
+  expect([motion.type, motion.label]).toEqual(["homeassistant.EventSensor@1", "motion"]);
 });
 
 test("covers and thermostats are controlled, and problems are told", async () => {

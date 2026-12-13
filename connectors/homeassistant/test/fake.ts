@@ -54,6 +54,13 @@ const HOME: Record<string, FakeState> = {
     hvac_action: "heating",
     hvac_modes: ["off", "heat"],
   }),
+  "event.remote": sensor("Remote", "2026-12-13T10:00:00.000+00:00", {
+    device_class: "button",
+    event_types: ["initial_press", "repeat", "short_release", "long_press", "long_release"],
+    event_type: "short_release",
+  }),
+  "input_button.party": sensor("Party", "unknown"),
+  "button.restart_router": sensor("Restart router", "2026-12-13T10:00:00.000+00:00"),
   "lock.door": sensor("Front door lock", "locked"),
   "alarm_control_panel.home": sensor("Alarm", "disarmed"),
   "sun.sun": sensor("Sun", "above_horizon"),
@@ -78,6 +85,7 @@ export class FakeHome {
     { ei: "sensor.washer", pl: "miele", di: "d1" },
     { ei: "sensor.washer_signal", pl: "miele", di: "d1", ec: 1 },
     { ei: "sensor.rain", pl: "miele", hb: true },
+    { ei: "button.restart_router", pl: "unifi", ec: 0 },
   ];
   token = TOKEN;
   /** How many have tried to connect. */
@@ -128,6 +136,11 @@ export class FakeHome {
     if (state !== before.state) added.s = state;
     if (Object.keys(attributes).length > 0) added.a = attributes;
     this.#tell({ c: { [entity]: { "+": added } } });
+  }
+
+  /** Like somebody who presses a button that is connected to Home Assistant. */
+  press(entity: string, event_type: string, more: Record<string, any> = {}, time = Date.now()): void {
+    this.set(entity, new Date(time).toISOString(), { event_type, ...more });
   }
 
   forget(entity: string, attribute: string): void {
@@ -240,6 +253,8 @@ export class FakeHome {
       this.set(entity, data.position > 0 ? "open" : "closed", { current_position: data.position });
     } else if (service === "open_cover" || service === "close_cover") {
       this.set(entity, service === "open_cover" ? "open" : "closed");
+    } else if (service === "press") {
+      this.set(entity, new Date().toISOString());
     } else if (service === "set_hvac_mode") {
       this.set(entity, data.hvac_mode);
     } else if (service === "set_temperature") {
@@ -259,6 +274,7 @@ if (import.meta.main) {
     const attributes = { friendly_name: `Sensor ${index}`, device_class: "temperature", unit_of_measurement: "°C" };
     home.set(`sensor.more_${index}`, String(index % 40), attributes);
   }
+  setInterval(() => home.press("event.remote", "short_release"), 7000);
   let degrees = 50;
   setInterval(() => home.set("sensor.outside", String(++degrees)), 5000);
 }

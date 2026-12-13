@@ -10,6 +10,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -292,7 +293,7 @@ test("an administrator approves plugins, and turns them off and on, while everyt
   user.object("host/host").port("outs.plugins").subscribe((value) => (states = value ?? {}));
   const lamps = user.discover("Lamp@1");
   const status = async () => (await fetch(`${url}/apps/radio/`)).status;
-  const apps = async () => ((await (await fetch(`${url}/apps.json`)).json()) as { id: string }[]).map(({ id }) => id);
+  const apps = async () => (await (await fetch(`${url}/apps.json`)).json()).apps.map(({ id }: { id: string }) => id);
   const operators = () => log.filter((line) => line.startsWith("[nodes] operators")).at(-1);
   await until(() => states.radio?.program === "unapproved" && operators());
   expect(await status()).toBe(404);
@@ -367,7 +368,14 @@ test("the address of the Host leads to the page around the apps, which others ca
   expect(response.url).toBe(`${url}/apps/home/`);
   expect(await response.text()).toBe("home");
   expect(response.headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
-  expect(await (await fetch(`${url}/apps.json`)).json()).toEqual([{ id: "other", title: "Other", icon: "" }]);
+  const apps = async () => await (await fetch(`${url}/apps.json`)).json();
+  const before = await apps();
+  expect(before.apps).toEqual([{ id: "other", title: "Other", icon: "", version: expect.any(Number) }]);
+  // It was built again, so pages that are open must load it again.
+  utimesSync(join(root, "apps/home/web/index.html"), new Date(), new Date(Date.now() + 5000));
+  const after = await apps();
+  expect(after.version).not.toBe(before.version);
+  expect(after.apps).toEqual(before.apps);
 }, 20_000);
 
 /** A repository with two versions of a plugin, and something newer that has not been released. */

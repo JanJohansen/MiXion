@@ -35,6 +35,7 @@ export const CONNECTION = {
     problem: { type: "string", default: "" },
     version: { type: "string", default: "", description: "The version of Home Assistant" },
     entities: { type: "integer", default: 0, description: "How many of its entities are objects in MiXion" },
+    leftOut: { type: "map", items: "integer", default: {}, description: "How many are not, and what they are" },
   },
 } as const satisfies TypeDef;
 
@@ -107,6 +108,35 @@ export const TYPES = [
     version: 1,
     description: "Shows the state of an alarm",
     outs: { triggered: "boolean", state: { type: "enum", options: ALARM_STATES } },
+  },
+  {
+    name: "homeassistant.Button",
+    version: 1,
+    description: "A button in Home Assistant. It can be pressed there and from here",
+    tags: ["button"],
+    outs: { time: { type: "time", description: "When it was last pressed" } },
+    events: { pressed: {} },
+    calls: { press: {} },
+  },
+  {
+    name: "homeassistant.EventSensor",
+    version: 1,
+    description: "Tells when something happens. The label `kind` says what, if that is known",
+    tags: ["sensor"],
+    outs: { time: { type: "time", description: "When something last happened" } },
+    events: { happened: { data: { type: { type: "string", description: "As Home Assistant calls it" } } } },
+  },
+  {
+    name: "homeassistant.ButtonSensor",
+    version: 1,
+    extends: "homeassistant.EventSensor@1",
+    description: "A button on the wall, a remote control or a door bell. Not all of them can do all three",
+    tags: ["button"],
+    events: {
+      single: { description: "Pressed once" },
+      double: { description: "Pressed twice" },
+      long: { description: "Held down" },
+    },
   },
   sensor("MotionSensor", "Notices movement, or that somebody is there", { motion: "boolean" }),
   sensor("ContactSensor", "Notices whether a door, window or something else is open", { open: "boolean" }),

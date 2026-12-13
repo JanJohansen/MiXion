@@ -11,6 +11,8 @@ export interface WebApp {
   id: string;
   title: string;
   icon: string;
+  /** Changes when the app is built. */
+  version: number;
 }
 
 /** An approved device, and one that asks for something, as the hub describes them. */
@@ -44,14 +46,25 @@ export function createStore(hub: Hub) {
 
   /** Null until they are known. */
   const apps = shallowRef<WebApp[] | null>(null);
+  /** Of this page itself, when it was loaded. */
+  let version: number | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
   const readApps = async () => {
+    clearTimeout(retryTimer);
     try {
-      apps.value = await (await fetch("/apps.json", { cache: "no-store" })).json();
+      const answer = await (await fetch("/apps.json", { cache: "no-store" })).json();
+      version ??= answer.version;
+      // MiXion was updated while this page was open.
+      if (answer.version !== version) return location.reload();
+      apps.value = answer.apps;
     } catch {
-      // The Host is gone for a moment. It is asked again when it is back.
+      // The Host is gone for a moment, or is still building the apps.
+      retryTimer = setTimeout(readApps, 1000);
     }
   };
   watch(states, readApps, { immediate: true });
+  // Also for those who may not see the Host.
+  hub.onStatus((status) => status === "online" && void readApps());
 
   // Only administrators can see these.
   const isAdmin = ref(false);

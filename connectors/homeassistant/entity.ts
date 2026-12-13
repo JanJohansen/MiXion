@@ -21,6 +21,8 @@ export interface EntityOptions {
 const CONFIRM_MS = 10_000;
 /** Several values often change together. */
 const SETTLE_MS = 250;
+/** Some buttons are only there while they are pressed, so this is not something old. */
+const RECENT_MS = 10_000;
 
 export class Entity {
   #kind: Kind;
@@ -32,6 +34,8 @@ export class Entity {
   /** What Home Assistant says, or null without a connection or if the device cannot be reached. */
   #actual: Values;
   #isLive = true;
+  /** When something last happened, for kinds with events. */
+  #lastTime: number | null = null;
   /** What has been asked for here, and not been sent yet. */
   #wanted: Values = {};
   /** What has been sent, but not been confirmed yet. */
@@ -55,6 +59,7 @@ export class Entity {
     this.#state = state;
     this.#isLive = isAvailable(state);
     this.#actual = this.#isLive ? this.#kind.read(state) : {};
+    this.#noteTime();
   }
 
   get type(): string {
@@ -64,6 +69,7 @@ export class Entity {
   /** Null if Home Assistant cannot be asked any more. The kind can have another unit than before. */
   update(state: EntityState | null, kind = this.#kind): void {
     this.#kind = kind;
+    const wasLive = this.#isLive;
     if (state) this.#state = state;
     this.#isLive = state !== null && isAvailable(state);
     if (this.#isLive) this.#actual = this.#read(state!);
@@ -77,6 +83,7 @@ export class Entity {
     }
     this.#show();
     this.#settleSoon();
+    if (this.#noteTime()) this.#tellEvents(wasLive);
   }
 
   async remove(): Promise<void> {
@@ -111,6 +118,23 @@ export class Entity {
       });
     }
     this.#show();
+  }
+
+  // --- Events ---
+
+  /** Returns true if something has happened since the last time. */
+  #noteTime(): boolean {
+    if (!this.#kind.events || !this.#isLive) return false;
+    const time = this.#actual.time as number | null;
+    if (time === null || time === this.#lastTime) return false;
+    this.#lastTime = time;
+    return true;
+  }
+
+  #tellEvents(wasLive: boolean): void {
+    // A press from a time without a connection must not switch a lamp on minutes later.
+    if (!wasLive && Date.now() - this.#lastTime! > RECENT_MS) return;
+    for (const { event, data = {} } of this.#kind.events!(this.#state)) this.#object!.events[event]!.emit(data);
   }
 
   #read(state: EntityState): Values {

@@ -1022,7 +1022,7 @@ The Host installs plugins, starts and restarts their background programs, and se
 - **Secrets**, marked with `"secret": true`, are text. They can be replaced or removed, but are never shown again, sent back to a browser or shared as ports. They are stored unencrypted, like the keys of the plugins, so whoever can read the data folder can read them.
 - If a new version of a plugin no longer accepts a value, the setting must be filled in again.
 
-**One page for all apps.** The address of the Host shows a bar with all web apps, and the chosen app below it, in a frame. A plugin needs nothing special for this. An app that has been opened stays open while others are shown, so nothing is lost. The address has the app and what it shows, such as `#/flow/plugin-flow/hall`, so it can be bookmarked. Each app can also be opened without the bar, at `/apps/flow/`. Other web sites cannot show the apps in a frame.
+**One page for all apps.** The address of the Host shows a bar with all web apps, and the chosen app below it, in a frame. A plugin needs nothing special for this. An app that has been opened stays open while others are shown, so nothing is lost. The address has the app and what it shows, such as `#/flow/plugin-flow/hall`, so it can be bookmarked. Each app can also be opened without the bar, at `/apps/flow/`. After an update, pages that are open load the new version by themselves. Other web sites cannot show the apps in a frame.
 
 **Administration** is a part of this page, for those with `admin`: plugins, devices, and a button that restarts all of MiXion, for example after an update. The hub, the Host and all programs then start again, and web apps that have changed are built.
 
@@ -1071,18 +1071,23 @@ The connector `homeassistant` makes the devices in [Home Assistant](https://www.
 | other sensors with numbers | types for what is common, such as `homeassistant.HumiditySensor` and `homeassistant.PowerSensor`, with the unit in the type, and `homeassistant.NumberSensor` for the rest |
 | sensors with text or a time | `homeassistant.TextSensor` and `homeassistant.TimeSensor` |
 | binary sensors | `homeassistant.MotionSensor`, `homeassistant.ContactSensor` for doors and windows, and `homeassistant.BinarySensor` |
+| buttons on the wall, remote controls and door bells, which are `event` entities | `homeassistant.ButtonSensor`, with the events `single`, `double` and `long` |
+| other `event` entities | `homeassistant.EventSensor` |
+| buttons and button helpers in Home Assistant itself | `homeassistant.Button`, with the event `pressed` and the call `press` |
 | covers | `homeassistant.Cover`, or `homeassistant.PositionCover` if the position can be set |
 | thermostats | `homeassistant.Thermostat`, which extends `TemperatureSensor` |
 | locks and alarms, if chosen | `homeassistant.Lock` and `homeassistant.Alarm`. They only show the state |
 
 - **Left out:** entities that are hidden, or that Home Assistant marks as configuration or diagnostics, and other kinds of entities.
+- **Each press is one event,** whatever the maker of the button calls it. The event `happened` has the original name, for everything else that a button can tell. Presses from a time without a connection are not told later.
+- **Some remote controls have no entity** in Home Assistant, only triggers for its automations. They are not included.
 - **What a sensor measures** is the label `kind`, such as `smoke` or `precipitation`, if it has no type of its own.
 - **Nothing changes when the connector starts,** unless a link asks for something else. The ins get the values that the devices have. If something is changed in Home Assistant or on the wall, the in follows, since it would otherwise show a request that no longer holds. This also happens if a device has not done what it was asked to after 10 seconds.
 - **Brightness and colour that are set while a lamp is off** are used when MiXion turns it on.
 - **A link sends only what is new.** Home Assistant gets a command when the wanted value differs from the actual one, and only the newest if several wait.
 - **New and removed entities** are noticed while it runs. An object is removed when its entity has been gone for 10 minutes, so that links survive a restart of Home Assistant. New names and rooms of known entities are used after the plugin has been restarted.
 - **Without a connection,** or if a device is unavailable, the values are stale and calls fail. The connector tries again by itself, but not if the token is refused, because Home Assistant can block addresses with many failed attempts.
-- `homeassistant.Connection@1` shows whether it works, and why not.
+- `homeassistant.Connection@1` shows whether it works, and why not. It also counts the entities that are left out, by kind.
 
 ## 15. Decisions
 
