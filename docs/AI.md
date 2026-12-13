@@ -2,7 +2,7 @@
 
 This is the proposal for step 9A in [PLAN.md](PLAN.md). When a part has been agreed on and built, it moves to [DESIGN.md](DESIGN.md). In the end this file is deleted.
 
-**Agreed on 2026-12-14:** everything in the table in section 1 is an object, a conversation is separate from the agent it uses, a changed definition is used by new conversations, the harnesses may use their own tools, local models come first, and the order in section 9. **Built:** the connector for Seppia. The rest is a proposal, and section 10 has the questions.
+**Agreed on 2026-12-14:** everything in the table in section 1 is an object, a conversation is separate from the agent it uses, a changed definition is used by new conversations, the harnesses may use their own tools, local models come first, and the order in section 9. Also: instructions and skills are files that objects show and edit (section 4), the permission `system` with `ask` as the start (section 7), removal of old sessions with a time that can be changed (section 6), and model servers that start and stop by themselves (section 3). **Built:** the connector for Seppia. The rest is a proposal, and section 10 has the questions.
 
 ## 1. The idea
 
@@ -18,6 +18,7 @@ A *harness* is a program that lets a model use tools until a job is done: Pi, Gi
 | **Tools** | which devices an agent may read and change | created |
 | **Agent** | a definition that combines the others | created |
 | **Session** | one conversation with an agent | created by a flow, the chat app or a call |
+| **Session manager** | lists all sessions, and cleans up | one, always there |
 
 ```
  Instructions ─┐
@@ -65,7 +66,32 @@ A **Model** points to a provider and one of its models. Agents use "local" or "s
 
 **Keys** are secret settings in a plugin, and never ports. Servers on the machine itself need none. A harness needs the key to use OpenRouter, so it goes through a small gateway in our plugin, which puts the key in. The harness gets a temporary token instead.
 
-**Subscriptions,** which come later:
+### Finding models automatically
+
+Nobody should have to type the path of a model. When a plugin has been approved, MiXion looks for what it needs, and shows it as choices in the settings. A button looks again.
+
+| What | Where it looks |
+|---|---|
+| programs, such as `seppia` | in PATH, and where they are usually installed |
+| model files | in the usual folders of LM Studio, Ollama and others, and in folders that you add |
+| servers that are running | at their usual ports: LM Studio 1234, Ollama 11434, Seppia 8003 |
+| their models | in the server's own list. LM Studio also tells the longest conversation, and whether a model can see pictures and is loaded |
+
+- **It fills in only what is empty,** and only if there is one possibility. Otherwise you choose from a list. What somebody has typed is never changed.
+- **A model in several files is shown once.** Its name, size and longest conversation are read from the file, and it warns if the model is larger than the memory of the graphics card.
+- **It only looks in these folders,** and never searches a whole disk.
+- **How:** a plugin can have a `detect` file beside its `server`. The Host runs it once it is approved, with a time limit, and gets back suggestions for the settings. The Host itself knows nothing about models, so Home Assistant could be found on the network in the same way.
+
+### Starting and stopping automatically
+
+A model server on the machine can start when somebody asks a question, and stop when it has not been used for a while. Both are settings: start by itself (on), and minutes until it stops (30, and 0 for never).
+
+- `ModelProvider` gets a call, `prepare`, which returns when the server can answer. A session calls it before each question, and shows that it waits for the model.
+- **One that somebody turned on stays on** until somebody turns it off. Only one that started by itself also stops by itself.
+- It never stops in the middle of an answer.
+
+### Subscriptions, which come later
+
 
 - **GitHub Copilot:** its SDK uses the plan of whoever is logged in, and counts against that plan.
 - **Claude:** the same, for your own use. Anthropic does not allow products for other people to offer login with claude.ai, so others who install MiXion may need a key. Using Claude's harness with models from others is not supported by Anthropic, and is left out.
@@ -127,8 +153,22 @@ The events are `piece`, with a piece of an answer and where in the text it belon
 - **The harness saves the conversation** in its own format, so it can continue after a restart. `messages` is what people see.
 - **Several people can follow along,** also from the middle of an answer. This needs no streams.
 - **In a flow,** a Session node keeps one conversation, or starts a new one for each question.
-- **Old sessions** are removed after a number of days, unless they are marked to be kept.
 - **Everybody with `read` can see a conversation.**
+
+### The session manager
+
+`SessionManager@1` is one object for all harnesses, and a node like any other.
+
+| | |
+|---|---|
+| **Ins**, all settings | `keepDays`: old sessions are removed after 30 days, and 0 means never. `maxRunning`: how many may work at the same time, for each model server |
+| **Outs** | `sessions`: title, agent, harness, state, when it was last used, and whether it is kept. `running` and `waiting`: how many |
+| **Calls** | `start` with an agent and a first question, `keep`, `remove` and `cleanUp` |
+| **Events** | `started`, `finished` and `needsPerson`, such as for a message to a phone |
+
+- **A session that is marked with `keep` is never removed,** and neither is one that is working or waiting for a person.
+- An agent can have its own `keepDays`, for example one day for a flow that asks a question every hour.
+- The chat app gets its list of conversations here.
 
 ## 7. What an agent may do
 
@@ -160,6 +200,7 @@ Files and commands may be used from the start, if the agent's `ownTools` says so
 
 - **With `on`, an agent can do everything that your user account on the machine can.** That includes reading MiXion's keys and settings, so the rules above no longer protect anything. `folder` is where it starts, and not a fence.
 - **A new permission, `system`,** is prepared for this: "change files and run programs on the machine". It is needed to choose `ask` or `on`, and to use a session with such an agent. `admin` includes it, so nothing changes while there is only one administrator.
+- **`ownTools` is `ask` from the start.** You can change it for each agent.
 
 ## 8. How a harness is added
 
@@ -176,7 +217,13 @@ The settings you have for these programs outside MiXion are not used, so that an
 
 ## 9. Order of work
 
-1. **Model servers and a simple conversation:** Seppia (built), LM Studio, Ollama, OpenRouter and others with the same format, a session without tools, and a chat app.
+1. **Model servers and a simple conversation:**
+   1. Seppia (built)
+   2. finding models automatically, first for Seppia
+   3. starting and stopping Seppia automatically
+   4. LM Studio, Ollama, OpenRouter and others with the same format
+   5. a session without tools, and the session manager
+   6. a chat app
 2. **Pi,** with agents, instructions, skills, tools and requests.
 3. **GitHub Copilot.**
 4. **Claude.**
@@ -185,13 +232,16 @@ PLAN has what must be true before the step is done.
 
 ## 10. Questions
 
-1. Are instructions and skills as files in the data folder, shown as objects that can edit them, what you had in mind (section 4)?
-2. Is `system` the right permission for files and commands, and should `ownTools` start as `ask` (section 7)?
-3. Should old sessions be removed after 30 days, unless they are marked to be kept (section 6)?
-4. Should a model server start by itself when somebody asks a question, and stop when it has not been used for a while?
+Each has a suggestion, which is used if nobody says otherwise.
+
+1. **Is `detect` the right way to find things (section 3)?** It means that the Host runs a small program from the plugin before its settings are filled in, but only after it has been approved. Suggestion: yes.
+2. **Should a model server that somebody turned on by hand stop when it is not used?** Suggestion: no, only one that started by itself.
+3. **If somebody turned it off by hand, may a question start it again?** You may have turned it off to use the graphics card for something else. Suggestion: no, the answer is then "Seppia has been turned off", with a button to turn it on.
+4. **One session manager for everything (section 6)?** Suggestion: yes, and an agent can have its own `keepDays`.
 
 ## 11. Sources
 
 - Pi: [SDK](https://docs.pi.dev/latest/sdk.md), [models](https://docs.pi.dev/latest/models.md), [extensions](https://docs.pi.dev/latest/extensions.md)
+- LM Studio: its list of models with details was read from `/api/v0/models` on the machine
 - GitHub Copilot SDK: [own keys](https://docs.github.com/en/copilot/how-tos/copilot-sdk/auth/byok)
 - Claude Agent SDK: [overview and terms](https://code.claude.com/docs/en/agent-sdk/overview), [approvals](https://code.claude.com/docs/en/agent-sdk/user-input)

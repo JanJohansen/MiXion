@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7 and 8 are built. Step 9A has begun with the connector for Seppia.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7 and 8 are built. Step 9A has begun with the connector for Seppia. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
 
 ## Approach
 
@@ -171,7 +171,13 @@ This comes after the first connectors, so there is real data to record.
 ### 9A. AI chat
 Models, agents and conversations as objects, run by programs that others have made: Pi, GitHub Copilot and Claude. The proposal is in [AI.md](AI.md), and moves to the design when it has been agreed on.
 
-1. Model servers: Seppia, then LM Studio, Ollama, OpenRouter and others with the same format. A simple conversation without tools, and a chat app.
+1. Model servers and a simple conversation:
+   - [x] Seppia as a plugin
+   - [ ] finding models automatically, to fill in what is missing in the settings
+   - [ ] starting a model server when it is needed, and stopping it when it is not used
+   - [ ] LM Studio, Ollama, OpenRouter and others with the same format
+   - [ ] a conversation without tools, and the session manager
+   - [ ] a chat app
 2. Pi, with agents, instructions, skills and tools.
 3. GitHub Copilot.
 4. Claude.
@@ -179,6 +185,7 @@ Models, agents and conversations as objects, run by programs that others have ma
 Local models are used first. Logging in with a subscription comes later.
 
 **Done when**
+- a local model can be chosen from a list, without typing a path or an address
 - the same chat app and the same flow work with all of them, without code for any of them
 - a second browser can join in the middle of an answer and see all of it
 - an agent can use calls on discovered objects as tools, within its permissions, and asks a person first where it has been told to

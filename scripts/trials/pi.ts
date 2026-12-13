@@ -1,0 +1,15 @@
+import { log, url, headers, MODEL, MODEL_URL, PROMPT } from "./mcp.ts";
+import { createAgentSession, createMcpExtension, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager } from "@earendil-works/pi-coding-agent";
+const dir = `${import.meta.dir}/home/pi`, cwd = `${import.meta.dir}/work`;
+const rt = await ModelRuntime.create({ authPath: `${dir}/auth.json`, modelsPath: null });
+rt.registerProvider("seppia", { baseUrl: MODEL_URL, apiKey: "none", api: "openai-completions", models: [{ id: MODEL, name: "Qwen", reasoning: false, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 256000, maxTokens: 8000 }] } as any);
+const settingsManager = SettingsManager.inMemory();
+const loader = new DefaultResourceLoader({ cwd, agentDir: dir, settingsManager, additionalSkillPaths: [`${import.meta.dir}/skills`], extensionFactories: [createMcpExtension(), (pi: any) => pi.registerMcpServer("mixion", { url, headers, timeout: 3600, exposure: "direct" })] } as any);
+await loader.reload();
+const manager = process.env.RESUME ? SessionManager.continueRecent(cwd, `${dir}/sessions`) : SessionManager.create(cwd, `${dir}/sessions`);
+const { session } = await createAgentSession({ cwd, agentDir: dir, modelRuntime: rt, model: rt.getModel("seppia", MODEL), resourceLoader: loader, settingsManager, sessionManager: manager });
+await session.bindExtensions({ onError: (e: any) => log("EXT ERROR", e) } as any);
+for (let i = 0; i < 100 && !session.getActiveToolNames().some(t => t.includes("lamp_set")); i++) await Bun.sleep(50);
+log("tools", session.getActiveToolNames().join(","));
+session.subscribe((e: any) => { if (e.type === "tool_execution_start") log("tool", e.toolName, JSON.stringify(e.args).slice(0, 120)); if (e.type === "message_end" && e.message?.errorMessage) log("ERROR", e.message.errorMessage); });
+await session.prompt(process.env.RESUME ? "Which lamp did I ask about? One word." : PROMPT); log("ANSWER", session.getLastAssistantText()); process.exit(0);

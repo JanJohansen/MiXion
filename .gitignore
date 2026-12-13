@@ -9,3 +9,8 @@ dist/
 /plugins/
 /data/
 /backups/
+
+# What the trials leave
+/scripts/trials/home/
+/scripts/trials/work/
+/scripts/trials/bun.lock

@@ -4,6 +4,8 @@ Read these before changing anything:
 
 - [docs/DESIGN.md](docs/DESIGN.md): what MiXion is and how it works. Section 3 has the vocabulary.
 - [docs/PLAN.md](docs/PLAN.md): the build order, and what must be true before each step is done.
+- [docs/STARTFROMHERE.md](docs/STARTFROMHERE.md): where the work stopped, and what is next. Bring it up to date
+  when a day's work ends.
 
 The code follows the design. If something in the design is wrong, unclear or missing, say so and
 agree on a change to the document first. Do not quietly build something else.

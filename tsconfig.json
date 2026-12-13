@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "exclude": ["node_modules", "plugins", "firmware", "**/dist"]
+  "exclude": ["node_modules", "plugins", "firmware", "scripts/trials", "**/dist"]
 }
