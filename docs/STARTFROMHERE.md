@@ -16,9 +16,13 @@ Steps 0 to 8 of [PLAN.md](PLAN.md) are built. Step 9A, AI chat, has begun. Its p
 - **Pi, GitHub Copilot and Claude were tried out** with small scripts, which are in [scripts/trials/](../scripts/trials/). Nothing is built for them yet.
 - Everything is committed on `main`.
 
-## Try Seppia first
+## Seppia
 
-1. Start MiXion with `bun mixion start`, and open http://localhost:7400. If it was already running, restart it under **Administration**.
+It has been approved and set up in the MiXion that is in use, and was running when the work stopped. If it was on, it comes back by itself when MiXion starts. Switch `on` off in the Explorer to free the graphics card.
+
+To set it up from the start:
+
+1. Start MiXion with `bun mixion start`, and open http://localhost:7400.
 2. Approve **Seppia** under **Administration**, and fill in:
 
    | Setting | Value |
@@ -28,8 +32,6 @@ Steps 0 to 8 of [PLAN.md](PLAN.md) are built. Step 9A, AI chat, has begun. Its p
    | Other options | `--drafter mtp --quant kv=seal2 --embed-host` |
 
 3. Open Seppia in the Explorer, and turn on `on`. It is ready after about 10 seconds, and uses about 20 GB of the graphics card.
-
-Seppia does not have to be started in any other way.
 
 ## What was decided last
 
