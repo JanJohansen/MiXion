@@ -32,6 +32,8 @@ export interface Plugin {
   web?: string;
   /** A file with operators, which run in the flow server. */
   operators?: string;
+  /** Its program runs the operators of all plugins, so it restarts when they change. */
+  usesOperators: boolean;
   /** Set if the web app can be built with `bun run build`. */
   canBuild: boolean;
 }
@@ -82,6 +84,7 @@ export function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | 
     title: text(mixion.title) || id,
     about: aboutOf(manifest),
     permissions: parsePermissions(mixion.permissions ?? {}),
+    usesOperators: mixion.usesOperators === true,
     canBuild: manifest.scripts?.build !== undefined,
     ...path("server"),
     ...path("web"),

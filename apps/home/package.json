@@ -1,0 +1,27 @@
+{
+  "name": "@mixion/home",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The page around all web apps, with administration of plugins and devices",
+  "type": "module",
+  "scripts": {
+    "dev": "vite web",
+    "build": "vite build web"
+  },
+  "dependencies": {
+    "@mixion/core": "workspace:*",
+    "@mixion/sdk": "workspace:*",
+    "@mixion/ui": "workspace:*",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.1",
+    "vite": "^8.4.2"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Home",
+    "icon": "./icon.svg",
+    "web": "./web/dist"
+  }
+}

@@ -14,7 +14,8 @@ export interface SupervisorOptions {
   name: string;
   command: string[];
   cwd?: string;
-  env?: Record<string, string>;
+  /** Asked for each time it starts. */
+  env?: () => Record<string, string>;
   /** The wait before the first restart. It doubles each time. */
   firstDelayMs?: number;
   onStatus?(status: ProcessStatus, restarts: number, exitCode: number | null): void;
@@ -65,7 +66,7 @@ export class Supervisor {
     const startedAt = Date.now();
     const child = Bun.spawn(command, {
       ...(cwd && { cwd }),
-      env: { ...process.env, ...env, MIXION_STOP_WITH_STDIN: "1" },
+      env: { ...process.env, ...env?.(), MIXION_STOP_WITH_STDIN: "1" },
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",

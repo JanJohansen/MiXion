@@ -1,4 +1,5 @@
-// Serves the web apps of all plugins from one address: /apps/explorer/ and so on.
+// Serves the web apps of all plugins from one address: /apps/explorer/ and so on. One of them is
+// the page around the others.
 
 import { existsSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
@@ -13,20 +14,31 @@ export interface WebOptions {
   tls?: { cert: string; key: string };
 }
 
-export function serveWeb({ listenOn, port, hubUrl, tls }: WebOptions, plugins: Plugin[]) {
-  const icons = new Map(plugins.map((plugin) => [iconAddress(plugin), plugin.icon]));
-  const apps = new Map(plugins.filter(({ web }) => web).map((plugin) => [plugin.id, plugin]));
+/** So that a page can tell that the Host has been restarted. */
+const started = Date.now();
+
+export function serveWeb({ listenOn, port, hubUrl, tls }: WebOptions, plugins: () => Plugin[]) {
   return Bun.serve({
     hostname: listenOn,
     port,
     ...(tls && { tls }),
     fetch(request) {
       const { pathname } = new URL(request.url);
-      if (pathname === "/") return page(startPage([...apps.values()]));
+      // They can be approved and turned off at any time.
+      const all = plugins();
+      const apps = new Map(all.filter(({ web }) => web).map((plugin) => [plugin.id, plugin]));
+      if (pathname === "/") {
+        return apps.has(HOME) ? Response.redirect(`/apps/${HOME}/`) : page(startPage([...apps.values()]));
+      }
+      // For the page around the apps. Whoever opens it may not be allowed to see the Host.
+      if (pathname === "/apps.json") {
+        const others = [...apps.values()].filter(({ id }) => id !== HOME);
+        return Response.json(others.map((plugin) => ({ id: plugin.id, title: plugin.title, icon: iconAddress(plugin) })));
+      }
       // Browsers cannot search for the hub, so web apps ask for its address here.
-      if (pathname === "/mixion.json") return Response.json({ hub: hubUrl });
+      if (pathname === "/mixion.json") return Response.json({ hub: hubUrl, started });
 
-      const icon = icons.get(pathname);
+      const icon = all.find((plugin) => iconAddress(plugin) === pathname)?.icon;
       if (icon) return new Response(Bun.file(icon), { headers: ICON_HEADERS });
 
       const [, id = "", path] = /^\/apps\/([^/]+)(\/.*)?$/.exec(pathname) ?? [];
@@ -35,11 +47,20 @@ export function serveWeb({ listenOn, port, hubUrl, tls }: WebOptions, plugins: P
       if (path === undefined) return Response.redirect(`/apps/${id}/`);
       const file = findFile(app.web!, path);
       return file
-        ? new Response(Bun.file(file), { headers: { "cache-control": "no-cache" } })
+        ? new Response(Bun.file(file), { headers: APP_HEADERS })
         : new Response("Not found", { status: 404 });
     },
   });
 }
+
+/** The app that shows the others. */
+const HOME = "home";
+
+const APP_HEADERS = {
+  "cache-control": "no-cache",
+  // Another web site could otherwise show an app and make somebody press its buttons.
+  "content-security-policy": "frame-ancestors 'self'",
+};
 
 /** An SVG file can contain a program, which would have the permissions of the browser if it ran. */
 const ICON_HEADERS = {

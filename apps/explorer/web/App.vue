@@ -4,9 +4,7 @@ import { computed, ref } from "vue";
 import { groupByDevice, matchesText } from "@mixion/ui/text";
 import { route, routeTo, type Section } from "./route";
 import { useStore } from "./store";
-import DevicesView from "./views/DevicesView.vue";
 import LinksView from "./views/LinksView.vue";
-import PluginsView from "./views/PluginsView.vue";
 import ObjectView from "./views/ObjectView.vue";
 import OfferView from "./views/OfferView.vue";
 import TypeView from "./views/TypeView.vue";
@@ -24,18 +22,12 @@ const showInternal = ref(false);
 
 const isVisible = ({ descriptor }: { descriptor: { internal: boolean } }) =>
   showInternal.value || !descriptor.internal;
-const tabs = computed<{ section: Section; title: string; count?: number }[]>(() => [
+const tabs = computed<{ section: Section; title: string; count: number }[]>(() => [
   { section: "object", title: "Objects", count: [...store.objects.value.values()].filter(isVisible).length },
   { section: "offer", title: "Offers", count: store.offers.value.size },
   { section: "type", title: "Types", count: store.types.value.size },
   { section: "link", title: "Links", count: store.links.value.size },
-  { section: "plugin", title: "Plugins" },
-  ...(store.isAdmin.value
-    ? [{ section: "device" as const, title: "Devices", count: Object.keys(store.devices.value).length }]
-    : []),
 ]);
-
-const waitingCount = computed(() => Object.keys(store.requests.value).length);
 
 const groups = computed(() =>
   groupByDevice(
@@ -77,14 +69,11 @@ const isSelected = (section: Section, id: string) =>
             :href="routeTo(section)"
             :aria-current="route.section === section ? 'page' : undefined"
           >
-            {{ title }} <small v-if="count !== undefined">{{ count }}</small>
-            <span v-if="section === 'device' && waitingCount > 0" class="badge" :title="`${waitingCount} waiting`">
-              {{ waitingCount }}
-            </span>
+            {{ title }} <small>{{ count }}</small>
           </a>
         </div>
         <input
-          v-if="['object', 'type', 'offer'].includes(route.section)"
+          v-if="route.section !== 'link'"
           v-model="search"
           type="search"
           placeholder="Search"
@@ -141,8 +130,6 @@ const isSelected = (section: Section, id: string) =>
 
       <main>
         <LinksView v-if="route.section === 'link'" />
-        <PluginsView v-else-if="route.section === 'plugin'" />
-        <DevicesView v-else-if="route.section === 'device'" />
         <p v-else-if="!route.id" class="dim empty">Choose something from the list.</p>
         <ObjectView v-else-if="route.section === 'object'" :id="route.id" :key="route.id" />
         <TypeView v-else-if="route.section === 'type'" :id="route.id" />
@@ -194,14 +181,6 @@ header {
   white-space: nowrap;
   border-radius: 0.45rem;
   color: inherit;
-}
-.badge {
-  margin-left: 0.3rem;
-  padding: 0 0.45rem;
-  border-radius: 1rem;
-  background: var(--warn);
-  color: var(--panel);
-  font-size: 0.78rem;
 }
 .tabs a[aria-current] {
   background: var(--accent-back);

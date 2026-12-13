@@ -1,13 +1,11 @@
 // Runs plugins and serves their web apps (DESIGN 14.2).
 
 import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { isNothing } from "@mixion/core";
-import { createHub, type Hub, type TypeDef } from "@mixion/sdk";
-import { Approvals, describePermissions } from "./approvals";
-import { findPlugins, needsBuild, type Plugin } from "./plugins";
-import { type ProcessStatus, Supervisor } from "./supervisor";
-import { iconAddress, serveWeb } from "./web";
+import { MixionError } from "@mixion/core";
+import { createHub, type TypeDef } from "@mixion/sdk";
+import { describe, PluginManager } from "./manager";
+import type { Plugin } from "./plugins";
+import { serveWeb } from "./web";
 
 /** Makes the web apps reachable from other machines, always encrypted (DESIGN 12.6). */
 export interface HostNetworkOptions {
@@ -32,6 +30,8 @@ export interface HostOptions {
   /** 0 picks a free port. */
   port?: number;
   firstDelayMs?: number;
+  /** Restarts the hub and the Host. */
+  onRestart?: () => void;
   log?: (text: string) => void;
 }
 
@@ -39,12 +39,10 @@ export interface Host {
   readonly url: string;
   /** The address for other machines. */
   readonly networkUrl: string | null;
-  readonly plugins: readonly Plugin[];
   stop(): Promise<void>;
 }
 
 export const HOST_UID = "host";
-const uidOf = (plugin: string) => `plugin-${plugin}`;
 
 const HOST_TYPE = {
   name: "mixion.Host",
@@ -60,7 +58,7 @@ const HOST_TYPE = {
         fields: {
           title: "string",
           /** "unapproved" if somebody must approve it first, and "none" if it has no program. */
-          program: { type: "enum", options: ["running", "restarting", "stopped", "unapproved", "none"] },
+          program: { type: "enum", options: ["running", "restarting", "stopped", "unapproved", "off", "none"] },
           restarts: "integer",
           app: { type: "string", default: "", description: "The address of its web app" },
         },
@@ -89,130 +87,78 @@ const HOST_TYPE = {
     },
   },
   events: { crashed: { data: { plugin: "string", exitCode: "integer" } } },
-  calls: { restart: { args: { plugin: "string" }, description: "Restart the program of a plugin" } },
 } as const satisfies TypeDef;
 
-interface PluginState {
-  title: string;
-  program: ProcessStatus | "unapproved" | "none";
-  restarts: number;
-  app?: string;
-}
-
 export async function startHost(options: HostOptions): Promise<Host> {
-  const { root, hubUrl, port = 7400, log = console.log } = options;
-  const plugins = findPlugins(root, log);
-  const approvals = new Approvals(options.data);
-  // Nothing of the others is used: building runs their code, and their web apps would have the
-  // same permissions as the browser.
-  const approved = plugins.filter((plugin) => plugin.isOwn || approvals.covers(plugin));
-  for (const plugin of approved) await build(plugin, root, log);
-
-  const server = serveWeb({ listenOn: "127.0.0.1", port, hubUrl }, approved);
-  const url = `http://localhost:${server.port}`;
-  const outside = options.network ? openNetwork(options.network, approved, log) : null;
-
-  const state = new Map(
-    plugins.map((plugin) => {
-      const { id, title, web, server } = plugin;
-      const isApproved = approved.includes(plugin);
-      const program = !isApproved ? "unapproved" : server ? "stopped" : "none";
-      const app = web && isApproved ? { app: `${url}/apps/${id}/` } : {};
-      return [id, { title, program, restarts: 0, ...app } as PluginState] as const;
-    }),
-  );
-  for (const { id, title } of plugins.filter((plugin) => !approved.includes(plugin))) {
-    log(`${title} has not been approved. See what it asks for: bun mixion plugin approve ${id}`);
-  }
-  const describe = (plugin: Plugin) => {
-    const { title, about, isOwn, permissions } = plugin;
-    const parts = (["server", "web", "operators"] as const).filter((part) => plugin[part]);
-    const asksFor = isNothing(permissions) ? [] : describePermissions(permissions);
-    return { title, ...about, icon: approved.includes(plugin) ? iconAddress(plugin) : "", isOwn, parts, asksFor };
-  };
-  const operators = approved.flatMap(({ id, operators }) => (operators ? { plugin: id, file: operators } : []));
-  let publish = (): void => {};
-  let onCrash = (_plugin: string, _exitCode: number): void => {};
-
-  const supervisors = new Map<string, Supervisor>();
-  let isStopping = false;
-  const startProgram = ({ id, title, folder }: Plugin, server: string, key: string) => {
-    const supervisor = new Supervisor({
-      name: id,
-      command: [process.execPath, join(import.meta.dir, "run-plugin.ts"), server],
-      cwd: folder,
-      env: {
-        MIXION_URL: hubUrl,
-        MIXION_UID: uidOf(id),
-        MIXION_NAME: title,
-        MIXION_KEY: key,
-        /** A folder where the program can keep its files. */
-        MIXION_DATA: join(resolve(options.data), "plugins", id),
-        /** For the flow server. */
-        MIXION_OPERATORS: JSON.stringify(operators),
-      },
-      ...(options.firstDelayMs !== undefined && { firstDelayMs: options.firstDelayMs }),
-      onOutput: (line) => log(`[${id}] ${line}`),
-      onStatus: (program, restarts, exitCode) => {
-        state.set(id, { ...state.get(id)!, program, restarts });
-        publish();
-        if (program !== "restarting") return;
-        log(`[${id}] stopped with code ${exitCode}, and will be restarted`);
-        onCrash(id, exitCode ?? -1);
-      },
-    });
-    supervisors.set(id, supervisor);
-  };
-
+  const { root, data, hubUrl, port = 7400, firstDelayMs, onRestart, log = console.log } = options;
   const hub = createHub({ url: hubUrl, uid: HOST_UID, name: "Host", key: options.hubKey, onWarning: log });
-  void (async () => {
-    for (const plugin of approved) {
-      if (!plugin.server) continue;
-      const key = await keyFor(plugin, hub, approvals);
-      if (isStopping) return;
-      startProgram(plugin, plugin.server, key);
-    }
-  })().catch((error) => log(`The plugins could not be started: ${error.message}`));
-  void (async () => {
+  const manager = new PluginManager({ root, data, hubUrl, hub, firstDelayMs, log });
+  await manager.prepare();
+
+  const active = () => manager.active();
+  const server = serveWeb({ listenOn: "127.0.0.1", port, hubUrl }, active);
+  const url = `http://localhost:${server.port}`;
+  const outside = options.network ? openNetwork(options.network, active, log) : null;
+
+  manager.startPrograms().catch((error) => log(`The plugins could not be started: ${error.message}`));
+  shareSelf().catch((error) => log(`The Host could not share itself: ${error.message}`));
+
+  async function shareSelf(): Promise<void> {
     const self = await hub.share(await hub.defineType(HOST_TYPE), { key: "host", name: "Host" });
-    self.outs.address.set(url);
-    self.outs.about.set(Object.fromEntries(plugins.map((plugin) => [plugin.id, describe(plugin)])));
-    publish = () => self.outs.plugins.set(Object.fromEntries(state));
-    publish();
-    onCrash = (plugin, exitCode) => self.events.crashed.emit({ plugin, exitCode });
-    self.calls.restart.handle(async ({ plugin }) => {
-      const supervisor = supervisors.get(plugin);
-      if (!supervisor) throw new Error(`There is no plugin "${plugin}" with a program`);
-      await supervisor.restart();
+    const { calls } = await hub.share("Plugins@1", { key: "plugins", name: "Plugins" });
+    const told = <A extends { plugin: string }>(what: string, action: (args: A) => Promise<void>) => {
+      return (args: A, { by }: { by: { device: string } }) => {
+        log(`${by.device} ${what} the plugin ${args.plugin}`);
+        return action(args);
+      };
+    };
+    calls.approve.handle(told("approves", ({ plugin, ...seen }) => manager.approve(plugin, seen)));
+    calls.turnOn.handle(told("turns on", ({ plugin }) => manager.turnOn(plugin)));
+    calls.turnOff.handle(told("turns off", ({ plugin }) => manager.turnOff(plugin)));
+    calls.restart.handle(told("restarts", ({ plugin }) => manager.restart(plugin)));
+    calls.refresh.handle(() => manager.refresh());
+    calls.restartAll.handle((_, { by }) => {
+      if (!onRestart) throw new MixionError("denied", "MiXion was not started in a way that can restart it");
+      log(`${by.device} restarts MiXion`);
+      // After the answer has been sent.
+      setTimeout(onRestart, 200);
     });
-  })().catch((error) => log(`The Host could not share itself: ${error.message}`));
+
+    self.outs.address.set(url);
+    manager.onChange = () => {
+      const plugins = manager.list();
+      self.outs.about.set(
+        Object.fromEntries(
+          plugins.map(({ plugin, isActive }) => {
+            const about = describe(plugin);
+            return [plugin.id, { ...about, icon: isActive ? about.icon : "" }];
+          }),
+        ),
+      );
+      self.outs.plugins.set(
+        Object.fromEntries(
+          plugins.map(({ plugin: { id, title, web }, isActive, program, restarts }) => {
+            return [id, { title, program, restarts, app: web && isActive ? `${url}/apps/${id}/` : "" }];
+          }),
+        ),
+      );
+    };
+    manager.onChange();
+    manager.onCrash = (plugin, exitCode) => self.events.crashed.emit({ plugin, exitCode });
+  }
 
   return {
     url,
     networkUrl: outside?.url ?? null,
-    plugins,
     async stop() {
-      isStopping = true;
-      await Promise.all([...supervisors.values()].map((supervisor) => supervisor.stop()));
+      await manager.stop();
       hub.close();
       await Promise.all([server.stop(true), outside?.stop()]);
     },
   };
 }
 
-async function keyFor(plugin: Plugin, hub: Hub, approvals: Approvals): Promise<string> {
-  const { id, title: name, permissions } = plugin;
-  if (!approvals.covers(plugin)) approvals.approve(plugin); // One of our own, perhaps a new version.
-  const { calls, outs } = hub.object("hub/devices", "Devices@1");
-  const uid = uidOf(id);
-  // An administrator may have changed the permissions since, so they are only set once.
-  if (!approvals.isNew(id) && (await outs.devices.get())?.[uid]) return (await calls.newKey({ uid })).key;
-  const { key } = await calls.add({ uid, name, permissions });
-  approvals.markUsed(id);
-  return key;
-}
-
-function openNetwork(options: HostNetworkOptions, plugins: Plugin[], log: (text: string) => void) {
+function openNetwork(options: HostNetworkOptions, plugins: () => Plugin[], log: (text: string) => void) {
   const { hostname, certFile, keyFile, hubUrl } = options;
   const read = () => ({ cert: readFileSync(certFile, "utf8"), key: readFileSync(keyFile, "utf8") });
   let tls = read();
@@ -237,13 +183,4 @@ function openNetwork(options: HostNetworkOptions, plugins: Plugin[], log: (text:
       return server.stop(true);
     },
   };
-}
-
-async function build(plugin: Plugin, root: string, log: (text: string) => void): Promise<void> {
-  const shared = ["core", "sdk", "ui"].map((name) => join(root, "packages", name, "src"));
-  if (!needsBuild(plugin, shared)) return;
-  log(`Building ${plugin.title}`);
-  const result = Bun.spawnSync([process.execPath, "run", "build"], { cwd: plugin.folder });
-  if (result.exitCode === 0) return;
-  log(`${plugin.title} could not be built:\n${result.stdout}${result.stderr}`);
 }

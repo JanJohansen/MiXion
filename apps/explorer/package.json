@@ -2,7 +2,7 @@
   "name": "@mixion/explorer",
   "version": "0.1.0",
   "private": true,
-  "description": "Browse, control and link objects, and approve devices",
+  "description": "Browse, control and link objects",
   "type": "module",
   "scripts": {
     "dev": "vite web",

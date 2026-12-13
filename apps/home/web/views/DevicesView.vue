@@ -7,7 +7,7 @@ import { describePermissions } from "../logic";
 import { type DeviceRequest, useStore } from "../store";
 import PermissionForm from "./PermissionForm.vue";
 
-const { hub, isAdmin, devices, requests, deviceCalls } = useStore();
+const { hub, devices, requests, deviceCalls } = useStore();
 const problem = ref("");
 /** The uid of the device whose permissions are being changed. */
 const edited = ref("");
@@ -50,8 +50,7 @@ function remove(uid: string, name: string) {
 </script>
 
 <template>
-  <p v-if="!isAdmin" class="dim">Only administrators can see the devices.</p>
-  <div v-else class="view">
+  <div class="view">
     <h1>Devices</h1>
     <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
 

@@ -9,7 +9,7 @@ import { NOTHING } from "@mixion/core";
 import { startHub } from "./server";
 
 /** The Host gives plugins their keys, and shares itself. */
-const HOST_PERMISSIONS = { ...NOTHING, share: ["mixion.Host"], admin: true };
+const HOST_PERMISSIONS = { ...NOTHING, share: ["mixion.Host", "Plugins"], admin: true };
 
 const { values } = parseArgs({
   options: {
@@ -45,7 +45,7 @@ function start() {
           network: { hostname, certFile, keyFile, port: Number(values["network-port"]), announce: true },
         }),
       onSetupCode: (code) =>
-        console.log(`\nTo become the administrator, open the Explorer and enter this setup code: ${code}\n`),
+        console.log(`\nTo become the administrator, open MiXion in a browser and enter this setup code: ${code}\n`),
     });
   } catch (error) {
     if ((error as { code?: string }).code !== "EADDRINUSE") throw error;

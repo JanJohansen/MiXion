@@ -36,7 +36,7 @@ beforeEach(async () => {
   root = mkdtempSync(join(tmpdir(), "mixion-host-"));
   // Plugins find the SDK in the folders above, as they do in the real repository.
   symlinkSync(join(REPOSITORY, "node_modules"), join(root, "node_modules"), "junction");
-  const permissions = { ...NOTHING, share: ["mixion.Host"], admin: true };
+  const permissions = { ...NOTHING, share: ["mixion.Host", "Plugins"], admin: true };
   server = startHub({ port: 0, trusted: [{ uid: "host", key: HUB_KEY, permissions }] });
   const onWarning = (text: string) => log.push(text);
   user = createHub({ url: server.url, uid: "user", keys: memoryKey(), onWarning });
@@ -133,9 +133,10 @@ test(
     expect(log.join()).toContain("never starts");
     expect(log.join()).toContain("broken on purpose");
 
-    await user.object("host/host").port("calls.restart")({ plugin: "good" });
+    const { restart } = user.object("host/plugins", "Plugins@1").calls;
+    await restart({ plugin: "good" });
     await until(() => plugins.good!.restarts === 1 && plugins.good!.program === "running");
-    expect(user.object("host/host").port("calls.restart")({ plugin: "x" })).rejects.toThrow("no plugin");
+    expect(restart({ plugin: "x" })).rejects.toThrow("no plugin");
   },
   30_000,
 );
@@ -166,7 +167,7 @@ test(
     const code = await fetch(`${url}/apps/my-plugin/${script}`);
     expect(code.headers.get("content-type")).toContain("javascript");
     expect(await code.text()).toContain("my-plugin.Counter@1");
-    expect(await (await fetch(`${url}/mixion.json`)).json()).toEqual({ hub: server.url });
+    expect(await (await fetch(`${url}/mixion.json`)).json()).toMatchObject({ hub: server.url });
     expect(await (await fetch(url)).text()).toContain('href="/apps/my-plugin/"');
 
     const { operators } = findPlugins(root, () => {})[0]!;
@@ -265,6 +266,108 @@ test("nothing in a plugin is used before it is approved", async () => {
   approvals.approve({ ...radio!, operators: undefined } as never);
   expect(approvals.covers(radio!)).toBeFalse();
 }, 40_000);
+
+test("an administrator approves plugins, and turns them off and on, while everything runs", async () => {
+  const manifest = {
+    mixion: {
+      api: 1,
+      title: "Radio",
+      web: "./web",
+      server: "./index.ts",
+      operators: "./ops.ts",
+      permissions: { share: ["Lamp"] },
+    },
+  };
+  write("plugins/radio/package.json", manifest);
+  write("plugins/radio/index.ts", SERVER);
+  write("plugins/radio/web/index.html", "radio");
+  write("apps/home/package.json", { mixion: { api: 1, web: "./web" } });
+  write("apps/home/web/index.html", "home");
+  write("apps/nodes/package.json", { mixion: { api: 1, server: "./index.ts", usesOperators: true } });
+  write("apps/nodes/index.ts", `console.log("operators " + process.env.MIXION_OPERATORS); setInterval(() => {}, 1000)`);
+  let { url } = await start();
+  const { calls } = user.object("host/plugins", "Plugins@1");
+  let states: Record<string, { program: string; app: string }> = {};
+  user.object("host/host").port("outs.plugins").subscribe((value) => (states = value ?? {}));
+  const lamps = user.discover("Lamp@1");
+  const status = async () => (await fetch(`${url}/apps/radio/`)).status;
+  const apps = async () => ((await (await fetch(`${url}/apps.json`)).json()) as { id: string }[]).map(({ id }) => id);
+  const operators = () => log.filter((line) => line.startsWith("[nodes] operators")).at(-1);
+  await until(() => states.radio?.program === "unapproved" && operators());
+  expect(await status()).toBe(404);
+  expect(await apps()).toEqual([]);
+  expect(operators()).toEndWith("[]");
+
+  const seen = { asksFor: ["share or offer: Lamp"], parts: ["server", "web", "operators"] };
+  await expect(calls.turnOn({ plugin: "radio" })).rejects.toThrow("must be approved");
+  await expect(calls.approve({ plugin: "radio", ...seen, parts: ["web"] })).rejects.toThrow("has changed");
+  // It asks for more than what the administrator has seen.
+  write("plugins/radio/package.json", { mixion: { ...manifest.mixion, permissions: { share: ["Lamp", "x.Lock"] } } });
+  await expect(calls.approve({ plugin: "radio", ...seen })).rejects.toThrow("has changed");
+  expect(await status()).toBe(404);
+  write("plugins/radio/package.json", manifest);
+
+  await calls.approve({ plugin: "radio", ...seen });
+  await until(() => lamps.objects[0]?.online && states.radio?.program === "running");
+  expect(await (await fetch(`${url}/apps/radio/`)).text()).toBe("radio");
+  expect(await apps()).toEqual(["radio"]);
+  await until(() => operators()!.includes("ops.ts"));
+  expect(log).toContain("user approves the plugin radio");
+
+  await calls.turnOff({ plugin: "radio" });
+  expect(await status()).toBe(404);
+  await until(() => !lamps.objects[0]?.online && states.radio?.program === "off" && operators()!.endsWith("[]"));
+  await expect(calls.turnOff({ plugin: "nodes" })).rejects.toThrow("part of MiXion");
+  await host!.stop();
+
+  states = {};
+  ({ url } = await start());
+  await until(() => states.radio?.program === "off" && states.nodes?.program === "running");
+  expect(await status()).toBe(404);
+  await calls.turnOn({ plugin: "radio" });
+  await until(() => lamps.objects[0]?.online);
+  expect(await status()).toBe(200);
+  await expect(calls.restartAll()).rejects.toThrow("not started in a way");
+}, 60_000);
+
+test("plugins are found while everything runs, and only administrators can do something with them", async () => {
+  write("plugins/first/package.json", { mixion: { api: 1 } });
+  await start();
+  const { calls } = user.object("host/plugins", "Plugins@1");
+  let ids: string[] = [];
+  user.object("host/host").port("outs.about").subscribe((value) => (ids = Object.keys(value ?? {})));
+  await until(() => ids.length === 1);
+  rmSync(join(root, "plugins/first"), { recursive: true });
+  write("plugins/second/package.json", { mixion: { api: 1 } });
+  await calls.refresh();
+  await until(() => ids.join() === "second");
+
+  const { key } = await user.object("hub/devices", "Devices@1").calls.add({
+    uid: "guest",
+    name: "Guest",
+    permissions: { ...NOTHING, read: ["*"], control: ["*"], create: ["*"], code: true },
+  });
+  const guest = createHub({ url: server.url, uid: "guest", key, keys: memoryKey() });
+  const found = guest.discover("*");
+  await until(() => found.objects.some(({ id }) => id === "host/host"));
+  expect(found.objects.map(({ id }) => id)).not.toContain("host/plugins");
+  const seen = { asksFor: [], parts: [] };
+  await expect(guest.object("host/plugins", "Plugins@1").calls.approve({ plugin: "second", ...seen })).rejects.toThrow();
+  guest.close();
+}, 20_000);
+
+test("the address of the Host leads to the page around the apps, which others cannot put in a frame", async () => {
+  write("apps/home/package.json", { mixion: { api: 1, web: "./web" } });
+  write("apps/home/web/index.html", "home");
+  write("apps/other/package.json", { mixion: { api: 1, title: "Other", web: "./web" } });
+  write("apps/other/web/index.html", "other");
+  const { url } = await start();
+  const response = await fetch(url);
+  expect(response.url).toBe(`${url}/apps/home/`);
+  expect(await response.text()).toBe("home");
+  expect(response.headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
+  expect(await (await fetch(`${url}/apps.json`)).json()).toEqual([{ id: "other", title: "Other", icon: "" }]);
+}, 20_000);
 
 /** A repository with two versions of a plugin, and something newer that has not been released. */
 function makeRepository(): { address: string; git: (...args: string[]) => void } {

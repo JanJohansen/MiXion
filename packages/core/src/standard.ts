@@ -229,6 +229,23 @@ export const STANDARD_TYPES = [
     },
   },
   {
+    name: "Plugins",
+    version: 1,
+    description: "Approves, starts and stops plugins. It needs the permission `admin`",
+    tags: ["system"],
+    calls: {
+      approve: {
+        description: "Let a plugin run. It is refused if the plugin asks for something else than was seen",
+        args: { plugin: "string", asksFor: { type: "list", items: "string" }, parts: { type: "list", items: "string" } },
+      },
+      turnOn: { description: "Use a plugin that has been turned off", args: { plugin: "string" } },
+      turnOff: { description: "Stop a plugin until it is turned on again", args: { plugin: "string" } },
+      restart: { description: "Restart the program of a plugin", args: { plugin: "string" } },
+      refresh: { description: "Look for plugins that have been added, changed or removed" },
+      restartAll: { description: "Restart the hub, the Host and all programs" },
+    },
+  },
+  {
     name: "Flow",
     version: 1,
     description: "Nodes and links that together do a job",

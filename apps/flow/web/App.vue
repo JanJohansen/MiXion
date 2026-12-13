@@ -113,7 +113,6 @@ const removeFlow = () =>
   <ApprovalGate>
     <div class="app">
       <nav aria-label="Flows">
-        <strong>Flows</strong>
         <a
           v-for="{ descriptor } in flows"
           :key="descriptor.id"
@@ -139,7 +138,6 @@ const removeFlow = () =>
           </button>
           <button type="button" class="quiet" @click="removeFlow">Remove this flow</button>
         </template>
-        <a href="../explorer/">Explorer</a>
       </nav>
       <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
       <FlowEditor
@@ -179,9 +177,6 @@ nav {
   align-items: center;
   padding: 0.4rem 1rem;
   border-bottom: 1px solid var(--line);
-}
-nav strong {
-  margin-right: 0.5rem;
 }
 nav a {
   padding: 0.2rem 0.6rem;

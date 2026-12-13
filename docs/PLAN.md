@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Of step 7, Energinet is built.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Of step 7, Energinet and the page for all apps are built.
 
 ## Approach
 
@@ -21,7 +21,8 @@ mixion/
 │   ├── ui/            Vue components that the web apps share
 │   └── protocol-tests/  test cases as JSON, for clients in any language
 ├── apps/              each in plugin format
-│   ├── explorer/      browse, control, link, approve devices
+│   ├── home/          the page around all web apps, with administration
+│   ├── explorer/      browse, control, link
 │   ├── flow/
 │   │   ├── server/    runs flows and operators
 │   │   └── web/       flow editor
@@ -141,12 +142,15 @@ Flow server, editor, draft and deploy, monitoring of live values, and the first 
 
 ### 7. First connectors
 1. **Energinet** (DESIGN 14.4), which only needs to read public data.
-2. **Plugin settings** (DESIGN 14.2), since Home Assistant needs an address and a secret.
-3. **Home Assistant,** which also involves control and many objects.
+2. **One page for all apps, with administration** (DESIGN 14.2): approve, turn off and restart plugins, approve devices, and restart MiXion.
+3. **Plugin settings** (DESIGN 14.2), since Home Assistant needs an address and a secret.
+4. **Home Assistant,** which also involves control and many objects.
 
 Check the current API of each before starting.
 
-**Done when** a flow uses live data from one of them to control something in the other.
+**Done when**
+- a plugin can be approved, used and turned off without the terminal, and only with `admin`
+- a flow uses live data from one connector to control something in the other
 
 **At this point MiXion is useful for home automation.**
 

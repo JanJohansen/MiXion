@@ -104,7 +104,7 @@ export const ApprovalGate = defineComponent({
           "p",
           canSetUp
             ? "If somebody else is the administrator, they can approve this browser when this code is the same on both sides:"
-            : "An administrator must approve this browser. They find it in the Explorer under Devices, with this code:",
+            : "An administrator must approve this browser. They find it in MiXion, in Administration under Devices, with this code:",
         ),
         h("p", { class: "mixion-code", style: "font-size: 2.2rem; letter-spacing: 0.1em; margin: 0" }, code),
       ]);

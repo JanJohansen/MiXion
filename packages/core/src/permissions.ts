@@ -18,7 +18,7 @@ export interface Permissions extends Record<Action, string[]> {
   record: boolean;
   /** May see and change the code of function blocks and scripts. */
   code: boolean;
-  /** May approve devices and change permissions. Includes `code`. */
+  /** May approve devices and plugins, and change permissions. Includes `code`. */
   admin: boolean;
 }
 
@@ -47,6 +47,7 @@ export const EVERYTHING: Permissions = {
 /** Objects of these types need this permission, whatever the lists say. */
 const GUARDED_TYPES: ReadonlyMap<string, "admin" | "code"> = new Map([
   ["Devices", "admin"],
+  ["Plugins", "admin"],
   ["Functions", "code"],
 ]);
 

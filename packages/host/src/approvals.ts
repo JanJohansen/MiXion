@@ -10,6 +10,8 @@ interface Approval {
   permissions: Permissions;
   /** Its operators may run in the flow server. */
   operators?: boolean;
+  /** An administrator has turned it off. */
+  isOff?: boolean;
   /** The hub has not heard about it yet. */
   isNew: boolean;
 }
@@ -35,6 +37,15 @@ export class Approvals {
   approve({ id, permissions, operators }: Plugin): void {
     const approval = { permissions, isNew: true, ...(operators && { operators: true }) };
     this.#write({ ...this.#read(), [id]: approval });
+  }
+
+  isOff(id: string): boolean {
+    return this.#read()[id]?.isOff ?? false;
+  }
+
+  setOff(id: string, isOff: boolean): void {
+    const all = this.#read();
+    if (all[id]) this.#write({ ...all, [id]: { ...all[id], isOff } });
   }
 
   markUsed(id: string): void {

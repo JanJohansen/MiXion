@@ -78,11 +78,13 @@ describe("a permission for a type", () => {
     expect(missing(["Lamp"], "acme.Lamp@1")).toEqual([]);
   });
 
-  test("only administrators can use the list of devices", () => {
-    const { lineage } = registry.get("Devices@1")!;
-    for (const action of ["read", "control", "share", "create"] as const) {
-      expect(isPermitted({ ...EVERYTHING, admin: false }, action, lineage, registry)).toBeFalse();
-      expect(isPermitted({ ...NOTHING, admin: true }, action, lineage, registry)).toBeTrue();
+  test("only administrators can approve devices and plugins", () => {
+    for (const type of ["Devices@1", "Plugins@1"]) {
+      const { lineage } = registry.get(type)!;
+      for (const action of ["read", "control", "share", "create"] as const) {
+        expect(isPermitted({ ...EVERYTHING, admin: false }, action, lineage, registry)).toBeFalse();
+        expect(isPermitted({ ...NOTHING, admin: true }, action, lineage, registry)).toBeTrue();
+      }
     }
   });
 

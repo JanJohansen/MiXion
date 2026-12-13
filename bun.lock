@@ -45,6 +45,20 @@
         "vite": "^8.4.2",
       },
     },
+    "apps/home": {
+      "name": "@mixion/home",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/core": "workspace:*",
+        "@mixion/sdk": "workspace:*",
+        "@mixion/ui": "workspace:*",
+        "vue": "^3.5.47",
+      },
+      "devDependencies": {
+        "@vitejs/plugin-vue": "^6.1.1",
+        "vite": "^8.4.2",
+      },
+    },
     "apps/recorder": {
       "name": "@mixion/recorder",
       "version": "0.0.0",
@@ -190,6 +204,8 @@
     "@mixion/explorer": ["@mixion/explorer@workspace:apps/explorer"],
 
     "@mixion/flow": ["@mixion/flow@workspace:apps/flow"],
+
+    "@mixion/home": ["@mixion/home@workspace:apps/home"],
 
     "@mixion/host": ["@mixion/host@workspace:packages/host"],
 

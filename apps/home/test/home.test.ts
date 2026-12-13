@@ -1,0 +1,56 @@
+import { expect, test } from "bun:test";
+import { type Descriptor, EVERYTHING, NOTHING, type Offer } from "@mixion/core";
+import { addressIn, hashOf, parseAddress, urlInFrame } from "../web/address";
+import { contentsOf, describePermissions } from "../web/logic";
+
+test("the address of the page leads to what an app shows, and back", () => {
+  const origin = "http://localhost:7400";
+  for (const [hash, url] of [
+    ["#/flow/plugin-flow/hall", "/apps/flow/#/plugin-flow/hall"],
+    ["#/explorer/type/Lamp@1", "/apps/explorer/#/type/Lamp@1"],
+    ["#/my-app2", "/apps/my-app2/"],
+  ] as const) {
+    const address = parseAddress(hash);
+    expect(urlInFrame(address)).toBe(url);
+    expect(addressIn(url, origin)).toEqual(address);
+    expect(addressIn(origin + url, origin)).toEqual(address);
+    expect(hashOf(address)).toBe(hash);
+  }
+  expect(parseAddress("")).toEqual({ app: "", path: "" });
+  expect(parseAddress("#/../evil")).toEqual({ app: "", path: "" });
+  // Somewhere in an app that it has no address for.
+  expect(addressIn("/apps/radio/#top", origin)).toEqual({ app: "radio", path: "" });
+  for (const url of ["https://example.com/apps/flow/", "/plugins/flow/icon", "about:blank", "javascript:alert(1)"]) {
+    expect(addressIn(url, origin)).toBeNull();
+  }
+});
+
+test("permissions are described in words", () => {
+  expect(describePermissions(NOTHING)).toBe("nothing");
+  expect(describePermissions({ ...NOTHING, share: ["Lamp", "x.*"], read: ["*"], control: ["*"] })).toBe(
+    "share Lamp, x.*; read and control everything",
+  );
+  expect(describePermissions(EVERYTHING)).toBe(
+    "share, read, control and create everything; record history; approve devices and plugins",
+  );
+});
+
+test("the contents of a plugin are found by its name", () => {
+  const plugins = { time: { parts: ["operators"] }, flow: { parts: ["server", "web"] }, radio: { parts: ["server"] } };
+  const types = ["time.Delay@1", "timer.Other@1", "Flow@1", "function.Sum@1"];
+  const all = {
+    offers: types.map((type) => ({ id: `plugin-flow/${type}`, type }) as Offer),
+    objects: [
+      { id: "plugin-radio/one" },
+      { id: "plugin-radio/two", internal: true },
+      { id: "plugin-radio2/one" },
+    ] as Descriptor[],
+  };
+  const namesOf = (id: string) => {
+    const { nodes, offers, objects } = contentsOf(id, plugins as never, all);
+    return [nodes.map(({ type }) => type), offers.map(({ type }) => type), objects.map(({ id }) => id)];
+  };
+  expect(namesOf("time")).toEqual([["time.Delay@1"], [], []]);
+  expect(namesOf("flow")).toEqual([[], ["timer.Other@1", "Flow@1", "function.Sum@1"], []]);
+  expect(namesOf("radio")).toEqual([[], [], ["plugin-radio/one"]]);
+});

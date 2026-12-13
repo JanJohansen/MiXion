@@ -5,6 +5,7 @@
   "description": "Vue components and styles that our web apps share",
   "type": "module",
   "exports": {
+    "./connect": "./src/connect.ts",
     "./lists": "./src/lists.ts",
     "./text": "./src/text.ts",
     "./style.css": "./src/style.css",

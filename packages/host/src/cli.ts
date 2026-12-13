@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { startHost } from "./host";
+import { type Host, startHost } from "./host";
 import { addPlugin } from "./add-plugin";
 import { Approvals, describePlugin } from "./approvals";
 import { createPlugin } from "./new-plugin";
@@ -15,6 +15,8 @@ import { findPlugins, type Plugin } from "./plugins";
 import { Supervisor } from "./supervisor";
 
 const ROOT = resolve(import.meta.dir, "../../..");
+/** What a process ends with when an administrator has asked for a restart. */
+const RESTART = 75;
 const USAGE = `bun mixion start [--port 7400] [--hub-port 7420] [--data data] [--setup]
 bun mixion plugin new <name>
 bun mixion plugin add <git url>[#version] [--name name]
@@ -44,7 +46,7 @@ const { values, positionals } = parseArgs({
 
 const [command, ...rest] = positionals;
 try {
-  if (command === "start") await start();
+  if (command === "start") await (process.env.MIXION_STARTED ? start() : keepStarted());
   else if (command === "plugin" && rest[0] === "new" && rest[1]) newPlugin(rest[1]);
   else if (command === "plugin" && rest[0] === "add" && rest[1]) await installPlugin(rest[1]);
   else if (command === "plugin" && rest[0] === "approve" && rest[1]) approvePlugin(rest[1]);
@@ -56,6 +58,30 @@ try {
   const { code, message } = error as { code?: string; message: string };
   console.error(code === "EADDRINUSE" ? `Port ${values.port} is in use. Is MiXion running already?` : message);
   process.exit(1);
+}
+
+/**
+ * Everything runs in a process below this one, so that it can be replaced by a new one, also
+ * after MiXion itself has been updated.
+ */
+async function keepStarted(): Promise<never> {
+  let args = process.argv.slice(2);
+  // Ctrl+C reaches both processes, and this one waits until the other has stopped.
+  process.on("SIGINT", () => {});
+  while (true) {
+    const child = Bun.spawn([process.execPath, import.meta.path, ...args], {
+      // It stops when its input ends, also if this process is killed.
+      stdio: ["pipe", "inherit", "inherit"],
+      env: { ...process.env, MIXION_STARTED: "1" },
+    });
+    const end = () => void child.stdin.end();
+    process.on("SIGTERM", end);
+    const code = await child.exited;
+    process.off("SIGTERM", end);
+    if (code !== RESTART) process.exit(code);
+    console.log("\nRestarting MiXion");
+    args = args.filter((arg) => arg !== "--setup");
+  }
 }
 
 async function start(): Promise<void> {
@@ -77,14 +103,28 @@ async function start(): Promise<void> {
         ? ["--hostname", hostname, "--cert", cert, "--key", key, "--network-port", values["hub-network-port"]]
         : []),
     ],
-    env: { MIXION_HOST_KEY: hubKey },
+    env: () => ({ MIXION_HOST_KEY: hubKey }),
     onStatus: (status, _, exitCode) => {
       if (status === "restarting" && exitCode === 2) process.exit(1); // The port is in use.
       if (status === "restarting") console.error("The hub stopped, and will be restarted");
     },
   });
-  const host = await startHost({
+  let isStopping = false;
+  const stop = async (code = 0) => {
+    if (isStopping) return;
+    isStopping = true;
+    await host?.stop();
+    await hub.stop();
+    process.exit(code);
+  };
+  let host: Host | undefined;
+  process.on("SIGINT", () => stop());
+  process.on("SIGTERM", () => stop());
+  process.stdin.on("end", () => stop()).resume();
+
+  host = await startHost({
     root: ROOT,
+    onRestart: () => void stop(RESTART),
     data,
     hubUrl: `ws://127.0.0.1:${hubPort}`,
     hubKey,
@@ -101,20 +141,9 @@ async function start(): Promise<void> {
         },
       }),
   });
-  console.log(`\nMiXion is running. Open ${host.url}/apps/explorer/`);
-  if (host.networkUrl) console.log(`From other machines: ${host.networkUrl}/apps/explorer/`);
+  console.log(`\nMiXion is running. Open ${host.url}`);
+  if (host.networkUrl) console.log(`From other machines: ${host.networkUrl}`);
   console.log("");
-
-  let isStopping = false;
-  const stop = async () => {
-    if (isStopping) return;
-    isStopping = true;
-    await host.stop();
-    await hub.stop();
-    process.exit(0);
-  };
-  process.on("SIGINT", stop);
-  process.on("SIGTERM", stop);
 }
 
 function newPlugin(name: string): void {

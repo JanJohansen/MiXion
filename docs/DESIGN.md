@@ -171,7 +171,7 @@ Any approved device can register a type. Sharing *objects* of that type is what 
 - **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
 - **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
 - **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.
-- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub` and `Devices`. `Flow` is added in the step of the plan that needs it.
+- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow` and `Functions`.
 - **During development,** `hub --dev` allows an incompatible replacement if no other client is sharing objects of that type.
 
 Types other than the standard ones normally live in the hub's memory only. Clients register them again when they reconnect.
@@ -808,7 +808,7 @@ A type definition is only a description and needs no approval. But a type name i
 | `create` | create objects from an offer |
 | `record` | answer history requests for other devices' ports |
 | `code` | see, change and import the code of functions and scripts (11.4) |
-| `admin` | approve devices, change permissions, install plugins; includes `code` |
+| `admin` | approve devices and plugins, change permissions; includes `code` |
 
 - If a device later wants to share another type, that request waits for approval. Compatible additions to an approved type do not.
 - Patterns such as `homeassistant.*` can be used for connectors with many types.
@@ -1001,16 +1001,23 @@ The name of the plugin's folder is its id. It is a part of the address of its we
 }
 ```
 
-The Explorer shows what each plugin is and offers: its description, author, licence, homepage and repository from the normal fields of `package.json`, and its icon, parts, types and permissions. The icon is a file in the plugin, so that no other server is contacted, and it is only shown once the plugin has been approved. The Host tells all this in the out `about` of its object, for those who may read `mixion.Host`. The nodes of a plugin are found by their names, so operators must be named after the plugin's id, such as `time.Delay`.
+Administration shows what each plugin is and offers: its description, author, licence, homepage and repository from the normal fields of `package.json`, and its icon, parts, types and permissions. The icon is a file in the plugin, so that no other server is contacted, and it is only shown once the plugin has been approved. The Host tells all this in the out `about` of its object, for those who may read `mixion.Host`. The nodes of a plugin are found by their names, so operators must be named after the plugin's id, such as `time.Delay`.
 
 ### 14.2 The Host
 
 The Host installs plugins, starts and restarts their background programs, and serves all web apps from one address, such as `/apps/flow/`. One command starts both the hub and the Host, but they are separate programs, so a faulty plugin cannot stop the hub.
 
-- **Approval happens at installation.** The administrator sees the parts of the plugin and the permissions it asks for. The `server` part then gets its key without a code. An update that asks for more permissions must be approved again. Plugins in `plugins/` are approved at the terminal, with `bun mixion plugin approve <name>`. Our own apps and operators need no approval. The connectors in `connectors/` come with MiXion, but contact other systems, so they are approved in the same way as plugins and do nothing until then.
+- **The administrator approves plugins in the browser.** All plugins that are there are listed, with their parts and the permissions they ask for. An approved plugin starts at once, and its `server` part gets its key without a code. If a plugin has changed since the administrator saw it, the approval is refused, and a version that asks for more permissions must be approved again. `bun mixion plugin approve <name>` does the same at the terminal, for the next start.
+- **Plugins can be turned off and on again,** and their programs can be restarted. If the nodes for flows have changed, the flow server restarts too.
+- **This needs `admin`,** since a plugin can do everything that its user account on the machine can. The Host therefore has two objects: `host/host`, which tells what is there, and `host/plugins`, with the standard type `Plugins@1`, which only identities with `admin` can see and use.
+- Our own apps and operators need no approval. The connectors in `connectors/` come with MiXion, but contact other systems, so they are approved in the same way as plugins and do nothing until then.
 - **Settings** use the normal value types. The Host stores them and gives them to the `server` part when it starts. Secret settings are never shown again or shared as ports.
 - **All web apps in one browser share the browser's key**, because they come from the same address. A browser is therefore approved once, not once per app. It also means that the web apps in a browser all have the same permissions.
 - **A separate process is not a sandbox.** A plugin's key limits what it can do in MiXion, but its code can still reach files and the network on the machine. Only install plugins you trust.
+
+**One page for all apps.** The address of the Host shows a bar with all web apps, and the chosen app below it, in a frame. A plugin needs nothing special for this. An app that has been opened stays open while others are shown, so nothing is lost. The address has the app and what it shows, such as `#/flow/plugin-flow/hall`, so it can be bookmarked. Each app can also be opened without the bar, at `/apps/flow/`. Other web sites cannot show the apps in a frame.
+
+**Administration** is a part of this page, for those with `admin`: plugins, devices, and a button that restarts all of MiXion, for example after an update. The hub, the Host and all programs then start again, and web apps that have changed are built.
 
 The Host is a convenience. A connector can also be started by hand or on another machine, and is then approved like any other device.
 

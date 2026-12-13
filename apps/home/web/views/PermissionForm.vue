@@ -53,7 +53,7 @@ function submit() {
         <input v-model="code" type="checkbox" /> See and change the code of functions and scripts, which can do everything
         that the flow server can
       </label>
-      <label><input v-model="admin" type="checkbox" /> Approve devices and change permissions. This includes code</label>
+      <label><input v-model="admin" type="checkbox" /> Approve devices and plugins, and change permissions. This includes code</label>
     </div>
     <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
     <div class="chips">

@@ -1,0 +1,294 @@
+// Decides which plugins are used, builds their web apps and runs their programs (DESIGN 14.2).
+
+import { join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { isNothing, MixionError } from "@mixion/core";
+import type { Hub } from "@mixion/sdk";
+import { Approvals, describePermissions } from "./approvals";
+import { findPlugins, needsBuild, type Plugin } from "./plugins";
+import { type ProcessStatus, Supervisor } from "./supervisor";
+import { iconAddress } from "./web";
+
+export interface ManagerOptions {
+  root: string;
+  data: string;
+  hubUrl: string;
+  hub: Hub;
+  firstDelayMs?: number | undefined;
+  log: (text: string) => void;
+}
+
+/** "unapproved" if somebody must approve it first, and "none" if it has no program. */
+export type ProgramStatus = ProcessStatus | "unapproved" | "off" | "none";
+
+interface Entry {
+  plugin: Plugin;
+  /** Its web app, nodes and program are used. */
+  isActive: boolean;
+  program: ProgramStatus;
+  restarts: number;
+  supervisor?: Supervisor;
+}
+
+export class PluginManager {
+  onChange = (): void => {};
+  onCrash = (_plugin: string, _exitCode: number): void => {};
+  readonly #options: ManagerOptions;
+  readonly #approvals: Approvals;
+  readonly #entries = new Map<string, Entry>();
+  /** The operators that the running programs know about. */
+  #knownOperators: unknown = null;
+  /** One thing at a time, since several administrators can press buttons at once. */
+  #queue: Promise<unknown> = Promise.resolve();
+  #isStopping = false;
+
+  constructor(options: ManagerOptions) {
+    this.#options = options;
+    this.#approvals = new Approvals(options.data);
+    for (const plugin of findPlugins(options.root, options.log)) this.#add(plugin);
+  }
+
+  /** Those that are used. */
+  active(): Plugin[] {
+    return [...this.#entries.values()].filter(({ isActive }) => isActive).map(({ plugin }) => plugin);
+  }
+
+  list(): readonly Readonly<Entry>[] {
+    return [...this.#entries.values()];
+  }
+
+  // --- Starting and stopping everything ---
+
+  /** Builds what has changed. Until then, no web app is shown. */
+  async prepare(): Promise<void> {
+    for (const entry of this.#entries.values()) {
+      const { id, title } = entry.plugin;
+      if (entry.program === "unapproved") {
+        this.#options.log(
+          `${title} has not been approved. Do that in MiXion, in Administration, or with: bun mixion plugin approve ${id}`,
+        );
+      }
+      if (!this.#mayRun(entry)) continue;
+      await this.#build(entry.plugin);
+      entry.isActive = true;
+    }
+  }
+
+  /** Needs the hub, so it can take a while. */
+  startPrograms(): Promise<void> {
+    return this.#inOrder(async () => {
+      this.#knownOperators = this.#operators();
+      for (const entry of this.#entries.values()) if (entry.isActive) await this.#startProgram(entry);
+    });
+  }
+
+  async stop(): Promise<void> {
+    this.#isStopping = true;
+    await Promise.all([...this.#entries.values()].map(({ supervisor }) => supervisor?.stop()));
+  }
+
+  // --- For administrators ---
+
+  approve(id: string, seen: { asksFor: string[]; parts: string[] }): Promise<void> {
+    return this.#inOrder(async () => {
+      const { plugin } = this.#find(id);
+      // What is on the disk now can be something else than what was shown.
+      await this.#refresh();
+      const entry = this.#find(id);
+      const { asksFor, parts } = describe(entry.plugin);
+      if (!isDeepStrictEqual({ asksFor, parts }, { asksFor: seen.asksFor, parts: seen.parts })) {
+        throw new MixionError("denied", `${plugin.title} has changed. Look at what it asks for now`);
+      }
+      if (entry.isActive) return;
+      this.#approvals.approve(entry.plugin);
+      await this.#activate(entry);
+      await this.#renewOperators();
+    });
+  }
+
+  turnOn(id: string): Promise<void> {
+    return this.#inOrder(async () => {
+      const entry = this.#find(id);
+      if (entry.isActive) return;
+      if (!this.#approvals.covers(entry.plugin)) {
+        throw new MixionError("denied", `${entry.plugin.title} must be approved first`);
+      }
+      this.#approvals.setOff(id, false);
+      await this.#activate(entry);
+      await this.#renewOperators();
+    });
+  }
+
+  turnOff(id: string): Promise<void> {
+    return this.#inOrder(async () => {
+      const entry = this.#find(id);
+      if (entry.plugin.isOwn) throw new MixionError("denied", `${entry.plugin.title} is a part of MiXion`);
+      if (!entry.isActive) return;
+      this.#approvals.setOff(id, true);
+      await this.#deactivate(entry);
+      await this.#renewOperators();
+    });
+  }
+
+  restart(id: string): Promise<void> {
+    return this.#inOrder(async () => {
+      const { supervisor, plugin } = this.#find(id);
+      if (!supervisor) throw new MixionError("denied", `${plugin.title} has no program that can be restarted`);
+      await supervisor.restart();
+    });
+  }
+
+  /** Finds plugins that have been added, changed or removed since. */
+  refresh(): Promise<void> {
+    return this.#inOrder(async () => {
+      await this.#refresh();
+      await this.#renewOperators();
+    });
+  }
+
+  // --- Helpers ---
+
+  async #refresh(): Promise<void> {
+    const found = new Map(findPlugins(this.#options.root, this.#options.log).map((plugin) => [plugin.id, plugin]));
+    for (const [id, entry] of [...this.#entries]) {
+      if (isDeepStrictEqual(found.get(id), entry.plugin)) {
+        found.delete(id);
+        if (entry.isActive) await this.#build(entry.plugin);
+        continue;
+      }
+      await this.#deactivate(entry);
+      this.#entries.delete(id);
+    }
+    for (const plugin of found.values()) {
+      const entry = this.#add(plugin);
+      if (this.#mayRun(entry)) await this.#activate(entry);
+    }
+    this.onChange();
+  }
+
+  #add(plugin: Plugin): Entry {
+    const entry: Entry = { plugin, isActive: false, program: "none", restarts: 0 };
+    entry.program = this.#idleStatus(plugin);
+    this.#entries.set(plugin.id, entry);
+    return entry;
+  }
+
+  #find(id: string): Entry {
+    const entry = this.#entries.get(id);
+    if (!entry) throw new MixionError("not_found", `There is no plugin "${id}"`);
+    return entry;
+  }
+
+  #mayRun({ plugin }: Entry): boolean {
+    return !["unapproved", "off"].includes(this.#idleStatus(plugin));
+  }
+
+  /** What it is while its program does not run. */
+  #idleStatus(plugin: Plugin): ProgramStatus {
+    if (!plugin.isOwn && !this.#approvals.covers(plugin)) return "unapproved";
+    if (!plugin.isOwn && this.#approvals.isOff(plugin.id)) return "off";
+    return plugin.server ? "stopped" : "none";
+  }
+
+  async #activate(entry: Entry): Promise<void> {
+    await this.#build(entry.plugin);
+    entry.isActive = true;
+    entry.program = this.#idleStatus(entry.plugin);
+    await this.#startProgram(entry);
+    this.onChange();
+  }
+
+  async #deactivate(entry: Entry): Promise<void> {
+    entry.isActive = false;
+    await entry.supervisor?.stop();
+    delete entry.supervisor;
+    entry.program = this.#idleStatus(entry.plugin);
+    this.onChange();
+  }
+
+  async #startProgram(entry: Entry): Promise<void> {
+    const { plugin } = entry;
+    const { id, title, folder, server } = plugin;
+    if (!server) return;
+    const key = await this.#keyFor(plugin);
+    if (this.#isStopping) return;
+    const { data, hubUrl, log, firstDelayMs } = this.#options;
+    entry.supervisor = new Supervisor({
+      name: id,
+      command: [process.execPath, join(import.meta.dir, "run-plugin.ts"), server],
+      cwd: folder,
+      env: () => ({
+        MIXION_URL: hubUrl,
+        MIXION_UID: uidOf(id),
+        MIXION_NAME: title,
+        MIXION_KEY: key,
+        /** A folder where the program can keep its files. */
+        MIXION_DATA: join(resolve(data), "plugins", id),
+        /** For the flow server. */
+        MIXION_OPERATORS: JSON.stringify(this.#operators()),
+      }),
+      ...(firstDelayMs !== undefined && { firstDelayMs }),
+      onOutput: (line) => log(`[${id}] ${line}`),
+      onStatus: (program, restarts, exitCode) => {
+        if (!entry.isActive) return;
+        Object.assign(entry, { program, restarts });
+        this.onChange();
+        if (program !== "restarting") return;
+        log(`[${id}] stopped with code ${exitCode}, and will be restarted`);
+        this.onCrash(id, exitCode ?? -1);
+      },
+    });
+  }
+
+  #operators(): { plugin: string; file: string }[] {
+    return this.active().flatMap(({ id, operators }) => (operators ? [{ plugin: id, file: operators }] : []));
+  }
+
+  /** Programs that use operators get them when they start. */
+  async #renewOperators(): Promise<void> {
+    const operators = this.#operators();
+    if (isDeepStrictEqual(operators, this.#knownOperators)) return;
+    this.#knownOperators = operators;
+    for (const { plugin, supervisor } of this.#entries.values()) {
+      if (plugin.usesOperators) await supervisor?.restart();
+    }
+  }
+
+  async #keyFor(plugin: Plugin): Promise<string> {
+    const { id, title: name, permissions } = plugin;
+    if (!this.#approvals.covers(plugin)) this.#approvals.approve(plugin); // One of our own, perhaps a new version.
+    const { calls, outs } = this.#options.hub.object("hub/devices", "Devices@1");
+    const uid = uidOf(id);
+    // An administrator may have changed the permissions since, so they are only set once.
+    if (!this.#approvals.isNew(id) && (await outs.devices.get())?.[uid]) return (await calls.newKey({ uid })).key;
+    const { key } = await calls.add({ uid, name, permissions });
+    this.#approvals.markUsed(id);
+    return key;
+  }
+
+  async #build(plugin: Plugin): Promise<void> {
+    const { root, log } = this.#options;
+    const shared = ["core", "sdk", "ui"].map((name) => join(root, "packages", name, "src"));
+    if (!needsBuild(plugin, shared)) return;
+    log(`Building ${plugin.title}`);
+    const build = Bun.spawn([process.execPath, "run", "build"], { cwd: plugin.folder, stdout: "pipe", stderr: "pipe" });
+    const texts = await Promise.all([new Response(build.stdout).text(), new Response(build.stderr).text()]);
+    if ((await build.exited) !== 0) log(`${plugin.title} could not be built:\n${texts.join("")}`);
+  }
+
+  #inOrder<T>(action: () => Promise<T>): Promise<T> {
+    const result = this.#queue.then(action);
+    this.#queue = result.catch(() => {});
+    return result;
+  }
+}
+
+const uidOf = (plugin: string) => `plugin-${plugin}`;
+
+/** For the list of plugins, and to see whether one has changed. */
+export function describe(plugin: Plugin) {
+  const { title, about, isOwn, permissions } = plugin;
+  const parts = (["server", "web", "operators"] as const).filter((part) => plugin[part]);
+  const asksFor = isNothing(permissions) ? [] : describePermissions(permissions);
+  return { title, ...about, icon: iconAddress(plugin), isOwn, parts, asksFor };
+}

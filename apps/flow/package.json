@@ -26,6 +26,7 @@
     "title": "Flows",
     "icon": "./icon.svg",
     "server": "./server/index.ts",
+    "usesOperators": true,
     "web": "./web/dist",
     "permissions": {
       "share": ["*", "Functions"],

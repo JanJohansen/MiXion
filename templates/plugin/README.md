@@ -8,10 +8,10 @@ A plugin for MiXion.
 
 Restart MiXion (`bun mixion start`) after a change.
 
-The Explorer shows the plugin under Plugins, with `description`, `author`, `homepage`, `repository` and
+MiXion shows the plugin in Administration, under Plugins, with `description`, `author`, `homepage`, `repository` and
 `license` from `package.json`, and `icon.svg`.
 
 Remove the parts that you do not need, here and under `mixion` in `package.json`.
 
 What the plugin may do is under `mixion.permissions` in `package.json`. If you ask for more there,
-approve it with `bun mixion plugin approve example`.
+approve it again there, or with `bun mixion plugin approve example`.
