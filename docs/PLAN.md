@@ -183,6 +183,8 @@ Small client that connects, asks for approval, and shares a lamp and a sensor. D
 - Several flow servers, with a choice of where a flow runs. An ESP32 could be a small one, with the operators that are built into its firmware
 - Each flow in a process of its own, with its own key
 - Flows with the permissions of whoever deployed them, when there are several users
+- Loop detection: stop code that never ends, and find links that go in a circle through devices or several flows. Today, only a loop of operators in one flow is found
+- Plugins can provide visuals that are shown on their nodes in the flow editor, such as a graph or a picture. They would run in the browser with its permissions, so it must be decided how to limit them
 - Python function blocks
 - Several users with roles such as family and guest
 - WebRTC, if measurements in steps 10 to 12 show a need
