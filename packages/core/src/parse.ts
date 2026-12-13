@@ -123,7 +123,8 @@ function parseType(input: unknown, path: string, place: Place, context: Context)
 
   const known = ["type", ...Object.keys(options)];
   if (place !== "items") known.push("label", "description", "default");
-  if (place === "in") known.push("multi");
+  if (isPort) known.push("persist");
+  if (place === "in") known.push("multi", "setting");
   const given = keepKnown(raw, path, known, context);
   if (required && given[required] === undefined) fail(join(path, required), "is missing");
 
@@ -135,10 +136,14 @@ function parseType(input: unknown, path: string, place: Place, context: Context)
   }
   if ((result.min as number) > (result.max as number)) fail(path, "min is larger than max");
 
-  if (given.multi !== undefined && typeof given.multi !== "boolean") {
-    fail(join(path, "multi"), "must be true or false");
+  for (const option of ["multi", "setting", "persist"]) {
+    if (given[option] !== undefined && typeof given[option] !== "boolean") {
+      fail(join(path, option), "must be true or false");
+    }
   }
   if (given.multi) result.multi = true;
+  if (given.setting) result.setting = true;
+  if (given.persist === false) result.persist = false;
 
   // A default of null is the same as no default (DESIGN 4.1).
   if (given.default !== undefined && given.default !== null) {

@@ -32,6 +32,12 @@ const FLOW = {
           name: { type: "string", default: "" },
           /** Any value can be wrong while somebody is editing. It is checked when deploying. */
           ins: { type: "map", items: "any", default: {}, description: "Values for a created object" },
+          shown: {
+            type: "list",
+            items: "string",
+            default: [],
+            description: "The settings that an editor shows as inputs",
+          },
         },
       },
     },
@@ -49,6 +55,13 @@ const FLOW = {
     },
     layout: { type: "map", default: {}, items: { type: "list", items: "number" } },
   },
+} as const;
+
+/** What a function block consists of. The ports are written as in a type. */
+const CODE = {
+  ins: { type: "map", items: "any" },
+  outs: { type: "map", items: "any" },
+  code: "string",
 } as const;
 
 export const STANDARD_TYPES = [
@@ -198,10 +211,12 @@ export const STANDARD_TYPES = [
     },
     outs: {
       active: FLOW,
-      status: { type: "enum", options: ["stopped", "starting", "running", "problem"] },
+      deployedBy: { type: "struct", fields: { device: "string", user: { type: "string", default: "" } } },
+      status: { type: "enum", options: ["stopped", "starting", "running", "problem"], persist: false },
       problems: {
         type: "map",
         items: "string",
+        persist: false,
         description: 'By place, such as "nodes.lamp", or "draft.links.l1" if it prevents a deploy',
       },
     },
@@ -223,9 +238,13 @@ export const STANDARD_TYPES = [
           type: "struct",
           fields: {
             type: { type: "string", description: "The type with its newest version" },
-            ins: { type: "map", items: "any" },
-            outs: { type: "map", items: "any" },
-            code: "string",
+            ...CODE,
+            old: {
+              type: "map",
+              items: { type: "struct", fields: CODE },
+              default: {},
+              description: "Earlier versions that flows still use, by number",
+            },
           },
         },
       },
@@ -234,9 +253,7 @@ export const STANDARD_TYPES = [
       save: {
         args: {
           name: "string",
-          ins: { type: "map", items: "any" },
-          outs: { type: "map", items: "any" },
-          code: "string",
+          ...CODE,
         },
         result: { type: "string" },
       },

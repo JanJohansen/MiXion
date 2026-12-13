@@ -145,6 +145,43 @@
     }
   },
   {
+    "name": "4.1 setting and persist can be added without a new version, in any order",
+    "anyOrder": true,
+    "steps": [
+      { "define": { "name": "A", "version": 1, "ins": { "a": "number" }, "outs": { "b": "number" } } },
+      { "define": { "name": "A", "version": 1, "ins": { "a": { "type": "number", "setting": true } }, "outs": { "b": "number" } } },
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "ins": { "a": { "type": "number", "setting": false, "persist": true } },
+          "outs": { "b": { "type": "number", "persist": false } }
+        }
+      }
+    ],
+    "result": {
+      "A@1": {
+        "ins": { "a": { "type": "number", "setting": true, "persist": null } },
+        "outs": { "b": { "type": "number", "persist": false } }
+      }
+    }
+  },
+  {
+    "name": "4.1 setting is for ins only, and persist for ins and outs",
+    "steps": [
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "outs": { "a": { "type": "number", "setting": true } },
+          "events": { "e": { "data": { "a": { "type": "number", "persist": false } } } }
+        },
+        "status": "stored",
+        "warnings": ["outs.a.setting", "events.e.data.a.persist"]
+      }
+    ]
+  },
+  {
     "name": "5.1 a stream is an in or an out, and not part of a value",
     "steps": [
       {

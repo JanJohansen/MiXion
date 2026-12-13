@@ -5,11 +5,11 @@
 // flow server can, so the hub only lets administrators see and use the object that is shared here.
 
 import { checkValue, isEqual, isPlainObject, type Json, MixionError, type TypeDef } from "@mixion/core";
-import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
+import type { DefinitionOf, Hub, OwnedObject, ValueOf } from "@mixion/sdk";
 import { computeOuts, NOT_SET } from "@mixion/sdk/operator";
 import type { Engine } from "./engine";
 import type { Flows } from "./flows";
-import type { FileStore } from "./store";
+import type { OldFiles } from "./old-files";
 import type { World } from "./world";
 
 type PortDefs = NonNullable<TypeDef["ins"]>;
@@ -24,21 +24,22 @@ interface Content {
  * Each change makes a new version, also when only the code is different. Active flows keep the
  * version they were deployed with, so nothing happens in them until the next deploy.
  */
-export interface StoredFunction {
+export interface Versions {
   version: number;
   versions: Record<string, Content>;
 }
 
+type Shared = ValueOf<DefinitionOf<"Functions@1">["outs"]["functions"]>;
+
 type Offered = Awaited<ReturnType<Hub["offer"]>>;
 
-/** The names become file names, and Windows does not see the difference between "Sum" and "sum". */
 const NAME = /^[A-Z][A-Za-z0-9]{0,63}$/;
 const PREFIX = "function.";
 const nameOf = (type: string) => type.slice(0, type.lastIndexOf("@"));
 
 export class Functions {
-  /** By type name, such as "function.Sum". So are the files. */
-  readonly #functions = new Map<string, StoredFunction>();
+  /** By type name, such as "function.Sum". */
+  readonly #functions = new Map<string, Versions>();
   readonly #offered = new Map<string, Offered>();
   #object!: OwnedObject<DefinitionOf<"Functions@1">>;
   #last: Promise<unknown> = Promise.resolve();
@@ -48,22 +49,28 @@ export class Functions {
     readonly world: World,
     readonly engine: Engine,
     readonly flows: Flows,
-    readonly store: FileStore<StoredFunction>,
   ) {}
 
   /** Offers all functions. Call it before the flows start, since they need them. */
-  async start(): Promise<void> {
-    for (const [key, stored] of this.store.load(this.hub.onWarning)) {
-      this.#functions.set(key, stored);
+  async start(old: OldFiles<Versions>): Promise<void> {
+    // The keys of flows are in lower case, so this one is free.
+    const options = { key: "Functions", name: "Function blocks", persist: true };
+    this.#object = await this.hub.share("Functions@1", options);
+    for (const [key, versions] of old.found) this.#functions.set(key, versions);
+    for (const [name, { type, old, ...newest }] of Object.entries(this.#object.outs.functions.value ?? {})) {
+      const version = Number(type.split("@")[1]);
+      this.#functions.set(PREFIX + name, { version, versions: { ...old, [version]: newest } as Versions["versions"] });
+    }
+    this.#publish();
+    old.finish();
+
+    for (const [key, stored] of this.#functions) {
       for (const [version, content] of Object.entries(stored.versions)) {
         await this.#offer(key, Number(version), content).catch((error) =>
           this.hub.onWarning(`${key}@${version} is not used: ${error.message}`),
         );
       }
     }
-    // The keys of flows are in lower case, so this one is free.
-    this.#object = await this.hub.share("Functions@1", { key: "Functions", name: "Function blocks" });
-    this.#publish();
     const { save, remove } = this.#object.calls;
     save.handle(async (given) => {
       const type = await this.#inTurn(() => this.#save(given as unknown as Content & { name: string }));
@@ -83,8 +90,8 @@ export class Functions {
         delete stored.versions[version];
         await this.#withdraw(`${key}@${version}`);
       }
-      if (old.length > 0) this.store.save(key, stored);
     }
+    this.#publish();
   }
 
   /** Two changes at the same time would otherwise get the same version. */
@@ -116,7 +123,6 @@ export class Functions {
     stored.version = version;
     stored.versions[version] = content;
     this.#functions.set(key, stored);
-    this.store.save(key, stored);
     this.#publish();
     await this.flows.upgrade(key, await this.hub.describe(type));
     return type;
@@ -130,7 +136,6 @@ export class Functions {
     if (flows.length > 0) throw new MixionError("failed", `It is used in: ${flows.join(", ")}`);
     for (const version of Object.keys(stored.versions)) await this.#withdraw(`${key}@${version}`);
     this.#functions.delete(key);
-    this.store.remove(key);
     this.#publish();
   }
 
@@ -175,10 +180,10 @@ export class Functions {
 
   #publish(): void {
     const list = [...this.#functions].map(([key, { version, versions }]) => {
-      const { ins, outs, code } = versions[version]!;
-      return [key.slice(PREFIX.length), { type: `${key}@${version}`, ins, outs, code }];
+      const { [version]: newest, ...old } = versions;
+      return [key.slice(PREFIX.length), { type: `${key}@${version}`, ...newest!, old }];
     });
-    this.#object.outs.functions.set(Object.fromEntries(list));
+    this.#object.outs.functions.set(Object.fromEntries(list) as Shared);
   }
 }
 

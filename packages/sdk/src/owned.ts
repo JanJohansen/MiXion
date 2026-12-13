@@ -19,6 +19,7 @@ import {
   type Problem,
   type ResolvedType,
   type ShareOptions as ShareMessage,
+  type StoredValues,
   updateFor,
 } from "@mixion/core";
 import type { Client } from "./client";
@@ -147,6 +148,13 @@ export class ValuePort extends SourcePort {
     this.#commit(this.#patched(change), this.#isStale);
   }
 
+  /** The hub has saved this value. What an out said then may no longer be true. */
+  restore(value: Json): void {
+    refuse(checkValue(this.valueType, value), this.ref);
+    const isOut = this.port.startsWith("outs.");
+    if (!isOut || value !== null) this.#commit(value, isOut);
+  }
+
   // For ins.
 
   onChange(listener: (value: any, cause: Cause) => void): () => void {
@@ -273,6 +281,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
     id: string,
     readonly definition: ResolvedType,
     readonly options: ShareOptions & { key: string },
+    stored: StoredValues = {},
   ) {
     super(client, {
       id,
@@ -285,12 +294,20 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
       online: true,
       internal: options.internal ?? false,
       created: options.created ?? false,
+      persist: options.persist ?? false,
       missing: [],
     });
     for (const [name, value] of Object.entries(options.ins ?? {})) {
       const port = `ins.${name}`;
       const by = { device: client.uid };
       this.#value(port).receive({ op: "set", id: 0, object: id, port, value: value as Json, by }, true);
+    }
+    for (const [port, value] of Object.entries(stored)) {
+      try {
+        this.#value(port).restore(value);
+      } catch (error) {
+        client.onWarning(`A saved value is not used: ${(error as Error).message}`);
+      }
     }
     for (const port of Object.keys(options.keep ?? {})) this.#source(port);
     this.onRemove = options.onRemove ?? null;

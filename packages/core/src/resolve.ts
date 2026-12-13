@@ -45,7 +45,7 @@ export function resolve(
           ports[name] = port;
           origins.set(name, parent.id);
         } else if (isSamePort(existing, port)) {
-          ports[name] = mergePort(existing, port, "", []); // only texts can differ
+          ports[name] = mergePort(existing, port, "", []); // only texts and hints can differ
         } else {
           problems.push({
             path: join(kind, name),
@@ -78,7 +78,7 @@ export function resolve(
   return { type, problems };
 }
 
-/** A child may change the default, label and description of an inherited port, nothing else. */
+/** A child may change the default, texts and hints of an inherited port, nothing else. */
 function isOverride(parent: AnyPort, child: AnyPort): boolean {
   // Compare as if neither had a default.
   const original = { ...parent, default: undefined };
@@ -91,10 +91,12 @@ function isOverride(parent: AnyPort, child: AnyPort): boolean {
 
 function override(parent: AnyPort, child: AnyPort): AnyPort {
   const result: Port = { ...(parent as Port) };
-  const { label, description, default: value } = child as Port;
+  const { label, description, setting, persist, default: value } = child as Port;
   if (label !== undefined) result.label = label;
   if (description !== undefined) result.description = description;
   if (value !== undefined) result.default = value;
+  if (setting !== undefined) result.setting = setting;
+  if (persist !== undefined) result.persist = persist;
   return result;
 }
 

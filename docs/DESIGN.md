@@ -105,6 +105,8 @@ Example:
 - **`null` means "not set".** A port without a default is `null` until it gets a value, so a sensor that has not reported yet does not look like it measured 0. Setting an in to `null` gives it its default again.
 - **Short form:** `"on": "boolean"` means `"on": { "type": "boolean" }`.
 - **Names:** an in and a call may not share a name, and neither may an out and an event. This lets a flow refer to a port simply as `lamp.on`.
+- **`setting: true`** marks an in that is usually only typed in, such as the time of a Delay. An editor shows it as a setting, and as an input only when somebody chooses that.
+- **`persist: false`** marks an in or out that is not worth saving when its object is persistent (7.3).
 - **Unknown options are ignored with a warning** to the program that registers the type. A program made for a later version of MiXion can then still use an older hub, and a spelling mistake such as `maximum` for `max` is noticed. An unknown *type* is refused.
 
 ### 4.2 The four kinds of port
@@ -122,13 +124,13 @@ In a flow diagram, ins and calls are on the left of a node, and outs and events 
 
 **An in and an out may have the same name.** The in is what was *requested*, and the out is what is *actually the case*. A lamp that has lost power has `ins.on = true` and `outs.on = false`.
 
-An in accepts one link, unless it is declared `"multi": true`. This suits AND, OR and mixers. The owner then receives each value or frame together with its source.
+An in can **follow** one out, unless it is declared `"multi": true`. This suits AND, OR and mixers. The owner then receives each value or frame together with its source. Events are different: any number of them can be linked to the same in or call (section 9).
 
 ### 4.3 Inheritance
 
 - `extends` takes one or more types, which must already be registered.
 - A type has all the ports of its parents, and its objects are found when someone searches for a parent. A client that knows `Switchable` can therefore control lamps, sockets and types added later.
-- A child may change an inherited port's `default`, `label` and `description`, but nothing else.
+- A child may change an inherited port's `default`, `label` and `description`, and mark it with `setting` or `persist`, but nothing else.
 - If two parents define the same port differently, the type is rejected. Inheriting the same port twice from one shared ancestor is fine.
 - A type also has the tags of its parents, so a search for `light` finds `acme.Lamp` if it extends `Lamp`.
 - Prefer small parents that describe one ability (`Switchable`, `AudioSource`) over large ones.
@@ -445,6 +447,7 @@ This is all that discovery sends:
   "online": true,
   "internal": false,
   "created": false,
+  "persist": false,
   "missing": []
 }
 ```
@@ -455,7 +458,8 @@ This is all that discovery sends:
 - **Scope:** `local` stays in the page or process, `lan` reaches the hub, `public` may pass the gateway.
 - **Internal:** left out of discovery unless the query asks for it. Used for operators inside a flow, so a search for switches does not return hundreds of them.
 - **Created:** the object was made from an offer (7.2).
-- **Disconnects:** the object is marked offline at once and removed after 10 seconds. If it has links or recorded history, it stays listed as offline, so an editor can still show it and its history can be read.
+- **Persist:** the hub saves the object (7.3).
+- **Disconnects:** the object is marked offline at once and removed after 10 seconds. If it has links or recorded history, or is persistent, it stays listed as offline. An editor can then still show it, and its history can be read.
 
 ### 7.2 Offers: creating objects on request
 
@@ -474,6 +478,23 @@ Created objects are ordinary objects. They can be inspected, linked and monitore
 **Removing objects:** others can remove an object that was made from an offer, and an offline object that is still listed because of its links or history. Any other object can only be removed by its owner.
 
 Secrets such as API keys must not be ins, since others could read them. They belong in the connector's own configuration.
+
+### 7.3 Persistent objects
+
+Some objects hold content that somebody has made, such as a flow. An object that is shared or created with `persist: true` is **saved by the hub**, so its owner needs no storage of its own, and everything is in one backup.
+
+```ts
+const note = await hub.share("acme.Note@1", { key: "shopping", persist: true });
+```
+
+- **Saved:** the descriptor, and the values of all ins and outs except those with `persist: false`. Streams and events are never saved. They belong in the history.
+- **When the owner returns,** it gets the saved values before others see the object. They replace its starting values. A restored out is marked stale until the owner sets it, since it may no longer be true.
+- **Objects made from an offer are created again** when the owner offers the type. `offer` answers when they are back. An offer can also make everything created from it persistent.
+- **Changes are saved about once a second.** A power cut can lose the last second.
+- **Removing the object deletes what is saved.**
+- Setting an in on an offline object still fails.
+- The hub saves at most 4 MB for each object, and 1000 objects for each device. Something that changes often, such as a measurement, should have `persist: false` or be recorded instead.
+- A hub inside a page saves nothing.
 
 ## 8. API
 
@@ -553,13 +574,21 @@ for await (const frame of mic.outs.audio.open({ maxLatencyMs: 200 })) play(frame
 
 ## 9. Links
 
-- A link goes from an out to an in, or from an event to a call. The types must match as described in 5.2.
-- For an event linked to a call, the event's data must match the call's arguments. A call without required arguments accepts any event.
-- To start a call when a *value* changes, use an OnChange operator, which turns a value into an event.
+| Link | What it does | How many |
+|---|---|---|
+| out → in | the in **follows** the value | one for each in, unless it is `multi` |
+| event → in | the in is **set once**, as if by hand | any number |
+| event → call | the call is made | any number |
+
+- The types must match as described in 5.2.
+- **Event to call:** the event's data must match the call's arguments. A call without required arguments accepts any event. Two buttons can thus be linked to the `toggle` of one lamp.
+- **Event to in:** the event's data must have exactly one field, and the type of that field must match. A button without data needs a Send operator in between, which holds the value to send.
+- An event happens once and is not repeated after a restart, so the latest one wins. With several *values* for one in, the result would depend on which device answered first. That is why an in follows only one.
+- To turn a *value* into an event, use an OnChange operator.
 - A link is stored in the hub. It stays after the client that made it has gone, and continues when an offline object returns or the hub restarts.
 - **A linked in can still be set by hand.** The lamp in a flow can be switched off in an app, and stays off until the flow sends a new value. The link shows that it is overridden.
-- Where this is not wanted, the link is made with `exclusive: true`. Setting the in directly then fails with `port_linked`.
-- If both objects belong to the same client, the hub lets that client carry the data itself. Chains of operators in the flow server therefore do not load the network.
+- Where this is not wanted, the link is made with `exclusive: true`. Setting the in directly then fails with `port_linked`, and it can have no other link.
+- The hub treats all links the same. What a device does inside itself, such as a button that also controls its own lamp, is its own business.
 - An out sends only when its value changes. The hub also limits the update rate per port.
 
 ## 10. Streams
@@ -595,7 +624,9 @@ The flow app is a plugin (section 14) with two parts:
 - **The editor** is a web app for the palette, drawing and monitoring.
 - **The flow server** is a background program that runs the flows and their operators, so they continue when the editor is closed.
 
-The flow server stores the flows and shares each one as an object. If the flow server is down, direct links between devices still work because they live in the hub, but operators stop.
+Each flow is a persistent object (7.3), so the hub saves it. If the flow server is down, direct links between devices still work because they live in the hub, but operators stop.
+
+There is one flow server. Since `Flow@1` is a standard type, there can be others later, for example on another machine, and whoever makes a flow chooses where it runs. Flows never move by themselves.
 
 ### 11.2 The Flow type
 
@@ -609,8 +640,9 @@ The flow server stores the flows and shares each one as an object. If the flow s
   },
   "outs": {
     "active":   { "type": "struct", "fields": { "nodes": "any", "links": "any", "layout": "any" } },
-    "status":   { "type": "enum", "options": ["stopped", "starting", "running", "problem"] },
-    "problems": { "type": "map", "items": "string" }
+    "deployedBy": { "type": "struct", "fields": { "device": "string", "user": { "type": "string", "default": "" } } },
+    "status":   { "type": "enum", "options": ["stopped", "starting", "running", "problem"], "persist": false },
+    "problems": { "type": "map", "items": "string", "persist": false }
   },
   "calls": { "deploy": {}, "start": {}, "stop": {} }
 }
@@ -637,6 +669,8 @@ An example of the content of `draft`:
 
 A node is either an existing object (`object`) or created for this flow (`create`). Nodes and links are maps, so moving or adding one sends only that change.
 
+A created node can also have `shown`, a list of the settings that the editor shows as inputs on the node. A setting with a link is always shown.
+
 ### 11.3 Editing and deploying
 
 - Editors change the **draft**. Nothing happens in the real world until someone calls **deploy**.
@@ -648,7 +682,20 @@ A node is either an existing object (`object`) or created for this flow (`create
 
 ### 11.4 Operators
 
-Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math and time, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, OnChange, Scale, Convert, Fallback and Log.
+Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math and time, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, OnChange, Scale, Convert, Fallback, Initial, Start, Send and Log.
+
+**Values at startup.** A link does not pass on a value that has never been set, so a lamp keeps its state when a flow starts. Three operators give a value to begin with:
+
+| Operator | What it does |
+|---|---|
+| Constant | always has the same value |
+| Initial | has a first value until its in gets one, and follows the in after that |
+| Start | sends an event when the flow starts, but not when changes are deployed to a flow that runs |
+
+Start and Send together set an in once at startup. If the in also follows a sensor, use Initial instead, since the sensor may answer first.
+
+**Settings** are ordinary ins. A changed setting is used without restarting the node.
+
 
 - An operator computes again when any of its ins changes.
 - If an in it needs is `null`, the out is `null`.
@@ -659,16 +706,19 @@ Operators are MiXion objects, offered by the flow server. They come in packages,
 
 - All flows can use a function block. It computes its outs from its ins, like most operators.
 - Each change makes a new version of the type. All drafts get it at once, and active flows when they are deployed.
-- The flow server shares the blocks through an object with the standard type `Functions@1`. Like `Devices@1`, only identities with `admin` can see or use it.
 - If the code fails, it is a problem of the node in its flow, and the outs are `null`.
+
+**Script nodes** also contain code, but belong to one node in one flow. The code runs once, when the node starts, and says what the node does: it listens to ins and calls, sets outs and sends events. It can remember things and use timers, which end together with the node.
+
+**Who may write code:** only identities with the permission `code` (12.3) can see or change the code of function blocks and scripts. A flow contains only the name of a script and not its code, since everybody who may edit flows could otherwise run code. The flow server shares the code through an object with the standard type `Functions@1`.
 
 ### 11.5 Trusting operators
 
-In version 1, operators and function blocks run inside the flow server's process. They can then do everything the flow server can, so **installing an operator package or writing a function block means trusting that code completely**. Only the administrator can do either.
+In version 1, operators and function blocks run inside the flow server's process. They can then do everything the flow server can, so **installing an operator package or writing code means trusting it completely**. Installing needs `admin`, and writing code needs `code`. Until code runs in a process of its own, `code` gives nearly the same power as `admin`, because the code can read files and keys.
 
-The flow server has broad permissions of its own, since it must reach whatever is put into a flow. **Whoever may control `Flow` can therefore in practice control every device.** That is fine while the administrator decides who may.
+The flow server has broad permissions of its own, since it must reach whatever is put into a flow. **Whoever may control `Flow` can therefore in practice control every device.** That is fine while the administrator decides who may. When users are added, a link in a flow will also need the permissions of whoever deployed the flow, so that the flow of a guest cannot open a lock.
 
-Later, operator packages can run in separate processes with their own keys. Because they only use the normal MiXion API, they will not need to change.
+Later, each flow and each operator package can run in a process of its own, with its own key and permissions. An endless loop then stops only one flow. Because they only use the normal MiXion API, they will not need to change.
 
 ### 11.6 Flows as nodes, later
 
@@ -726,7 +776,8 @@ A type definition is only a description and needs no approval. But a type name i
 | `control` | set ins, make calls |
 | `create` | create objects from an offer |
 | `record` | answer history requests for other devices' ports |
-| `admin` | approve devices, change permissions, install plugins |
+| `code` | see and change the code of function blocks and scripts (11.4) |
+| `admin` | approve devices, change permissions, install plugins; includes `code` |
 
 - If a device later wants to share another type, that request waits for approval. Compatible additions to an approved type do not.
 - Patterns such as `homeassistant.*` can be used for connectors with many types.
@@ -788,7 +839,7 @@ The details are settled in step 5 of the plan. Until then, everything runs on lo
 
 - **Core** is plain TypeScript without any I/O: types, matching, objects, updates, links and permissions. The SDK and the hub run the same code.
 - **In one page,** values are passed by reference and must be treated as read-only.
-- **Storage:** the hub keeps links, devices and permissions in SQLite, along with the descriptors and types of objects that have links or recorded history. Everything else is in memory. The flow server stores its own flows, and the Recorder stores history.
+- **Storage:** the hub keeps links, devices and permissions in SQLite, along with persistent objects (7.3), and the descriptors and types of objects that have links or recorded history. Everything else is in memory. The Recorder stores history.
 - **Language:** Bun and TypeScript. The protocol is language-neutral, so the hub could be rewritten in Rust later.
 
 ### 13.1 Transport
@@ -831,6 +882,7 @@ One message per line here:
 {"op":"stop","sub":6}
 {"op":"watch","id":14,"topic":"offers"}
 {"op":"describe","id":15,"object":"esp32-a1b2c3/ceiling"}
+{"op":"stored","id":20,"key":"evening"}
 {"op":"remove","id":16,"object":"flow/evening.delay"}
 {"op":"offer.remove","id":17,"type":"time.Delay@1"}
 {"op":"set","id":8,"object":"esp32-a1b2c3/ceiling","port":"ins.on","value":false}
@@ -850,6 +902,7 @@ One message per line here:
 - Both sides send requests with an `id` of their own, and get a `result` or an `error` with the same `id`.
 - `subscribe`, `discover` and `watch` start a subscription. Messages that belong to it have the `id` of that request as `sub`, and `stop` ends it.
 - The hub passes `subscribe`, `stop`, `set`, `call`, `create`, `history` and `remove` on to the owner of the object. `set`, `call` and `create` then also have `by`, which tells who is behind them, and `source` if a link did it.
+- `stored` gives the saved values of a persistent object to its owner, such as `{"ins.draft":{}}`. The owner asks before it shares the object. The hub saves what it gets from its own subscription to the ports.
 - `watch` reports types, offers or links with `added`, `changed` and `removed`, in the same way as `discover` does for objects.
 - `in.stale` and `in.unlinked` tell the owner of a linked in what happens to the source of the link.
 
@@ -896,11 +949,15 @@ The name of the plugin's folder is its id. It is a part of the address of its we
 {
   "name": "mixion-plugin-example",
   "version": "0.1.0",
+  "description": "Lamps from Example Ltd.",
+  "homepage": "https://example.com/mixion",
+  "license": "MIT",
   "peerDependencies": { "@mixion/sdk": "^0.1.0" },
   "peerDependenciesMeta": { "@mixion/sdk": { "optional": true } },
   "mixion": {
     "api": 1,
     "title": "Example",
+    "icon": "./icon.svg",
     "server": "./server/index.ts",
     "web": "./web/dist",
     "operators": "./operators/index.ts",
@@ -912,6 +969,8 @@ The name of the plugin's folder is its id. It is a part of the address of its we
   }
 }
 ```
+
+The Explorer shows what each plugin is and offers: its description, author, licence, homepage and repository from the normal fields of `package.json`, and its icon, parts, types and permissions. The icon is a file in the plugin, so that no other server is contacted, and it is only shown once the plugin has been approved.
 
 ### 14.2 The Host
 
@@ -958,6 +1017,11 @@ bun mixion plugin new my-plugin        (copies the template)
 | History followed by live data | one SDK call, `follow` |
 | Where flows run | in a separate flow server, part of the flow app |
 | Setting a linked in by hand | allowed until the link sends a new value, unless the link is exclusive |
+| Several links to one in | one value to follow, but any number of events |
+| Saving content, such as flows | persistent objects, saved by the hub |
+| Links inside one device | its own business; the hub treats all links the same |
+| Where a flow runs | chosen by the user; one flow server for now |
+| Code written in the editor | needs the permission `code` |
 | Operators | MiXion objects, created from offers |
 | Editing flows | draft, then deploy |
 | Language | Bun and TypeScript |

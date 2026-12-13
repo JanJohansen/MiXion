@@ -31,6 +31,8 @@ export interface Descriptor {
   internal: boolean;
   /** True if it was made from an offer, and can therefore be removed by others. */
   created: boolean;
+  /** The hub saves the object and its values (DESIGN 7.3). */
+  persist: boolean;
   /** Ports that the type has, but this object lacks because its program is older. */
   missing: string[];
 }
@@ -102,6 +104,8 @@ export interface ShareOptions {
   internal?: boolean;
   /** The object was made from an offer. */
   created?: boolean;
+  /** Save the object and its values. */
+  persist?: boolean;
 }
 
 export type WatchTopic = "types" | "offers" | "links";
@@ -143,6 +147,8 @@ export type ClientMessage =
   | { op: "type.define"; id: number; def: TypeDef | Definition }
   | { op: "describe"; id: number; type?: TypeId; object?: string }
   | ({ op: "share"; id: number; type: TypeId } & ShareOptions)
+  /** Asks for the saved values of an own object, before it is shared. */
+  | { op: "stored"; id: number; key: string }
   | { op: "offer"; id: number; type: TypeId; label?: string; category?: string }
   | { op: "offer.remove"; id: number; type: TypeId }
   | ({ op: "create"; id: number; type: TypeId; ins?: Record<string, Json> } & Partial<ShareOptions>)

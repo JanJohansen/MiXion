@@ -15,6 +15,14 @@ export interface Texts {
   description?: string;
 }
 
+/** How to treat a port. They do not decide what fits. */
+export interface Hints {
+  /** Usually typed in and not linked, such as the time of a Delay. */
+  setting?: true;
+  /** Not worth saving when the object is persistent (DESIGN 7.3). */
+  persist?: false;
+}
+
 interface NumberOptions {
   min?: number;
   max?: number;
@@ -56,8 +64,8 @@ export type PortType = ValueType | StreamType;
 /** A named value inside a struct, an event or a call. It may be left out if it has a default. */
 export type Field = ValueType & Texts & { default?: Json };
 
-/** An in or an out. `multi` is for ins only. */
-export type Port = PortType & Texts & { default?: Json; multi?: true };
+/** An in or an out. `multi` and `setting` are for ins only. */
+export type Port = PortType & Texts & Hints & { default?: Json; multi?: true };
 export type EventPort = Texts & { data: Record<string, Field> };
 export type CallPort = Texts & { args: Record<string, Field>; result: Record<string, Field> };
 
@@ -124,7 +132,7 @@ type Options<T> = T extends string ? T : T & Texts & { default?: unknown };
 export type FieldInput = Options<ValueTypeInput>;
 export type PortInput =
   | Extract<ValueTypeInput | StreamTypeInput, string>
-  | (Exclude<Options<ValueTypeInput | StreamTypeInput>, string> & { multi?: boolean });
+  | (Exclude<Options<ValueTypeInput | StreamTypeInput>, string> & { multi?: boolean; setting?: boolean; persist?: boolean });
 
 export interface TypeDef {
   /** "Lamp" or "acme.Lamp" */

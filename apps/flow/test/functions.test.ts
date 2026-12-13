@@ -1,6 +1,4 @@
 import { expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { waitFor } from "@mixion/sdk/testing";
 import { type Flow, Setup, until } from "./helpers";
@@ -39,13 +37,14 @@ test("a function block can be used in a flow, and is there after a restart", asy
   await setup.startServer();
   await waitFor(output("flow/math.sum"), 3);
   await waitFor(functions.outs.functions as any, {
-    Sum: { type: "function.Sum@1", ins: SUM.ins, outs: SUM.outs, code: SUM.code },
+    Sum: { type: "function.Sum@1", ins: SUM.ins, outs: SUM.outs, code: SUM.code, old: {} },
   });
   expect(setup.warnings).toEqual([]);
 });
 
 test("a change reaches all drafts, but the active flow only when it is deployed", async () => {
-  const { setup, save, output } = await start();
+  const { setup, functions, save, output } = await start();
+  const oldVersions = async () => Object.keys((await functions.outs.functions.get())!.Sum!.old ?? {});
   await save();
   const draft = { nodes: { sum: { create: "function.Sum@1", ins: { a: 2, b: 5 } } }, links: {}, layout: {} };
   const flow = await setup.newFlow("math", draft);
@@ -66,11 +65,10 @@ test("a change reaches all drafts, but the active flow only when it is deployed"
   await waitFor(output("flow/math.sum"), 20);
 
   // Now nobody uses the first one.
-  const file = join(setup.folder, "functions", "function.Sum.json");
-  expect(Object.keys(JSON.parse(readFileSync(file, "utf8")).versions)).toEqual(["1", "2"]);
+  expect(await oldVersions()).toEqual(["1"]);
   setup.stopServer();
   await setup.startServer();
-  expect(Object.keys(JSON.parse(readFileSync(file, "utf8")).versions)).toEqual(["2"]);
+  expect(await oldVersions()).toEqual([]);
   await waitFor(output("flow/math.sum"), 20);
 });
 
@@ -128,7 +126,7 @@ test("a function can be removed when no flow uses it, and its name used again", 
   await expect(functions.calls.remove({ name: "Sum" })).rejects.toThrow("It is used in: Flow");
   await flow.remove();
   await functions.calls.remove({ name: "Sum" });
-  expect(existsSync(join(setup.folder, "functions", "function.Sum.json"))).toBe(false);
+  expect(await (functions.outs.functions as any).get()).toEqual({});
   await expect(setup.user.create("function.Sum@1")).rejects.toThrow();
   // The hub still knows the type of the first one.
   expect(await save({ ins: { a: "string" }, code: "return { output: ins.a.length }" })).toBe("function.Sum@2");

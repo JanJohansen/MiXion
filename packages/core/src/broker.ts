@@ -5,7 +5,8 @@
 // Messages come from other machines, so every field is checked before it is used.
 
 import { type ErrorCode, MixionError, type Problem } from "./errors";
-import { Feed, type Outlet, Subscriber } from "./feeds";
+import { Feed, type Outlet, type Receiver, Subscriber } from "./feeds";
+import { Keeper, keptPorts, type StoredValues } from "./keeper";
 import { LinkTypes, type PortRef } from "./link-types";
 import { Link, type LinkContext, type StoredLink, type Target, type Unnumbered } from "./links";
 import { parseDefinition } from "./parse";
@@ -74,12 +75,23 @@ export interface Gate {
   ask(session: Session, types: string[]): "awaiting_approval" | "denied";
 }
 
-/** What must survive a restart (DESIGN 13): links, and the objects and types they involve. */
+/** Persistent objects also remember who made them, if it was not their owner. */
+export type StoredObject = Descriptor & { createdBy?: Identity };
+
+/**
+ * What must survive a restart (DESIGN 13): links, persistent objects, and the objects and types
+ * that they involve.
+ */
 export interface StoredState {
   types: Definition[];
-  objects: Descriptor[];
+  objects: StoredObject[];
   links: StoredLink[];
+  /** By object. `snapshot()` leaves them out, since `storedValues()` gives them one by one. */
+  values?: Record<string, StoredValues>;
 }
+
+/** A program that makes many by mistake must not fill the disk. */
+const MAX_PERSISTENT = 1000;
 
 export interface BrokerOptions {
   stored?: StoredState;
@@ -87,6 +99,8 @@ export interface BrokerOptions {
   onAudit?: (entry: AuditEntry) => void;
   /** Called when `snapshot()` has something new. */
   onStoredChange?: () => void;
+  /** Called when `storedValues(object)` has changed. This can be often. */
+  onValuesChange?: (object: string) => void;
   onWarning?: (text: string) => void;
   /** The highest update rate for values to one subscriber. */
   maxHz?: number;
@@ -99,6 +113,9 @@ interface ObjectEntry {
   /** The owner, or null while it is offline. */
   session: Session | null;
   removeTimer: unknown;
+  /** For persistent objects. */
+  keeper?: Keeper | null;
+  createdBy?: Identity;
 }
 
 type SendFound = (op: "added" | "changed" | "removed", found: Found) => void;
@@ -280,7 +297,9 @@ export class Broker {
     }
     if (status === "merged") {
       for (const entry of this.#objects.values()) {
-        if (changed.includes(entry.descriptor.type)) this.#refreshDescriptor(entry);
+        if (!changed.includes(entry.descriptor.type)) continue;
+        this.#refreshDescriptor(entry);
+        this.#refreshKeeper(entry);
       }
       this.#storedChange();
     }
@@ -321,6 +340,8 @@ export class Broker {
 
     const scope = optional(message, "scope", text) ?? "lan";
     if (scope !== "lan" && scope !== "public") invalid("scope", 'must be "lan" or "public"');
+    const persist = message.persist === true;
+    if (persist && !existing?.keeper) this.#requireSpace(session.uid);
     const descriptor: Descriptor = {
       id,
       type: type.id,
@@ -332,6 +353,7 @@ export class Broker {
       online: true,
       internal: message.internal === true,
       created: message.created === true,
+      persist,
       missing: this.#missing(type, session),
     };
     const entry: ObjectEntry = existing ?? { descriptor, session, removeTimer: null };
@@ -356,8 +378,77 @@ export class Broker {
     for (const link of this.#linksOf(id)) {
       if (link.target.object === id) link.refresh();
     }
-    if (before && !isEqual({ ...before, online: true }, descriptor)) this.#storedChange();
+    this.#refreshKeeper(entry);
+    const isStored = before !== undefined || persist;
+    if (isStored && !isEqual({ ...before, online: true }, descriptor)) this.#storedChange();
     return descriptor;
+  }
+
+  // --- Persistent objects ---
+
+  #requireSpace(uid: string): void {
+    const isOfThis = ({ descriptor, keeper }: ObjectEntry) => keeper && descriptor.id.startsWith(`${uid}/`);
+    if ([...this.#objects.values()].filter(isOfThis).length < MAX_PERSISTENT) return;
+    throw new MixionError("value_too_large", `${uid} has ${MAX_PERSISTENT} persistent objects already`);
+  }
+
+  /** Receives from all ports that must be saved, and from no others. */
+  #refreshKeeper(entry: ObjectEntry): void {
+    const { id, type, persist } = entry.descriptor;
+    if (!persist) return this.#dropKeeper(entry);
+    entry.keeper ??= new Keeper({}, () => this.#options.onValuesChange?.(id));
+    const { feeds, values } = entry.keeper;
+    const wanted = new Set(keptPorts(this.types.get(type)!));
+    for (const [port, feed] of [...feeds]) {
+      if (wanted.has(port)) continue;
+      this.#detach(feed, entry.keeper);
+      feeds.delete(port);
+    }
+    for (const port of Object.keys(values)) if (!wanted.has(port)) delete values[port];
+    for (const port of wanted) if (!feeds.has(port)) feeds.set(port, this.#attach(id, port, entry.keeper));
+  }
+
+  #dropKeeper(entry: ObjectEntry): void {
+    const { keeper } = entry;
+    if (!keeper) return;
+    entry.keeper = null;
+    for (const feed of keeper.feeds.values()) this.#detach(feed, keeper);
+    this.#options.onValuesChange?.(entry.descriptor.id);
+  }
+
+  /** Undefined if the object is not persistent, or is gone. */
+  storedValues(object: string): StoredValues | undefined {
+    return this.#objects.get(object)?.keeper?.values;
+  }
+
+  /** Asks the owner to make its objects again, after it has been away. */
+  async #recreate(session: Session, type: TypeId): Promise<void> {
+    const isLost = ({ descriptor, session: owner }: ObjectEntry) =>
+      !owner && descriptor.persist && descriptor.created && descriptor.type === type;
+    const entries = [...this.#objects.values()].filter(
+      (entry) => isLost(entry) && entry.descriptor.id.startsWith(`${session.uid}/`),
+    );
+    await Promise.all(
+      entries.map(async ({ descriptor, createdBy }) => {
+        const { id, name, labels, parent, internal } = descriptor;
+        try {
+          await session.request({
+            op: "create",
+            type,
+            key: id.slice(session.uid.length + 1),
+            ins: {},
+            by: createdBy ?? session.identity,
+            name,
+            labels,
+            ...(parent !== null && { parent }),
+            ...(internal && { internal }),
+            persist: true,
+          });
+        } catch (error) {
+          this.warn(`${id} could not be made again: ${(error as Error).message}`);
+        }
+      }),
+    );
   }
 
   async remove(session: Session, id: string): Promise<void> {
@@ -373,7 +464,7 @@ export class Broker {
     }
     if (!entry.session) {
       // Others may also remove an object that is offline, to clean up.
-      this.#require(session.identity, "control", entry.descriptor);
+      this.#require(session.identity, entry.descriptor.created ? "create" : "control", entry.descriptor);
       this.audit(session.identity, "remove", id);
     }
     for (const link of this.#linksOf(id)) this.#removeLink(link);
@@ -394,9 +485,12 @@ export class Broker {
     }, this.#options.removeAfterMs ?? 10_000);
   }
 
-  /** An offline object stays listed as long as it has links, so that editors can show it. */
+  /**
+   * An offline object stays listed as long as it has links, so that editors can show it, and
+   * until somebody removes it if it is persistent.
+   */
   #forgetIfUnused(entry: ObjectEntry): void {
-    if (entry.session || entry.removeTimer !== null) return;
+    if (entry.session || entry.removeTimer !== null || entry.descriptor.persist) return;
     if (this.#linksOf(entry.descriptor.id).length === 0) this.#forget(entry);
   }
 
@@ -404,6 +498,10 @@ export class Broker {
     const { id } = entry.descriptor;
     clearTimeout(entry.removeTimer);
     this.#objects.delete(id);
+    if (entry.keeper) {
+      this.#dropKeeper(entry);
+      this.#storedChange();
+    }
     for (const feed of this.#feeds.values()) {
       if (feed.object === id) feed.goOffline();
     }
@@ -491,7 +589,8 @@ export class Broker {
 
   // --- Offers ---
 
-  offer(session: Session, message: PlainObject): Offer {
+  /** Resolves when the persistent objects that were made from this offer are back. */
+  async offer(session: Session, message: PlainObject): Promise<Offer> {
     const type = text(message, "type");
     const resolved = this.types.get(type);
     if (!resolved) throw new MixionError("type_unknown", `The type ${type} is not registered`);
@@ -506,6 +605,7 @@ export class Broker {
     };
     this.#offers.set(id, { offer, session });
     this.#notify("offers", id, { offer });
+    await this.#recreate(session, type);
     return offer;
   }
 
@@ -534,9 +634,9 @@ export class Broker {
     const key = optional(message, "key", text) ?? `new-${randomId()}`;
     if (!KEY.test(key)) invalid("key", "must not contain spaces or #");
     const object = `${found.session.uid}/${key}`;
-    if (this.#objects.get(object)?.session) {
-      throw new MixionError("object_exists", `${object} is already shared`);
-    }
+    const existing = this.#objects.get(object);
+    if (existing?.session) throw new MixionError("object_exists", `${object} is already shared`);
+    if (existing?.keeper) throw new MixionError("object_exists", `${object} is saved, but offline`);
 
     this.audit(session.identity, "create", object, typeId);
     await found.session.request({
@@ -549,8 +649,14 @@ export class Broker {
       labels: optional(message, "labels", labels) ?? {},
       ...(message.parent !== undefined && { parent: text(message, "parent") }),
       ...(message.internal === true && { internal: true }),
+      ...(message.persist === true && { persist: true }),
     });
-    return this.#object(object).descriptor;
+    const entry = this.#object(object);
+    if (entry.keeper) {
+      entry.createdBy = session.identity;
+      this.#storedChange();
+    }
+    return entry.descriptor;
   }
 
   // --- Values, events and calls ---
@@ -714,7 +820,7 @@ export class Broker {
     }
   }
 
-  #attach(object: string, port: string, receiver: Subscriber | Link): Feed {
+  #attach(object: string, port: string, receiver: Receiver): Feed {
     const key = `${object}#${port}`;
     let feed = this.#feeds.get(key);
     if (!feed) {
@@ -726,7 +832,7 @@ export class Broker {
     return feed;
   }
 
-  #detach(feed: Feed, receiver: Subscriber | Link): void {
+  #detach(feed: Feed, receiver: Receiver): void {
     feed.receivers.delete(receiver);
     if (feed.receivers.size > 0) return;
     this.#feeds.delete(`${feed.object}#${feed.port}`);
@@ -903,7 +1009,9 @@ export class Broker {
   snapshot(): StoredState {
     const links = [...this.#links.values()].map((link) => link.stored);
     const ids = new Set(links.flatMap(({ from, to }) => [from, to].map((ref) => splitPortRef(ref).object)));
-    const objects = [...ids].flatMap((id) => this.#objects.get(id)?.descriptor ?? []);
+    for (const [id, { keeper }] of this.#objects) if (keeper) ids.add(id);
+    const entries = [...ids].flatMap((id) => this.#objects.get(id) ?? []);
+    const objects = entries.map(({ descriptor, createdBy }) => ({ ...descriptor, ...(createdBy && { createdBy }) }));
     const types = new Set(objects.flatMap((object) => object.lineage));
     return {
       types: this.types.list().flatMap(({ id }) => (types.has(id) ? this.types.definition(id)! : [])),
@@ -916,7 +1024,7 @@ export class Broker {
     this.#options.onStoredChange?.();
   }
 
-  #restore({ types, objects, links }: StoredState): void {
+  #restore({ types, objects, links, values = {} }: StoredState): void {
     for (const def of types) {
       try {
         this.types.define(def);
@@ -924,9 +1032,15 @@ export class Broker {
         this.warn(`A stored type is not used: ${(error as Error).message}`);
       }
     }
-    for (const descriptor of objects) {
-      if (!this.types.get(descriptor.type)) continue;
-      this.#objects.set(descriptor.id, { descriptor, session: null, removeTimer: null });
+    for (const { createdBy, ...given } of objects) {
+      if (!this.types.get(given.type)) continue;
+      const descriptor = { ...given, persist: given.persist ?? false }; // Older files lack it.
+      const { id } = descriptor;
+      const entry: ObjectEntry = { descriptor, session: null, removeTimer: null, ...(createdBy && { createdBy }) };
+      this.#objects.set(id, entry);
+      if (!descriptor.persist) continue;
+      entry.keeper = new Keeper(values[id] ?? {}, () => this.#options.onValuesChange?.(id));
+      this.#refreshKeeper(entry);
     }
     for (const stored of links) {
       const link = new Link(stored, this.#isMulti(stored.to), this.#linkContext);
@@ -1176,8 +1290,10 @@ export class Session implements Outlet, Target {
         return { object: broker.share(this, message) };
       case "remove":
         return broker.remove(this, text(message, "object")).then(() => ({}));
+      case "stored":
+        return { values: broker.storedValues(`${this.uid}/${text(message, "key")}`) ?? {} };
       case "offer":
-        return { offer: broker.offer(this, message) };
+        return broker.offer(this, message).then((offer) => ({ offer }));
       case "offer.remove":
         broker.removeOffer(this, text(message, "type"));
         return {};

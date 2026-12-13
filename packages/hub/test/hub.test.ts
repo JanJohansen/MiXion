@@ -326,6 +326,47 @@ describe("protection", () => {
   });
 });
 
+test("persistent objects are in the hub's file", async () => {
+  const file = temporaryFile();
+  let server = start({ file });
+  let owner = client(server.url, "owner");
+  const def = { name: "x.Note", version: 1, ins: { text: "string" }, outs: { data: "any" } } as const;
+  const type = await owner.defineType(def);
+  const note = await owner.share(type, { key: "note", persist: true });
+  await client(server.url, "user").object("owner/note").port("ins.text").set("milk");
+  note.outs.data.set({ a: [1] });
+  const seen: unknown[] = [];
+  client(server.url, "user2").object("owner/note").port("outs.data").subscribe((data) => seen.push(data));
+  await until(() => seen.at(-1));
+  await server.stop();
+  owner.close();
+
+  server = start({ file });
+  owner = client(server.url, "owner");
+  const again = await owner.share(await owner.defineType(def), { key: "note", persist: true });
+  expect(again.ins.text.value).toBe("milk");
+  expect(again.outs.data.value).toEqual({ a: [1] });
+
+  // Too much is not saved, and what was saved before is kept.
+  const large = "x".repeat(900_000);
+  const many = Object.fromEntries(["a", "b", "c", "d", "e"].map((key) => [key, ""]));
+  again.outs.data.set(many);
+  for (const key of Object.keys(many)) again.outs.data.patch({ [key]: large });
+  await Bun.sleep(1300);
+  await server.stop();
+  owner.close();
+  server = start({ file });
+  const last = client(server.url, "owner");
+  expect((await last.share(await last.defineType(def), { key: "note", persist: true })).ins.text.value).toBe("milk");
+  await last.object("owner/note").remove();
+  await server.stop();
+
+  server = start({ file });
+  const found = client(server.url, "user").discover("x.Note");
+  await found.ready;
+  expect(found.objects).toEqual([]);
+});
+
 test("the hub shares itself", async () => {
   const { url } = start();
   const user = client(url, "user", { name: "Some user" });

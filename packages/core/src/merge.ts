@@ -23,6 +23,9 @@ export type AnyPort = Port | EventPort | CallPort;
 /** The keys under which a port or a field holds named fields. */
 const FIELD_KEYS = ["fields", "data", "args", "result"];
 
+/** They can be added to a port later, without a new version. */
+const HINTS = ["setting", "persist"];
+
 /** Merges two definitions of the same type. Use `comparePorts` first to see if they fit. */
 export function mergeDefinitions(a: Definition, b: Definition): Definition {
   const description = pickText(a.description, b.description);
@@ -69,6 +72,8 @@ export function mergePort<T extends AnyPort | Field>(
     const at = join(path, key);
     if (key === "label" || key === "description") {
       merged[key] = pickText(x as string | undefined, y as string | undefined);
+    } else if (HINTS.includes(key)) {
+      merged[key] = x ?? y; // Each has only one possible value, so the order does not matter.
     } else if (key === "items" && x && y) {
       merged[key] = mergePort(x as Field, y as Field, at, problems);
     } else if (FIELD_KEYS.includes(key) && x && y) {
@@ -113,7 +118,7 @@ function mergeRecords<T extends AnyPort | Field>(
   return merged;
 }
 
-/** True if two ports differ at most in their texts. */
+/** True if two ports differ at most in their texts and hints. */
 export function isSamePort(a: AnyPort, b: AnyPort): boolean {
   return isEqual(withoutTexts(a), withoutTexts(b));
 }
@@ -136,11 +141,12 @@ function hasDefault(item: { default?: unknown }): boolean {
   return item.default !== undefined;
 }
 
-/** Removes labels and descriptions, also from fields. A field may itself be named "label". */
+/** Removes labels, descriptions and hints, also from fields. A field may itself be named "label". */
 function withoutTexts(port: AnyPort | Field): PlainObject {
   const rest: PlainObject = { ...port };
   delete rest.label;
   delete rest.description;
+  for (const key of HINTS) delete rest[key];
   for (const key of FIELD_KEYS) {
     const fields = rest[key];
     if (!isPlainObject(fields)) continue;

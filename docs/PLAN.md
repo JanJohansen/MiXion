@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Part 1 of step 6b is built.
 
 ## Approach
 
@@ -115,6 +115,18 @@ Flow server, editor, draft and deploy, monitoring of live values, and the first 
 - a plugin installed from another repository adds its operators to the palette, and leaves the main repository unchanged
 - a lamp in a flow can be switched by hand
 
+### 6b. Additions after trying the flows
+1. **Persistent objects** in the core, the hub and the SDK. Flows and function blocks use them, and flows can be exported to a file and imported.
+2. **Links from events to ins, and values at startup:** `toggle` in `Switchable`, the operators Initial, Start and Send, and settings that can be shown as inputs.
+3. **Script nodes** and the permission `code`.
+4. **Plugin information** in the Explorer: description, links, icon and contents.
+
+**Done when**
+- a flow made in the editor is there after the hub and the flow server have both been restarted, and the flow server has no files
+- two buttons switch the same lamp, and a third sets its brightness to 20 %
+- a script with a timer stops completely when its node is removed
+- a browser without `code` can use a script in a flow, but cannot read its code
+
 ### 7. Recorder
 Rules, storage in SQLite, removal of old entries, backup and restore of the whole system, gaps, and "Record this port" in the Explorer and flow editor. Values and events first. `records` streams follow with step 9.
 
@@ -168,8 +180,10 @@ Small client that connects, asks for approval, and shares a lamp and a sensor. D
 
 ### Later
 - Flows as nodes in other flows
+- Several flow servers, with a choice of where a flow runs. An ESP32 could be a small one, with the operators that are built into its firmware
+- Each flow in a process of its own, with its own key
+- Flows with the permissions of whoever deployed them, when there are several users
 - Python function blocks
-- Operator packages in separate processes, with their own keys
 - Several users with roles such as family and guest
 - WebRTC, if measurements in steps 10 to 12 show a need
 - Live pages sent by the provider, instead of read again by the SDK

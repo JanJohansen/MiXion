@@ -16,6 +16,9 @@ const CONGESTED_BYTES = 256 * 1024;
 /** Above this, the client is disconnected, since events may not be skipped. */
 const TOO_SLOW_BYTES = 16 * 1024 * 1024;
 const MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
+/** For the values of one persistent object. */
+const MAX_STORED_BYTES = 4 * 1024 * 1024;
+const SAVE_VALUES_MS = 1000;
 /** Before it is approved, a client has little to say. */
 const MAX_HELLO_BYTES = 16 * 1024;
 const HELLO_MS = 10_000;
@@ -78,6 +81,28 @@ export function startHub(options: HubServerOptions = {}): HubServer {
     isSaving = false;
     store.save(broker.snapshot());
   };
+  /** Persistent objects whose values have changed since they were last saved. */
+  const changed = new Set<string>();
+  const tooLarge = new Set<string>();
+  let valuesTimer: ReturnType<typeof setTimeout> | undefined;
+  const saveValues = () => {
+    clearTimeout(valuesTimer);
+    valuesTimer = undefined;
+    const changes = new Map<string, string | null>();
+    for (const object of changed) {
+      const values = broker.storedValues(object);
+      const data = values ? JSON.stringify(values) : null;
+      if (data && data.length > MAX_STORED_BYTES) {
+        if (!tooLarge.has(object)) self?.warn(`Changes to ${object} are not saved, since it is too large`);
+        tooLarge.add(object);
+        continue;
+      }
+      tooLarge.delete(object);
+      changes.set(object, data);
+    }
+    changed.clear();
+    if (changes.size > 0) store.saveValues(changes);
+  };
   const devices = isOpen ? null : new Devices({ ...options, store });
   const broker = new Broker({
     stored: store.load(),
@@ -90,6 +115,10 @@ export function startHub(options: HubServerOptions = {}): HubServer {
       // Several changes often come together.
       if (!isSaving) setTimeout(() => isSaving && save(), 10);
       isSaving = true;
+    },
+    onValuesChange: (object) => {
+      changed.add(object);
+      valuesTimer ??= setTimeout(saveValues, SAVE_VALUES_MS);
     },
   });
   if (devices) devices.broker = broker;
@@ -171,6 +200,7 @@ export function startHub(options: HubServerOptions = {}): HubServer {
   let outside: ReturnType<typeof openNetwork> | null = null;
   const stop = async () => {
     if (isSaving) save();
+    saveValues();
     self?.close();
     broker.close();
     await Promise.all([local?.stop(true), outside?.stop()]);

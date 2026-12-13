@@ -1,14 +1,14 @@
-// What the hub remembers across restarts: links, the objects and types they involve, and the
-// devices that have been approved.
+// What the hub remembers across restarts: links, persistent objects, the objects and types that
+// they involve, and the devices that have been approved.
 
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import type { StoredState } from "@mixion/core";
+import type { StoredState, StoredValues } from "@mixion/core";
 import type { StoredDevice } from "./devices";
 
 const TABLES = ["types", "objects", "links"] as const;
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 export class Store {
   readonly #db: Database;
@@ -26,6 +26,7 @@ export class Store {
       this.#db.run(`CREATE TABLE IF NOT EXISTS ${table} (position INTEGER PRIMARY KEY, data TEXT NOT NULL)`);
     }
     this.#db.run("CREATE TABLE IF NOT EXISTS devices (uid TEXT PRIMARY KEY, data TEXT NOT NULL)");
+    this.#db.run("CREATE TABLE IF NOT EXISTS object_values (object TEXT PRIMARY KEY, data TEXT NOT NULL)");
     this.#db.run(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   }
 
@@ -34,10 +35,12 @@ export class Store {
       (this.#db.query(`SELECT data FROM ${table} ORDER BY position`).all() as { data: string }[]).map(
         ({ data }) => JSON.parse(data),
       );
-    return { types: read("types"), objects: read("objects"), links: read("links") };
+    const rows = this.#db.query("SELECT object, data FROM object_values").all() as { object: string; data: string }[];
+    const values = Object.fromEntries(rows.map(({ object, data }) => [object, JSON.parse(data) as StoredValues]));
+    return { types: read("types"), objects: read("objects"), links: read("links"), values };
   }
 
-  /** Replaces everything. There are few links, and they seldom change. */
+  /** Replaces everything but the values. There are few links, and they seldom change. */
   save(state: StoredState): void {
     this.#db.transaction(() => {
       for (const table of TABLES) {
@@ -45,6 +48,16 @@ export class Store {
         const insert = this.#db.prepare(`INSERT INTO ${table} (position, data) VALUES (?, ?)`);
         state[table].forEach((item, position) => insert.run(position, JSON.stringify(item)));
         insert.finalize(); // Otherwise the file stays open after close().
+      }
+    })();
+  }
+
+  /** The values of persistent objects, as JSON. Null removes them. */
+  saveValues(changes: ReadonlyMap<string, string | null>): void {
+    this.#db.transaction(() => {
+      for (const [object, data] of changes) {
+        if (data === null) this.#db.run("DELETE FROM object_values WHERE object = ?", [object]);
+        else this.#db.run("INSERT OR REPLACE INTO object_values (object, data) VALUES (?, ?)", [object, data]);
       }
     })();
   }

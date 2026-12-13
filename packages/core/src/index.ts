@@ -8,6 +8,7 @@ export {
   type StoredState,
 } from "./broker";
 export { type ErrorCode, MixionError, type Problem } from "./errors";
+export type { StoredValues } from "./keeper";
 export { LinkTypes, type PortRef } from "./link-types";
 export type { StoredLink } from "./links";
 export { type IsA, matchTypes } from "./match";

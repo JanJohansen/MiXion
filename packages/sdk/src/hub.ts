@@ -11,6 +11,7 @@ import {
   parseDefinition,
   randomId,
   type ResolvedType,
+  type StoredValues,
   type TypeDef,
   type Wants,
 } from "@mixion/core";
@@ -96,13 +97,16 @@ export class Hub extends Client {
     return object as unknown as OwnedObject<DefinitionOf<T>>;
   }
 
-  /** Promises to create objects of a type for others. `factory` is called once for each. */
+  /**
+   * Promises to create objects of a type for others. `factory` is called once for each. With
+   * `persist`, the hub saves them. They have all been made again when this resolves.
+   */
   async offer<const T extends TypeName>(
     type: T,
-    { keep, ...options }: { label?: string; category?: string } & Pick<ShareOptions, "keep">,
+    { keep, persist, ...options }: { label?: string; category?: string } & Pick<ShareOptions, "keep" | "persist">,
     factory: Factory<DefinitionOf<T>>,
   ): Promise<{ remove(): Promise<void> }> {
-    this.#factories.set(type, { create: factory as Factory<any>, options: { ...(keep && { keep }) } });
+    this.#factories.set(type, { create: factory as Factory<any>, options: { ...(keep && { keep }), ...(persist && { persist }) } });
     const { result, stop } = this.declare({
       subject: `offer ${type}`,
       build: () => ({ op: "offer", type, ...options }),
@@ -148,6 +152,7 @@ export class Hub extends Client {
       online: true,
       internal: false,
       created: false,
+      persist: false,
       missing: [],
     };
     return new RemoteObjectHandle(this, descriptor) as unknown as RemoteObject<DefinitionOf<T>>;
@@ -192,9 +197,12 @@ export class Hub extends Client {
   }
 
   async #createOwned(type: string, options: ShareOptions) {
-    const key = options.key ?? `tmp-${randomId()}`;
+    const { persist, key = `tmp-${randomId()}` } = options;
+    if (persist && !options.key) throw new MixionError("invalid_value", "A persistent object needs a key");
     const definition = await this.describe(type);
-    return new OwnedObjectHandle(this, `${this.uid}/${key}`, definition, { ...options, key });
+    const stored = persist ? await this.request({ op: "stored", key }) : {};
+    const values = (stored.values ?? {}) as StoredValues;
+    return new OwnedObjectHandle(this, `${this.uid}/${key}`, definition, { ...options, key }, values);
   }
 
   async #share(object: OwnedObjectHandle): Promise<void> {
@@ -219,6 +227,9 @@ export class Hub extends Client {
     const { op: _, id: __, type, by, ...options } = message;
     const factory = this.#factories.get(type);
     if (!factory) throw new MixionError("not_found", `${this.uid} does not offer ${type}`);
+    // After a lost connection, the hub asks for objects that are about to be shared again.
+    const existing = this.#owned.get(`${this.uid}/${options.key}`);
+    if (existing && options.persist) return { object: existing.id };
     const object = await this.#createOwned(type, { ...factory.options, ...options, created: true });
     // The factory runs first, so that everything is in place when others see the object.
     const cleanUp = await factory.create(object as unknown as OwnedObject<any>, { by });

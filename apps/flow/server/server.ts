@@ -4,37 +4,30 @@ import { join } from "node:path";
 import type { Hub } from "@mixion/sdk";
 import { offerOperators, type Operator } from "@mixion/sdk/operator";
 import { Engine } from "./engine";
-import { Flows, type StoredFlow } from "./flows";
-import { Functions, type StoredFunction } from "./functions";
-import { FileStore } from "./store";
+import { Flows, type OldFlow } from "./flows";
+import { Functions, type Versions } from "./functions";
+import { OldFiles } from "./old-files";
 import { World } from "./world";
 
 export interface FlowServer {
-  /** Saves what is waiting to be saved. */
   close(): void;
 }
 
 export async function startFlowServer(
   hub: Hub,
+  /** `folder` is where an earlier version kept its files. */
   { folder, operators }: { folder: string; operators: readonly Operator[] },
 ): Promise<FlowServer> {
   const world = new World(hub);
   const engine = new Engine(hub, world);
   // Offered before the flows start, since they need them.
   await offerOperators(hub, operators);
-  const store = new FileStore<StoredFlow>(join(folder, "flows"));
-  const flows = new Flows(hub, world, engine, store);
-  const functionStore = new FileStore<StoredFunction>(join(folder, "functions"));
-  const functions = new Functions(hub, world, engine, flows, functionStore);
-  await functions.start();
-  await flows.start();
+  const flows = new Flows(hub, world, engine);
+  const functions = new Functions(hub, world, engine, flows);
+  await functions.start(new OldFiles<Versions>(join(folder, "functions"), hub.onWarning));
+  await flows.start(new OldFiles<OldFlow>(join(folder, "flows"), hub.onWarning));
   await functions.prune();
-  return {
-    close() {
-      engine.close();
-      store.flush();
-    },
-  };
+  return { close: () => engine.close() };
 }
 
 /** A package of operators is a file whose default export is a list of them. */

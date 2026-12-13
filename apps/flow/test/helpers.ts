@@ -59,6 +59,17 @@ export class Setup {
     this.server = await startFlowServer(this.flowHub, { folder: this.folder, operators });
   }
 
+  /** The hub and the flow server end, and start with what the hub has saved. */
+  async restartAll(): Promise<void> {
+    this.stopServer();
+    const stored = this.broker.snapshot();
+    const values = Object.fromEntries(stored.objects.map(({ id }) => [id, this.broker.storedValues(id) ?? {}]));
+    this.broker.close();
+    this.broker = this.#broker(JSON.parse(JSON.stringify({ ...stored, values })));
+    this.user = this.connect("user");
+    await this.startServer();
+  }
+
   /** As when the process ends. */
   stopServer(): void {
     this.server?.close();

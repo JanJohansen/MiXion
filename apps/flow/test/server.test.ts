@@ -1,7 +1,6 @@
 // Step 6 of docs/PLAN.md: flows that run without an editor.
 
 import { expect, test } from "bun:test";
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { defineOperator } from "@mixion/sdk/operator";
 import { waitFor } from "@mixion/sdk/testing";
@@ -44,7 +43,7 @@ test("a motion sensor, an OffDelay and a lamp work with the editor closed", asyn
   expect(setup.warnings).toEqual([]);
 });
 
-test("a flow continues after the flow server has restarted, and after its folder was copied", async () => {
+test("a flow continues after the flow server has restarted", async () => {
   const setup = await Setup.start();
   const { sensor } = await setup.sensor("hall", false);
   const lamp = await setup.lamp("ceiling");
@@ -197,7 +196,6 @@ test("stopping a flow removes its operators and links, and nothing else", async 
   await flow.remove();
   await until(() => setup.broker.stats.objects === before.objects);
   expect(setup.broker.stats.links).toBe(before.links);
-  expect(existsSync(join(setup.folder, "flows", "hall.json"))).toBe(false);
 });
 
 test("a setting is changed without a restart, and an in without its link gets its setting", async () => {
