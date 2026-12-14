@@ -11,9 +11,10 @@ Last updated 2026-12-14. This file tells where the work stopped, and what is nex
 Steps 0 to 8 of [PLAN.md](PLAN.md) are built. Step 9A, AI chat, has begun. Its proposal is [AI.md](AI.md).
 
 - **There is a chat app.** It has conversations, agents and cleaning up, and is described in DESIGN 14.7. The harness is `basic`, which has no tools. It was tested in a browser with Seppia: two windows in the same conversation, stopping, a restart in the middle of an answer, and Seppia turned off.
-- **Nodes have controls** (DESIGN 11.7): a Text box, Show, buttons and a countdown. A type only marks its ports, so plugins can use it too. Controls that a plugin makes itself are in PLAN, "Own controls on nodes", and have questions to decide first.
+- **Nodes have controls** (DESIGN 11.7): a Text box, Show, buttons and a countdown. A type only marks its ports, so plugins can use it too. Controls that a plugin makes itself are next, and what was decided is in PLAN, "Own controls on nodes".
 - **Agents and conversations work in flows** (DESIGN 14.7): Text box → Conversation with Basic → Show, with an Agent linked to the conversation. It was tested in a browser with a pretend model server, also after a restart, but not yet with the real Seppia.
 - **Seppia is a plugin.** It has the modes `off`, `auto` and `on` (DESIGN 14.6). With `auto`, it starts when somebody asks a question, and stops when it has not been used for 30 minutes. It was tested with the real model, and its files are in [connectors/seppia/](../connectors/seppia/).
+- **Other model servers are a plugin too,** "Model servers" (DESIGN 14.8), for LM Studio, Ollama, OpenRouter and others. It was tested in a browser with a pretend server that needs a key. LM Studio was found and its list was read, but no question has been asked through it yet.
 - **Models are found automatically.** After a plugin has been approved, its `detect` file looks for values for its settings (DESIGN 14.2). For Seppia it finds the program and the models. It was tested in a browser with the real model.
 - **Pi, GitHub Copilot and Claude were tried out** with small scripts, which are in [scripts/trials/](../scripts/trials/). Nothing is built for them yet.
 - Everything is committed on `main`.
@@ -44,7 +45,7 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 
 ## Next tasks, in this order
 
-1. **The plugin "Model servers"** for LM Studio, Ollama, OpenRouter and others with the same format, with a button that adds one. The settings of a plugin can have a list of texts, but not a list of servers that each have a name, an address and a key, which this needs first.
+1. **Own controls on nodes** (PLAN), so that a plugin can bring its own look, such as a graph.
 2. **Pi,** with instructions, skills, tools and requests. It is the first harness made by others, so it shows whether the objects in AI.md, section 8, are right.
 
 After that come GitHub Copilot, and then Claude. A node for flows that starts a new conversation for each question, and `maxRunning`, are also still to come (AI.md, section 6).
@@ -61,6 +62,7 @@ After that come GitHub Copilot, and then Claude. A node for flows that starts a 
 - **`timeout` in Git Bash does not stop Seppia.** Stop it by its process id after a test, or it keeps the graphics card full.
 - **A browser test must run in a copy of the repository** (`git clone`, and `bun install`) while MiXion is in use. Otherwise it builds the web apps that the other one is showing.
 - **LM Studio** answers on port 1234, also when no model is loaded. `/api/v0/models` has more details than `/v1/models`. Ollama is installed, but was not running.
+- **Ask before a model is loaded,** in Seppia, LM Studio or Ollama. The graphics card may be used for something else, such as a game.
 - Not tested yet: logins, OpenRouter, chatting through LM Studio or Ollama, Claude with a real model, and Linux.
 
 ## Waiting for later

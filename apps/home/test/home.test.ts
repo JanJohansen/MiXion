@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { type Descriptor, EVERYTHING, NOTHING, type Offer } from "@mixion/core";
 import { addressIn, hashOf, parseAddress, urlInFrame } from "../web/address";
-import { changesOf, choicesFor, contentsOf, describePermissions } from "../web/logic";
+import { changesOf, choicesFor, contentsOf, describePermissions, entriesToAdd, temporaryId } from "../web/logic";
 
 test("the address of the page leads to what an app shows, and back", () => {
   const origin = "http://localhost:7400";
@@ -44,6 +44,23 @@ test("only settings that have been changed are sent", () => {
     clear: ["every"],
     isChanged: true,
   });
+});
+
+test("entries that are added get an id from their name when they are saved", () => {
+  const before = { openrouter: { name: "OpenRouter" }, gone: { name: "Gone" } };
+  expect(temporaryId({})).toBe("+1");
+  expect(temporaryId({ "+1": {}, "+3": {} })).toBe("+2");
+  const servers = { openrouter: before.openrouter, "+1": { name: "Big box" }, "+2": { name: "Gone" }, "+3": { name: "" } };
+  expect(changesOf({ values: { servers: before } }, { servers }).values.servers).toEqual({
+    openrouter: { name: "OpenRouter" },
+    bigBox: { name: "Big box" },
+    gone2: { name: "Gone" }, // Another one than before, so it must not get its key.
+    entry: { name: "" },
+  });
+  const choice = (id: string) => ({ value: { [id]: {} }, label: id, detail: "", warning: "" });
+  const found = { choices: { servers: [choice("ollama"), choice("openrouter")] } };
+  expect(entriesToAdd(found, "servers", before).map(({ label }) => label)).toEqual(["ollama"]);
+  expect(entriesToAdd(found, "other", before)).toEqual([]);
 });
 
 test("what was found is only shown if there is something to choose", () => {

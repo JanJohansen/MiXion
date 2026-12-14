@@ -131,7 +131,7 @@ function remove() {
         <option v-if="chosen < 0" :value="-1" disabled>Choose a model</option>
         <option v-for="({ label }, index) in choices" :key="label" :value="index">{{ label }}</option>
       </select>
-      <span v-else class="warn">There is no model server. Approve one in Administration, such as Seppia.</span>
+      <span v-else class="warn">There is no model server. Approve one in Administration, such as Model servers.</span>
     </label>
     <label>
       <b>Instructions</b>

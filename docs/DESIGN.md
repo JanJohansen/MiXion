@@ -802,7 +802,7 @@ Some operators are made for it:
 | Log | the latest values |
 | Timer | the time that is left, and buttons to start and stop it |
 
-Later, a plugin can bring controls of its own (PLAN, "Own controls on nodes").
+Later, a plugin can bring controls of its own, such as a graph (PLAN, "Own controls on nodes"). They follow the same rule, and only use the ports of their object.
 
 ## 12. Identity and permissions
 
@@ -1090,6 +1090,7 @@ The Host installs plugins, starts and restarts their background programs, and se
 - A setting without a default is needed. The program does not start until it has been filled in.
 - The Host stores the settings in a file of its own, and gives them to the program as JSON in `MIXION_SETTINGS` when it starts. When they are changed, the program restarts.
 - **Secrets**, marked with `"secret": true`, are text. They can be replaced or removed, but are never shown again, sent back to a browser or shared as ports. They are stored unencrypted, like the keys of the plugins, so whoever can read the data folder can read them.
+- **A setting can be several things with the same fields,** such as servers that each have a name, an address and a key. It is a `map` of a `struct`, where fields can have `"secret": true`. Each entry has an id that never changes, which is made from its `name` when it is added. A secret is kept until it is replaced or removed, or its entry is. If such a setting has no default, at least one entry is needed.
 - If a new version of a plugin no longer accepts a value, the setting must be filled in again.
 
 **Finding values for settings.** Nobody should have to type what a program can find by itself, such as the path of a file. A plugin can therefore have a `detect` file, which exports a function that gets the settings and returns what it has found:
@@ -1102,6 +1103,7 @@ export default async function detect(settings) {
 
 - **When it runs:** after the plugin has been approved, if a setting that it needs is empty. After that, it runs when an administrator asks for it with a button, and when the settings are changed after it has looked. It is never used before the approval, since it is code like the rest of the plugin.
 - **It fills in only what is empty,** and only if there is one choice. Otherwise the administrator chooses from a list, and can still type something else. What somebody has typed or chosen is never changed.
+- **Of several things with the same fields, all are filled in,** since they do not exclude each other. Each choice is an entry, and those that are not there can be added with a button. This only happens the first time, so what somebody has removed does not come back.
 - **A choice with a `warning`** is shown with it, and is never filled in by itself.
 - **It runs in a process of its own** for at most 20 seconds, without a connection to the hub. The Host checks what it returns against the types of the settings, and shows at most 100 choices for each. Secrets can be used by it, but not found by it.
 - The Host knows nothing about what is looked for. If `detect` fails, the administrator is told why, and can fill in the settings as usual.
@@ -1178,7 +1180,7 @@ The connector `homeassistant` makes the devices in [Home Assistant](https://www.
 
 The connector `seppia` runs the model server Seppia on the machine that MiXion runs on, and shares it as `plugin-seppia/server`. While it runs, it fills most of a graphics card, so it can start when it is needed and stop when it is not used.
 
-**`ModelProvider@1`** is the standard type for everything that answers requests to AI models: `models`, the `format` of the requests, `openai` or `anthropic`, the `url`, the `problem` if it does not work, and a `warning` if it works but people should know something. Its call `prepare` is made before a question. It starts the server if that is needed, and returns `isReady`. Since a call may only take 30 seconds and a large model can take longer, it returns after at most 20 with `isReady: false`, and is then called again. It fails if the server cannot or may not start.
+**`ModelProvider@1`** is the standard type for everything that answers requests to AI models: `models`, the `format` of the requests, `openai` or `anthropic`, the `url`, the `problem` if it does not work, and a `warning` if it works but people should know something. Its call `prepare` is made before a question. It starts the server if that is needed, and returns `isReady`. Since a call may only take 30 seconds and a large model can take longer, it returns after at most 20 with `isReady: false`, and is then called again. It fails if the server cannot or may not start. If `needsToken` is true, requests need the header `authorization: Bearer …` with a token from the call `token` (14.8).
 
 `seppia.Server@2` extends it, and adds the ins `mode` and `stopAfter`, the outs `status`, `outside`, `busy`, `waiting` and `speed`, the event `line` with what the program writes, and the call `restart`.
 
@@ -1292,6 +1294,21 @@ The event `piece` is a part of an answer and where in the text it belongs, and `
 - `keepLast` keeps that many of the newest in each group, even if they are older.
 - If several rules fit, the longest time is used, so the questions about heating are kept for 14 days and not 2. `keepDays` of the manager is used only if no rule fits.
 - **`remove`** uses the same `select` to clean up by hand. With `isTrial`, it only counts them.
+
+### 14.8 Model servers
+
+The connector `models` uses model servers that run already: LM Studio, Ollama, OpenRouter, and others with the same format as OpenAI. Each server in its settings has a name, an address, perhaps a key, and perhaps the only models that should be shown. It is shared as a `ModelProvider`, such as `plugin-models/openrouter`.
+
+- **LM Studio and Ollama are found** while they run, at their usual ports. OpenRouter can be added with a button, and needs a key.
+- **The models come from the server's own list.** LM Studio, Ollama and OpenRouter also tell which models can see pictures, and which cannot answer questions. Those are left out. Ollama does not tell how long a conversation can be, so `context` is 0.
+- **The list is read every 15 seconds** from a server on the same machine, and every 10 minutes from others. A server that does not answer has a `problem` and no models until it is there again.
+- **It does not start or stop a server.** LM Studio and Ollama load a model when a question needs it, and have their own settings for when it is removed. Two large models seldom fit on one graphics card, also when one of them is in Seppia. MiXion does not keep them apart yet.
+
+**Keys stay in the connector.** A harness is often a program made by others, so it does not get the key:
+
+- The `url` of a server with a key is a small gateway in the connector, which puts the key into each request. It can only be reached from the same machine, and only passes on what is needed to use models, and not, for example, what shows an account.
+- It needs a token from the call `token`, which works until it has not been used for an hour. Whoever may control the `ModelProvider` can get one.
+- The key is only sent to the address in the settings, also if the server points to another one. There is a `warning` if it is sent to another machine without encryption.
 
 ## 15. Decisions
 

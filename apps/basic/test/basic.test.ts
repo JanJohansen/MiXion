@@ -27,7 +27,7 @@ async function ask(url: string, { instructions = "", signal = new AbortControlle
       { role: "assistant", text: "Hello", thinking: "a greeting", time: 2 },
       { role: "user", text: "And now?", time: 3 },
     ],
-    model: { url, format, name: "small", context: 0 },
+    model: { url, format, name: "small", context: 0, token: "" },
     answer: {
       text: (text) => void (got.text += text),
       thinking: (text) => void (got.thinking += text),

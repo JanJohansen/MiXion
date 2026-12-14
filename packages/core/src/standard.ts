@@ -438,8 +438,13 @@ export const STANDARD_TYPES = [
       url: { type: "string", default: "", description: "Where programs on the same machine can reach it" },
       problem: { type: "string", default: "", description: "Why it does not work" },
       warning: { type: "string", default: "", description: "What people should know although it works, such as why it is slow" },
+      needsToken: { type: "boolean", default: false, description: "Requests must have a token from the call `token`" },
     },
     calls: {
+      token: {
+        description: "A token for requests, if it needs one. It works until it has not been used for an hour",
+        result: { token: "string" },
+      },
       prepare: {
         description:
           "Make it ready for a question, and start it if that is needed. If it is not ready after a while, call it again",

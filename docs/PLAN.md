@@ -180,7 +180,7 @@ Models, agents and conversations as objects, run by programs that others have ma
    - [x] starting a model server when it is needed, and stopping it when it is not used
    - [x] a conversation without tools, and the session manager
    - [x] a chat app
-   - [ ] LM Studio, Ollama, OpenRouter and others with the same format
+   - [x] LM Studio, Ollama, OpenRouter and others with the same format
 2. Pi, with agents, instructions, skills and tools.
 3. GitHub Copilot.
 4. Claude.
@@ -230,7 +230,11 @@ Small client that connects, asks for approval, and shares a lamp and a sensor. D
 ### Own controls on nodes
 A type can mark ports as controls, and the editor shows standard ones (DESIGN 11.7). With this, a plugin can also bring its own, such as a graph, a picture or a dial. Its nodes then have three parts: the ports, the program behind them, and the look. The first two exist already.
 
-To be decided first: how the code gets into the page and what it may reach there, and whether the Explorer and dashboards use the same controls.
+Decided on 2026-12-14:
+- **The code runs in the page itself,** without a sandbox, once the plugin has been approved. An approved plugin can do more than that already.
+- **A control uses the ports of its own node,** and nothing else. This is the rule for how to make one, and not something that is enforced.
+- **The same control works in the Explorer,** and later on dashboards, so a plugin makes it once.
+- A graph is the first example.
 
 **Done when** a plugin in its own repository has a node with a control of its own, and a mistake in that control does not stop the editor.
 

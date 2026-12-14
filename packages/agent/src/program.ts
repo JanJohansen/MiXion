@@ -16,6 +16,8 @@ export interface ReadyModel {
   name: string;
   /** The longest conversation, in tokens. 0 if it is not known. */
   context: number;
+  /** For the header "authorization: Bearer …". Empty if the server needs none. */
+  token: string;
 }
 
 /** Where a harness reports an answer while it is being written. */

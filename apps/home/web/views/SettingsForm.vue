@@ -3,7 +3,9 @@
 import { isEqual, type Json } from "@mixion/core";
 import ValueControl from "@mixion/ui/ValueControl.vue";
 import { computed, ref } from "vue";
-import { changesOf, choicesFor, type PluginSettings } from "../logic";
+import { changesOf, choicesFor, type Entries, isEntries, type PluginSettings } from "../logic";
+import EntriesControl from "./EntriesControl.vue";
+import SecretInput from "./SecretInput.vue";
 
 const props = defineProps<{ settings: PluginSettings; isRunning: boolean; disabled: boolean }>();
 const emit = defineEmits<{ save: [values: Record<string, Json>, clear: string[]]; detect: [] }>();
@@ -24,12 +26,8 @@ function choose(name: string, event: Event) {
   if (choice) edited.value = { ...edited.value, [name]: choice.value };
 }
 const isMissing = (name: string) => props.settings.missing.includes(name) && !changes.value.values[name];
-const secretHint = (name: string) => {
-  if (edited.value[name] === null) return "will be removed";
-  return isStored(name) ? "filled in, and not shown" : "";
-};
-const textOf = (event: Event) => (event.target as HTMLInputElement).value;
-function setSecret(name: string, text: string) {
+/** Null removes what is stored, and an empty text lets it be. */
+function setSecret(name: string, text: string | null) {
   const { [name]: _, ...rest } = edited.value;
   edited.value = text === "" ? rest : { ...rest, [name]: text };
 }
@@ -38,29 +36,28 @@ function setSecret(name: string, text: string) {
 <template>
   <!-- A control for JSON has a form of its own. -->
   <form autocomplete="off" @submit.self.prevent="emit('save', changes.values, changes.clear)">
-    <div v-for="(field, name) in settings.fields" :key="name" class="setting" :data-setting="name">
+    <div v-for="(field, name) in settings.fields" :key="name" class="setting" :class="{ long: isEntries(field) }" :data-setting="name">
       <b>{{ field.label ?? name }}</b>
       <div class="control">
-        <template v-if="isSecret(String(name))">
-          <input
-            type="password"
-            autocomplete="new-password"
-            spellcheck="false"
-            :aria-label="field.label ?? String(name)"
-            :placeholder="secretHint(String(name))"
-            :value="edited[name] ?? ''"
-            :disabled
-            @input="setSecret(String(name), textOf($event))"
-          />
-          <button
-            v-if="isStored(String(name)) && edited[name] !== null"
-            type="button"
-            :disabled
-            @click="edited = { ...edited, [name]: null }"
-          >
-            Remove
-          </button>
-        </template>
+        <SecretInput
+          v-if="isSecret(String(name))"
+          :label="field.label ?? String(name)"
+          :value="edited[name] as string | null | undefined"
+          :is-stored="isStored(String(name))"
+          :disabled
+          @change="setSecret(String(name), $event)"
+        />
+        <EntriesControl
+          v-else-if="isEntries(field)"
+          :name="String(name)"
+          :type="field"
+          :entries="(valueOf(String(name)) ?? {}) as Entries"
+          :edited
+          :settings
+          :disabled
+          @change="edited = { ...edited, [name]: $event }"
+          @secret="setSecret"
+        />
         <template v-else>
           <select
             v-if="choices(String(name)).length > 0"
@@ -86,7 +83,7 @@ function setSecret(name: string, text: string) {
         </template>
         <span v-if="isMissing(String(name))" class="warn">needed</span>
       </div>
-      <small v-if="choices(String(name))[chosen(String(name))]?.warning" class="warn">
+      <small v-if="!isEntries(field) && choices(String(name))[chosen(String(name))]?.warning" class="warn">
         {{ choices(String(name))[chosen(String(name))]!.warning }}
       </small>
       <small v-if="foundNothing(String(name))" class="warn">Nothing was found, so it must be typed.</small>
@@ -122,6 +119,13 @@ form {
   grid-template-columns: 9rem minmax(0, 1fr);
   gap: 0.2rem 0.8rem;
   align-items: center;
+}
+.setting.long {
+  grid-template-columns: minmax(0, 1fr);
+}
+.setting.long > small {
+  grid-row: 2;
+  grid-column: 1;
 }
 .control {
   display: flex;

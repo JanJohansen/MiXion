@@ -93,7 +93,7 @@ test("a question is answered piece by piece, and others see it", async () => {
   expect(prepared()).toBe(1);
   expect(opened).toEqual(["Be kind"]);
   // Without a name, the first model is used.
-  expect(questions[0]!.model).toEqual({ url: "http://models/v1", format: "openai", name: "small", context: 100 });
+  expect(questions[0]!.model).toEqual({ url: "http://models/v1", format: "openai", name: "small", context: 100, token: "" });
   await waitFor(session.outs.state, "working");
   questions[0]!.answer.thinking("Hmm");
   questions[0]!.answer.text("Copen");

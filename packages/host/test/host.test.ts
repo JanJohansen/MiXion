@@ -16,13 +16,13 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { type HubServer, startHub } from "@mixion/hub";
-import { NOTHING } from "@mixion/core";
+import { type Json, NOTHING } from "@mixion/core";
 import { createHub, type Hub, memoryKey } from "@mixion/sdk";
 import { addPlugin, Approvals, createPlugin, findPlugins, type Host, startHost } from "../src";
 import { aboutOf } from "../src/about";
 import { describePlugin } from "../src/approvals";
 import { readFound, startDetect } from "../src/detect";
-import { parseSettings } from "../src/settings";
+import { parseSettings, SettingsStore } from "../src/settings";
 import { findFile } from "../src/web";
 
 const HUB_KEY = "the key of the Host";
@@ -621,11 +621,60 @@ test("looking for values ends if it takes too long, and mistakes in what it retu
   expect(readFound({ size: Array.from({ length: 500 }, (_, value) => ({ value })) }, settings).size).toHaveLength(100);
 }, 20_000);
 
+test("entries in a setting can each have a secret", () => {
+  const items = { type: "struct", fields: { name: "string", key: { type: "string", secret: true } } };
+  const settings = parseSettings({ servers: { type: "map", items } });
+  expect(settings.servers!.secretFields).toEqual(["key"]);
+  const plugin = { id: "models", settings };
+  const store = new SettingsStore(root);
+  const entriesOf = () => store.valuesFor(plugin).servers;
+  const choice = (id: string, warning = "") => ({ value: { [id]: { name: id } }, label: id, detail: "", warning });
+
+  // All that were found are used, except those that may not work.
+  expect(store.missingFor(plugin)).toEqual(["servers"]);
+  const found = { servers: [choice("a"), choice("b"), choice("c", "It needs a key")] };
+  expect(store.fillIn(plugin, found)).toBeTrue();
+  expect(entriesOf()).toEqual({ a: { name: "a", key: "" }, b: { name: "b", key: "" } });
+
+  store.change(plugin, { servers: { a: { name: "A", key: "first" }, b: { name: "B", key: "second" } } }, []);
+  const shown = store.describe(plugin);
+  expect(shown).toMatchObject({
+    values: { servers: { a: { name: "A" }, b: { name: "B" } } },
+    secrets: ["servers.key"],
+    stored: ["servers.a.key", "servers.b.key"],
+    missing: [],
+  });
+  expect(JSON.stringify(shown)).not.toMatch(/first|second/);
+
+  // One that is not mentioned is kept, and goes with its entry.
+  store.change(plugin, { servers: { a: { name: "New name" } } }, []);
+  expect(entriesOf()).toEqual({ a: { name: "New name", key: "first" } });
+  store.change(plugin, { servers: { a: { name: "A" }, b: { name: "B" } } }, []);
+  expect(entriesOf()).toEqual({ a: { name: "A", key: "first" }, b: { name: "B", key: "" } });
+  store.change(plugin, {}, ["servers.a.key"]);
+  expect(entriesOf()).toMatchObject({ a: { name: "A", key: "" } });
+
+  const change = (servers: Json, clear: string[] = []) => () => store.change(plugin, { servers }, clear);
+  expect(change({ "a.b": { name: "x" } })).toThrow("letters");
+  expect(change({ a: { name: 5 } })).toThrow("servers.a.name");
+  expect(change({}, ["servers.a.name"])).toThrow("no setting");
+
+  // Somebody who has removed them all does not want them back.
+  store.change(plugin, { servers: { a: { name: "A", key: "third" } } }, []);
+  store.change(plugin, { servers: {} }, []);
+  expect(store.missingFor(plugin)).toEqual(["servers"]);
+  expect(store.fillIn(plugin, found)).toBeFalse();
+  expect(readFileSync(join(root, "settings.json"), "utf8")).not.toContain("third");
+});
+
 test("settings that cannot be used are reported", () => {
   const read = (settings: unknown) => () => parseSettings(settings);
   expect(parseSettings({ url: "string" })).toEqual({ url: { type: { type: "string" }, isSecret: false } });
   expect(read({ key: { type: "string", secert: true } })).toThrow("secert");
   expect(read({ key: { type: "integer", secret: true } })).toThrow("must be a string");
+  const entries = (key: object) => ({ servers: { type: "map", items: { type: "struct", fields: { key } } } });
+  expect(read(entries({ type: "integer", secret: true }))).toThrow("must have a string");
+  expect(read(entries({ type: "string", secret: 1 }))).toThrow("secret");
   expect(read({ sound: "audio" })).toThrow("values");
   expect(read({ what: "strin" })).toThrow("not valid");
   expect(read({ "a b": "string" })).toThrow("name");

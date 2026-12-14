@@ -1,0 +1,42 @@
+{
+  "name": "@mixion/connector-models",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Uses the models of LM Studio, Ollama, OpenRouter and other servers with the same format as OpenAI",
+  "type": "module",
+  "dependencies": {
+    "@mixion/sdk": "workspace:*"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Model servers",
+    "icon": "./icon.svg",
+    "server": "./index.ts",
+    "detect": "./detect.ts",
+    "permissions": {
+      "share": ["ModelProvider"]
+    },
+    "settings": {
+      "servers": {
+        "type": "map",
+        "label": "Servers",
+        "description": "Those on this machine are found by themselves while they run. Others are added with their address",
+        "items": {
+          "type": "struct",
+          "fields": {
+            "name": { "type": "string", "label": "Name" },
+            "address": { "type": "string", "label": "Address", "description": "Such as http://127.0.0.1:1234" },
+            "key": { "type": "string", "secret": true, "label": "Key", "description": "Only for servers that need one" },
+            "only": {
+              "type": "list",
+              "items": { "type": "string" },
+              "default": [],
+              "label": "Only these models",
+              "description": "One on each line, or a part of their names. Without any, all are shown"
+            }
+          }
+        }
+      }
+    }
+  }
+}

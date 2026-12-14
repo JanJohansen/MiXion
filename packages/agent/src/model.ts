@@ -22,7 +22,9 @@ export async function prepareModel(hub: Hub, { provider, name }: Definition["mod
   if (!Object.hasOwn(all, chosen)) {
     throw new Error(`The model server does not have ${chosen}. It has ${Object.keys(all).join(", ") || "no models"}`);
   }
-  return { url, format: format ?? "openai", name: chosen, context: all[chosen]!.context ?? 0 };
+  const needsToken = await unlessStopped(server.outs.needsToken.get(), signal);
+  const { token } = needsToken ? await unlessStopped(server.calls.token(), signal) : { token: "" };
+  return { url, format: format ?? "openai", name: chosen, context: all[chosen]!.context ?? 0, token };
 }
 
 /** Gives up at once when somebody stops the answer, also if the other side does not. */

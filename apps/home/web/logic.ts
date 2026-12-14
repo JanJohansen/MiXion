@@ -1,6 +1,7 @@
 // The parts of the administration that can be tested without a browser.
 
 import { ACTIONS, type Descriptor, isEqual, type Json, type Offer, type Permissions, type Port } from "@mixion/core";
+import { newId } from "@mixion/ui/text";
 
 /** Such as "share Lamp; read and control everything". */
 export function describePermissions(permissions: Permissions): string {
@@ -44,8 +45,9 @@ export interface PluginState {
 export interface PluginSettings {
   fields: Record<string, Port>;
   values: Record<string, Json>;
+  /** Such as "token", or "servers.key" for a field that each entry has. */
   secrets: string[];
-  /** The secrets that have been filled in. */
+  /** The secrets that have been filled in, such as "token" and "servers.openrouter.key". */
   stored: string[];
   missing: string[];
   /** Whether the plugin can look for values by itself, and whether it does so now. */
@@ -69,6 +71,40 @@ export function choicesFor({ choices }: Pick<PluginSettings, "choices">, name: s
   return found.length === 1 && isEqual(found[0]!.value, current) ? [] : found;
 }
 
+/** Things that each have a name of their own and some fields, such as servers. */
+export type Entries = Record<string, Record<string, Json>>;
+
+export const isEntries = (type: Port): boolean => type.type === "map" && type.items.type === "struct";
+
+/** Entries that were found and are not there yet, one by one. */
+export function entriesToAdd({ choices }: Pick<PluginSettings, "choices">, name: string, current: Entries) {
+  return (Object.hasOwn(choices, name) ? choices[name]! : []).filter(
+    ({ value }) => !Object.keys(value as Entries).some((entry) => Object.hasOwn(current, entry)),
+  );
+}
+
+/** An entry that somebody adds gets its id from its name when it is saved. Until then, it has this. */
+export function temporaryId(entries: Entries): string {
+  let number = 1;
+  while (Object.hasOwn(entries, `+${number}`)) number++;
+  return `+${number}`;
+}
+
+function withIds(value: Json, before: Json | undefined): Json {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
+  if (!Object.keys(value).some((id) => id[0] === "+")) return value;
+  // Not one that was there before either, since the Host would think that it is the same, with its key.
+  const taken = new Set([...Object.keys(value), ...Object.keys((before ?? {}) as Entries)]);
+  return Object.fromEntries(
+    Object.entries(value as Entries).map(([id, fields]) => {
+      if (id[0] !== "+") return [id, fields];
+      const better = newId(String(fields.name ?? ""), (other) => taken.has(other), "entry");
+      taken.add(better);
+      return [better, fields];
+    }),
+  );
+}
+
 /** What must be sent to the Host. A setting that is edited to null is forgotten. */
 export function changesOf(
   { values: before }: Pick<PluginSettings, "values">,
@@ -78,7 +114,7 @@ export function changesOf(
   const clear: string[] = [];
   for (const [name, value] of Object.entries(edited)) {
     if (value === null) clear.push(name);
-    else if (!isEqual(value, before[name])) values[name] = value;
+    else if (!isEqual(value, before[name])) values[name] = withIds(value, before[name]);
   }
   return { values, clear, isChanged: clear.length > 0 || Object.keys(values).length > 0 };
 }

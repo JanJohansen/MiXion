@@ -8,7 +8,7 @@ export const basic: HarnessProgram = {
       if (model.format !== "openai") throw new Error(`Basic cannot use a model server with the format ${model.format}`);
       const response = await fetch(`${model.url}/chat/completions`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(model.token && { authorization: `Bearer ${model.token}` }) },
         body: JSON.stringify({
           model: model.name,
           messages: [...(instructions ? [{ role: "system", content: instructions }] : []), ...messages.flatMap(forModel)],
