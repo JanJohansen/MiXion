@@ -2,6 +2,7 @@
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
 import { computed, ref } from "vue";
 import { groupByDevice, matchesText } from "@mixion/ui/text";
+import { isOpen, readChoices } from "./logic";
 import { route, routeTo, type Section } from "./route";
 import { useStore } from "./store";
 import LinksView from "./views/LinksView.vue";
@@ -32,11 +33,23 @@ const tabs = computed<{ section: Section; title: string; count: number }[]>(() =
 const groups = computed(() =>
   groupByDevice(
     [...store.objects.value.values()].filter((item) => {
-      const { id, name, type, labels } = item.descriptor;
-      return isVisible(item) && matchesText(search.value, id, name, type, ...Object.values(labels));
+      const { id, name, type, lineage, labels } = item.descriptor;
+      // With what it extends, so that "ModelProvider" finds Seppia.
+      return isVisible(item) && matchesText(search.value, id, name, type, ...lineage, ...Object.values(labels));
     }),
   ),
 );
+const CHOICES = "mixion-explorer-devices";
+const choices = ref(readChoices(localStorage.getItem(CHOICES)));
+const shownGroups = computed(() => {
+  const selected = route.value.section === "object" ? route.value.id : "";
+  const about = { choices: choices.value, isSearching: search.value.trim() !== "", selected };
+  return groups.value.map((group) => ({ ...group, isOpen: isOpen(group, about) }));
+});
+function toggle(device: string, isOpen: boolean) {
+  choices.value = { ...choices.value, [device]: isOpen };
+  localStorage.setItem(CHOICES, JSON.stringify(choices.value));
+}
 const hasInternal = computed(() =>
   [...store.objects.value.values()].some(({ descriptor }) => descriptor.internal),
 );
@@ -82,10 +95,19 @@ const isSelected = (section: Section, id: string) =>
 
         <div class="list">
           <template v-if="route.section === 'object'">
-            <section v-for="{ device, items } in groups" :key="device">
-              <h2 class="dim">{{ device }}</h2>
+            <section v-for="{ device, items, isOpen } in shownGroups" :key="device">
+              <h2>
+                <button
+                  type="button"
+                  :aria-expanded="isOpen"
+                  :disabled="search.trim() !== ''"
+                  @click="toggle(device, !isOpen)"
+                >
+                  <span class="arrow" aria-hidden="true" /> {{ device }} <small>{{ items.length }}</small>
+                </button>
+              </h2>
               <a
-                v-for="{ descriptor } in items"
+                v-for="{ descriptor } in isOpen ? items : []"
                 :key="descriptor.id"
                 :href="routeTo('object', descriptor.id)"
                 :class="{ selected: isSelected('object', descriptor.id), offline: !descriptor.online }"
@@ -196,12 +218,38 @@ small {
   margin: 0 -0.5rem;
 }
 .list section {
-  margin-bottom: 0.9rem;
+  margin-bottom: 0.4rem;
 }
-.list h2 {
-  padding: 0 0.5rem;
+.list h2 button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--dim);
   font-size: 0.78rem;
   font-weight: 600;
+  text-align: left;
+}
+.list h2 button:disabled {
+  opacity: 1;
+}
+.list h2 button:hover:enabled {
+  background: var(--back);
+}
+.list h2 small {
+  margin-left: auto;
+  font-weight: 400;
+}
+.arrow {
+  border: 0.28rem solid transparent;
+  border-left: 0.36rem solid currentColor;
+  border-right: 0;
+}
+[aria-expanded="true"] .arrow {
+  rotate: 90deg;
 }
 .list a {
   display: flex;
