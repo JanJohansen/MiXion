@@ -3,7 +3,8 @@
 import { isEqual, MixionError } from "@mixion/core";
 import type { Discovery, Hub } from "@mixion/sdk";
 import type { DefinitionOf } from "@mixion/sdk";
-import type { Definition } from "./program";
+import type { Rules } from "./house";
+import type { Access, Definition } from "./program";
 
 const PORTS = ["harness", "model", "instructions"] as const;
 type Listener = (now: Definition) => void;
@@ -30,6 +31,25 @@ export class Agents {
     const { name } = agent.descriptor;
     if (!model) throw new MixionError("invalid_value", `${name} has no model yet`);
     return { name, harness: harness ?? "", model, instructions: instructions ?? "" };
+  }
+
+  /**
+   * What the agent may do now. It is not a part of the definition, so that what is taken away is also
+   * taken from the conversations that have begun. Without its agent, a conversation may do nothing.
+   */
+  async readAccess(id: string | null): Promise<Omit<Access, "tools"> & { rules: Rules }> {
+    await this.#found.ready;
+    const agent = this.#found.objects.find((object) => object.id === id);
+    if (!agent) return { ownTools: "off", folder: "", rules: {} };
+    const { ins, outs } = agent;
+    const [rules, ownTools, folder, isTrusted] = await Promise.all([
+      ins.tools.get(),
+      ins.ownTools.get(),
+      ins.folder.get(),
+      outs.isTrusted.get(),
+    ]);
+    const own = ownTools === "ask" && isTrusted ? "on" : (ownTools ?? "off");
+    return { rules: rules ?? {}, ownTools: own, folder: folder ?? "" };
   }
 
   /** Calls the listener with the agent when it is known, and each time it changes. The result ends it. */

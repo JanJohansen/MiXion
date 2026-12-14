@@ -27,7 +27,7 @@ const isGroup = (node: string, items: { id: string }[]) => node !== "" && node !
 const now = ref(Date.now());
 const timer = setInterval(() => (now.value = Date.now()), 30_000);
 onScopeDispose(() => clearInterval(timer));
-const BUSY = ["loading", "working", "waiting"];
+const BUSY = ["loading", "working"];
 </script>
 
 <template>
@@ -59,7 +59,8 @@ const BUSY = ["loading", "working", "waiting"];
             >
               <span>{{ session.title }}</span>
               <small>
-                <b v-if="BUSY.includes(session.state)">answering</b>
+                <b v-if="session.state === 'waiting'" class="warn">asks you</b>
+                <b v-else-if="BUSY.includes(session.state)">answering</b>
                 <span v-else-if="session.state === 'failed'" class="warn">failed</span>
                 <template v-else>{{ describeAge(session.lastUsed, now) }}</template>
                 · {{ session.agentName }}{{ session.node === id ? " · in a flow" : session.keep ? " · kept" : "" }}
@@ -140,7 +141,7 @@ small {
   font-size: 0.82rem;
   color: var(--dim);
 }
-small b {
+small b:not(.warn) {
   color: var(--accent);
 }
 .list,

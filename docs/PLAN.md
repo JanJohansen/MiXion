@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7 and 8 are built. Step 9A has begun: there is a chat app, and simple conversations with Seppia work. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7 and 8 are built. Step 9A has begun: there is a chat app, and agents can use the things in MiXion with Pi. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
 
 ## Approach
 
@@ -182,9 +182,14 @@ Models, agents and conversations as objects, run by programs that others have ma
    - [x] a conversation without tools, and the session manager
    - [x] a chat app
    - [x] LM Studio, Ollama, OpenRouter and others with the same format
-2. Pi, with agents, instructions, skills and tools.
+2. Pi:
+   - [x] tools for MiXion's objects, with rules, and requests that a person answers
+   - [x] files and commands, with the permission `system`
+   - [x] its normal configuration, which it can change itself
+   - [ ] instructions and skills as files that objects show
 3. GitHub Copilot.
 4. Claude.
+5. An MCP server that any agent can connect to, also from outside MiXion (AI.md, section 7).
 
 Local models are used first. Logging in with a subscription comes later.
 

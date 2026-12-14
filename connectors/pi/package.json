@@ -1,0 +1,32 @@
+{
+  "name": "@mixion/connector-pi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runs AI agents with Pi, which can use the things in MiXion, files and commands",
+  "type": "module",
+  "homepage": "https://pi.dev",
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@mixion/agent": "workspace:*",
+    "@mixion/sdk": "workspace:*"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Pi",
+    "icon": "./icon.svg",
+    "server": "./index.ts",
+    "permissions": {
+      "share": ["pi.*", "Session", "Harness"],
+      "read": ["*"],
+      "control": ["*"]
+    },
+    "settings": {
+      "config": {
+        "type": "string",
+        "default": "",
+        "label": "Configuration folder",
+        "description": "A folder with Pi's normal files, such as settings.json, AGENTS.md, extensions and skills. Without one, MiXion's Pi has its own. Use .pi/agent in your home folder to share it with a Pi that you use yourself"
+      }
+    }
+  }
+}

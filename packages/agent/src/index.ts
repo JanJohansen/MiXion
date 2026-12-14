@@ -4,10 +4,12 @@
 
 import type { Hub } from "@mixion/sdk";
 import { Agents } from "./agents";
+import { House } from "./house";
 import type { HarnessProgram } from "./program";
 import { SessionRunner } from "./runner";
 
-export type { Answer, Conversation, Definition, HarnessProgram, Message, Question, ReadyModel } from "./program";
+export { accessTo, fitValue, House, type Rules } from "./house";
+export type * from "./program";
 
 export interface HarnessOptions {
   /** What people call it. */
@@ -15,12 +17,15 @@ export interface HarnessOptions {
   /** The type of its conversations, such as "pi.Session". Each harness must have its own. */
   type: string;
   program: HarnessProgram;
+  /** It can use tools, so it may read and change other objects for its agents. */
+  usesTools?: boolean;
   /** How often an answer is saved while it is being written. */
   saveMs?: number;
 }
 
-export async function offerSessions(hub: Hub, { name, type, program, saveMs = 1000 }: HarnessOptions): Promise<void> {
+export async function offerSessions(hub: Hub, { name, type, program, usesTools = false, saveMs = 1000 }: HarnessOptions): Promise<void> {
   const agents = new Agents(hub);
+  const house = usesTools ? new House(hub) : null;
   const id = await hub.defineType({
     name: type,
     version: 1,
@@ -29,9 +34,12 @@ export async function offerSessions(hub: Hub, { name, type, program, saveMs = 10
   });
   // The earlier conversations have come back when this is done.
   await hub.offer(id, { label: `Conversation with ${name}`, category: "AI", persist: true }, async (node) => {
-    const runner = new SessionRunner(hub, node as never, agents, program, saveMs);
+    const runner = new SessionRunner(hub, node as never, agents, house, program, saveMs);
     await runner.begin();
-    return () => runner.close();
+    return () => {
+      runner.close();
+      void runner.forget();
+    };
   });
-  await hub.share("Harness@1", { key: "harness", name, outs: { sessionType: id } });
+  await hub.share("Harness@1", { key: "harness", name, outs: { sessionType: id, usesTools } });
 }

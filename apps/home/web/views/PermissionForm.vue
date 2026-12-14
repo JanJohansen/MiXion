@@ -21,13 +21,14 @@ const texts = ref(
 );
 const record = ref(props.permissions.record);
 const code = ref(props.permissions.code);
+const system = ref(props.permissions.system);
 const admin = ref(props.permissions.admin);
 const problem = ref("");
 
 function submit() {
   const lists = ACTIONS.map((action) => [action, texts.value[action].split(/[\s,]+/).filter(Boolean)]);
   try {
-    const flags = { record: record.value, code: code.value, admin: admin.value };
+    const flags = { record: record.value, code: code.value, system: system.value, admin: admin.value };
     emit("submit", parsePermissions({ ...Object.fromEntries(lists), ...flags }));
     problem.value = "";
   } catch (error) {
@@ -53,7 +54,14 @@ function submit() {
         <input v-model="code" type="checkbox" /> See and change the code of functions and scripts, which can do everything
         that the flow server can
       </label>
-      <label><input v-model="admin" type="checkbox" /> Approve devices and plugins, and change permissions. This includes code</label>
+      <label>
+        <input v-model="system" type="checkbox" /> Let AI agents change files and run commands on the machine, and
+        answer when they ask for it
+      </label>
+      <label>
+        <input v-model="admin" type="checkbox" /> Approve devices and plugins, and change permissions. This includes the
+        two above
+      </label>
     </div>
     <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
     <div class="chips">

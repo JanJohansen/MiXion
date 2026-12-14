@@ -45,7 +45,7 @@ test("only what is affected is built or restarted", () => {
   expect(effect("apps/chat/shared/select.ts")).toBe("refresh chat");
   expect(effect("connectors/seppia/connector.ts")).toBe("refresh seppia");
   expect(effect("packages/ui/src/ValueView.vue")).toBe("refresh");
-  expect(effect("packages/agent/src/runner.ts")).toBe("basic");
+  expect(effect("packages/agent/src/runner.ts")).toBe("basic pi");
   expect(effect("operators/time/index.ts")).toBe("refresh flow");
   // Pages see by themselves that the look of a node has changed.
   expect(effect("operators/graph/controls/draw.ts")).toBe("");

@@ -5,7 +5,9 @@ import { computed, nextTick, ref, shallowRef, watch } from "vue";
 import Composer from "./Composer.vue";
 import { addPiece, addressOf, mergeSaved, type Messages, type Piece } from "./logic";
 import MessageView from "./MessageView.vue";
+import RequestView from "./RequestView.vue";
 import { useChat } from "./store";
+import ToolView from "./ToolView.vue";
 
 const { id } = defineProps<{ id: string }>();
 const { objects, types } = useChat();
@@ -16,6 +18,8 @@ const session = computed(() => item.value?.object as RemoteObject<DefinitionOf<"
 
 const { value: state } = useValue(() => session.value?.outs.state);
 const { value: problem } = useValue(() => session.value?.outs.problem);
+const { value: uses } = useValue(() => session.value?.outs.uses);
+const { value: requests } = useValue(() => session.value?.outs.requests);
 const { value: queued } = useValue(() => session.value?.outs.queued);
 const { value: definition } = useValue(() => session.value?.outs.definition);
 const { value: outdated } = useValue(() => session.value?.outs.outdated);
@@ -53,7 +57,7 @@ function onScroll() {
   const { scrollHeight = 0, scrollTop = 0, clientHeight = 0 } = scroller.value ?? {};
   isAtEnd = scrollHeight - scrollTop - clientHeight < 60;
 }
-watch([messages, queued, state, outdated], async () => {
+watch([messages, uses, requests, queued, state, outdated], async () => {
   if (!isAtEnd) return;
   await nextTick();
   scroller.value?.scrollTo({ top: scroller.value.scrollHeight });
@@ -156,13 +160,19 @@ function remove() {
     </header>
     <div ref="scroller" class="messages" @scroll="onScroll">
       <div class="inner">
-        <MessageView
-          v-for="(message, key) in messages"
-          :key="key"
-          :message
-          :is-writing="isAnswering && key === latest"
-        />
-        <p v-if="isBusy && !isAnswering" class="dim" role="status">
+        <template v-for="(message, key) in messages" :key="key">
+          <ToolView v-if="message.role === 'tool'" :message :use="uses?.[key]" />
+          <MessageView v-else :message :is-writing="isAnswering && key === latest" />
+        </template>
+        <template v-if="isOnline">
+          <RequestView
+            v-for="(request, key) in requests ?? {}"
+            :key="key"
+            :request
+            :reply="(answer) => session!.calls.reply({ request: String(key), answer })"
+          />
+        </template>
+        <p v-if="isBusy && !isAnswering && state !== 'waiting'" class="dim" role="status">
           {{ state === "loading" ? "Waiting for the model to start…" : "Thinking…" }}
         </p>
         <div v-if="state === 'failed'" class="failed">

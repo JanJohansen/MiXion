@@ -15,6 +15,8 @@ import {
   type Action,
   type AuditEntry,
   EVERYTHING,
+  type Flag,
+  flagsOf,
   isPermitted,
   missingToShare,
   parsePermissions,
@@ -174,6 +176,7 @@ export class Broker {
         const type = this.#typeOf(ref);
         return type?.type === "struct" ? type.fields : undefined;
       },
+      flagsOf: (by) => this.#flagsOf(by),
       setOnce: (link, target, value) =>
         this.#override(link.to, () =>
           target.request({ op: "set", ...link.target, value, by: link.stored.createdBy, source: link.from }),
@@ -243,6 +246,10 @@ export class Broker {
 
   permissionsOf(identity: Identity): Permissions {
     return this.gate?.permissionsOf(identity) ?? EVERYTHING;
+  }
+
+  #flagsOf(identity: Identity): Flag[] {
+    return flagsOf(this.permissionsOf(identity));
   }
 
   /** Everybody may use their own objects. */
@@ -822,7 +829,7 @@ export class Broker {
     } as Record<string, Json>;
 
     this.audit(session.identity, "call", `${object}#calls.${name}`);
-    const result = await owner.request({ op: "call", object, call: name, args, by: session.identity });
+    const result = await owner.request({ op: "call", object, call: name, args, by: session.identity, may: this.#flagsOf(session.identity) });
     const value = isPlainObject(result.value) ? (result.value as Json) : {};
     refuse(checkValue({ type: "struct", fields: call.result }, value), "result");
     return value;

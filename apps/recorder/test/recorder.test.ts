@@ -21,7 +21,7 @@ async function until(condition: () => unknown, ms = 8000): Promise<void> {
   }
 }
 
-const NOTHING: Permissions = { share: [], read: [], control: [], create: [], record: false, code: false, admin: false };
+const NOTHING: Permissions = { share: [], read: [], control: [], create: [], record: false, code: false, system: false, admin: false };
 const KEYS = ["recorder", "sensors", "user", "guest"];
 const keyOf = (uid: string) => uid.padEnd(32, "-");
 

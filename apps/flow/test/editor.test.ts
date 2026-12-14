@@ -159,7 +159,7 @@ test("details are left out of a node until somebody asks for them, or has linked
   expect(isDeployed(one, start)).toBe(true);
   const all = change(one, detailsOf("chat", one, type).map(({ port }) => port), true);
   expect(names(all)).toBe(
-    "agent send stop retry update rename state problem answer messages queued definition outdated lastUsed usage speed piece answered",
+    "agent send reply stop retry update rename state problem answer messages uses requests queued definition outdated lastUsed usage speed piece answered",
   );
   expect(change(one, ["outs.speed", "calls.stop"], false)).toEqual(start);
 

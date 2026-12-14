@@ -16,6 +16,7 @@ const ALL: Permissions = {
   create: ["*"],
   record: false,
   code: false,
+  system: false,
   admin: false,
 };
 const NOTHING: Permissions = { ...ALL, share: [], read: [], control: [], create: [] };

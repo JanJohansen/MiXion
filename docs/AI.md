@@ -2,7 +2,7 @@
 
 This is the proposal for step 9A in [PLAN.md](PLAN.md). When a part has been agreed on and built, it moves to [DESIGN.md](DESIGN.md). In the end this file is deleted.
 
-**Agreed on 2026-12-14:** everything in the table in section 1 is an object, a conversation is separate from the agent it uses, a changed definition is used by new conversations, the harnesses may use their own tools, local models come first, and the order in section 9. Also: instructions and skills are files that objects show and edit (section 4), the permission `system` with `ask` as the start (section 7), removal of old sessions with a time that can be changed (DESIGN 14.7), and model servers that start and stop by themselves (section 3). **Built:** the connector for Seppia, finding its program and models, starting and stopping it automatically, the plugin "Model servers" (DESIGN 14.8), and conversations without tools, with the session manager and the chat app. The rest is a proposal, and section 10 has the answers so far.
+**Agreed on 2026-12-14:** everything in the table in section 1 is an object, a conversation is separate from the agent it uses, a changed definition is used by new conversations, the harnesses may use their own tools, local models come first, and the order in section 9. Also: instructions and skills are files that objects show and edit (section 4), the permission `system` with `ask` as the start (section 7), removal of old sessions with a time that can be changed (DESIGN 14.7), and model servers that start and stop by themselves (section 3). **Built:** the connector for Seppia, finding its program and models, starting and stopping it automatically, the plugin "Model servers" (DESIGN 14.8), and conversations without tools, with the session manager and the chat app. Also Pi, with tools and requests (DESIGN 14.7 and 14.9). The rest is a proposal, and section 10 has the answers so far.
 
 ## 1. The idea
 
@@ -93,19 +93,17 @@ Built for Seppia, and described in DESIGN 14.6. A session calls `prepare` before
 - More folders can be added in the settings, such as a Git repository. A skill can then be shared with Claude Code or Copilot outside MiXion, in the same format.
 - `version` changes with the content, so that a session knows whether it is outdated.
 - A text can also be linked from something else, such as a flow that adds who is at home.
+- Until this is built, skills for Pi are in its configuration folder (DESIGN 14.9), and count for all of its agents.
 
 **Skills can contain programs.** Changing one therefore needs the permission `code`.
 
 ## 5. Agents
 
-Built with `harness`, `model` and `instructions`, and described in DESIGN 14.7. The rest is added when a harness can use it, which needs no new version of the type:
+Built with `harness`, `model`, `instructions`, `tools`, `ownTools` and `folder`, and described in DESIGN 14.7. The rest is added when a harness can use it, which needs no new version of the type:
 
 | In | Meaning |
 |---|---|
 | `skills` | any number |
-| `tools` | any number |
-| `ownTools` | whether it may use the harness's own tools, for files and commands (section 7) |
-| `folder` | where it works with files |
 | `effort` | how much it should think |
 | `maxSteps` | how many requests to the model one question may lead to |
 
@@ -113,49 +111,31 @@ What only one harness can do is added by a type that extends it, such as `pi.Age
 
 ## 6. Sessions
 
-Built without tools, and described in DESIGN 14.7, with the session manager and its rules. Still to come:
+Built, and described in DESIGN 14.7, with requests, uses of tools, the session manager and its rules. Still to come:
 
-- **Requests:** the out `requests` with what a session asks permission for, or asks about, and the call `reply`. The manager gets the event `needsPerson`, such as for a message to a phone.
-- **Uses of tools** are shown among the messages.
-- **The harness saves the conversation** in its own format, so that Pi, Copilot and Claude can go on with everything they know. `messages` is what people see.
 - **`maxRunning`** on the manager: how many may work at the same time, for each model server.
 - **In a flow,** a Session node keeps one conversation, which is built and described in DESIGN 14.7. Still to come is a way to start a new one for each question. Until then, a script can send an event with `agent` and `text` to the manager's call `start`.
 
 ## 7. What an agent may do
 
-### In MiXion
+Rules for MiXion's objects, the harness's own tools, requests and the permission `system` are built, and described in DESIGN 14.7. The rest is still to come:
 
-MiXion is an MCP server, which all three harnesses can use without changes. An agent gets four tools: `find` objects, `read` values, `set` an in and make a `call`. One tool for each call of each device would be hundreds in a house with Home Assistant.
+- **A Tools object** with rules that several agents share, linked to the in `tools`.
+- **A flow as a tool,** with its own name and description.
+- **More choices in the chat app,** such as other rules for some rooms or types.
 
-A **Tools** object says which devices they work on, with the same kind of rules as the Recorder:
+### An MCP server for any agent
 
-```json
-{
-  "lights":  { "select": { "type": "Lamp@1", "labels": { "room": "office" } }, "access": "use" },
-  "heating": { "select": { "type": "homeassistant.Thermostat@1" },              "access": "ask" },
-  "climate": { "select": { "type": "TemperatureSensor@1" },                     "access": "read" }
-}
-```
+Decided on 2026-12-14, for later: MiXion gets an MCP server that any agent can connect to, such as your usual Claude Code or Pi, also from outside MiXion.
 
-With `ask`, a person must agree each time. A flow can also be a tool, with its own name and description.
-
-- **Nothing is allowed from the start.**
-- **The rules are checked by MiXion, not by the model.** A name or a text from a device could contain instructions that fool a model, but it still cannot do more than the rules allow.
-- **The plugin's permissions are the outer limit,** and the hub checks them. If it has no `control` of locks, no rule can give it.
-- **Never allowed:** agents, sessions, model providers, and everything that needs `admin` or `code`. An agent could otherwise approve its own requests.
-- **Later, programs outside MiXion** such as your usual Claude Code could use the same MCP server.
-
-### The harness's own tools
-
-Files and commands may be used from the start, if the agent's `ownTools` says so: `off`, `ask` each time, or `on`.
-
-- **With `on`, an agent can do everything that your user account on the machine can.** That includes reading MiXion's keys and settings, so the rules above no longer protect anything. `folder` is where it starts, and not a fence.
-- **A new permission, `system`,** is prepared for this: "change files and run programs on the machine". It is needed to choose `ask` or `on`, and to use a session with such an agent. `admin` includes it, so nothing changes while there is only one administrator.
-- **`ownTools` is `ask` from the start.** You can change it for each agent.
+- It offers the same four tools as our own agents have, from the same code (`packages/agent`).
+- Whoever connects is a device, which is approved and gets permissions like any other, and has rules like those of an agent.
+- A person who must agree to something is asked in the chat app, or in the program that is connected.
+- Pi does not need it, since it gets the tools directly, and can therefore never start without them. Copilot and Claude run as programs of their own, and may be the first to use it.
 
 ## 8. How a harness is added
 
-`packages/agent` does what is the same for all: the ports, the queue, the messages, making the model ready and what happens after a restart. Later it also has the requests and our MCP server. A plugin for a harness translates the definition to what that harness understands, and reports what it does.
+`packages/agent` does what is the same for all: the ports, the queue, the messages, making the model ready and what happens after a restart. It also has the requests, and the tools for MiXion's objects. A plugin for a harness translates the definition to what that harness understands, and reports what it does.
 
 **How the objects relate to the parts of a harness:**
 
@@ -165,18 +145,18 @@ Files and commands may be used from the start, if the agent's `ownTools` says so
 | Model provider | Seppia, and others | the address of the request | `registerProvider` | `provider` | `ANTHROPIC_BASE_URL` |
 | Agent: model | the chat app's server | `model` in the request | `model` | `model` | `model` |
 | Agent: instructions | the same | the first message | its resource loader | system message | `systemPrompt` |
-| Skills | the same, later | none | `additionalSkillPaths` | `skillDirectories` | a local plugin |
-| Our tools | the same, later | none | an MCP server | `mcpServers` | `mcpServers` |
+| Skills | the same, later | none | its configuration folder; later `additionalSkillPaths` | `skillDirectories` | a local plugin |
+| Our tools | the same | none | `customTools` | `mcpServers` | `mcpServers` |
 | Session | the harness's plugin | `messages` | `SessionManager`, a file | `createSession`, `resumeSession` | a session, and `resume` |
 | `send` | | a request | `session.prompt` | `session.send` | `query()` |
-| Requests for permission | the same, later | none | an extension | `onPermissionRequest` | `canUseTool` |
+| Requests for permission | the same | none | an extension | `onPermissionRequest` | `canUseTool` |
 | Session manager | the chat app's server | none | none | none | none |
 
-The column for Basic has been tested with Seppia, in a browser: the objects were enough, and the chat app knows nothing about Basic or Seppia. The columns for Pi, Copilot and Claude are from the trials and from their documentation. Each is confirmed when its plugin is built.
+The column for Basic has been tested with Seppia, and the one for Pi with a pretend model server, in a browser: the objects were enough, and the chat app knows nothing about Basic, Pi or Seppia. The columns for Copilot and Claude are from the trials and from their documentation. Each is confirmed when its plugin is built.
 
 **Basic is the smallest harness there can be.** It sends the conversation to the model and shows the answer, without tools or skills. It is there so that a simple conversation needs nothing to be downloaded, and it uses only what the others also get, so it shows whether these objects are enough.
 
-The settings you have for these programs outside MiXion are not used, so that an agent behaves in the same way on every machine. The programs of Copilot and Claude are large, and are only downloaded when their plugins are approved.
+Each harness is configured with its own normal files, in a folder that belongs to MiXion. The settings you have for these programs outside MiXion are not used unless you choose their folder, so that an agent behaves in the same way on every machine. The programs of Copilot and Claude are large, and are only downloaded when their plugins are approved.
 
 ## 9. Order of work
 
@@ -187,7 +167,7 @@ The settings you have for these programs outside MiXion are not used, so that an
    4. a session without tools, with the harness Basic, and the session manager (built)
    5. a chat app (built)
    6. LM Studio, Ollama, OpenRouter and others with the same format, in one plugin, "Model servers", with a list of servers
-2. **Pi,** with agents, instructions, skills, tools and requests.
+2. **Pi,** with tools and requests (built). Instructions and skills as files with objects are still to come (section 4).
 3. **GitHub Copilot.**
 4. **Claude.**
 
@@ -202,6 +182,9 @@ Answered on 2026-12-14:
 3. There is one session manager for everything. Recurring sessions are grouped, and rules can clean up by what started a session, its agent or its model (DESIGN 14.7).
 4. A simple conversation and the chat app come before more model servers, and are tested with Seppia.
 5. The other model servers are one plugin, "Model servers", where each server is added with a name, an address and perhaps a key. LM Studio and Ollama are found automatically.
+
+6. Pi has a fixed version in its plugin. It may read and control MiXion's objects, but asks before it uses files or commands. Each agent has a folder of its own.
+7. Pi is configured in its normal way, and can extend itself. An MCP server for any agent comes later (section 7).
 
 ## 11. Sources
 

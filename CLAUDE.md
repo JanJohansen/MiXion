@@ -39,6 +39,7 @@ agree on a change to the document first. Do not quietly build something else.
 - The value types and matching rules in DESIGN 5 are fixed for version 1.
 - Behaviour that clients in other languages must share is tested with JSON cases in
   `packages/protocol-tests`.
+- What an AI agent may do is checked by our code, and never left to the model or its instructions.
 - Permissions belong to identities. Never ask "is this the administrator?", ask for a permission.
 - The hub must not be reachable from other machines before step 5 of the plan is done.
 - `plugins/` holds other repositories. It is ignored by Git and is not a workspace.

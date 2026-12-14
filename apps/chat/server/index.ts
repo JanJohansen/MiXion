@@ -12,6 +12,7 @@ const hub = createHub({
     read: ["Harness", "Agent", "Session"],
     control: ["Session"],
     create: ["Session"],
+    system: true,
   },
 });
 await offerAgents(hub);

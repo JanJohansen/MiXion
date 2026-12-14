@@ -5,7 +5,7 @@
 // carry the id of the request that started it.
 
 import type { ErrorCode, Problem } from "./errors";
-import type { Permissions, Wants } from "./permissions";
+import type { Flag, Permissions, Wants } from "./permissions";
 import type { Definition, Json, ResolvedType, TypeDef, TypeId } from "./types";
 
 export const PROTOCOL_VERSION = 1;
@@ -203,7 +203,8 @@ export type HubMessage =
   | { op: "in.stale"; object: string; port: string; source: string; stale: boolean }
   /** A link to an in is gone. */
   | { op: "in.unlinked"; object: string; port: string; source: string }
-  | { op: "call"; id: number; object: string; call: string; args: Json; by: Identity; source?: string }
+  /** `may` has the permissions of `by` that are not about types. */
+  | { op: "call"; id: number; object: string; call: string; args: Json; by: Identity; may: Flag[]; source?: string }
   | ({ op: "create"; id: number; type: TypeId; ins: Record<string, Json>; by: Identity } & ShareOptions);
 
 export type Message = ClientMessage | HubMessage;

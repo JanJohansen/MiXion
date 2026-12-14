@@ -51,10 +51,18 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
         show();
       };
       const { ins, outs, events: theirs } = session;
+      /** Requests that others have been told about. */
+      let asked = new Set<string>();
       const stops = [
         ins.agent.subscribe((agent) => change({ agent: agent ?? "" })),
         ins.keep.subscribe((keep) => change({ keep: isNode || (keep ?? false) })),
         ins.startedBy.subscribe((startedBy) => change({ node: isNode ? session.id : (startedBy?.node ?? "") })),
+        outs.requests.subscribe((requests, { stale }) => {
+          for (const [id, { title }] of Object.entries(requests ?? {})) {
+            if (!asked.has(id) && !stale) events.needsPerson.emit({ session: session.id, title });
+          }
+          asked = new Set(Object.keys(requests ?? {}));
+        }),
         outs.state.subscribe((state, { stale }) => change({ state: stale ? "" : (state ?? "") })),
         outs.lastUsed.subscribe((time) => change({ lastUsed: time ?? 0 })),
         outs.definition.subscribe((definition) =>
@@ -81,13 +89,25 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
       show();
     });
 
-  calls.start.handle(async ({ agent: id, text }, { by, source }) => {
+  /** One that can use tools, if the agent may use something. Otherwise, the simplest. */
+  const firstFor = async (agent: RemoteObject<DefinitionOf<"Agent@1">>) => {
+    const needsTools = Object.keys((await agent.ins.tools.get()) ?? {}).length > 0;
+    const online = harnesses.objects.filter(({ descriptor }) => descriptor.online);
+    const fits = await Promise.all(online.map(async ({ outs }) => (await outs.usesTools.get()) === needsTools));
+    return online.find((_, index) => fits[index]) ?? online[0];
+  };
+
+  calls.start.handle(async ({ agent: id, text }, { by, may, source }) => {
     if (!text.trim()) throw new MixionError("invalid_value", "The question is empty");
     await Promise.all([agents.ready, harnesses.ready]);
     const agent = agents.objects.find((object) => object.id === id);
     if (!agent) throw new MixionError("not_found", `There is no agent ${id}`);
+    // The session only sees that we ask, and not for whom.
+    if (!may.includes("system") && (await agent.outs.isTrusted.get()) && (await agent.ins.ownTools.get()) !== "off") {
+      throw new MixionError("denied", `Only those with the permission \`system\` may use ${agent.descriptor.name}`);
+    }
     const wanted = await agent.ins.harness.get();
-    const harness = harnesses.objects.find((object) => (wanted ? object.id === wanted : object.descriptor.online));
+    const harness = wanted ? harnesses.objects.find((object) => object.id === wanted) : await firstFor(agent);
     if (!harness?.descriptor.online) {
       throw new MixionError("offline", wanted ? `The harness ${wanted} is not running` : "No harness is running");
     }

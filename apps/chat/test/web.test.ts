@@ -9,6 +9,8 @@ import {
   type Message,
   modelChoices,
   parseAddress,
+  rulesFor,
+  thingsOf,
 } from "../web/logic";
 import { toHtml } from "../web/markdown";
 
@@ -79,4 +81,12 @@ test("an answer cannot bring HTML, scripts or pictures", () => {
   expect(toHtml("![x](https://example.com/secret.png)")).not.toContain("<img");
   expect(toHtml("[x](javascript:alert(1))")).not.toContain("<a");
   expect(toHtml("[x](https://example.com)")).toContain('rel="noreferrer noopener"');
+});
+
+test("what an agent may do is shown as one choice, unless it has rules of its own", () => {
+  for (const things of ["none", "read", "ask", "use"] as const) expect(thingsOf(rulesFor(things))).toBe(things);
+  expect(thingsOf({ all: { select: {}, access: "ask" } })).toBe("ask");
+  expect(thingsOf({ all: { access: "use" }, locks: { select: { type: "DoorLock" }, access: "none" } })).toBe("rules");
+  expect(thingsOf({ all: { select: { type: "Lamp" }, access: "use" } })).toBe("rules");
+  expect(thingsOf({ lamps: { access: "use" } })).toBe("rules");
 });

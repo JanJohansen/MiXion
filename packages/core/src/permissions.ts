@@ -18,9 +18,15 @@ export interface Permissions extends Record<Action, string[]> {
   record: boolean;
   /** May see and change the code of function blocks and scripts. */
   code: boolean;
-  /** May approve devices and plugins, and change permissions. Includes `code`. */
+  /** May let programs change files and run commands on the machine. */
+  system: boolean;
+  /** May approve devices and plugins, and change permissions. Includes `code` and `system`. */
   admin: boolean;
 }
+
+/** The permissions that are not about types. */
+export const FLAGS = ["record", "code", "system", "admin"] as const;
+export type Flag = (typeof FLAGS)[number];
 
 /** What a program asks for. Anything can be left out. */
 export type Wants = Partial<Permissions>;
@@ -32,6 +38,7 @@ export const NOTHING: Permissions = {
   create: [],
   record: false,
   code: false,
+  system: false,
   admin: false,
 };
 export const EVERYTHING: Permissions = {
@@ -41,6 +48,7 @@ export const EVERYTHING: Permissions = {
   create: ["*"],
   record: true,
   code: true,
+  system: true,
   admin: true,
 };
 
@@ -55,6 +63,12 @@ const GUARDED_TYPES: ReadonlyMap<string, "admin" | "code"> = new Map([
 export interface TypeFacts {
   isA(id: TypeId, ancestor: TypeId): boolean;
   isStandard(id: TypeId): boolean;
+}
+
+/** What owners are told about who makes a call, since the hub cannot know what a call leads to. */
+export function flagsOf(permissions: Permissions): Flag[] {
+  const isIncluded = (flag: Flag) => permissions.admin && (flag === "code" || flag === "system");
+  return FLAGS.filter((flag) => permissions[flag] || isIncluded(flag));
 }
 
 const nameOf = (id: TypeId) => id.slice(0, id.lastIndexOf("@"));
@@ -127,7 +141,7 @@ export function parsePermissions(given: unknown): Permissions {
     }
     result[action] = [...new Set(patterns as string[])];
   }
-  for (const flag of ["record", "code", "admin"] as const) {
+  for (const flag of FLAGS) {
     const value = given[flag] ?? false;
     if (typeof value !== "boolean") fail(flag, "must be true or false");
     result[flag] = value as boolean;
@@ -147,6 +161,7 @@ export function joinPermissions(a: Permissions, b: Permissions): Permissions {
     create: join("create"),
     record: a.record || b.record,
     code: a.code || b.code,
+    system: a.system || b.system,
     admin: a.admin || b.admin,
   };
 }
@@ -162,13 +177,13 @@ export function permissionsBeyond(wanted: Permissions, given: Permissions): Perm
     create: rest("create"),
     record: wanted.record && !given.record,
     code: wanted.code && !given.code && !given.admin,
+    system: wanted.system && !given.system && !given.admin,
     admin: wanted.admin && !given.admin,
   };
 }
 
 export function isNothing(permissions: Permissions): boolean {
-  const { record, code, admin } = permissions;
-  return ACTIONS.every((action) => permissions[action].length === 0) && !record && !code && !admin;
+  return ACTIONS.every((action) => permissions[action].length === 0) && !FLAGS.some((flag) => permissions[flag]);
 }
 
 /** Something that the log should tell about (DESIGN 13.5). */

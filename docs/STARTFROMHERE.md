@@ -10,13 +10,15 @@ Last updated 2026-12-14. This file tells where the work stopped, and what is nex
 
 Steps 0 to 8 of [PLAN.md](PLAN.md) are built. Step 9A, AI chat, has begun. Its proposal is [AI.md](AI.md).
 
-- **There is a chat app.** It has conversations, agents and cleaning up, and is described in DESIGN 14.7. The harness is `basic`, which has no tools. It was tested in a browser with Seppia: two windows in the same conversation, stopping, a restart in the middle of an answer, and Seppia turned off.
+- **There is a chat app.** It has conversations, agents and cleaning up, and is described in DESIGN 14.7. It was tested with `basic`, the harness without tools, in a browser with Seppia: two windows in the same conversation, stopping, a restart in the middle of an answer, and Seppia turned off.
+- **Pi is a plugin** (DESIGN 14.9). Its agents can find, read and change things in MiXion, and use files and commands after a person has said yes. It is configured with Pi's normal files and can extend itself. It was tested in a browser with a pretend model server: a lamp, a command, a tool that it wrote itself, a restart in the middle, and an agent that does not ask. **It has not been tried with a real model yet.**
+- **Agents have rules** for what they may do, and ask people in the chat (DESIGN 14.7). The new permission `system` is needed to let them use files and commands.
 - **Nodes have controls** (DESIGN 11.7): a Text box, Show, buttons and a countdown. A type only marks its ports, so plugins can use it too. **A plugin can also show its nodes in its own way** (DESIGN 11.8), which Graph does with D3: sensor → Collect → Graph. It was tested in a browser, also with a faulty control.
 - **Agents and conversations work in flows** (DESIGN 14.7): Text box → Conversation with Basic → Show, with an Agent linked to the conversation. It was tested in a browser with a pretend model server, also after a restart, but not yet with the real Seppia.
 - **Seppia is a plugin.** It has the modes `off`, `auto` and `on` (DESIGN 14.6). With `auto`, it starts when somebody asks a question, and stops when it has not been used for 30 minutes. It was tested with the real model, and its files are in [connectors/seppia/](../connectors/seppia/).
 - **Other model servers are a plugin too,** "Model servers" (DESIGN 14.8), for LM Studio, Ollama, OpenRouter and others. It was tested in a browser with the real LM Studio, and with a pretend server that needs a key. The first answer from LM Studio came after 14 seconds, while the model was loaded.
 - **Models are found automatically.** After a plugin has been approved, its `detect` file looks for values for its settings (DESIGN 14.2). For Seppia it finds the program and the models. It was tested in a browser with the real model.
-- **Pi, GitHub Copilot and Claude were tried out** with small scripts, which are in [scripts/trials/](../scripts/trials/). Nothing is built for them yet.
+- **GitHub Copilot and Claude were tried out** with small scripts, which are in [scripts/trials/](../scripts/trials/). Nothing is built for them yet.
 - Everything is committed on `main`.
 
 ## Seppia
@@ -45,9 +47,11 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 
 ## Next tasks, in this order
 
-1. **Pi,** with instructions, skills, tools and requests. It is the first harness made by others, so it shows whether the objects in AI.md, section 8, are right.
+1. **Try Pi with a real model,** such as Qwen on Seppia. Ask before the model is loaded.
+2. **Instructions and skills as files** that objects show and edit (AI.md, section 4).
+3. **GitHub Copilot,** and then Claude.
 
-After that come GitHub Copilot, and then Claude. What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node. A node for flows that starts a new conversation for each question, and `maxRunning`, are also still to come (AI.md, section 6).
+An MCP server that any agent can connect to comes after that (AI.md, section 7). What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node. A node for flows that starts a new conversation for each question, and `maxRunning`, are also still to come (AI.md, section 6).
 
 ## Good to know
 
@@ -55,8 +59,8 @@ After that come GitHub Copilot, and then Claude. What is left for controls and g
 - **The full check takes about 12 seconds,** but uses the whole processor. `bun test <folder>` is enough while working.
 - **Tests must not disturb the MiXion that is in use** on ports 7400 and 7420, or the folder `data/`. Use ports 7495 to 7499, `--data` with an empty folder, and the variable `MIXION_KEYS`.
 - **No real device is controlled** in tests without asking first, and no login or key is used.
-- **A session must not start without its tools.** In a trial, a model that could not reach ours wrote a file instead, and said that the lamp was on.
-- **Models send values of the wrong type,** such as `"True"`. Our tools must convert or refuse them.
+- **`bun install` is needed** after Pi was added, and it is 154 MB. An update of Pi is a change of its version in [package.json](../connectors/pi/package.json), and its tests use the real Pi.
+- **Pi reads `AGENTS.md` and `CLAUDE.md` in all folders above the one it works in.** The connector leaves out those above an agent's own folder, or it would get the instructions for this repository.
 - **Seppia only runs some kinds of models.** Of those on this machine, the kind `qwen4exp` works. Another one is added to `KNOWN` in [detect.ts](../connectors/seppia/detect.ts) when it has been tried.
 - **`timeout` in Git Bash does not stop Seppia.** Stop it by its process id after a test, or it keeps the graphics card full.
 - **A browser test must run in a copy of the repository** (`git clone`, and `bun install`) while MiXion is in use. Otherwise it builds the web apps that the other one is showing.

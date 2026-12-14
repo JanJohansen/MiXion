@@ -111,6 +111,7 @@ export function describePermissions(permissions: Permissions): string[] {
   );
   if (permissions.record) lines.push("record the history of other devices");
   if (permissions.code) lines.push("WRITE CODE THAT RUNS IN THE FLOW SERVER");
+  if (permissions.system) lines.push("LET PROGRAMS CHANGE FILES AND RUN COMMANDS ON THIS MACHINE");
   if (permissions.admin) lines.push("APPROVE DEVICES AND CHANGE PERMISSIONS");
   return lines.length > 0 ? lines : ["nothing"];
 }

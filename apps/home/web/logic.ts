@@ -16,6 +16,7 @@ export function describePermissions(permissions: Permissions): string {
   const parts = [...groups].map(([types, actions]) => `${join(actions)} ${types}`);
   if (permissions.record) parts.push("record history");
   if (permissions.code && !permissions.admin) parts.push("write code for flows");
+  if (permissions.system && !permissions.admin) parts.push("let programs use files and commands");
   if (permissions.admin) parts.push("approve devices and plugins");
   return parts.join("; ") || "nothing";
 }

@@ -14,6 +14,7 @@ const PERMISSIONS = {
     create: { type: "list", items: "string", default: [] },
     record: { type: "boolean", default: false },
     code: { type: "boolean", default: false },
+    system: { type: "boolean", default: false },
     admin: { type: "boolean", default: false },
   },
 } as const;
@@ -482,6 +483,7 @@ export const STANDARD_TYPES = [
     tags: ["ai"],
     outs: {
       sessionType: { type: "string", description: "The type of its conversations, which is created to start one" },
+      usesTools: { type: "boolean", default: false, description: "Its agents can use other objects, and perhaps files and commands" },
     },
   },
   {
@@ -490,12 +492,61 @@ export const STANDARD_TYPES = [
     description: "How an AI model should behave, for any number of conversations. It does nothing by itself",
     tags: ["ai"],
     ins: {
-      harness: { type: "ref", of: "Harness@1", setting: true, description: "Without one, the first that is there" },
+      harness: { type: "ref", of: "Harness@1", setting: true, description: "Without one, the first that fits" },
       model: { ...MODEL, setting: true },
       instructions: { type: "string", default: "", setting: true, description: "What it is, and how it should answer" },
+      tools: {
+        type: "map",
+        default: {},
+        setting: true,
+        description: "What it may do with other objects. Nothing from the start",
+        items: {
+          type: "struct",
+          fields: {
+            select: {
+              type: "struct",
+              default: {},
+              description: "Everything that is given must fit. Without any of it, the rule is for all objects",
+              fields: {
+                object: { type: "string", default: "" },
+                type: { type: "string", default: "", description: "Such as Lamp or homeassistant.*" },
+                labels: { type: "map", items: "string", default: {} },
+              },
+            },
+            access: {
+              type: "enum",
+              options: ["none", "read", "ask", "use"],
+              description: "Ask is reading, and asking a person before each change",
+            },
+          },
+        },
+      },
+      ownTools: {
+        type: "enum",
+        options: ["off", "ask"],
+        default: "ask",
+        setting: true,
+        description: "Files and commands on the machine, if its harness can use them",
+      },
+      folder: { type: "string", default: "", setting: true, description: "Where it works with files. Without one, it gets its own" },
     },
-    outs: { agent: { type: "ref", of: "Agent@1", description: "Itself, to link to a conversation" } },
-    calls: { rename: { detail: true, args: { name: "string" } } },
+    outs: {
+      agent: { type: "ref", of: "Agent@1", description: "Itself, to link to a conversation" },
+      isTrusted: {
+        type: "boolean",
+        default: false,
+        detail: true,
+        description: "It does not ask before it uses files and commands",
+      },
+    },
+    calls: {
+      rename: { detail: true, args: { name: "string" } },
+      trust: {
+        detail: true,
+        description: "Let it use files and commands without asking. This needs the permission `system`",
+        args: { isTrusted: "boolean" },
+      },
+    },
   },
   {
     name: "Session",
@@ -529,6 +580,38 @@ export const STANDARD_TYPES = [
             thinking: { type: "string", default: "", description: "What the model thought before it answered" },
             time: "time",
             isStopped: { type: "boolean", default: false, description: "It ended before it was complete" },
+          },
+        },
+      },
+      uses: {
+        type: "map",
+        default: {},
+        detail: true,
+        description: "What the messages with the role `tool` did, by the names of the messages",
+        items: {
+          type: "struct",
+          fields: {
+            input: { type: "string", default: "" },
+            output: { type: "string", default: "" },
+            state: { type: "enum", options: ["running", "done", "failed"] },
+          },
+        },
+      },
+      requests: {
+        type: "map",
+        default: {},
+        persist: false,
+        detail: true,
+        description: "What it asks a person, who answers with the call `reply`",
+        items: {
+          type: "struct",
+          fields: {
+            title: "string",
+            text: { type: "string", default: "" },
+            options: { type: "list", items: "string", default: [], description: "Empty if any text can be the answer" },
+            suggestion: { type: "string", default: "" },
+            needsSystem: { type: "boolean", default: false, description: "Only for those with the permission `system`" },
+            time: "time",
           },
         },
       },
@@ -570,6 +653,11 @@ export const STANDARD_TYPES = [
     },
     calls: {
       send: { description: "Ask something. It waits for its turn if an answer is being written", args: { text: "string" } },
+      reply: {
+        detail: true,
+        description: "Answer a request. An empty answer is a no",
+        args: { request: "string", answer: { type: "string", default: "" } },
+      },
       stop: { detail: true, description: "Stop the answer, and forget the questions that wait" },
       retry: { detail: true, description: "Ask the latest question again" },
       update: { detail: true, description: "Go on with the agent as it is now" },
@@ -635,6 +723,7 @@ export const STANDARD_TYPES = [
     events: {
       started: { data: { session: "string" } },
       finished: { data: { session: "string", text: "string" } },
+      needsPerson: { description: "A conversation waits for an answer to a request", data: { session: "string", title: "string" } },
     },
     calls: {
       start: {

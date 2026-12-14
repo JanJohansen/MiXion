@@ -4,6 +4,7 @@
 import type {
   Descriptor,
   Entry,
+  Flag,
   Gap,
   HistoryPage,
   HistoryQuery,
@@ -93,6 +94,12 @@ export interface Cause {
   stale: boolean;
 }
 
+/** Who makes a call. */
+export interface Caller extends Omit<Cause, "stale"> {
+  /** Their permissions that are not about types, such as "system". */
+  may: Flag[];
+}
+
 export interface SubscribeOptions {
   /** The highest number of updates per second. The latest value always arrives. */
   maxHz?: number;
@@ -178,7 +185,7 @@ export interface OwnedEvent<T> extends RemoteEvent<T>, Demand {
 export interface OwnedCall<A, R> extends RemoteCall<A, R> {
   /** Arguments that the caller leaves out have their defaults. */
   handle(
-    handler: (args: Required<A>, cause: Omit<Cause, "stale">) => HandlerResult<R> | Promise<HandlerResult<R>>,
+    handler: (args: Required<A>, caller: Caller) => HandlerResult<R> | Promise<HandlerResult<R>>,
   ): void;
 }
 

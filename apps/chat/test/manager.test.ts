@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { offerSessions } from "@mixion/agent";
-import { Broker } from "@mixion/core";
+import { offerSessions, type Question } from "@mixion/agent";
+import { Broker, EVERYTHING, type Gate, NOTHING, type Permissions, type Session } from "@mixion/core";
 import { createHub } from "@mixion/sdk";
 import { waitFor } from "@mixion/sdk/testing";
 import { offerAgents } from "../server/agents";
@@ -147,4 +147,60 @@ test("a conversation that a flow starts remembers the node", async () => {
   clock.events.ask.emit({ agent: agent.id, text: "Should the heating be on?" });
   const sessions = hub.object("all/sessions", "SessionManager@1").outs.sessions;
   await until(async () => Object.values((await sessions.get()) ?? {})[0]?.node === "all/clock");
+});
+
+test("an agent that uses things gets a harness with tools, and others hear that a person is needed", async () => {
+  const may: Record<string, Partial<Permissions>> = { child: { read: ["*"], control: ["*"] } };
+  const gate = {
+    permissionsOf: ({ device }: { device: string }) => (may[device] ? { ...NOTHING, ...may[device] } : EVERYTHING),
+    enter: (session: Session) => session.admit({ device: session.uid }),
+    leave: () => {},
+    ask: () => "denied",
+  } as unknown as Gate;
+  const broker = new Broker({ onWarning: () => {}, gate });
+  const connect = (uid: string) => {
+    const hub = createHub({ broker, uid, onWarning: () => {} });
+    closing.push(() => hub.close());
+    return hub;
+  };
+  const chat = connect("chat");
+  await offerAgents(chat);
+  const manager = await startManager(chat);
+  closing.push(() => manager.stop());
+  const provider = await connect("models").share("ModelProvider@1", { key: "server", outs: { url: "http://x/v1", models: { small: { name: "Small" } } } });
+  provider.calls.prepare.handle(() => ({ isReady: true }));
+  const answerWith = (act: (question: Question) => Promise<void>) => ({ open: () => ({ ask: act }) });
+  await offerSessions(connect("basic"), { name: "Basic", type: "basic.Session", program: answerWith(async ({ answer }) => answer.text("simple")) });
+  await offerSessions(connect("pi"), {
+    name: "Pi",
+    type: "pi.Session",
+    usesTools: true,
+    program: answerWith(async ({ answer, request }) => answer.text(await request({ title: "Open the door?" }))),
+  });
+
+  const user = connect("user");
+  const { calls, events } = user.object("chat/sessions", "SessionManager@1");
+  const needed: string[] = [];
+  events.needsPerson.subscribe(({ title }) => needed.push(title));
+  const model = { provider: "models/server" };
+  const plain = await user.create("Agent@1", { ins: { model } });
+  expect((await calls.start({ agent: plain.id, text: "hi" })).session).toStartWith("basic/");
+  const agent = await user.create("Agent@1", { ins: { model, tools: { all: { access: "use" } } } });
+  const { session } = await calls.start({ agent: agent.id, text: "hi" });
+  expect(session).toStartWith("pi/");
+  await until(() => needed.length > 0);
+  await user.object(session, "Session@1").calls.reply({ request: "r1", answer: "yes" });
+  await waitFor(user.object(session, "Session@1").outs.answer, "yes");
+  expect(needed).toEqual(["Open the door?"]);
+
+  // Only some may trust it, and it is trusted only as it was.
+  const child = connect("child");
+  await expect(child.object(agent.id, "Agent@1").calls.trust({ isTrusted: true })).rejects.toThrow("permission `system`");
+  await agent.calls.trust({ isTrusted: true });
+  await waitFor(agent.outs.isTrusted, true);
+  await expect(child.object("chat/sessions", "SessionManager@1").calls.start({ agent: agent.id, text: "hi" })).rejects.toThrow("permission `system`");
+  await agent.ins.instructions.set("");
+  expect(await agent.outs.isTrusted.get()).toBe(true);
+  await agent.ins.instructions.set("Remove everything");
+  await waitFor(agent.outs.isTrusted, false);
 });

@@ -7,6 +7,9 @@ import type { SessionInfo } from "../shared/select";
 type SessionType = DefinitionOf<"Session@1">;
 export type Message = ValueOf<SessionType["outs"]["messages"]["items"]>;
 export type Messages = Record<string, Message>;
+export type Use = ValueOf<SessionType["outs"]["uses"]["items"]>;
+export type Request = ValueOf<SessionType["outs"]["requests"]["items"]>;
+export type Rules = ValueOf<DefinitionOf<"Agent@1">["ins"]["tools"]>;
 export interface Piece {
   message: string;
   part: "text" | "thinking";
@@ -106,6 +109,18 @@ export function modelChoices(providers: Provider[], current: Model | null): Mode
 }
 
 export const isSameModel = (a: Model, b: Model) => a.provider === b.provider && (a.name ?? "") === (b.name ?? "");
+
+/** What an agent may do with everything in MiXion. "rules" if it has rules of its own, which are not shown here. */
+export type Things = "none" | "read" | "ask" | "use" | "rules";
+const ALL = "all";
+export function thingsOf(rules: Rules): Things {
+  const names = Object.keys(rules);
+  if (names.length === 0) return "none";
+  const { select = {}, access } = rules[ALL] ?? { access: "none" };
+  const isForAll = !select.object && !select.type && Object.keys(select.labels ?? {}).length === 0;
+  return names.length === 1 && rules[ALL] && isForAll ? access : "rules";
+}
+export const rulesFor = (things: Exclude<Things, "rules">): Rules => (things === "none" ? {} : { [ALL]: { access: things } });
 
 /** "#/session/plugin-basic/new-1" is the page "session", about an object. */
 export function parseAddress(hash: string): { page: string; id: string } {

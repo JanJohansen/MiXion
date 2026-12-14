@@ -25,7 +25,7 @@ import {
 import type { Client } from "./client";
 import { readEntries } from "./history";
 import { callHandle, RemoteObjectHandle, RemotePort } from "./remote";
-import type { Cause } from "./typed";
+import type { Caller, Cause } from "./typed";
 
 export interface ShareOptions extends Partial<Omit<ShareMessage, "created">> {
   /** Starting values for ins. */
@@ -263,7 +263,7 @@ export class EventPort extends SourcePort {
   protected sendCurrent(): void {} // An event has no current value.
 }
 
-type CallHandler = (args: any, cause: Omit<Cause, "stale">) => unknown;
+type CallHandler = (args: any, caller: Caller) => unknown;
 
 export class OwnedObjectHandle extends RemoteObjectHandle {
   readonly #sourcePorts = new Map<string, SourcePort>();
@@ -390,11 +390,11 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
     return false;
   }
 
-  async #call({ call, args, by, source }: CallMessage): Promise<Record<string, unknown>> {
+  async #call({ call, args, by, may = [], source }: CallMessage): Promise<Record<string, unknown>> {
     const isToggle = call === "toggle" && this.definition.lineage.includes("Switchable@1");
     const handler = this.#handlers.get(call) ?? (isToggle ? () => this.#toggle() : undefined);
     if (!handler) throw new MixionError("not_implemented", `${this.id} does not handle ${call}`);
-    const value = await handler(args, { by, ...(source && { source }) });
+    const value = await handler(args, { by, may, ...(source && { source }) });
     return { value: isPlainObject(value) ? value : {} };
   }
 

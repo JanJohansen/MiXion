@@ -3,7 +3,17 @@
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { useHub } from "@mixion/sdk/vue";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
-import { addressOf, isSameModel, type Model, modelChoices, type Provider } from "./logic";
+import {
+  addressOf,
+  isSameModel,
+  type Model,
+  modelChoices,
+  type Provider,
+  type Rules,
+  rulesFor,
+  type Things,
+  thingsOf,
+} from "./logic";
 import { latestAgent, useChat } from "./store";
 
 const { id } = defineProps<{ id: string; isFirst?: boolean }>();
@@ -18,6 +28,12 @@ const instructions = ref(
   id ? "" : "You are a friendly assistant in somebody's home. Answer briefly, in the language of the question.",
 );
 const harness = ref<string | null>(null);
+/** What it may do. A new agent may use things, and asks before it uses files and commands. */
+const rules = shallowRef<Rules>({});
+const things = ref<Things>(id ? "none" : "use");
+const own = ref<"off" | "ask" | "on">("ask");
+const folder = ref("");
+const wasTrusted = ref(false);
 const isLoaded = ref(!id);
 const problem = ref("");
 const isSaving = ref(false);
@@ -40,11 +56,19 @@ const stopWaiting = watch(
   (agent) => {
     if (!agent || isLoaded.value) return;
     void attempt(async () => {
-      const { ins } = agent;
-      const values = await Promise.all([ins.model.get(), ins.instructions.get(), ins.harness.get()]);
-      model.value = values[0];
-      instructions.value = values[1] ?? "";
-      harness.value = values[2];
+      const { ins, outs } = agent;
+      const [first, about] = await Promise.all([
+        Promise.all([ins.model.get(), ins.instructions.get(), ins.harness.get()]),
+        Promise.all([ins.tools.get(), ins.ownTools.get(), ins.folder.get(), outs.isTrusted.get()]),
+      ]);
+      model.value = first[0];
+      instructions.value = first[1] ?? "";
+      harness.value = first[2];
+      rules.value = about[0] ?? {};
+      things.value = thingsOf(rules.value);
+      wasTrusted.value = about[3] ?? false;
+      own.value = about[1] === "ask" && wasTrusted.value ? "on" : (about[1] ?? "ask");
+      folder.value = about[2] ?? "";
       name.value = agent.descriptor.name;
       isLoaded.value = true;
     });
@@ -78,8 +102,31 @@ const choices = computed(() =>
 );
 const chosen = computed(() => choices.value.findIndex((choice) => model.value && isSameModel(choice.model, model.value)));
 
+/** Which harnesses have agents that can use something. */
+const tooled = ref<Record<string, boolean>>({});
+watch(
+  harnesses,
+  (all) => {
+    for (const { id: key, object } of all) {
+      if (stops.has(key)) continue;
+      const { outs } = object as RemoteObject<DefinitionOf<"Harness@1">>;
+      stops.set(key, outs.usesTools.subscribe((value) => (tooled.value = { ...tooled.value, [key]: value ?? false })));
+    }
+  },
+  { immediate: true },
+);
+const canUse = computed(() =>
+  harness.value ? (tooled.value[harness.value] ?? false) : Object.values(tooled.value).includes(true),
+);
+
 const save = () =>
   attempt(async () => {
+    const may = {
+      tools: things.value === "rules" ? rules.value : rulesFor(canUse.value ? things.value : "none"),
+      ownTools: own.value === "off" ? ("off" as const) : ("ask" as const),
+      folder: folder.value.trim(),
+    };
+    const isTrusted = canUse.value && own.value === "on";
     const title = name.value.trim() || "Agent";
     const value = model.value && { provider: model.value.provider, name: model.value.name ?? "" };
     if (agent.value) {
@@ -88,15 +135,23 @@ const save = () =>
         ins.model.set(value),
         ins.instructions.set(instructions.value),
         ins.harness.set(harness.value),
+        ins.tools.set(may.tools),
+        ins.ownTools.set(may.ownTools),
+        ins.folder.set(may.folder),
         title !== item.value?.descriptor.name && calls.rename({ name: title }),
       ]);
+      // A change ends the trust, so it is given again.
+      if (isTrusted || wasTrusted.value) await calls.trust({ isTrusted });
     } else {
       const ins = {
+        ...may,
         model: value,
         instructions: instructions.value,
         ...(harness.value && { harness: harness.value }),
       };
-      latestAgent.set((await hub.create("Agent@1", { name: title, ins })).id);
+      const made = await hub.create("Agent@1", { name: title, ins });
+      latestAgent.set(made.id);
+      if (isTrusted) await made.calls.trust({ isTrusted });
     }
     location.hash = addressOf("new");
   });
@@ -140,10 +195,42 @@ function remove() {
     <label v-if="harnesses.length > 1">
       <b>Harness</b>
       <select v-model="harness" :disabled="!isLoaded">
-        <option :value="null">The first that is there</option>
+        <option :value="null">The first that fits</option>
         <option v-for="{ id: key, descriptor } in harnesses" :key="key" :value="key">{{ descriptor.name }}</option>
       </select>
     </label>
+    <fieldset v-if="canUse" class="panel" :disabled="!isLoaded">
+      <legend><b>What it may do</b></legend>
+      <label>
+        Things in MiXion
+        <select v-model="things">
+          <option value="none">Nothing</option>
+          <option value="read">Read</option>
+          <option value="ask">Read, and ask before it changes something</option>
+          <option value="use">Read and change</option>
+          <option v-if="things === 'rules' || thingsOf(rules) === 'rules'" value="rules">As its own rules say</option>
+        </select>
+        <small class="dim">Such as lamps and sensors. It can never use agents, conversations, flows or the administration.</small>
+      </label>
+      <label>
+        Files and commands
+        <select v-model="own">
+          <option value="off">Nothing</option>
+          <option value="ask">Ask each time</option>
+          <option value="on">Without asking</option>
+        </select>
+        <small v-if="own === 'on'" class="warn">
+          It can then do everything that your account on the machine can, for whoever may use it. A text that it reads
+          could also fool it.
+        </small>
+        <small v-else class="dim">On the machine that MiXion runs on. With these, it can also extend itself.</small>
+      </label>
+      <label v-if="own !== 'off'">
+        Folder
+        <input v-model="folder" type="text" placeholder="One of its own" spellcheck="false" autocapitalize="off" />
+        <small class="dim">Where it starts. It may read in this folder without asking.</small>
+      </label>
+    </fieldset>
     <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
     <div class="chips">
       <button type="submit" class="main" :disabled="!isLoaded || isSaving || !model">
@@ -153,7 +240,7 @@ function remove() {
     </div>
     <p v-if="id" class="dim">
       New conversations use what you save here. The others go on as before, until you say in them that they should
-      use it.
+      use it. What it may do is changed in all of them, from the next question.
     </p>
   </form>
 </template>
@@ -168,6 +255,12 @@ function remove() {
 label {
   display: grid;
   gap: 0.3rem;
+}
+fieldset {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.8rem 1rem 1rem;
 }
 .warn {
   color: var(--warn);

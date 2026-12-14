@@ -19,7 +19,7 @@ const piece = (delta: object, finish_reason: string | null = null) => ({ choices
 async function ask(url: string, { instructions = "", signal = new AbortController().signal, format = "openai" as const } = {}) {
   const got = { text: "", thinking: "", usage: {} as { input?: number; output?: number; seconds?: number } };
   const definition = { name: "", model: { provider: "x" }, instructions };
-  const conversation = await basic.open({ key: "one", definition });
+  const conversation = await basic.open({ key: "one", agent: "", definition });
   await conversation.ask({
     text: "And now?",
     messages: [
@@ -28,7 +28,12 @@ async function ask(url: string, { instructions = "", signal = new AbortControlle
       { role: "user", text: "And now?", time: 3 },
     ],
     model: { url, format, name: "small", context: 0, token: "" },
+    isRetry: false,
+    access: { ownTools: "off", folder: "", tools: [] },
+    allow: async () => {},
+    request: async () => "",
     answer: {
+      tool: () => ({ done: () => {}, failed: () => {} }),
       text: (text) => void (got.text += text),
       thinking: (text) => void (got.thinking += text),
       usage: (tokens) => void (got.usage = tokens),

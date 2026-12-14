@@ -887,7 +887,8 @@ A type definition is only a description and needs no approval. But a type name i
 | `create` | create objects from an offer |
 | `record` | answer history requests for other devices' ports |
 | `code` | see, change and import the code of functions and scripts (11.4) |
-| `admin` | approve devices and plugins, change permissions; includes `code` |
+| `system` | let an AI agent change files and run commands on the machine (14.7) |
+| `admin` | approve devices and plugins, change permissions; includes `code` and `system` |
 
 - If a device later wants to share another type, that request waits for approval. Compatible additions to an approved type do not.
 - Patterns such as `homeassistant.*` can be used for connectors with many types.
@@ -898,8 +899,9 @@ A type definition is only a description and needs no approval. But a type name i
 - **Sharing is stricter.** Anybody can define a type, so `share: ["acme.*"]` is not enough for an `acme.Thing` that extends `DoorLock`: each parent must be permitted as well. The exception is a parent that comes with a permitted standard type, since nobody can change those. Permission for `Lamp` therefore includes `Switchable`.
 - Removing an object that was made from an offer needs `create`. Removing another offline object or a link needs `control`, for a link on its target. With `admin`, any offline object can be removed.
 - The hub checks all values, arguments and message sizes. Owners can rely on what they receive matching the type.
+- **Owners are told what a caller may do.** The hub cannot know what a call leads to. With each call, the owner therefore gets `may`: which of `record`, `code`, `system` and `admin` the caller has. A harness uses this to decide who may say yes to a command.
 
-An AI agent is a device like any other. It can be given `control` of lamps but not of locks.
+A harness is a device like any other, and its permissions are the limit for all of its agents. It can be given `control` of lamps but not of locks. Within that, each agent has rules of its own (14.7).
 
 ### 12.4 Users
 
@@ -1013,7 +1015,7 @@ One message per line here:
 - Both sides send requests with an `id` of their own, and get a `result` or an `error` with the same `id`.
 - `subscribe`, `discover` and `watch` start a subscription. Messages that belong to it have the `id` of that request as `sub`, and `stop` ends it.
 - `history.provide` tells that the client answers for the history of these ports, which needs `record`. It replaces what the client said before about the object, and an empty list ends it. The hub remembers it, so that the object stays listed when both are offline.
-- The hub passes `subscribe`, `stop`, `set`, `call`, `create`, `history` and `remove` on to the owner of the object. `set`, `call` and `create` then also have `by`, which tells who is behind them, and `source` if a link did it.
+- The hub passes `subscribe`, `stop`, `set`, `call`, `create`, `history` and `remove` on to the owner of the object. `set`, `call` and `create` then also have `by`, which tells who is behind them, and `source` if a link did it. `call` also has `may` (12.3).
 - `stored` gives the saved values of a persistent object to its owner, such as `{"ins.draft":{}}`. The owner asks before it shares the object. The hub saves what it gets from its own subscription to the ports.
 - `rename` gives an object another name or other labels, and is only for its owner. Its id, links and subscriptions stay the same.
 - `watch` reports types, offers or links with `added`, `changed` and `removed`, in the same way as `discover` does for objects.
@@ -1263,9 +1265,9 @@ The fifth is the model provider (14.6), which the harness sends its requests to.
 
 - **Each harness has its own type of session,** such as `basic.Session@1`, which extends `Session@1`. The hub gives a request for a new object to the first one who offers the type, so with one type for all, nobody could choose the harness.
 - **`model` is a value:** a provider, and the name of one of its models. Without a name, the provider's first model is used.
-- **An agent without a `harness`** is run by the first that is there.
+- **An agent without a `harness`** is run by the first that fits: one that can use tools if the agent may use something, and otherwise the simplest. The harness tells this with its out `usesTools`.
 
-**The harness `basic`** sends the conversation to the model and shows the answer, without tools. `packages/agent` does what is the same for all harnesses: the queue, the messages, making the model ready, and what happens after a restart.
+**The harness `basic`** sends the conversation to the model and shows the answer, without tools. **Pi** can use tools (14.9). `packages/agent` does what is the same for all harnesses: the queue, the messages, making the model ready, the tools for MiXion's objects, asking people, and what happens after a restart.
 
 **A session**
 
@@ -1273,7 +1275,9 @@ The fifth is the model provider (14.6), which the harness sends its requests to.
 |---|---|
 | `state` | `idle`, `loading` (the model server is starting), `working`, `waiting` (for a person) or `failed` |
 | `answer` | the latest complete answer, easy to link to a display |
-| `messages` | the latest 200 messages, with what the model thought |
+| `messages` | the latest 200 messages, with what the model thought. One with the role `tool` is something that was done |
+| `uses` | for those: what the tool was given, what it returned, and whether it worked. Long texts are cut |
+| `requests` | what it asks a person |
 | `queued` | questions that wait for their turn |
 | `definition` | what it got from its agent |
 | `outdated` | its agent has been changed since |
@@ -1283,6 +1287,7 @@ The fifth is the model provider (14.6), which the harness sends its requests to.
 | Calls | Meaning |
 |---|---|
 | `send` | a question. It returns at once, and waits for its turn if an answer is being written |
+| `reply` | answers a request |
 | `stop` | stops the answer, and forgets the questions that wait |
 | `retry` | asks the latest question again |
 | `update` | goes on with the agent as it is now |
@@ -1296,6 +1301,43 @@ The event `piece` is a part of an answer and where in the text it belongs, and `
 - **Everybody with `read` can see a conversation.**
 - **The chat app shows the `warning` of the model server,** since people notice there that something is slow.
 - **An answer is never shown as HTML.** A model can be fooled into writing anything, so the chat app shows no HTML or pictures from it.
+
+**What an agent may do**
+
+Two ins of the agent decide this, and a third where it works with files. They are not a part of the definition that a conversation keeps: a change counts in all of its conversations from the next question, so that something can be taken away. Without its agent, a conversation may do nothing.
+
+| In | Meaning |
+|---|---|
+| `tools` | rules for MiXion's objects. Without any, it may do nothing with them |
+| `ownTools` | the harness's own tools, for files and commands: `off`, or `ask`, which it is from the start |
+| `folder` | where it works with files. Without one, each agent has a folder of its own in MiXion's data folder |
+
+**MiXion's objects.** An agent gets four tools: `mixion_find`, `mixion_read`, `mixion_set` (an in) and `mixion_call`. One tool for each call of each device would be hundreds in a house with Home Assistant. Rules say which objects they work on:
+
+```json
+{
+  "all":     { "access": "use" },
+  "heating": { "select": { "type": "homeassistant.Thermostat@1" }, "access": "ask" },
+  "locks":   { "select": { "type": "DoorLock" }, "access": "none" },
+  "office":  { "select": { "type": "Lamp", "labels": { "room": "office" } }, "access": "read" }
+}
+```
+
+- `access` is `none`, `read`, `ask` (read, and ask a person before each change) or `use`. A `select` can have `object`, `type` and `labels`, and all that are given must fit.
+- **The rule that says most about an object counts:** first one for the object itself, then one with a type, then the one with most labels. If two say as much, the strictest counts.
+- **The chat app shows one choice for everything,** which for a new agent is `use`. An agent made in another way may do nothing from the start. Other rules are written in the Explorer for now.
+- **The rules are checked by MiXion, not by the model.** A name or a text from a device could contain instructions that fool a model, but it still cannot do more than the rules allow.
+- **Never allowed:** objects whose types have the tag `ai` or `system`, such as agents, conversations, model servers, flows, the Host and the hub, and nodes in flows. An agent could otherwise answer its own requests.
+- **Models send values of the wrong type,** such as `"True"`. What is clear is converted, and the rest is refused with an explanation that the model can use.
+- **An answer never begins without the tools that the agent should have.** A model that lacks a tool may pretend that it used it. The chat app therefore also shows what was done, and not only what the model says about it.
+
+**Files and commands** give an agent everything that MiXion's user account on the machine can do, including reading MiXion's keys. The folder is where it starts, and not a fence.
+
+- **It asks each time.** A person can answer yes, no, or "always in this conversation", which counts for that kind of thing until the program restarts.
+- **Only those with the permission `system` can say yes.** Others can use the agent, but a command waits for somebody who may allow it.
+- **An agent can be trusted** with the call `trust`, which also needs `system`. It then does not ask, and can only be used by those with `system`. This is an out, `isTrusted`, and not a setting, so that it does not come along when a flow is copied. If the agent is changed, the trust ends.
+
+**Asking people.** A request in `requests` has a title, a text, and the possible answers, or none if any text will do. While it waits, the state is `waiting`, for as long as it takes. The chat app shows it in the conversation and in the list. The manager has the event `needsPerson`, such as for a message to a phone. In a flow nobody may be there, so an agent for flows should use rules without `ask`.
 
 **In a flow**
 
@@ -1343,6 +1385,26 @@ The connector `models` uses model servers that run already: LM Studio, Ollama, O
 - It needs a token from the call `token`, which works until it has not been used for an hour. Whoever may control the `ModelProvider` can get one.
 - The key is only sent to the address in the settings, also if the server points to another one. There is a `warning` if it is sent to another machine without encryption.
 
+### 14.9 Pi
+
+The connector `pi` runs conversations with [Pi](https://pi.dev), a harness made by others. It is approved like any other plugin, and asks for `read` and `control` of everything, since the rules of each agent decide the rest. Pi runs in the connector's own process.
+
+- **It has its own fixed version of Pi.** An update of Pi cannot change what the house does. A new version comes with a new version of MiXion, when it has been tested.
+- **The agent's instructions replace Pi's own,** which are for writing programs. Pi is also told about the home, its folder and its configuration.
+- **It asks** before it changes files, runs commands, or uses what an extension or an MCP server has added. It may read in its own folder, in Pi's manual and in its configuration without asking, but not the files that can have keys.
+- **Pi saves its own conversation,** so it goes on after a restart with all that it knew, and makes a long one shorter before the model's limit. It is removed together with the conversation in MiXion.
+- **What it runs does not get MiXion's key.** The environment of commands does not have it. A command that somebody says yes to can still find it in the data folder.
+
+**It is configured like any other Pi.** The connector has a folder with Pi's normal files, `plugins/pi/config` in the data folder: `settings.json`, `mcp.json`, `AGENTS.md`, `SYSTEM.md`, `extensions/`, `skills/`, `prompts/`. They count for all agents that use Pi. A setting can choose another folder, such as that of a Pi that somebody uses in a terminal. Without that, nothing from outside MiXion is used, so agents behave in the same way on every machine. The model always comes from the agent.
+
+**It can extend itself.** When somebody asks for it, Pi reads its own manual and writes an extension, a skill or a setting, after somebody has said yes to each file. `pi install` in a command installs a package for this Pi.
+
+- **A change is used from the next question,** in all conversations. The files are looked at before each question, so this is also true when a person edits them.
+- **A mistake is shown among the messages** and does not stop the conversation, so that Pi can repair it. The tool `pi_check_config` finds mistakes before they are used.
+- **An extension runs in the connector, with everything that the machine's user may do.** To say yes to one is to trust it completely, in the same way as a plugin.
+- **Questions from extensions** are shown in the chat as requests. What only makes sense in a terminal, such as colours and keys, is left out.
+- **A folder that an agent works in can have files for Pi** in `.pi`. These are not used, since opening a folder is not the same as trusting the programs in it. `AGENTS.md` is read.
+
 ## 15. Decisions
 
 | Topic | Decision |
@@ -1368,6 +1430,8 @@ The connector `models` uses model servers that run already: LM Studio, Ollama, O
 | Links inside one device | its own business; the hub treats all links the same |
 | Where a flow runs | chosen by the user; one flow server for now |
 | Code written in the editor | needs the permission `code` |
+| Files and commands for AI agents | asks each time; saying yes needs the permission `system` |
+| Harnesses made by others | a fixed version in a plugin, configured with their own normal files |
 | Operators | MiXion objects, created from offers |
 | Editing flows | draft, then deploy |
 | Language | Bun and TypeScript |

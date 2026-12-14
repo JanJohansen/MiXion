@@ -31,7 +31,8 @@
       "share": ["Agent", "SessionManager"],
       "read": ["Harness", "Agent", "Session"],
       "control": ["Session"],
-      "create": ["Session"]
+      "create": ["Session"],
+      "system": true
     }
   }
 }
