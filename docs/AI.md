@@ -174,14 +174,14 @@ The events are `piece`, with a piece of an answer and where in the text it belon
 ```json
 {
   "recurring": { "select": { "startedBy": "flow" }, "keepDays": 2 },
-  "heating":   { "select": { "node": "plugin-flow/heating/ask" }, "keepDays": 1, "keepLast": 10 },
+  "heating":   { "select": { "node": "plugin-flow/heating/ask" }, "keepDays": 14, "keepLast": 10 },
   "trials":    { "select": { "agent": "my-test-agent", "model": "local" }, "keepDays": 7 }
 }
 ```
 
 - A `select` can have `startedBy`, `node`, `agent`, `model` and `harness`, and all that are given must fit.
 - `keepLast` keeps that many of the newest in each group, even if they are older.
-- If several rules fit, the longest time is used. `keepDays` of the manager is used only if no rule fits.
+- If several rules fit, the longest time is used, so the questions about heating are kept for 14 days and not 2. `keepDays` of the manager is used only if no rule fits.
 - **Cleaning up by hand** uses the same `select`, and shows how many will be removed before it does it.
 
 ## 7. What an agent may do
