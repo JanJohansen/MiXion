@@ -35,14 +35,20 @@ export function useOpenGroups<T extends { title: string; items: { id: string }[]
   about: () => { isSearching: boolean; selected?: string },
 ) {
   const choices = ref(readChoices(localStorage.getItem(key)));
+  const shown = computed(() =>
+    groups.value.map((group) => ({ ...group, isOpen: isOpen(group, { choices: choices.value, ...about() }) })),
+  );
+  function choose(titles: string[], isOpen: boolean) {
+    choices.value = { ...choices.value, ...Object.fromEntries(titles.map((title) => [title, isOpen])) };
+    localStorage.setItem(key, JSON.stringify(choices.value));
+  }
+  const isAnyOpen = computed(() => shown.value.some(({ isOpen }) => isOpen));
   return {
-    shown: computed(() =>
-      groups.value.map((group) => ({ ...group, isOpen: isOpen(group, { choices: choices.value, ...about() }) })),
-    ),
-    toggle(title: string, isOpen: boolean) {
-      choices.value = { ...choices.value, [title]: isOpen };
-      localStorage.setItem(key, JSON.stringify(choices.value));
-    },
+    shown,
+    isAnyOpen,
+    toggle: (title: string, isOpen: boolean) => choose([title], isOpen),
+    /** Closes all of them, or opens all if none is open. */
+    toggleAll: () => choose(groups.value.map(({ title }) => title), !isAnyOpen.value),
   };
 }
 

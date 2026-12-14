@@ -45,7 +45,7 @@ const groups = computed(() =>
     order.value,
   ),
 );
-const { shown: shownGroups, toggle } = useOpenGroups("mixion-explorer-devices", groups, () => ({
+const { shown: shownGroups, isAnyOpen, toggle, toggleAll } = useOpenGroups("mixion-explorer-devices", groups, () => ({
   isSearching: search.value.trim() !== "",
   selected: route.value.section === "object" ? route.value.id : "",
 }));
@@ -94,12 +94,17 @@ const isSelected = (section: Section, id: string) =>
 
         <div class="list">
           <template v-if="route.section === 'object'">
-            <label class="dim order">
-              Sort by
-              <select v-model="order">
-                <option v-for="(text, key) in ORDERS" :key="key" :value="key">{{ text }}</option>
-              </select>
-            </label>
+            <div class="dim order">
+              <label>
+                Sort by
+                <select v-model="order">
+                  <option v-for="(text, key) in ORDERS" :key="key" :value="key">{{ text }}</option>
+                </select>
+              </label>
+              <button v-if="search.trim() === ''" type="button" class="quiet" @click="toggleAll">
+                {{ isAnyOpen ? "Collapse all" : "Expand all" }}
+              </button>
+            </div>
             <section v-for="{ title, items, isOpen } in shownGroups" :key="title">
               <GroupTitle
                 :title
@@ -267,12 +272,23 @@ small {
 .empty {
   padding: 0.5rem;
 }
-.order {
+.order,
+.order label {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0 0.5rem 0.4rem;
+  gap: 0.4rem;
+}
+.order {
+  padding: 0 0 0.4rem 0.5rem;
   font-size: 0.85rem;
+  white-space: nowrap;
+}
+.order label {
+  flex: 1;
+  min-width: 0;
+}
+.order button {
+  padding: 0.15rem 0.4rem;
 }
 .order select {
   flex: 1;

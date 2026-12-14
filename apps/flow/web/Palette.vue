@@ -56,7 +56,7 @@ const groups = computed(() => {
     .filter(({ items }) => items.length > 0);
 });
 
-const { shown, toggle } = useOpenGroups("mixion-flow-palette", groups, () => ({ isSearching: search.value.trim() !== "" }));
+const { shown, isAnyOpen, toggle, toggleAll } = useOpenGroups("mixion-flow-palette", groups, () => ({ isSearching: search.value.trim() !== "" }));
 
 function drag(event: DragEvent, item: PaletteItem) {
   event.dataTransfer?.setData("application/x-mixion-node", JSON.stringify(item));
@@ -67,6 +67,9 @@ function drag(event: DragEvent, item: PaletteItem) {
   <aside aria-label="Palette">
     <input v-model="search" type="search" placeholder="Find a node" aria-label="Find a node" />
     <div class="list">
+      <button v-if="search.trim() === ''" type="button" class="quiet all" @click="toggleAll">
+        {{ isAnyOpen ? "Collapse all" : "Expand all" }}
+      </button>
       <section v-for="{ title, items, isOpen } in shown" :key="title">
         <GroupTitle :title :count="items.length" :is-open :disabled="search.trim() !== ''" @toggle="toggle(title, $event)" />
         <div v-for="item in isOpen ? items : []" :key="item.id" class="item">
@@ -104,6 +107,10 @@ aside {
 }
 section {
   margin-bottom: 0.4rem;
+}
+.all {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.82rem;
 }
 .item {
   display: flex;
