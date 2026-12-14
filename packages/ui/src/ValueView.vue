@@ -30,6 +30,12 @@ const entries = computed(() => {
   return Object.entries(value).map(([key, item]) => ({ key, type: type.items as PortType, value: item }));
 });
 const MANY = 8;
+/** One that has entries itself gets the whole width, below its name. */
+const isNested = ({ type, value }: { type: PortType; value: Json | undefined }) =>
+  ["struct", "list", "map"].includes(type.type) &&
+  typeof value === "object" &&
+  value !== null &&
+  Object.keys(value).length > 0;
 </script>
 
 <template>
@@ -54,8 +60,11 @@ const MANY = 8;
       <summary>{{ entries.length === 1 ? "1 entry" : `${entries.length} entries` }}</summary>
       <dl>
         <template v-for="entry in entries" :key="entry.key">
-          <dt>{{ entry.key }}</dt>
-          <dd><ValueView :type="entry.type" :value="entry.value" /></dd>
+          <dt :class="{ nested: isNested(entry) }">
+            <a v-if="kind === 'map' && objects.has(entry.key)" :href="urlOf?.(entry.key)">{{ entry.key }}</a>
+            <template v-else>{{ entry.key }}</template>
+          </dt>
+          <dd :class="{ nested: isNested(entry) }"><ValueView :type="entry.type" :value="entry.value" /></dd>
         </template>
       </dl>
     </details>
@@ -117,16 +126,26 @@ summary {
 }
 dl {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  /* Long names are divided, so that there is room for the values. */
+  grid-template-columns: fit-content(min(14rem, 40vw)) minmax(0, 1fr);
   gap: 0.15rem 1rem;
   margin: 0.25rem 0 0;
 }
 dt {
   color: var(--dim);
+  overflow-wrap: anywhere;
 }
 dd {
   margin: 0;
   min-width: 0;
+}
+.nested {
+  grid-column: 1 / -1;
+}
+dd.nested {
+  margin-bottom: 0.4rem;
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--line);
 }
 pre {
   margin: 0;

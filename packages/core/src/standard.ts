@@ -616,7 +616,7 @@ export const STANDARD_TYPES = [
             harness: { type: "string", default: "" },
             node: { type: "string", default: "" },
             state: { type: "string", default: "" },
-            lastUsed: { type: "integer", default: 0 },
+            lastUsed: { type: "time", default: 0 },
             keep: { type: "boolean", default: false },
           },
         },

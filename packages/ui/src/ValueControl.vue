@@ -5,7 +5,7 @@ import { computed, ref, watch } from "vue";
 import { useLists } from "./lists";
 import { toLocalInput } from "./text";
 
-const props = defineProps<{ type: PortType; value: Json | undefined; disabled?: boolean; label: string }>();
+const props = defineProps<{ type: PortType; value: Json | undefined; disabled?: boolean; label: string; /** Also tells while somebody is typing. For forms, where nothing happens before it is saved. */ live?: boolean }>();
 const emit = defineEmits<{ change: [value: Json] }>();
 
 const { objects } = useLists();
@@ -68,9 +68,17 @@ function setNumber(event: Event) {
   const value = inputValue(event);
   if (value !== "" && Number.isFinite(Number(value))) emit("change", Number(value));
 }
+/** Half a number, such as "1.0" on the way to "1.05", would be changed while it is typed. */
+function typeNumber(event: Event) {
+  if (props.live && String(Number(inputValue(event))) === inputValue(event)) setNumber(event);
+}
 function setTime(event: Event) {
   const value = inputValue(event);
   emit("change", value === "" ? null : new Date(value).getTime());
+}
+/** Empty lines are removed when somebody is done, and not while they write the next one. */
+function typeLines(event: Event) {
+  if (props.live) emit("change", inputValue(event).split("\n"));
 }
 function setLines(event: Event) {
   const lines = (event.target as HTMLTextAreaElement).value.split("\n").map((line) => line.trim());
@@ -114,6 +122,7 @@ function setField(name: string, value: Json) {
       :step
       :value
       :disabled
+      @input="typeNumber"
       @change="setNumber"
     />
     <span class="dim">{{ type.unit }}</span>
@@ -137,6 +146,7 @@ function setField(name: string, value: Json) {
     :maxlength="type.maxLength"
     :value="value ?? ''"
     :disabled
+    @input="live && emit('change', inputValue($event))"
     @change="emit('change', inputValue($event))"
   />
 
@@ -181,6 +191,7 @@ function setField(name: string, value: Json) {
         :value="(value as Record<string, Json> | null)?.[name] ?? field.default"
         :label="`${label}, ${field.label ?? name}`"
         :disabled
+        :live
         @change="setField(String(name), $event)"
       />
     </template>
@@ -193,6 +204,7 @@ function setField(name: string, value: Json) {
     :aria-label="`${label}, one on each line`"
     :value="linesOf(value)"
     :disabled
+    @input="typeLines"
     @change="setLines"
   />
 
@@ -258,7 +270,7 @@ input[type="text"] {
 }
 .fields {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: fit-content(min(14rem, 40vw)) minmax(0, 1fr);
   gap: 0.4rem 1rem;
   align-items: center;
 }

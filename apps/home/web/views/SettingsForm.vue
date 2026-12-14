@@ -80,6 +80,7 @@ function setSecret(name: string, text: string) {
             :label="field.label ?? String(name)"
             :value="valueOf(String(name))"
             :disabled
+            live
             @change="edited = { ...edited, [name]: $event }"
           />
         </template>

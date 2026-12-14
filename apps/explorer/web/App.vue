@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
-import { computed, ref } from "vue";
-import { groupByDevice, matchesText } from "@mixion/ui/text";
-import { isOpen, readChoices } from "./logic";
+import { computed, ref, watch } from "vue";
+import { groupObjects, isOrder, ORDERS, useOpenGroups } from "@mixion/ui/groups";
+import GroupTitle from "@mixion/ui/GroupTitle.vue";
+import { matchesText } from "@mixion/ui/text";
 import { route, routeTo, type Section } from "./route";
 import { useStore } from "./store";
 import LinksView from "./views/LinksView.vue";
@@ -30,26 +31,24 @@ const tabs = computed<{ section: Section; title: string; count: number }[]>(() =
   { section: "link", title: "Links", count: store.links.value.size },
 ]);
 
+const ORDER = "mixion-explorer-order";
+const savedOrder = localStorage.getItem(ORDER);
+const order = ref(isOrder(savedOrder) ? savedOrder : "name");
+watch(order, (order) => localStorage.setItem(ORDER, order));
 const groups = computed(() =>
-  groupByDevice(
+  groupObjects(
     [...store.objects.value.values()].filter((item) => {
       const { id, name, type, lineage, labels } = item.descriptor;
       // With what it extends, so that "ModelProvider" finds Seppia.
       return isVisible(item) && matchesText(search.value, id, name, type, ...lineage, ...Object.values(labels));
     }),
+    order.value,
   ),
 );
-const CHOICES = "mixion-explorer-devices";
-const choices = ref(readChoices(localStorage.getItem(CHOICES)));
-const shownGroups = computed(() => {
-  const selected = route.value.section === "object" ? route.value.id : "";
-  const about = { choices: choices.value, isSearching: search.value.trim() !== "", selected };
-  return groups.value.map((group) => ({ ...group, isOpen: isOpen(group, about) }));
-});
-function toggle(device: string, isOpen: boolean) {
-  choices.value = { ...choices.value, [device]: isOpen };
-  localStorage.setItem(CHOICES, JSON.stringify(choices.value));
-}
+const { shown: shownGroups, toggle } = useOpenGroups("mixion-explorer-devices", groups, () => ({
+  isSearching: search.value.trim() !== "",
+  selected: route.value.section === "object" ? route.value.id : "",
+}));
 const hasInternal = computed(() =>
   [...store.objects.value.values()].some(({ descriptor }) => descriptor.internal),
 );
@@ -95,17 +94,20 @@ const isSelected = (section: Section, id: string) =>
 
         <div class="list">
           <template v-if="route.section === 'object'">
-            <section v-for="{ device, items, isOpen } in shownGroups" :key="device">
-              <h2>
-                <button
-                  type="button"
-                  :aria-expanded="isOpen"
-                  :disabled="search.trim() !== ''"
-                  @click="toggle(device, !isOpen)"
-                >
-                  <span class="arrow" aria-hidden="true" /> {{ device }} <small>{{ items.length }}</small>
-                </button>
-              </h2>
+            <label class="dim order">
+              Sort by
+              <select v-model="order">
+                <option v-for="(text, key) in ORDERS" :key="key" :value="key">{{ text }}</option>
+              </select>
+            </label>
+            <section v-for="{ title, items, isOpen } in shownGroups" :key="title">
+              <GroupTitle
+                :title
+                :count="items.length"
+                :is-open
+                :disabled="search.trim() !== ''"
+                @toggle="toggle(title, $event)"
+              />
               <a
                 v-for="{ descriptor } in isOpen ? items : []"
                 :key="descriptor.id"
@@ -114,7 +116,8 @@ const isSelected = (section: Section, id: string) =>
               >
                 <span class="dot" :title="descriptor.online ? 'online' : 'offline'" />
                 <span class="name">{{ descriptor.name }}</span>
-                <small :title="descriptor.type">{{ descriptor.type }}</small>
+                <small v-if="order === 'byType'" :title="descriptor.id">{{ descriptor.id.split("/", 1)[0] }}</small>
+                <small v-else :title="descriptor.type">{{ descriptor.type }}</small>
               </a>
             </section>
             <p v-if="groups.length === 0" class="dim empty">
@@ -220,37 +223,6 @@ small {
 .list section {
   margin-bottom: 0.4rem;
 }
-.list h2 button {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  width: 100%;
-  padding: 0.3rem 0.5rem;
-  border: 0;
-  background: none;
-  color: var(--dim);
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-align: left;
-}
-.list h2 button:disabled {
-  opacity: 1;
-}
-.list h2 button:hover:enabled {
-  background: var(--back);
-}
-.list h2 small {
-  margin-left: auto;
-  font-weight: 400;
-}
-.arrow {
-  border: 0.28rem solid transparent;
-  border-left: 0.36rem solid currentColor;
-  border-right: 0;
-}
-[aria-expanded="true"] .arrow {
-  rotate: 90deg;
-}
 .list a {
   display: flex;
   align-items: baseline;
@@ -294,6 +266,19 @@ small {
 }
 .empty {
   padding: 0.5rem;
+}
+.order {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.5rem 0.4rem;
+  font-size: 0.85rem;
+}
+.order select {
+  flex: 1;
+  min-width: 0;
+  padding-block: 0.15rem;
+  color: var(--text);
 }
 .internal {
   display: block;

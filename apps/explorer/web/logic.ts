@@ -67,27 +67,3 @@ function usesStream({ type, port }: LinkEnd): boolean {
   const [kind, name] = port.split(".") as [PortKind, string];
   return (kind === "ins" || kind === "outs") && isStream(type[kind][name]!);
 }
-
-/** A device with more objects than this is closed until somebody opens it. */
-const MANY = 20;
-export type Choices = Record<string, boolean>;
-
-/** Whether the objects of a device are shown in the list. `choices` is what somebody has opened or closed. */
-export function isOpen(
-  { device, items }: { device: string; items: unknown[] },
-  { choices, isSearching, selected }: { choices: Choices; isSearching: boolean; selected: string },
-): boolean {
-  if (isSearching) return true; // What was found must be seen.
-  if (Object.hasOwn(choices, device)) return choices[device]!;
-  return items.length <= MANY || selected.startsWith(`${device}/`);
-}
-
-/** What was saved in this browser, if it makes sense. */
-export function readChoices(saved: string | null): Choices {
-  try {
-    const all = Object.entries(JSON.parse(saved ?? "{}") ?? {});
-    return Object.fromEntries(all.filter((entry): entry is [string, boolean] => typeof entry[1] === "boolean"));
-  } catch {
-    return {};
-  }
-}

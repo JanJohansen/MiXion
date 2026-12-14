@@ -1,5 +1,7 @@
 <script setup lang="ts">
 // Everything that can be put into a flow: what others offer to create, and all live objects.
+import { useOpenGroups } from "@mixion/ui/groups";
+import GroupTitle from "@mixion/ui/GroupTitle.vue";
 import { groupByDevice, matchesText } from "@mixion/ui/text";
 import { computed, ref } from "vue";
 import type { FlowNode } from "../shared/flow";
@@ -40,12 +42,12 @@ const groups = computed(() => {
     ...[...operators].sort(([a], [b]) => a.localeCompare(b)).map(([title, items]) => ({ title, items })),
     ...groupByDevice(devices).map(({ device, items }) => ({
       title: device,
-      items: items.map(({ descriptor: { id, name, type, labels } }) => ({
+      items: items.map(({ descriptor: { id, name, type, lineage, labels } }) => ({
         id,
         label: name,
         hint: `${type}\n${id}`,
         ...(labels.room && { room: labels.room }),
-        words: Object.values(labels),
+        words: [...lineage, ...Object.values(labels)],
         node: { object: id },
       })),
     })),
@@ -53,6 +55,8 @@ const groups = computed(() => {
     .map(({ title, items }) => ({ title, items: items.filter(isShown(title)) }))
     .filter(({ items }) => items.length > 0);
 });
+
+const { shown, toggle } = useOpenGroups("mixion-flow-palette", groups, () => ({ isSearching: search.value.trim() !== "" }));
 
 function drag(event: DragEvent, item: PaletteItem) {
   event.dataTransfer?.setData("application/x-mixion-node", JSON.stringify(item));
@@ -63,9 +67,9 @@ function drag(event: DragEvent, item: PaletteItem) {
   <aside aria-label="Palette">
     <input v-model="search" type="search" placeholder="Find a node" aria-label="Find a node" />
     <div class="list">
-      <section v-for="{ title, items } in groups" :key="title">
-        <h2>{{ title }}</h2>
-        <div v-for="item in items" :key="item.id" class="item">
+      <section v-for="{ title, items, isOpen } in shown" :key="title">
+        <GroupTitle :title :count="items.length" :is-open :disabled="search.trim() !== ''" @toggle="toggle(title, $event)" />
+        <div v-for="item in isOpen ? items : []" :key="item.id" class="item">
           <button
             type="button"
             draggable="true"
@@ -98,14 +102,8 @@ aside {
   min-height: 0;
   overflow-y: auto;
 }
-h2 {
-  margin: 0.7rem 0 0.25rem;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--dim);
-}
-section:first-child h2 {
-  margin-top: 0;
+section {
+  margin-bottom: 0.4rem;
 }
 .item {
   display: flex;

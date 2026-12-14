@@ -6,7 +6,7 @@ import {
   TypeRegistry,
 } from "@mixion/core";
 import { describeType, groupByDevice, initialValue, matchesText } from "@mixion/ui/text";
-import { candidates, isOpen, readChoices } from "../web/logic";
+import { candidates } from "../web/logic";
 import { parseRoute, routeTo } from "../web/route";
 
 test("only ports that fit are candidates for a link, and taken ones cannot be chosen", () => {
@@ -88,21 +88,4 @@ test("objects are grouped by device, and can be searched", () => {
   ]);
   expect(matchesText("lamp kit", "Kitchen", "Lamp@1")).toBeTrue();
   expect(matchesText("lamp hall", "Kitchen", undefined)).toBeFalse();
-});
-
-test("a device with many objects is closed, until somebody opens it or looks for something", () => {
-  const few = { device: "chat", items: Array(20).fill(0) };
-  const many = { device: "house", items: Array(21).fill(0) };
-  const about = { choices: {}, isSearching: false, selected: "" };
-  expect([isOpen(few, about), isOpen(many, about)]).toEqual([true, false]);
-  expect(isOpen(many, { ...about, isSearching: true })).toBeTrue();
-  expect(isOpen(many, { ...about, selected: "house/lamp" })).toBeTrue();
-  expect(isOpen(many, { ...about, selected: "house2/lamp" })).toBeFalse();
-  // What somebody has chosen comes first.
-  const choices = { chat: false, house: true };
-  expect([isOpen(few, { ...about, choices }), isOpen(many, { ...about, choices })]).toEqual([false, true]);
-  expect(isOpen(many, { ...about, choices: { house: false }, selected: "house/lamp" })).toBeFalse();
-
-  expect(readChoices(JSON.stringify({ ...choices, odd: 3 }))).toEqual(choices);
-  for (const saved of [null, "null", "{ broken", "7"]) expect(readChoices(saved)).toEqual({});
 });
