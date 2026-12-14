@@ -171,7 +171,7 @@ Any approved device can register a type. Sharing *objects* of that type is what 
 - **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
 - **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
 - **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.
-- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Functions`, `Recorder` and `ModelProvider`.
+- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Functions`, `Recorder`, `ModelProvider`, `Harness`, `Agent`, `Session` and `SessionManager`.
 - **During development,** `hub --dev` allows an incompatible replacement if no other client is sharing objects of that type.
 
 Types other than the standard ones normally live in the hub's memory only. Clients register them again when they reconnect.
@@ -1168,6 +1168,75 @@ The connector `seppia` runs the model server Seppia on the machine that MiXion r
 - **It never outlives MiXion,** even if MiXion or the connector is killed, since it would keep the graphics card full.
 - **If it fails** after it has worked for a minute, it is started again, with longer and longer waits. With `auto`, the next question starts it instead. If it fails before that, something is wrong with the settings, and `problem` has the last line it wrote.
 - **Only programs on the same machine can reach it,** and web pages cannot, unless the options say otherwise. It has no key, so every program on the machine can use it.
+
+### 14.7 Conversations with AI models
+
+A conversation is an object. The chat app shows it, but a flow or a program can use it in the same way. Four kinds of objects are involved, each with one owner:
+
+| Type | What it is | Whose object |
+|---|---|---|
+| `Agent@1` | a definition: `model`, `instructions` and perhaps a `harness`. It does nothing by itself | the server of the chat app |
+| `Harness@1` | a program that can run conversations. Its out `sessionType` is the type of its sessions | the plugin for that harness |
+| `Session@1` | one conversation with an agent. Any number can use the same agent | the harness that runs it |
+| `SessionManager@1` | starts conversations in any harness, lists them, and removes old ones. There is one, `plugin-chat/sessions` | the server of the chat app |
+
+The fifth is the model provider (14.6), which the harness sends its requests to. None of them knows what the others are made of, so the chat app works with every harness and every model server.
+
+- **Each harness has its own type of session,** such as `basic.Session@1`, which extends `Session@1`. The hub gives a request for a new object to the first one who offers the type, so with one type for all, nobody could choose the harness.
+- **`model` is a value:** a provider, and the name of one of its models. Without a name, the provider's first model is used.
+- **An agent without a `harness`** is run by the first that is there.
+
+**The harness `basic`** sends the conversation to the model and shows the answer, without tools. `packages/agent` does what is the same for all harnesses: the queue, the messages, making the model ready, and what happens after a restart.
+
+**A session**
+
+| Outs | Meaning |
+|---|---|
+| `state` | `idle`, `loading` (the model server is starting), `working`, `waiting` (for a person) or `failed` |
+| `answer` | the latest complete answer, easy to link to a display |
+| `messages` | the latest 200 messages, with what the model thought |
+| `queued` | questions that wait for their turn |
+| `definition` | what it got from its agent |
+| `outdated` | its agent has been changed since |
+| `usage`, `lastUsed`, `problem` | tokens in this conversation, when it was last used, and why it failed |
+
+| Calls | Meaning |
+|---|---|
+| `send` | a question. It returns at once, and waits for its turn if an answer is being written |
+| `stop` | stops the answer, and forgets the questions that wait |
+| `retry` | asks the latest question again |
+| `update` | goes on with the agent as it is now |
+| `rename` | gives it another title. The first is made from the first question |
+
+The event `piece` is a part of an answer and where in the text it belongs, and `answered` is the whole of it.
+
+- **It keeps the definition that it started with,** also when the agent is changed or removed, until somebody calls `update`.
+- **An answer that is being written is also saved in `messages`,** about once a second. Somebody who comes in the middle gets what is there, and adds the pieces that follow.
+- **It is saved by the hub,** so it can be read while the harness is not running, and goes on after a restart. An answer that was interrupted is marked as not complete, and can be asked for again.
+- **Everybody with `read` can see a conversation.**
+- **An answer is never shown as HTML.** A model can be fooled into writing anything, so the chat app shows no HTML or pictures from it.
+
+**The session manager**
+
+- **`start`** takes an agent and a first question, and returns the session. `sessions` has the title, agent, model, harness, state and last use of each.
+- **What started a session is remembered:** a person, or a node in a flow. Nobody has to mark the recurring ones. All from the same node are one group, which the chat app shows as one line, such as "Should the heating be on? (212)".
+- **Old sessions are removed** when they have not been used for `keepDays`, which is 30 from the start. 0 means never.
+- **Never removed by itself:** a session with its in `keep` on, and one that is working or waiting for a person.
+
+`rules` gives some of them another time, in the same way as in the Recorder:
+
+```json
+{
+  "recurring": { "select": { "startedBy": "flow" }, "keepDays": 2 },
+  "heating":   { "select": { "node": "plugin-flow/heating/ask" }, "keepDays": 14, "keepLast": 10 },
+  "trials":    { "select": { "agent": "plugin-chat/test", "model": "qwen" }, "keepDays": 7 }
+}
+```
+
+- A `select` can have `startedBy` (`person` or `flow`), `node`, `agent`, `model` (a model or a provider) and `harness`, and all that are given must fit.
+- `keepLast` keeps that many of the newest in each group, even if they are older.
+- If several rules fit, the longest time is used, so the questions about heating are kept for 14 days and not 2. `keepDays` of the manager is used only if no rule fits.
+- **`remove`** uses the same `select` to clean up by hand. With `isTrial`, it only counts them.
 
 ## 15. Decisions
 

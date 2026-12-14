@@ -90,6 +90,37 @@ const versionsOf = <const F>(fields: F) =>
     },
   }) as const;
 
+/** One of the models of a provider. */
+const MODEL = {
+  type: "struct",
+  fields: {
+    provider: { type: "ref", of: "ModelProvider@1" },
+    name: { type: "string", default: "", description: "Without one, the first model of the provider" },
+  },
+} as const;
+
+/** What started a conversation. The node is empty if it was a person. */
+const STARTED_BY = {
+  type: "struct",
+  fields: {
+    device: { type: "string", default: "" },
+    user: { type: "string", default: "" },
+    node: { type: "string", default: "", description: "The node of the flow that started it" },
+  },
+} as const;
+
+/** Chooses conversations. Everything that is given must fit, and what is empty fits everything. */
+const SELECT_SESSIONS = {
+  type: "struct",
+  fields: {
+    startedBy: { type: "string", default: "", description: '"person" or "flow"' },
+    node: { type: "string", default: "" },
+    agent: { type: "string", default: "" },
+    model: { type: "string", default: "", description: "The name of a model, or the id of its provider" },
+    harness: { type: "string", default: "" },
+  },
+} as const;
+
 export const STANDARD_TYPES = [
   {
     name: "Switchable",
@@ -436,6 +467,179 @@ export const STANDARD_TYPES = [
         result: { type: "string" },
       },
       remove: { description: "Remove a function or script that no flow has", args: { name: "string" } },
+    },
+  },
+  {
+    name: "Harness",
+    version: 1,
+    description: "A program that runs conversations with AI models",
+    tags: ["ai"],
+    outs: {
+      sessionType: { type: "string", description: "The type of its conversations, which is created to start one" },
+    },
+  },
+  {
+    name: "Agent",
+    version: 1,
+    description: "How an AI model should behave, for any number of conversations. It does nothing by itself",
+    tags: ["ai"],
+    ins: {
+      harness: { type: "ref", of: "Harness@1", setting: true, description: "Without one, the first that is there" },
+      model: { ...MODEL, setting: true },
+      instructions: { type: "string", default: "", setting: true, description: "What it is, and how it should answer" },
+    },
+    calls: { rename: { args: { name: "string" } } },
+  },
+  {
+    name: "Session",
+    version: 1,
+    description: "One conversation with an agent",
+    tags: ["ai"],
+    ins: {
+      agent: { type: "ref", of: "Agent@1", setting: true },
+      keep: { type: "boolean", default: false, setting: true, description: "Never remove it by itself" },
+      startedBy: { ...STARTED_BY, setting: true },
+    },
+    outs: {
+      state: {
+        type: "enum",
+        options: ["idle", "loading", "working", "waiting", "failed"],
+        default: "idle",
+        description: "Loading is waiting for the model server to start, and waiting is for a person",
+      },
+      problem: { type: "string", default: "", description: "Why it failed" },
+      answer: { type: "string", default: "", description: "The latest complete answer" },
+      messages: {
+        type: "map",
+        default: {},
+        description: "The latest messages. Their names are in the order that they came",
+        items: {
+          type: "struct",
+          fields: {
+            role: { type: "enum", options: ["user", "assistant", "tool"] },
+            text: { type: "string", default: "" },
+            thinking: { type: "string", default: "", description: "What the model thought before it answered" },
+            time: "time",
+            isStopped: { type: "boolean", default: false, description: "It ended before it was complete" },
+          },
+        },
+      },
+      queued: { type: "list", items: "string", default: [], description: "Questions that wait for their turn" },
+      definition: {
+        type: "struct",
+        description: "What it got from its agent. It is kept when the agent is changed",
+        fields: {
+          name: "string",
+          harness: { type: "string", default: "" },
+          model: MODEL,
+          instructions: { type: "string", default: "" },
+        },
+      },
+      outdated: { type: "boolean", default: false, persist: false, description: "Its agent has been changed since" },
+      lastUsed: "time",
+      usage: {
+        type: "struct",
+        description: "In tokens, for the whole conversation",
+        default: { input: 0, output: 0 },
+        fields: { input: "integer", output: "integer" },
+      },
+    },
+    events: {
+      piece: {
+        description: "A part of an answer, while it is being written",
+        data: {
+          message: "string",
+          part: { type: "enum", options: ["text", "thinking"] },
+          at: { type: "integer", description: "Where in the text it belongs" },
+          text: "string",
+        },
+      },
+      answered: { data: { text: "string" } },
+    },
+    calls: {
+      send: { description: "Ask something. It waits for its turn if an answer is being written", args: { text: "string" } },
+      stop: { description: "Stop the answer, and forget the questions that wait" },
+      retry: { description: "Ask the latest question again" },
+      update: { description: "Go on with the agent as it is now" },
+      rename: { args: { name: "string" } },
+    },
+  },
+  {
+    name: "SessionManager",
+    version: 1,
+    description: "Starts conversations, lists them, and removes the old ones",
+    tags: ["ai", "system"],
+    ins: {
+      keepDays: {
+        type: "integer",
+        min: 0,
+        max: 36500,
+        unit: "days",
+        default: 30,
+        description: "How long after its last use a conversation is kept. With 0, for ever",
+      },
+      rules: {
+        type: "map",
+        default: {},
+        description: "Other times for some of them. If several fit, the longest is used",
+        items: {
+          type: "struct",
+          fields: {
+            select: { ...SELECT_SESSIONS, default: {} },
+            keepDays: { type: "integer", min: 0, max: 36500, unit: "days" },
+            keepLast: {
+              type: "integer",
+              min: 0,
+              max: 1000,
+              default: 0,
+              description: "Always keep this many of the newest from each node or agent",
+            },
+          },
+        },
+      },
+    },
+    outs: {
+      sessions: {
+        type: "map",
+        default: {},
+        persist: false,
+        items: {
+          type: "struct",
+          fields: {
+            title: "string",
+            agent: { type: "string", default: "" },
+            agentName: { type: "string", default: "" },
+            provider: { type: "string", default: "" },
+            model: { type: "string", default: "" },
+            harness: { type: "string", default: "" },
+            node: { type: "string", default: "" },
+            state: { type: "string", default: "" },
+            lastUsed: { type: "integer", default: 0 },
+            keep: { type: "boolean", default: false },
+          },
+        },
+      },
+    },
+    events: {
+      started: { data: { session: "string" } },
+      finished: { data: { session: "string", text: "string" } },
+    },
+    calls: {
+      start: {
+        description: "Start a conversation, with a first question",
+        args: { agent: "string", text: "string" },
+        result: { session: "string" },
+      },
+      remove: {
+        description: "Remove all conversations that fit, except those that are kept or being used",
+        args: {
+          select: SELECT_SESSIONS,
+          unusedDays: { type: "integer", min: 0, default: 0, description: "Only those not used for this long" },
+          isTrial: { type: "boolean", default: false, description: "Only tell how many it would remove" },
+        },
+        result: { count: "integer" },
+      },
+      cleanUp: { description: "Remove the old ones now", result: { count: "integer" } },
     },
   },
 ] as const satisfies readonly TypeDef[];

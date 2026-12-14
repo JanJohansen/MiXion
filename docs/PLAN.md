@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7 and 8 are built. Step 9A has begun with the connector for Seppia. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7 and 8 are built. Step 9A has begun: there is a chat app, and simple conversations with Seppia work. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
 
 ## Approach
 
@@ -19,6 +19,7 @@ mixion/
 │   ├── hub/           Bun server, SQLite, gateway
 │   ├── host/          installs and runs plugins, serves web apps
 │   ├── ui/            Vue components that the web apps share
+│   ├── agent/         what all harnesses have in common
 │   └── protocol-tests/  test cases as JSON, for clients in any language
 ├── apps/              each in plugin format
 │   ├── home/          the page around all web apps, with administration
@@ -26,7 +27,9 @@ mixion/
 │   ├── flow/
 │   │   ├── server/    runs flows and operators
 │   │   └── web/       flow editor
-│   └── recorder/      stores history for selected ports
+│   ├── recorder/      stores history for selected ports
+│   ├── basic/         the smallest harness, without tools
+│   └── chat/          conversations with AI models, agents and the session manager
 ├── operators/         packages of nodes for the flow editor
 │   ├── logic/
 │   ├── math/
@@ -175,9 +178,9 @@ Models, agents and conversations as objects, run by programs that others have ma
    - [x] Seppia as a plugin
    - [x] finding models automatically, to fill in what is missing in the settings
    - [x] starting a model server when it is needed, and stopping it when it is not used
+   - [x] a conversation without tools, and the session manager
+   - [x] a chat app
    - [ ] LM Studio, Ollama, OpenRouter and others with the same format
-   - [ ] a conversation without tools, and the session manager
-   - [ ] a chat app
 2. Pi, with agents, instructions, skills and tools.
 3. GitHub Copilot.
 4. Claude.

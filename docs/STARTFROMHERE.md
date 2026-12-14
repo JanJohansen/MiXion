@@ -10,6 +10,7 @@ Last updated 2026-12-14. This file tells where the work stopped, and what is nex
 
 Steps 0 to 8 of [PLAN.md](PLAN.md) are built. Step 9A, AI chat, has begun. Its proposal is [AI.md](AI.md).
 
+- **There is a chat app.** It has conversations, agents and cleaning up, and is described in DESIGN 14.7. The harness is `basic`, which has no tools. It was tested in a browser with Seppia: two windows in the same conversation, stopping, a restart in the middle of an answer, and Seppia turned off.
 - **Seppia is a plugin.** It has the modes `off`, `auto` and `on` (DESIGN 14.6). With `auto`, it starts when somebody asks a question, and stops when it has not been used for 30 minutes. It was tested with the real model, and its files are in [connectors/seppia/](../connectors/seppia/).
 - **Models are found automatically.** After a plugin has been approved, its `detect` file looks for values for its settings (DESIGN 14.2). For Seppia it finds the program and the models. It was tested in a browser with the real model.
 - **Pi, GitHub Copilot and Claude were tried out** with small scripts, which are in [scripts/trials/](../scripts/trials/). Nothing is built for them yet.
@@ -19,13 +20,13 @@ Steps 0 to 8 of [PLAN.md](PLAN.md) are built. Step 9A, AI chat, has begun. Its p
 
 It has been approved and set up in the MiXion that is in use. After the update to `seppia.Server@2`, its mode is `auto`, also if it was switched on before. Choose `on` in the Explorer if it should always run, or `off` to keep the graphics card free. The log says once that the saved value `ins.on` is not used, which is as it should be.
 
-Nothing asks it questions yet, so until the chat app is there, press `prepare` in the Explorer to start it with `auto`. Programs that use its address directly keep it running, but cannot start it.
+The chat app starts it when somebody asks a question. Programs that use its address directly keep it running, but cannot start it.
 
 To set it up from the start:
 
 1. Start MiXion with `bun mixion start`, and open http://localhost:7400.
 2. Approve **Seppia** under **Administration**, choose a model from the list, and save. Nothing else is needed. If the model is not in the list, add its folder under "Folders with models".
-3. Open Seppia in the Explorer, and set `mode` to `on`, or press `prepare`. It is ready after 10 to 20 seconds.
+3. Open **Chat**, create the first agent, and ask something. The first answer comes after 10 to 20 seconds, while the model is loaded.
 
 With only the model chosen, Seppia takes what is free on the graphics card, which gave a context of 200,000 to 250,000 tokens. To have 256,000 tokens and use about 20 GB, set Context to `256000` and Other options to `--drafter mtp --quant kv=seal2 --embed-host`.
 
@@ -34,16 +35,15 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 1. **Skills and instructions are files** in the data folder. Objects show them, and can edit them. Other folders can be added.
 2. **An agent may use the harness's own tools** for files and commands, but asks each time unless that is changed for the agent. The new permission is `system`.
 3. **Old conversations are removed** after 30 days, but the time can be changed. A session manager, which is also a node, takes care of it.
-4. **Recurring conversations are grouped by what started them,** and rules can clean up by that, by agent or by model (AI.md, section 6).
+4. **Recurring conversations are grouped by what started them,** and rules can clean up by that, by agent or by model (DESIGN 14.7).
 5. **Local models first.** OpenRouter may be used for tests. Logging in to GitHub Copilot and Claude waits.
 
 ## Next tasks, in this order
 
-1. **More model servers:** LM Studio, Ollama, OpenRouter and others with the same format. The settings of a plugin can have a list of texts, but not a list of servers that each have an address and a key, which this needs.
-2. **A conversation without tools, and the session manager.** It calls `prepare` before each question.
-3. **A chat app.** This is the first thing to show and try.
+1. **The plugin "Model servers"** for LM Studio, Ollama, OpenRouter and others with the same format, with a button that adds one. The settings of a plugin can have a list of texts, but not a list of servers that each have a name, an address and a key, which this needs first.
+2. **Pi,** with instructions, skills, tools and requests. It is the first harness made by others, so it shows whether the objects in AI.md, section 8, are right.
 
-After that come Pi, then GitHub Copilot, then Claude.
+After that come GitHub Copilot, and then Claude. A node for flows that keeps a conversation, and `maxRunning`, are also still to come (AI.md, section 6).
 
 ## Good to know
 

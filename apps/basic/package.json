@@ -1,0 +1,22 @@
+{
+  "name": "@mixion/basic",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runs simple conversations with AI models, without tools",
+  "type": "module",
+  "dependencies": {
+    "@mixion/agent": "workspace:*",
+    "@mixion/sdk": "workspace:*"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Basic",
+    "icon": "./icon.svg",
+    "server": "./server/index.ts",
+    "permissions": {
+      "share": ["basic.*", "Session", "Harness"],
+      "read": ["Agent", "ModelProvider"],
+      "control": ["ModelProvider"]
+    }
+  }
+}

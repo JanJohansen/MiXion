@@ -1,0 +1,108 @@
+import { afterEach, expect, test } from "bun:test";
+import { basic, eventsIn } from "../server/basic";
+
+const servers: { stop(force: boolean): unknown }[] = [];
+afterEach(() => {
+  for (const server of servers.splice(0)) server.stop(true);
+});
+
+/** A model server that answers with these lines. */
+function serve(answer: (request: any) => Response | Promise<Response>) {
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: async (request) => answer(await request.json()) });
+  servers.push(server);
+  return `http://127.0.0.1:${server.port}/v1`;
+}
+const stream = (...events: unknown[]) =>
+  new Response(events.map((event) => `data: ${typeof event === "string" ? event : JSON.stringify(event)}\n\n`).join(""));
+const piece = (delta: object, finish_reason: string | null = null) => ({ choices: [{ delta, finish_reason }] });
+
+async function ask(url: string, { instructions = "", signal = new AbortController().signal, format = "openai" as const } = {}) {
+  const got = { text: "", thinking: "", usage: {} };
+  const definition = { name: "", model: { provider: "x" }, instructions };
+  const conversation = await basic.open({ key: "one", definition });
+  await conversation.ask({
+    text: "And now?",
+    messages: [
+      { role: "user", text: "Hi", time: 1 },
+      { role: "assistant", text: "Hello", thinking: "a greeting", time: 2 },
+      { role: "user", text: "And now?", time: 3 },
+    ],
+    model: { url, format, name: "small", context: 0 },
+    answer: {
+      text: (text) => void (got.text += text),
+      thinking: (text) => void (got.thinking += text),
+      usage: (tokens) => void (got.usage = tokens),
+    },
+    signal,
+  });
+  return got;
+}
+
+test("the conversation is sent, and the answer comes in pieces", async () => {
+  const requests: any[] = [];
+  const url = serve((request) => {
+    requests.push(request);
+    return stream(
+      piece({ role: "assistant", content: "" }),
+      piece({ reasoning_content: "Let me " }),
+      piece({ reasoning: "think" }),
+      piece({ content: "Blå" }),
+      piece({ content: "bær" }, "stop"),
+      { choices: [], usage: { prompt_tokens: 7, completion_tokens: 3 } },
+      "[DONE]",
+    );
+  });
+  expect(await ask(url, { instructions: "Be kind" })).toEqual({
+    text: "Blåbær",
+    thinking: "Let me think",
+    usage: { input: 7, output: 3 },
+  });
+  expect(requests[0]).toMatchObject({ model: "small", stream: true });
+  expect(requests[0].messages).toEqual([
+    { role: "system", content: "Be kind" },
+    { role: "user", content: "Hi" },
+    { role: "assistant", content: "Hello" }, // What it thought is not sent again.
+    { role: "user", content: "And now?" },
+  ]);
+  await ask(url);
+  expect(requests[1].messages[0].role).toBe("user");
+});
+
+test("what goes wrong is told in words", async () => {
+  const fails = (answer: () => Response) => expect(ask(serve(answer))).rejects;
+  await fails(() => Response.json({ error: { message: "context is too long" } }, { status: 400 })).toThrow("context is too long");
+  await fails(() => new Response("", { status: 502 })).toThrow("answered 502");
+  await fails(() => stream(piece({ content: "a" }), { error: { message: "out of memory" } })).toThrow("out of memory");
+  await fails(() => stream(piece({ content: "a" }))).toThrow("was lost");
+  await fails(() => stream(piece({ content: "a" }, "length"), "[DONE]")).toThrow("too long");
+  await expect(ask("http://127.0.0.1:1", { format: "anthropic" as never })).rejects.toThrow("anthropic");
+});
+
+test("letters and lines can be divided between packets", async () => {
+  const bytes = new TextEncoder().encode('data: {"a":"blå"}\r\n\r\ndata:{"a":2}\n\ndata: [DONE]\n');
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const byte of bytes) controller.enqueue(new Uint8Array([byte]));
+      controller.close();
+    },
+  });
+  expect(await Array.fromAsync(eventsIn(body))).toEqual([{ a: "blå" }, { a: 2 }]);
+});
+
+test("an answer ends when it is stopped", async () => {
+  let isGone = false;
+  const url = serve(
+    () =>
+      new Response(
+        new ReadableStream({
+          start: (controller) => controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(piece({ content: "a" }))}\n\n`)),
+          cancel: () => void (isGone = true),
+        }),
+      ),
+  );
+  const abort = new AbortController();
+  setTimeout(() => abort.abort(), 100);
+  await expect(ask(url, { signal: abort.signal })).rejects.toThrow();
+  for (let i = 0; i < 100 && !isGone; i++) await Bun.sleep(10);
+  expect(isGone).toBeTrue(); // So the model stops too.
+});

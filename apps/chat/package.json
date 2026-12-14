@@ -1,0 +1,37 @@
+{
+  "name": "@mixion/chat",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Conversations with AI models, and the agents that they use",
+  "type": "module",
+  "scripts": {
+    "dev": "vite web",
+    "build": "vite build web"
+  },
+  "dependencies": {
+    "@mixion/core": "workspace:*",
+    "@mixion/sdk": "workspace:*",
+    "@mixion/ui": "workspace:*",
+    "markdown-it": "^14.1.0",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@mixion/agent": "workspace:*",
+    "@types/markdown-it": "^14.1.2",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "vite": "^8.4.2"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Chat",
+    "icon": "./icon.svg",
+    "server": "./server/index.ts",
+    "web": "./web/dist",
+    "permissions": {
+      "share": ["Agent", "SessionManager"],
+      "read": ["Harness", "Agent", "Session"],
+      "control": ["Session"],
+      "create": ["Session"]
+    }
+  }
+}

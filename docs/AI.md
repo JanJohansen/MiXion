@@ -2,7 +2,7 @@
 
 This is the proposal for step 9A in [PLAN.md](PLAN.md). When a part has been agreed on and built, it moves to [DESIGN.md](DESIGN.md). In the end this file is deleted.
 
-**Agreed on 2026-12-14:** everything in the table in section 1 is an object, a conversation is separate from the agent it uses, a changed definition is used by new conversations, the harnesses may use their own tools, local models come first, and the order in section 9. Also: instructions and skills are files that objects show and edit (section 4), the permission `system` with `ask` as the start (section 7), removal of old sessions with a time that can be changed (section 6), and model servers that start and stop by themselves (section 3). **Built:** the connector for Seppia, finding its program and models, and starting and stopping it automatically. The rest is a proposal, and section 10 has the answers so far.
+**Agreed on 2026-12-14:** everything in the table in section 1 is an object, a conversation is separate from the agent it uses, a changed definition is used by new conversations, the harnesses may use their own tools, local models come first, and the order in section 9. Also: instructions and skills are files that objects show and edit (section 4), the permission `system` with `ask` as the start (section 7), removal of old sessions with a time that can be changed (DESIGN 14.7), and model servers that start and stop by themselves (section 3). **Built:** the connector for Seppia, finding its program and models, starting and stopping it automatically, and conversations without tools, with the session manager and the chat app. The rest is a proposal, and section 10 has the answers so far.
 
 ## 1. The idea
 
@@ -75,13 +75,15 @@ Built for Seppia, and described in DESIGN 14.2 and 14.6. Still to come, with the
 
 ### Starting and stopping automatically
 
-Built for Seppia, and described in DESIGN 14.6. A session calls `prepare` before each question, and shows that it waits for the model. With the mode `off`, the answer is "Seppia has been turned off", with a button that changes the mode.
+Built for Seppia, and described in DESIGN 14.6. A session calls `prepare` before each question, and the chat app shows that it waits for the model. With the mode `off`, it says so, with a button that changes the mode.
 
 ### Subscriptions, which come later
 
 - **GitHub Copilot:** its SDK uses the plan of whoever is logged in, and counts against that plan.
 - **Claude:** the same, for your own use. Anthropic does not allow products for other people to offer login with claude.ai, so others who install MiXion may need a key. Using Claude's harness with models from others is not supported by Anthropic, and is left out.
 - Flows that run by themselves should use a local model, since they could use up a subscription without anybody noticing.
+
+**A Model is linked to an agent.** The agent's in `model` is a value: a provider, and the name of one of its models. It can be filled in on the agent, or linked from the out `choice` of a Model, which many agents can share. Instructions work in the same way, with their out `text`. An agent is therefore complete in itself, and the other objects are only needed by those who want to share something. Without a name, the provider's first model is used, which suits Seppia, since it has one.
 
 ## 4. Instructions and skills
 
@@ -96,13 +98,10 @@ Built for Seppia, and described in DESIGN 14.6. A session calls `prepare` before
 
 ## 5. Agents
 
-`Agent@1` is only a definition. It does nothing by itself, and works with any harness.
+Built with `harness`, `model` and `instructions`, and described in DESIGN 14.7. The rest is added when a harness can use it, which needs no new version of the type:
 
 | In | Meaning |
 |---|---|
-| `harness` | which one runs it |
-| `model` | a Model, or one chosen directly |
-| `instructions` | any number of texts, and one typed on the agent |
 | `skills` | any number |
 | `tools` | any number |
 | `ownTools` | whether it may use the harness's own tools, for files and commands (section 7) |
@@ -114,63 +113,13 @@ What only one harness can do is added by a type that extends it, such as `pi.Age
 
 ## 6. Sessions
 
-`Session@1` is one conversation. Any number can use the same agent.
+Built without tools, and described in DESIGN 14.7, with the session manager and its rules. Still to come:
 
-| Outs | Meaning |
-|---|---|
-| `state` | `idle`, `working`, `waiting` (for a person) or `failed` |
-| `answer` | the latest complete answer, easy to link to a display |
-| `messages` | the latest 200 messages and uses of tools |
-| `requests` | what it asks permission for, or asks about |
-| `outdated` | its agent has been changed since it started |
-| `usage` | tokens in this conversation |
-| `problem` | why it failed |
-
-| Calls | Meaning |
-|---|---|
-| `send` | a question. It returns at once, and the message waits if the session is working |
-| `stop` | stops what it is doing |
-| `reply` | answers something in `requests` |
-| `update` | continues with the newest definition of the agent |
-
-The events are `piece`, with a piece of an answer and where in the text it belongs, and `answered`.
-
-- **A session keeps the definition it started with.** Otherwise its tools could change in the middle of a job.
-- **The harness saves the conversation** in its own format, so it can continue after a restart. `messages` is what people see.
-- **Several people can follow along,** also from the middle of an answer. This needs no streams.
-- **In a flow,** a Session node keeps one conversation, or starts a new one for each question.
-- **Everybody with `read` can see a conversation.**
-
-### The session manager
-
-`SessionManager@1` is one object for all harnesses, and a node like any other.
-
-| | |
-|---|---|
-| **Ins**, all settings | `keepDays`: old sessions are removed after 30 days, and 0 means never. `rules`: other times for some of them. `maxRunning`: how many may work at the same time, for each model server |
-| **Outs** | `sessions`: title, agent, model, harness, what started it, state, when it was last used, and whether it is kept. `running` and `waiting`: how many |
-| **Calls** | `start` with an agent and a first question, `keep`, `remove` some or all that fit a `select`, and `cleanUp` |
-| **Events** | `started`, `finished` and `needsPerson`, such as for a message to a phone |
-
-- **A session that is marked with `keep` is never removed,** and neither is one that is working or waiting for a person.
-- The chat app gets its list of conversations here.
-
-**What started a session is remembered:** a person, or a node in a flow. Nobody has to mark the recurring ones. All sessions from the same node are one group, which the chat app shows as one line, such as "Should the heating be on? (212)".
-
-**Rules decide how long sessions are kept,** in the same way as in the Recorder:
-
-```json
-{
-  "recurring": { "select": { "startedBy": "flow" }, "keepDays": 2 },
-  "heating":   { "select": { "node": "plugin-flow/heating/ask" }, "keepDays": 14, "keepLast": 10 },
-  "trials":    { "select": { "agent": "my-test-agent", "model": "local" }, "keepDays": 7 }
-}
-```
-
-- A `select` can have `startedBy`, `node`, `agent`, `model` and `harness`, and all that are given must fit.
-- `keepLast` keeps that many of the newest in each group, even if they are older.
-- If several rules fit, the longest time is used, so the questions about heating are kept for 14 days and not 2. `keepDays` of the manager is used only if no rule fits.
-- **Cleaning up by hand** uses the same `select`, and shows how many will be removed before it does it.
+- **Requests:** the out `requests` with what a session asks permission for, or asks about, and the call `reply`. The manager gets the event `needsPerson`, such as for a message to a phone.
+- **Uses of tools** are shown among the messages.
+- **The harness saves the conversation** in its own format, so that Pi, Copilot and Claude can go on with everything they know. `messages` is what people see.
+- **`maxRunning`** on the manager: how many may work at the same time, for each model server.
+- **In a flow,** a Session node keeps one conversation, or starts a new one for each question. Until then, a link to the manager's call `start` starts a new one.
 
 ## 7. What an agent may do
 
@@ -206,14 +155,26 @@ Files and commands may be used from the start, if the agent's `ownTools` says so
 
 ## 8. How a harness is added
 
-`packages/agent` does what is the same for all: the ports, the messages, the MCP server, requests, and starting again after a restart. A plugin for a harness translates the definition to what that harness understands, and reports what it does.
+`packages/agent` does what is the same for all: the ports, the queue, the messages, making the model ready and what happens after a restart. Later it also has the requests and our MCP server. A plugin for a harness translates the definition to what that harness understands, and reports what it does.
 
-| | Pi | GitHub Copilot | Claude |
-|---|---|---|---|
-| Runs as | a library in our process | its own program | its own program |
-| Instructions, skills | through its SDK | through its SDK | through its SDK, and a local plugin |
-| Our tools | MCP | MCP | MCP |
-| Asking about its own tools | an extension | `onPermissionRequest` | `canUseTool` |
+**How the objects relate to the parts of a harness:**
+
+| In MiXion | Whose object | Basic | Pi | GitHub Copilot | Claude |
+|---|---|---|---|---|---|
+| Harness | the harness's plugin | our own code | `ModelRuntime`, in our process | `CopilotClient`, its own program | `query()`, its own program |
+| Model provider | Seppia, and others | the address of the request | `registerProvider` | `provider` | `ANTHROPIC_BASE_URL` |
+| Agent: model | the chat app's server | `model` in the request | `model` | `model` | `model` |
+| Agent: instructions | the same | the first message | its resource loader | system message | `systemPrompt` |
+| Skills | the same, later | none | `additionalSkillPaths` | `skillDirectories` | a local plugin |
+| Our tools | the same, later | none | an MCP server | `mcpServers` | `mcpServers` |
+| Session | the harness's plugin | `messages` | `SessionManager`, a file | `createSession`, `resumeSession` | a session, and `resume` |
+| `send` | | a request | `session.prompt` | `session.send` | `query()` |
+| Requests for permission | the same, later | none | an extension | `onPermissionRequest` | `canUseTool` |
+| Session manager | the chat app's server | none | none | none | none |
+
+The column for Basic has been tested with Seppia, in a browser: the objects were enough, and the chat app knows nothing about Basic or Seppia. The columns for Pi, Copilot and Claude are from the trials and from their documentation. Each is confirmed when its plugin is built.
+
+**Basic is the smallest harness there can be.** It sends the conversation to the model and shows the answer, without tools or skills. It is there so that a simple conversation needs nothing to be downloaded, and it uses only what the others also get, so it shows whether these objects are enough.
 
 The settings you have for these programs outside MiXion are not used, so that an agent behaves in the same way on every machine. The programs of Copilot and Claude are large, and are only downloaded when their plugins are approved.
 
@@ -223,9 +184,9 @@ The settings you have for these programs outside MiXion are not used, so that an
    1. Seppia (built)
    2. finding models automatically, first for Seppia (built)
    3. starting and stopping Seppia automatically (built)
-   4. LM Studio, Ollama, OpenRouter and others with the same format
-   5. a session without tools, and the session manager
-   6. a chat app
+   4. a session without tools, with the harness Basic, and the session manager (built)
+   5. a chat app (built)
+   6. LM Studio, Ollama, OpenRouter and others with the same format, in one plugin, "Model servers", with a list of servers
 2. **Pi,** with agents, instructions, skills, tools and requests.
 3. **GitHub Copilot.**
 4. **Claude.**
@@ -238,7 +199,9 @@ Answered on 2026-12-14:
 
 1. `detect` finds values for settings, after the plugin has been approved.
 2. A model server has the modes `off`, `auto` and `on`, with a time in minutes for `auto` (DESIGN 14.6).
-3. There is one session manager for everything. Recurring sessions are grouped, and rules can clean up by what started a session, its agent or its model (section 6).
+3. There is one session manager for everything. Recurring sessions are grouped, and rules can clean up by what started a session, its agent or its model (DESIGN 14.7).
+4. A simple conversation and the chat app come before more model servers, and are tested with Seppia.
+5. The other model servers are one plugin, "Model servers", where each server is added with a name, an address and perhaps a key. LM Studio and Ollama are found automatically.
 
 ## 11. Sources
 

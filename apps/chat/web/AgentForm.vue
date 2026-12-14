@@ -1,0 +1,175 @@
+<script setup lang="ts">
+// An agent: which model answers, and how it should behave.
+import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
+import { useHub } from "@mixion/sdk/vue";
+import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
+import { addressOf, isSameModel, type Model, modelChoices, type Provider } from "./logic";
+import { latestAgent, useChat } from "./store";
+
+const { id } = defineProps<{ id: string; isFirst?: boolean }>();
+const { harnesses, providers, objects } = useChat();
+const hub = useHub();
+const item = computed(() => objects.value.get(id));
+const agent = computed(() => item.value?.object as RemoteObject<DefinitionOf<"Agent@1">> | undefined);
+
+const name = ref(id ? "" : "Assistant");
+const model = shallowRef<Model | null>(null);
+const instructions = ref(
+  id ? "" : "You are a friendly assistant in somebody's home. Answer briefly, in the language of the question.",
+);
+const harness = ref<string | null>(null);
+const isLoaded = ref(!id);
+const problem = ref("");
+const isSaving = ref(false);
+
+async function attempt(action: () => Promise<unknown>) {
+  isSaving.value = true;
+  problem.value = "";
+  try {
+    await action();
+  } catch (error) {
+    problem.value = (error as Error).message;
+  } finally {
+    isSaving.value = false;
+  }
+}
+
+// The first time that the agent is there. Later changes by others do not replace what is written.
+const stopWaiting = watch(
+  agent,
+  (agent) => {
+    if (!agent || isLoaded.value) return;
+    void attempt(async () => {
+      const { ins } = agent;
+      const values = await Promise.all([ins.model.get(), ins.instructions.get(), ins.harness.get()]);
+      model.value = values[0];
+      instructions.value = values[1] ?? "";
+      harness.value = values[2];
+      name.value = agent.descriptor.name;
+      isLoaded.value = true;
+    });
+  },
+  { immediate: true },
+);
+onScopeDispose(stopWaiting);
+
+/** What each provider has now. */
+const models = ref<Record<string, Provider["models"]>>({});
+const stops = new Map<string, () => void>();
+watch(
+  providers,
+  (all) => {
+    for (const { id: key, object } of all) {
+      if (stops.has(key)) continue;
+      const { outs } = object as RemoteObject<DefinitionOf<"ModelProvider@1">>;
+      const stop = outs.models.subscribe((value) => (models.value = { ...models.value, [key]: value ?? {} }));
+      stops.set(key, stop);
+    }
+    if (!id) model.value ??= all[0] ? { provider: all[0].id, name: "" } : null;
+  },
+  { immediate: true },
+);
+onScopeDispose(() => stops.forEach((stop) => stop()));
+const choices = computed(() =>
+  modelChoices(
+    providers.value.map(({ id, descriptor }) => ({ id, name: descriptor.name, models: models.value[id] ?? {} })),
+    model.value,
+  ),
+);
+const chosen = computed(() => choices.value.findIndex((choice) => model.value && isSameModel(choice.model, model.value)));
+
+const save = () =>
+  attempt(async () => {
+    const title = name.value.trim() || "Agent";
+    const value = model.value && { provider: model.value.provider, name: model.value.name ?? "" };
+    if (agent.value) {
+      const { ins, calls } = agent.value;
+      await Promise.all([
+        ins.model.set(value),
+        ins.instructions.set(instructions.value),
+        ins.harness.set(harness.value),
+        title !== item.value?.descriptor.name && calls.rename({ name: title }),
+      ]);
+    } else {
+      const ins = {
+        model: value,
+        instructions: instructions.value,
+        ...(harness.value && { harness: harness.value }),
+      };
+      latestAgent.set((await hub.create("Agent@1", { name: title, ins })).id);
+    }
+    location.hash = addressOf("new");
+  });
+function remove() {
+  if (!confirm("Remove this agent? Its conversations are kept, and can go on.")) return;
+  void attempt(async () => {
+    await hub.removeObject(id);
+    location.hash = addressOf("new");
+  });
+}
+</script>
+
+<template>
+  <p v-if="id && !item" class="page dim">This agent is not there.</p>
+  <form v-else class="page" @submit.prevent="save">
+    <h1>{{ isFirst ? "Welcome" : id ? item?.descriptor.name : "New agent" }}</h1>
+    <p v-if="isFirst">
+      A conversation needs an agent: a model that answers, and how it should behave. You can change it later.
+    </p>
+    <label>
+      <b>Name</b>
+      <input v-model="name" type="text" :disabled="!isLoaded" />
+    </label>
+    <label>
+      <b>Model</b>
+      <select
+        v-if="choices.length > 0"
+        :value="chosen"
+        :disabled="!isLoaded"
+        @change="model = choices[Number(($event.target as HTMLSelectElement).value)]!.model"
+      >
+        <option v-if="chosen < 0" :value="-1" disabled>Choose a model</option>
+        <option v-for="({ label }, index) in choices" :key="label" :value="index">{{ label }}</option>
+      </select>
+      <span v-else class="warn">There is no model server. Approve one in Administration, such as Seppia.</span>
+    </label>
+    <label>
+      <b>Instructions</b>
+      <textarea v-model="instructions" rows="8" :disabled="!isLoaded" />
+    </label>
+    <label v-if="harnesses.length > 1">
+      <b>Harness</b>
+      <select v-model="harness" :disabled="!isLoaded">
+        <option :value="null">The first that is there</option>
+        <option v-for="{ id: key, descriptor } in harnesses" :key="key" :value="key">{{ descriptor.name }}</option>
+      </select>
+    </label>
+    <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
+    <div class="chips">
+      <button type="submit" class="main" :disabled="!isLoaded || isSaving || !model">
+        {{ id ? "Save" : "Create" }}
+      </button>
+      <button v-if="id" type="button" :disabled="isSaving" @click="remove">Remove</button>
+    </div>
+    <p v-if="id" class="dim">
+      New conversations use what you save here. The others go on as before, until you say in them that they should
+      use it.
+    </p>
+  </form>
+</template>
+
+<style scoped>
+.page {
+  display: grid;
+  gap: 1rem;
+  max-width: 42rem;
+  padding: 1.5rem 2rem 4rem;
+}
+label {
+  display: grid;
+  gap: 0.3rem;
+}
+.warn {
+  color: var(--warn);
+}
+</style>
