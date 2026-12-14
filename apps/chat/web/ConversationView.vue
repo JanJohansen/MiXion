@@ -20,6 +20,7 @@ const { value: queued } = useValue(() => session.value?.outs.queued);
 const { value: definition } = useValue(() => session.value?.outs.definition);
 const { value: outdated } = useValue(() => session.value?.outs.outdated);
 const { value: usage } = useValue(() => session.value?.outs.usage);
+const { value: speed } = useValue(() => session.value?.outs.speed);
 const { value: keep } = useValue(() => session.value?.ins.keep);
 const { value: agent } = useValue(() => session.value?.ins.agent);
 const isBusy = computed(() => isOnline.value && ["loading", "working", "waiting"].includes(state.value ?? ""));
@@ -74,8 +75,11 @@ const send = (text: string) => {
   return session.value!.calls.send({ text });
 };
 
-/** The model server may have been turned off by somebody, and be able to start by itself. */
 const provider = computed(() => objects.value.get(definition.value?.model.provider ?? ""));
+const { value: warning } = useValue(
+  () => (provider.value?.object as RemoteObject<DefinitionOf<"ModelProvider@1">> | undefined)?.outs.warning,
+);
+/** The model server may have been turned off by somebody, and be able to start by itself. */
 const modeOfProvider = computed(() => {
   const mode = types.value.get(provider.value?.descriptor.type ?? "")?.ins.mode;
   const canStart = mode?.type === "enum" && mode.options.includes("off") && mode.options.includes("auto");
@@ -133,6 +137,7 @@ function remove() {
           <template v-if="provider"> · {{ provider.descriptor.name }}</template>
           <template v-if="definition?.model.name"> · {{ definition.model.name }}</template>
           <template v-if="usage?.output"> · {{ (usage.input + usage.output).toLocaleString() }} tokens</template>
+          <template v-if="speed"> · {{ speed < 10 ? speed : Math.round(speed) }} tokens/s</template>
         </small>
       </div>
       <div class="chips">
@@ -179,6 +184,7 @@ function remove() {
           Use it as it is now
         </button>
       </div>
+      <p v-if="warning" class="warn">{{ provider?.descriptor.name }}: {{ warning }}.</p>
       <p v-if="!isOnline" class="warn">What runs this conversation is not running, so it can only be read.</p>
       <p v-if="failure" class="problem" role="alert">{{ failure }}</p>
       <Composer :send :disabled="!isOnline">

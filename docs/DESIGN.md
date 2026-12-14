@@ -1135,9 +1135,9 @@ The connector `homeassistant` makes the devices in [Home Assistant](https://www.
 
 The connector `seppia` runs the model server Seppia on the machine that MiXion runs on, and shares it as `plugin-seppia/server`. While it runs, it fills most of a graphics card, so it can start when it is needed and stop when it is not used.
 
-**`ModelProvider@1`** is the standard type for everything that answers requests to AI models: `models`, the `format` of the requests, `openai` or `anthropic`, the `url`, and the `problem` if it does not work. Its call `prepare` is made before a question. It starts the server if that is needed, and returns `isReady`. Since a call may only take 30 seconds and a large model can take longer, it returns after at most 20 with `isReady: false`, and is then called again. It fails if the server cannot or may not start.
+**`ModelProvider@1`** is the standard type for everything that answers requests to AI models: `models`, the `format` of the requests, `openai` or `anthropic`, the `url`, the `problem` if it does not work, and a `warning` if it works but people should know something. Its call `prepare` is made before a question. It starts the server if that is needed, and returns `isReady`. Since a call may only take 30 seconds and a large model can take longer, it returns after at most 20 with `isReady: false`, and is then called again. It fails if the server cannot or may not start.
 
-`seppia.Server@2` extends it, and adds the ins `mode` and `stopAfter`, the outs `status`, `outside`, `busy` and `waiting`, the event `line` with what the program writes, and the call `restart`.
+`seppia.Server@2` extends it, and adds the ins `mode` and `stopAfter`, the outs `status`, `outside`, `busy`, `waiting` and `speed`, the event `line` with what the program writes, and the call `restart`.
 
 | `mode` | Meaning |
 |---|---|
@@ -1149,6 +1149,7 @@ The connector `seppia` runs the model server Seppia on the machine that MiXion r
 - **Everything that uses it counts,** also programs outside MiXion that know its address. It never stops by itself in the middle of an answer, but `off` stops it at once.
 - **The hub remembers the mode.** With `auto`, it does not run after a restart until somebody asks a question.
 - It is not a `Switchable`, since a switch beside the mode could contradict it. A flow sets `mode`.
+- **A model that is too large can be extremely slow.** Seppia keeps what does not fit on the graphics card in the ordinary memory, but the card can still become so full that Windows moves things in and out of it all the time. One model of 38 GB gave 1 token per second, where one of 32 GB gave hundreds. The `warning` therefore says so when the last answer had fewer than 5 tokens per second and the card is full. An answer that was stopped counts too.
 
 **Settings:** the model, which is a file or a folder, the program, the longest conversation, the port, other options as on the command line, and folders with models. Only the model is needed. Without the others, Seppia chooses what fits the graphics card.
 
@@ -1199,6 +1200,7 @@ The fifth is the model provider (14.6), which the harness sends its requests to.
 | `definition` | what it got from its agent |
 | `outdated` | its agent has been changed since |
 | `usage`, `lastUsed`, `problem` | tokens in this conversation, when it was last used, and why it failed |
+| `speed` | tokens per second in the latest complete answer, measured by the harness, so it works with any model server |
 
 | Calls | Meaning |
 |---|---|
@@ -1214,6 +1216,7 @@ The event `piece` is a part of an answer and where in the text it belongs, and `
 - **An answer that is being written is also saved in `messages`,** about once a second. Somebody who comes in the middle gets what is there, and adds the pieces that follow.
 - **It is saved by the hub,** so it can be read while the harness is not running, and goes on after a restart. An answer that was interrupted is marked as not complete, and can be asked for again.
 - **Everybody with `read` can see a conversation.**
+- **The chat app shows the `warning` of the model server,** since people notice there that something is slow.
 - **An answer is never shown as HTML.** A model can be fooled into writing anything, so the chat app shows no HTML or pictures from it.
 
 **The session manager**

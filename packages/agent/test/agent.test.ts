@@ -101,11 +101,12 @@ test("a question is answered piece by piece, and others see it", async () => {
   // Somebody who comes now sees what has been written already.
   await until(async () => (await messagesOf(session))[1] === "assistant Copenhagen (Hmm)");
   await waitFor(session.outs.answer, "");
-  questions[0]!.answer.usage({ input: 10, output: 2 });
+  questions[0]!.answer.usage({ input: 10, output: 2, seconds: 0.03 });
   ends[0]!.resolve();
   await waitFor(session.outs.state, "idle");
   await waitFor(session.outs.answer, "Copenhagen");
   await waitFor(session.outs.usage, { input: 10, output: 2 });
+  await waitFor(session.outs.speed, 66.7);
   expect(pieces).toEqual([["thinking", 0, "Hmm"], ["text", 0, "Copen"], ["text", 5, "hagen"]]);
   await until(async () => {
     const found = user.discover("Session", { id: session.id });

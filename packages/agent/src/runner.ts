@@ -77,7 +77,7 @@ export class SessionRunner {
   /** The hub has saved everything, and nothing has changed while this program was away. */
   #restore(): void {
     const { outs } = this.node;
-    for (const name of ["problem", "answer", "messages", "queued", "definition", "lastUsed", "usage"] as const) {
+    for (const name of ["problem", "answer", "messages", "queued", "definition", "lastUsed", "usage", "speed"] as const) {
       outs[name].set(outs[name].value as never);
     }
     const isInterrupted = !["idle", "failed"].includes(outs.state.value ?? "idle");
@@ -156,9 +156,10 @@ export class SessionRunner {
       const answer = {
         text: (piece: string) => write("text", piece),
         thinking: (piece: string) => write("thinking", piece),
-        usage: ({ input, output }: { input: number; output: number }) => {
+        usage: ({ input, output, seconds = 0 }: { input: number; output: number; seconds?: number }) => {
           const before = outs.usage.value ?? { input: 0, output: 0 };
           outs.usage.set({ input: before.input + input, output: before.output + output });
+          outs.speed.set(seconds > 0 ? Math.round((output / seconds) * 10) / 10 : 0);
         },
       };
       const text = messages.at(-1)!.text ?? "";

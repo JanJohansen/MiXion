@@ -30,6 +30,8 @@ To set it up from the start:
 
 With only the model chosen, Seppia takes what is free on the graphics card, which gave a context of 200,000 to 250,000 tokens. To have 256,000 tokens and use about 20 GB, set Context to `256000` and Other options to `--drafter mtp --quant kv=seal2 --embed-host`.
 
+**The model must fit the graphics card.** With those options, `Qwen4-35B-A3B-UD-IQ4_XS` (32 GB) gave about 300 tokens per second, and `Qwen4-35B-A3B-Uncensored-AD-Q4_K_M` (38.5 GB) gave 1, since the card became full. The chat shows the speed, and a warning when this happens. `--vram-budget 21gb` may help with the larger one, but has not been tried.
+
 ## What was decided last
 
 1. **Skills and instructions are files** in the data folder. Objects show them, and can edit them. Other folders can be added.

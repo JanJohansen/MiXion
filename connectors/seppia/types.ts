@@ -31,6 +31,7 @@ export const SERVER = {
     },
     busy: { type: "boolean", default: false, description: "It is answering a request" },
     waiting: { type: "integer", default: 0, description: "How many requests wait for their turn" },
+    speed: { type: "number", default: 0, unit: "tokens/s", description: "Of the latest answer, also if it was stopped. 0 before the first" },
   },
   events: {
     line: { description: "What the program writes", data: { text: "string" } },

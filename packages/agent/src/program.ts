@@ -23,7 +23,8 @@ export interface Answer {
   text(piece: string): void;
   /** What the model thinks before it answers. */
   thinking(piece: string): void;
-  usage(tokens: { input: number; output: number }): void;
+  /** With how long the model took to write the output, if it is known. The time before it began does not count. */
+  usage(tokens: { input: number; output: number; seconds?: number }): void;
 }
 
 export interface Question {

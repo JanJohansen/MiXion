@@ -19,15 +19,19 @@ export const basic: HarnessProgram = {
       });
       if (!response.ok) throw new Error(problemIn(await response.text()) || `The model server answered ${response.status}`);
       let isCut = false;
+      let firstAt = 0;
       for await (const data of eventsIn(response.body!)) {
         if (data.error) throw new Error(textOf(data.error.message) || "The model server failed");
         const { delta, finish_reason: reason } = data.choices?.[0] ?? {};
         // Servers do not agree on the name.
-        answer.thinking(textOf(delta?.reasoning_content ?? delta?.reasoning));
-        answer.text(textOf(delta?.content));
+        const thinking = textOf(delta?.reasoning_content ?? delta?.reasoning);
+        const text = textOf(delta?.content);
+        if (thinking || text) firstAt ||= performance.now();
+        answer.thinking(thinking);
+        answer.text(text);
         if (reason === "length") isCut = true;
         const { prompt_tokens: input = 0, completion_tokens: output = 0 } = data.usage ?? {};
-        if (data.usage) answer.usage({ input, output });
+        if (data.usage) answer.usage({ input, output, seconds: firstAt && (performance.now() - firstAt) / 1000 });
       }
       if (isCut) throw new Error("The answer became too long for the model");
     },

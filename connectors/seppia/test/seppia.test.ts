@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { createHub } from "@mixion/sdk";
 import { waitFor } from "@mixion/sdk/testing";
 import { argumentsFor, splitOptions } from "../command";
-import { startConnector } from "../connector";
+import { speedIn, startConnector } from "../connector";
 
 const FAKE = [process.execPath, `${import.meta.dir}/fake.ts`];
 const LONG = { withinMs: 8000 };
@@ -80,6 +80,30 @@ test("runs while its mode is on", async () => {
   expect(await isGone(port)).toBe(true);
 });
 
+test("tells how fast it is, and warns when the model is too large", async () => {
+  const { server } = await start();
+  await server.port("ins.mode").set("on");
+  await waitFor(server.port("outs.speed"), 212.3, LONG);
+  await waitFor(server.port("outs.warning"), "");
+  await server.port("ins.mode").set("off");
+  await waitFor(server.port("outs.speed"), 0, LONG);
+
+  const { server: full } = await start({ options: "--full" });
+  await full.port("ins.mode").set("on");
+  await waitFor(full.port("outs.speed"), 1.5, LONG);
+  expect(await full.port("outs.warning").get()).toContain("1.5 tokens per second, and the graphics card is full");
+  await waitFor(full.port("outs.problem"), ""); // It does work.
+  await full.port("ins.mode").set("off");
+  await waitFor(full.port("outs.warning"), "", LONG);
+
+  const gpu = { vram_used_bytes: 24e9, vram_total_bytes: 24e9 };
+  const none = { speed: 0, warning: "" };
+  for (const stats of [null, {}, { gpu, last_request: null }]) expect(speedIn(stats)).toEqual(none);
+  // Too short to say anything, and slow for another reason.
+  expect(speedIn({ gpu, last_request: { decode_tok_s: 2, generated_tokens: 3 } }).warning).toBe("");
+  expect(speedIn({ gpu: { ...gpu, vram_used_bytes: 9e9 }, last_request: { decode_tok_s: 2, generated_tokens: 99 } }).warning).toBe("");
+});
+
 test("ends as it should when it is switched several times", async () => {
   const { server, port } = await start({ options: "--slow" });
   const mode = server.port("ins.mode");
@@ -146,8 +170,8 @@ function countStarts(server: any): () => number {
   return () => starts;
 }
 
-test("starts when somebody asks a question, and stops when it has not been used", async () => {
-  const { server, port } = await start({ options: "--idle", minuteMs: 600 });
+test.each(["--idle", "--idle --stats"])("starts when somebody asks a question, and stops when it has not been used: %s", async (options) => {
+  const { server, port } = await start({ options, minuteMs: 600 });
   const prepare = server.port("calls.prepare");
   const starts = countStarts(server);
   await waitFor(server.port("ins.mode"), "auto");

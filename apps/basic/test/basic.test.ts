@@ -17,7 +17,7 @@ const stream = (...events: unknown[]) =>
 const piece = (delta: object, finish_reason: string | null = null) => ({ choices: [{ delta, finish_reason }] });
 
 async function ask(url: string, { instructions = "", signal = new AbortController().signal, format = "openai" as const } = {}) {
-  const got = { text: "", thinking: "", usage: {} };
+  const got = { text: "", thinking: "", usage: {} as { input?: number; output?: number; seconds?: number } };
   const definition = { name: "", model: { provider: "x" }, instructions };
   const conversation = await basic.open({ key: "one", definition });
   await conversation.ask({
@@ -55,7 +55,7 @@ test("the conversation is sent, and the answer comes in pieces", async () => {
   expect(await ask(url, { instructions: "Be kind" })).toEqual({
     text: "Blåbær",
     thinking: "Let me think",
-    usage: { input: 7, output: 3 },
+    usage: { input: 7, output: 3, seconds: expect.any(Number) },
   });
   expect(requests[0]).toMatchObject({ model: "small", stream: true });
   expect(requests[0].messages).toEqual([
@@ -66,6 +66,28 @@ test("the conversation is sent, and the answer comes in pieces", async () => {
   ]);
   await ask(url);
   expect(requests[1].messages[0].role).toBe("user");
+});
+
+test("the time that the model takes to write is measured, without the time before it begins", async () => {
+  const url = serve(() => {
+    const encode = (data: unknown) => new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`);
+    return new Response(
+      new ReadableStream({
+        async start(controller) {
+          controller.enqueue(encode(piece({ role: "assistant", content: "" })));
+          await Bun.sleep(400);
+          controller.enqueue(encode(piece({ content: "a" })));
+          await Bun.sleep(100);
+          controller.enqueue(encode({ choices: [], usage: { prompt_tokens: 1, completion_tokens: 2 } }));
+          controller.enqueue(new TextEncoder().encode("data: [DONE]\n\n"));
+          controller.close();
+        },
+      }),
+    );
+  });
+  const { seconds } = (await ask(url)).usage;
+  expect(seconds).toBeGreaterThan(0.05);
+  expect(seconds).toBeLessThan(0.35);
 });
 
 test("what goes wrong is told in words", async () => {

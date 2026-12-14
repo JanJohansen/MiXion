@@ -18,12 +18,18 @@ export interface ConnectorOptions extends Settings {
   prepareMs?: number;
 }
 
-type Found = { models: Record<string, Model>; isBusy: boolean; waiting: number };
+type Found = { models: Record<string, Model>; isBusy: boolean; waiting: number; speed: number; warning: string; lastRequest: string | null };
 type Model = { name: string; context: number; images: boolean };
 
 const LONGEST_WAIT = 5 * 60_000;
 /** If it stops after this long, it did work, so it is worth trying again. */
 const WORKED_MS = 60_000;
+/** In tokens per second. A model that fits is many times faster. */
+const VERY_SLOW = 5;
+/** Fewer tokens than this say nothing about the speed. */
+const ENOUGH_TOKENS = 10;
+/** Below this, Windows begins to move what is on the graphics card in and out. */
+const ALMOST_FULL = 512 * 1024 * 1024;
 const TURNED_OFF = "Seppia has been turned off";
 
 export async function startConnector(hub: Hub, options: ConnectorOptions): Promise<{ stop(): Promise<void> }> {
@@ -43,6 +49,8 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
   /** With "auto": somebody has asked for it, and it has not been idle for long enough since. */
   let isNeeded = false;
   let lastUsed = Date.now();
+  /** The statistics of the latest request. Null if this Seppia has none. */
+  let lastRequest: string | null = null;
   let isStopped = false;
   /** Whether it stops because we asked it to. */
   let isEnding = false;
@@ -58,6 +66,9 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
     const isRunning = status === "running";
     // What takes long to load has not been idle meanwhile.
     if ((isRunning && outs.status.value !== "running") || found?.isBusy || found?.waiting) lastUsed = Date.now();
+    // One that was too short to be seen while it was answered.
+    if (found && found.lastRequest !== lastRequest) lastUsed = Date.now();
+    lastRequest = found?.lastRequest ?? null;
     outs.status.set(status);
     outs.outside.set(isRunning && outside);
     outs.problem.set(problem);
@@ -65,6 +76,8 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
     outs.models.set(found?.models ?? {});
     outs.busy.set(found?.isBusy ?? false);
     outs.waiting.set(found?.waiting ?? 0);
+    outs.speed.set(found?.speed ?? 0);
+    outs.warning.set(found?.warning ?? "");
   }
 
   function fail(problem: string): void {
@@ -102,8 +115,8 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
         const text = Bun.stripANSI(line).trimEnd();
         if (!text) return;
         lastLine = text;
-        // It writes when a request begins and ends, also one that is too short to be seen otherwise.
-        lastUsed = Date.now();
+        // Without statistics, what it writes tells about requests that are too short to be seen.
+        if (lastRequest === null) lastUsed = Date.now();
         events.line.emit({ text });
       });
     }
@@ -250,12 +263,18 @@ async function ask(url: string): Promise<Found | "other" | "silent" | null> {
     return answer.ok ? ((await answer.json()) as any) : null;
   };
   try {
-    const [health, list] = await Promise.all([get("/health"), get("/v1/models")]);
+    const [health, list, stats] = await Promise.all([
+      get("/health"),
+      get("/v1/models"),
+      get("/v1/stats").catch(() => null), // It works without, so an older one can be used too.
+    ]);
     const models: any[] = Array.isArray(list?.data) ? list.data : [];
     if (health?.status !== "ok" || !models.some(({ owned_by }) => owned_by === "seppia")) return "other";
     return {
       isBusy: health.running === true,
       waiting: Number(health.waiting) || 0,
+      ...speedIn(stats),
+      lastRequest: stats ? JSON.stringify(stats.last_request ?? "none") : null,
       models: Object.fromEntries(
         models.map(({ id, max_model_len, input_modalities }) => [
           id,
@@ -268,4 +287,18 @@ async function ask(url: string): Promise<Found | "other" | "silent" | null> {
     // Something is there, but it does not speak JSON.
     return error instanceof SyntaxError ? "other" : null;
   }
+}
+
+/** How fast the latest answer was, and what to do if that was much too slow. */
+export function speedIn(stats: any): { speed: number; warning: string } {
+  const { decode_tok_s, generated_tokens } = stats?.last_request ?? {};
+  const speed = Math.round((Number(decode_tok_s) || 0) * 10) / 10;
+  const { vram_used_bytes: used, vram_total_bytes: total } = stats?.gpu ?? {};
+  const isFull = total > 0 && total - used < ALMOST_FULL;
+  const isSlow = speed > 0 && speed < VERY_SLOW && generated_tokens >= ENOUGH_TOKENS;
+  const warning =
+    isSlow && isFull
+      ? `The last answer was very slow, with ${speed} tokens per second, and the graphics card is full. The model is probably too large for it. Choose a smaller one in Administration`
+      : "";
+  return { speed, warning };
 }

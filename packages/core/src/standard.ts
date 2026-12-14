@@ -437,6 +437,7 @@ export const STANDARD_TYPES = [
       },
       url: { type: "string", default: "", description: "Where programs on the same machine can reach it" },
       problem: { type: "string", default: "", description: "Why it does not work" },
+      warning: { type: "string", default: "", description: "What people should know although it works, such as why it is slow" },
     },
     calls: {
       prepare: {
@@ -543,6 +544,7 @@ export const STANDARD_TYPES = [
         default: { input: 0, output: 0 },
         fields: { input: "integer", output: "integer" },
       },
+      speed: { type: "number", default: 0, unit: "tokens/s", description: "Of the latest complete answer. 0 if not known" },
     },
     events: {
       piece: {

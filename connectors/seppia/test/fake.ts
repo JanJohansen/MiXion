@@ -8,6 +8,12 @@ if (args.includes("--broken")) {
   process.exit(3);
 }
 await Bun.sleep(Number(args.includes("--slow") ? 400 : 50));
+const isFull = args.includes("--full");
+const stats = {
+  gpu: { vram_used_bytes: isFull ? 24e9 : 20e9, vram_total_bytes: 24e9 },
+  last_request: { decode_tok_s: isFull ? 1.517 : 212.34, generated_tokens: 148, finish: "cancelled" },
+};
+const hasStats = args.includes("--stats");
 const isIdle = args.includes("--idle");
 const model = { id: "qwen", object: "model", owned_by: "seppia", max_model_len: 256000, input_modalities: ["text"] };
 Bun.serve({
@@ -17,8 +23,14 @@ Bun.serve({
     const { pathname } = new URL(request.url);
     if (pathname === "/v1/models") return Response.json({ object: "list", data: [model] });
     if (pathname === "/health") return Response.json({ status: "ok", model: "qwen", waiting: isIdle ? 0 : 2, running: !isIdle });
+    // An older one does not have this.
+    if (pathname === "/v1/stats" && (!isIdle || hasStats)) {
+      console.log("GET /v1/stats"); // This must not look as if somebody uses it.
+      return Response.json(stats);
+    }
     if (pathname === "/v1/chat/completions") {
-      console.log("start id=1");
+      if (!hasStats) console.log("start id=1");
+      stats.last_request.generated_tokens++;
       return Response.json({});
     }
     if (pathname === "/pid") return Response.json({ pid: process.pid, args, secret: process.env.MIXION_KEY ?? null });
