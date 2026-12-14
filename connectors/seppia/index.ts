@@ -11,6 +11,6 @@ const hub = createHub({
   uid: process.env.MIXION_UID ?? "plugin-seppia",
   name: process.env.MIXION_NAME ?? "Seppia",
   key: process.env.MIXION_KEY,
-  wants: { share: ["seppia.*", "ModelProvider", "Switchable"] },
+  wants: { share: ["seppia.*", "ModelProvider"] },
 });
 await startConnector(hub, { model, program, context, port, options });

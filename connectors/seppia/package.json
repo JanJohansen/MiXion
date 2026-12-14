@@ -2,7 +2,7 @@
   "name": "@mixion/connector-seppia",
   "version": "0.1.0",
   "private": true,
-  "description": "Runs the Seppia model server on this machine, and lets flows and apps switch it on and off",
+  "description": "Runs the Seppia model server on this machine, and starts and stops it when it is needed",
   "type": "module",
   "dependencies": {
     "@mixion/sdk": "workspace:*"
@@ -14,7 +14,7 @@
     "server": "./index.ts",
     "detect": "./detect.ts",
     "permissions": {
-      "share": ["seppia.*", "ModelProvider", "Switchable"]
+      "share": ["seppia.*", "ModelProvider"]
     },
     "settings": {
       "model": {

@@ -2,10 +2,26 @@ import type { TypeDef } from "@mixion/sdk";
 
 export const SERVER = {
   name: "seppia.Server",
-  version: 1,
-  extends: ["Switchable@1", "ModelProvider@1"],
-  description: "The Seppia model server. While it is on, it fills most of the graphics card",
+  version: 2,
+  extends: "ModelProvider@1",
+  description: "The Seppia model server. While it runs, it fills most of the graphics card",
   tags: ["system"],
+  ins: {
+    mode: {
+      type: "enum",
+      options: ["off", "auto", "on"],
+      default: "auto",
+      description: "With auto, it starts when somebody asks a question, and stops when it is not used",
+    },
+    stopAfter: {
+      type: "integer",
+      min: 0,
+      max: 1440,
+      unit: "min",
+      default: 30,
+      description: "With auto, how long it runs without being used. With 0, it does not stop by itself",
+    },
+  },
   outs: {
     status: { type: "enum", options: ["stopped", "starting", "running", "failed"], default: "stopped" },
     outside: {

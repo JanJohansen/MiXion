@@ -1133,9 +1133,22 @@ The connector `homeassistant` makes the devices in [Home Assistant](https://www.
 
 ### 14.6 Seppia
 
-The connector `seppia` runs the model server Seppia on the machine that MiXion runs on, and shares it as `plugin-seppia/server`. While it is on, it fills most of a graphics card, so it can be switched on and off like a lamp, also by a flow.
+The connector `seppia` runs the model server Seppia on the machine that MiXion runs on, and shares it as `plugin-seppia/server`. While it runs, it fills most of a graphics card, so it can start when it is needed and stop when it is not used.
 
-**`ModelProvider@1`** is the standard type for everything that answers requests to AI models: `models`, the `format` of the requests, `openai` or `anthropic`, the `url`, and the `problem` if it does not work. `seppia.Server@1` extends it and `Switchable`, and adds `status`, `busy`, `waiting`, the event `line` with what the program writes, and the call `restart`.
+**`ModelProvider@1`** is the standard type for everything that answers requests to AI models: `models`, the `format` of the requests, `openai` or `anthropic`, the `url`, and the `problem` if it does not work. Its call `prepare` is made before a question. It starts the server if that is needed, and returns `isReady`. Since a call may only take 30 seconds and a large model can take longer, it returns after at most 20 with `isReady: false`, and is then called again. It fails if the server cannot or may not start.
+
+`seppia.Server@2` extends it, and adds the ins `mode` and `stopAfter`, the outs `status`, `outside`, `busy` and `waiting`, the event `line` with what the program writes, and the call `restart`.
+
+| `mode` | Meaning |
+|---|---|
+| `off` | it never runs, also when somebody asks a question, so the graphics card is free. `prepare` fails |
+| `auto` | it starts when `prepare` is called, and stops when it has not been used for `stopAfter` minutes |
+| `on` | it always runs |
+
+- **`auto` is the mode from the start,** with 30 minutes. With 0 minutes, it starts when it is needed and does not stop by itself.
+- **Everything that uses it counts,** also programs outside MiXion that know its address. It never stops by itself in the middle of an answer, but `off` stops it at once.
+- **The hub remembers the mode.** With `auto`, it does not run after a restart until somebody asks a question.
+- It is not a `Switchable`, since a switch beside the mode could contradict it. A flow sets `mode`.
 
 **Settings:** the model, which is a file or a folder, the program, the longest conversation, the port, other options as on the command line, and folders with models. Only the model is needed. Without the others, Seppia chooses what fits the graphics card.
 
@@ -1150,11 +1163,10 @@ The connector `seppia` runs the model server Seppia on the machine that MiXion r
 
 **Running it:**
 
-- **It is off until somebody turns it on.** After that, the hub remembers whether it should be on, also after a restart.
-- **`on` is true when it can answer,** and not while the model is being loaded.
-- **If something else has started Seppia on the same port,** that one is used. It is not stopped when the object is switched off, and `outside` tells why.
+- **`status` is `running` when it can answer,** and `starting` while the model is being loaded.
+- **If something else has started Seppia on the same port,** that one is used. It is never stopped by MiXion, and `outside` tells why.
 - **It never outlives MiXion,** even if MiXion or the connector is killed, since it would keep the graphics card full.
-- **If it stops by itself** after it has worked for a minute, it is started again, with longer and longer waits. If it stops before that, something is wrong with the settings, and `problem` has the last line it wrote.
+- **If it fails** after it has worked for a minute, it is started again, with longer and longer waits. With `auto`, the next question starts it instead. If it fails before that, something is wrong with the settings, and `problem` has the last line it wrote.
 - **Only programs on the same machine can reach it,** and web pages cannot, unless the options say otherwise. It has no key, so every program on the machine can use it.
 
 ## 15. Decisions

@@ -2,7 +2,7 @@
 
 This is the proposal for step 9A in [PLAN.md](PLAN.md). When a part has been agreed on and built, it moves to [DESIGN.md](DESIGN.md). In the end this file is deleted.
 
-**Agreed on 2026-12-14:** everything in the table in section 1 is an object, a conversation is separate from the agent it uses, a changed definition is used by new conversations, the harnesses may use their own tools, local models come first, and the order in section 9. Also: instructions and skills are files that objects show and edit (section 4), the permission `system` with `ask` as the start (section 7), removal of old sessions with a time that can be changed (section 6), and model servers that start and stop by themselves (section 3). **Built:** the connector for Seppia, and finding its program and models. The rest is a proposal, and section 10 has the answers so far.
+**Agreed on 2026-12-14:** everything in the table in section 1 is an object, a conversation is separate from the agent it uses, a changed definition is used by new conversations, the harnesses may use their own tools, local models come first, and the order in section 9. Also: instructions and skills are files that objects show and edit (section 4), the permission `system` with `ask` as the start (section 7), removal of old sessions with a time that can be changed (section 6), and model servers that start and stop by themselves (section 3). **Built:** the connector for Seppia, finding its program and models, and starting and stopping it automatically. The rest is a proposal, and section 10 has the answers so far.
 
 ## 1. The idea
 
@@ -75,19 +75,7 @@ Built for Seppia, and described in DESIGN 14.2 and 14.6. Still to come, with the
 
 ### Starting and stopping automatically
 
-A model server on the machine has a `mode`:
-
-| Mode | Meaning |
-|---|---|
-| `off` | it never runs, also when somebody asks a question, so the graphics card is free |
-| `auto` | it starts when somebody asks a question, and stops when it has not been used for a while |
-| `on` | it always runs, and never stops by itself |
-
-- **`auto` is the mode from the start.** The time before it stops is a setting in minutes, 30 from the start, and 0 means that it does not stop.
-- **`mode` replaces `on`,** so `seppia.Server` is no longer a `Switchable`. A switch beside the mode could contradict it. This needs `seppia.Server@2`.
-- `ModelProvider` gets a call, `prepare`, which returns when the server can answer. A session calls it before each question, and shows that it waits for the model.
-- With `off`, the answer to a question is "Seppia has been turned off", with a button that changes the mode.
-- It never stops by itself in the middle of an answer.
+Built for Seppia, and described in DESIGN 14.6. A session calls `prepare` before each question, and shows that it waits for the model. With the mode `off`, the answer is "Seppia has been turned off", with a button that changes the mode.
 
 ### Subscriptions, which come later
 
@@ -234,7 +222,7 @@ The settings you have for these programs outside MiXion are not used, so that an
 1. **Model servers and a simple conversation:**
    1. Seppia (built)
    2. finding models automatically, first for Seppia (built)
-   3. starting and stopping Seppia automatically
+   3. starting and stopping Seppia automatically (built)
    4. LM Studio, Ollama, OpenRouter and others with the same format
    5. a session without tools, and the session manager
    6. a chat app
@@ -249,7 +237,7 @@ PLAN has what must be true before the step is done.
 Answered on 2026-12-14:
 
 1. `detect` finds values for settings, after the plugin has been approved.
-2. A model server has the modes `off`, `auto` and `on`, with a time in minutes for `auto` (section 3).
+2. A model server has the modes `off`, `auto` and `on`, with a time in minutes for `auto` (DESIGN 14.6).
 3. There is one session manager for everything. Recurring sessions are grouped, and rules can clean up by what started a session, its agent or its model (section 6).
 
 ## 11. Sources

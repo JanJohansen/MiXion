@@ -407,6 +407,13 @@ export const STANDARD_TYPES = [
       url: { type: "string", default: "", description: "Where programs on the same machine can reach it" },
       problem: { type: "string", default: "", description: "Why it does not work" },
     },
+    calls: {
+      prepare: {
+        description:
+          "Make it ready for a question, and start it if that is needed. If it is not ready after a while, call it again",
+        result: { isReady: "boolean" },
+      },
+    },
   },
   {
     name: "Functions",

@@ -27,7 +27,7 @@ try {
   await card.screenshot({ path: shots + "/s0-card.png" });
   await card.getByRole("button", { name: /Approve/ }).click(); await sleep(500);
   await card.screenshot({ path: shots + "/s1-settings.png" });
-  await card.getByLabel("Model").fill(MODEL);
+  await card.getByLabel("Model", { exact: true }).fill(MODEL);
   await card.getByLabel("Context").fill("256000"); await card.getByLabel("Port").fill("7497");
   await card.getByLabel("Other options").fill("--drafter mtp --quant kv=seal2 --embed-host");
   await card.getByRole("button", { name: /Save/ }).click();
@@ -38,14 +38,15 @@ try {
   await explorer.getByRole("heading", { name: "Seppia", exact: true }).waitFor(); await sleep(500);
   await page.screenshot({ path: shots + "/s2-off.png" });
   if (await alive()) throw new Error("it started by itself");
-  const t = Date.now(); await explorer.getByRole("switch").first().click();
+  const mode = explorer.locator('[data-port="ins.mode"] select');
+  const t = Date.now(); await mode.selectOption("on");
   await wait(alive, "Seppia", 2400); await explorer.getByText("running").first().waitFor(); await sleep(800);
   await page.screenshot({ path: shots + "/s3-on.png" }); ok(`switched on in ${((Date.now() - t) / 1000).toFixed(1)} s, memory ${before} -> ${vram()} MiB`);
   const answer = await (await fetch("http://127.0.0.1:7497/v1/chat/completions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model: "qwen4-35b-a3b", max_tokens: 400, messages: [{ role: "user", content: "What is the capital of Denmark? One word." }] }) })).json();
   ok("answer: " + JSON.stringify(answer.choices?.[0]?.message?.content));
-  await explorer.getByRole("switch").first().click();
+  await mode.selectOption("off");
   await wait(async () => !(await alive()), "off"); await sleep(1500); ok(`switched off, memory ${vram()} MiB`);
-  await explorer.getByRole("switch").first().click(); await wait(alive, "on again", 2400); await sleep(1500);
+  await mode.selectOption("on"); await wait(alive, "on again", 2400); await sleep(1500);
   // The worst case: the connector is killed.
   const pid = execSync(`powershell -NoProfile -Command "(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*run-plugin.ts*seppia*' -and $_.CommandLine -notlike '*powershell*' }).ProcessId"`).toString().trim().split(/\s+/);
   console.log("     connector", pid.join(","));

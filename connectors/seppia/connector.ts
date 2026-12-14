@@ -14,6 +14,8 @@ export interface ConnectorOptions extends Settings {
   /** Times that tests make shorter. */
   pollMs?: number;
   retryMs?: number;
+  minuteMs?: number;
+  prepareMs?: number;
 }
 
 type Found = { models: Record<string, Model>; isBusy: boolean; waiting: number };
@@ -22,20 +24,25 @@ type Model = { name: string; context: number; images: boolean };
 const LONGEST_WAIT = 5 * 60_000;
 /** If it stops after this long, it did work, so it is worth trying again. */
 const WORKED_MS = 60_000;
+const TURNED_OFF = "Seppia has been turned off";
 
 export async function startConnector(hub: Hub, options: ConnectorOptions): Promise<{ stop(): Promise<void> }> {
   const { model, program, port, log = console.log, pollMs = 2000, retryMs = 5000 } = options;
+  // The hub gives up on a call after 30 seconds.
+  const { minuteMs = 60_000, prepareMs = 20_000 } = options;
   const url = `http://127.0.0.1:${port}`;
   const server = await hub.share(await hub.defineType(SERVER), {
     key: "server",
     name: "Seppia",
-    // It is also remembered whether it should be on.
+    // The mode is remembered.
     persist: true,
   });
   const { ins, outs, events, calls } = server;
 
   let child: Bun.Subprocess<"pipe", "pipe", "pipe"> | null = null;
-  let isWanted = ins.on.value === true;
+  /** With "auto": somebody has asked for it, and it has not been idle for long enough since. */
+  let isNeeded = false;
+  let lastUsed = Date.now();
   let isStopped = false;
   /** Whether it stops because we asked it to. */
   let isEnding = false;
@@ -43,13 +50,18 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
   let lastLine = "";
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
+  const mode = () => ins.mode.value ?? "auto";
+  const isWanted = () => mode() === "on" || (mode() === "auto" && isNeeded);
+  const isReady = () => outs.status.value === "running" && !isEnding;
+
   function show(status: "stopped" | "starting" | "running" | "failed", problem = "", found?: Found, outside = false) {
-    const isOn = status === "running";
+    const isRunning = status === "running";
+    // What takes long to load has not been idle meanwhile.
+    if ((isRunning && outs.status.value !== "running") || found?.isBusy || found?.waiting) lastUsed = Date.now();
     outs.status.set(status);
-    outs.on.set(isOn);
-    outs.outside.set(isOn && outside);
+    outs.outside.set(isRunning && outside);
     outs.problem.set(problem);
-    outs.url.set(isOn ? `${url}/v1` : "");
+    outs.url.set(isRunning ? `${url}/v1` : "");
     outs.models.set(found?.models ?? {});
     outs.busy.set(found?.isBusy ?? false);
     outs.waiting.set(found?.waiting ?? 0);
@@ -57,6 +69,8 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
 
   function fail(problem: string): void {
     log(problem);
+    // With "auto", the next question tries again.
+    isNeeded = false;
     show("failed", problem);
   }
 
@@ -88,6 +102,8 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
         const text = Bun.stripANSI(line).trimEnd();
         if (!text) return;
         lastLine = text;
+        // It writes when a request begins and ends, also one that is too short to be seen otherwise.
+        lastUsed = Date.now();
         events.line.emit({ text });
       });
     }
@@ -98,13 +114,13 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
       if (isStopped) return;
       if (wasAsked) {
         show("stopped");
-        // It is restarting, or has been switched on again in the meantime.
+        // It is restarting, or is wanted again in the meantime.
         return void update();
       }
       const hasWorked = Date.now() - startedAt > WORKED_MS;
       fail(`Seppia stopped with code ${code}${lastLine && `: ${lastLine}`}`);
       // Otherwise something is wrong with the settings, and trying again does not help.
-      if (!hasWorked) return;
+      if (!hasWorked || mode() !== "on") return;
       retryTimer = setTimeout(update, Math.min(LONGEST_WAIT, retryMs * 2 ** failures++));
     });
   }
@@ -121,58 +137,94 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
   /** Makes it as it should be. Somebody else may have started it already, and two would not fit. */
   async function update(): Promise<void> {
     if (isStopped) return;
-    if (!isWanted) {
-      if (child) return end();
-      return look();
+    if (!isWanted()) {
+      if (child) await end();
+      else await look();
+      return;
     }
     if (child) return;
     const found = await ask(url);
-    if (!isWanted || isStopped || child) return;
+    if (!isWanted() || isStopped || child) return;
     if (found === "silent") return fail(`Something on port ${port} does not answer`);
     if (found === "other") return fail(`Port ${port} is used by another program`);
-    if (found) return show("running", "", found, true);
+    if (found) {
+      isNeeded = false;
+      return show("running", "", found, true);
+    }
     start();
   }
 
-  /** Asks how it is. While a model is being read, it does not answer. */
-  async function look(): Promise<void> {
+  /** Asks how it is, and returns whether it answered. While a model is being read, it does not. */
+  async function look(): Promise<boolean> {
     const before = child;
     const found = await ask(url);
-    if (isStopped || before !== child || found === "silent") return;
+    if (isStopped || before !== child || found === "silent") return false;
     if (found && found !== "other") {
       if (child && outs.status.value === "starting") log("Seppia is ready");
-      const problem = isWanted || child ? "" : "It was started outside MiXion, so it must be stopped there";
-      return show("running", problem, found, !child);
+      const problem = mode() === "off" && !child ? "It was started outside MiXion, so it must be stopped there" : "";
+      show("running", problem, found, !child);
+      return true;
     }
-    if (child) return;
-    if (!isWanted) return show("stopped");
-    if (outs.status.value === "failed") return;
+    if (child) return false;
+    // What went wrong is shown until it is tried again, or turned off.
+    if (outs.status.value === "failed" && mode() !== "off") return false;
+    if (!isWanted()) show("stopped");
     // It was somebody else's, and is gone.
-    start();
+    else start();
+    return false;
+  }
+
+  /** Stops it if nobody has used it for long enough. */
+  async function stopIfIdle(): Promise<void> {
+    const minutes = ins.stopAfter.value ?? 30;
+    if (mode() !== "auto" || !child || !isReady() || minutes === 0) return;
+    if (outs.busy.value || outs.waiting.value || Date.now() - lastUsed < minutes * minuteMs) return;
+    log(`Seppia stops, since nobody has used it for ${minutes} minutes`);
+    isNeeded = false;
+    await end();
   }
 
   let isPolling = false;
   const poll = async () => {
     if (isPolling) return;
     isPolling = true;
-    await look();
+    if (await look()) await stopIfIdle();
     isPolling = false;
   };
 
-  ins.on.onChange((on: boolean | null) => {
-    isWanted = on === true;
+  ins.mode.onChange(() => {
+    // From "on" to "auto", it goes on until it has been idle for long enough.
+    isNeeded = child !== null && !isEnding;
+    lastUsed = Date.now();
     failures = 0;
     void update();
   });
+  calls.prepare.handle(async () => {
+    const until = Date.now() + prepareMs;
+    if (mode() !== "off" && !isReady()) {
+      isNeeded = true;
+      await update();
+    }
+    while (true) {
+      lastUsed = Date.now();
+      if (mode() === "off") throw new Error(TURNED_OFF);
+      if (isReady()) return { isReady: true };
+      if (outs.status.value === "failed") throw new Error(outs.problem.value ?? "");
+      if (isStopped || Date.now() > until) return { isReady: false };
+      await Bun.sleep(50);
+    }
+  });
   calls.restart.handle(async () => {
     if (outs.outside.value) throw new Error("It was started outside MiXion, so it must be restarted there");
-    if (!isWanted) throw new Error("It is switched off");
+    if (mode() === "off") throw new Error(TURNED_OFF);
+    if (!isWanted()) throw new Error("It is not running, and starts when somebody asks a question");
     failures = 0;
     // It starts again by itself when it has stopped, since it is still wanted.
     if (child) await end();
     else await update();
   });
 
+  outs.format.set("openai");
   show("stopped");
   await update();
   const timer = setInterval(poll, pollMs);
