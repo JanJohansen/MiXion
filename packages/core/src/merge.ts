@@ -24,7 +24,7 @@ export type AnyPort = Port | EventPort | CallPort;
 const FIELD_KEYS = ["fields", "data", "args", "result"];
 
 /** They can be added to a port later, without a new version. */
-const HINTS = ["setting", "persist"];
+export const HINTS = ["setting", "persist", "control", "detail"] as const;
 
 /** Merges two definitions of the same type. Use `comparePorts` first to see if they fit. */
 export function mergeDefinitions(a: Definition, b: Definition): Definition {
@@ -72,7 +72,7 @@ export function mergePort<T extends AnyPort | Field>(
     const at = join(path, key);
     if (key === "label" || key === "description") {
       merged[key] = pickText(x as string | undefined, y as string | undefined);
-    } else if (HINTS.includes(key)) {
+    } else if ((HINTS as readonly string[]).includes(key)) {
       merged[key] = x ?? y; // Each has only one possible value, so the order does not matter.
     } else if (key === "items" && x && y) {
       merged[key] = mergePort(x as Field, y as Field, at, problems);

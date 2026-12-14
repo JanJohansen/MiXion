@@ -83,6 +83,24 @@ export class SessionRunner {
     outs.state.set(isInterrupted ? "failed" : outs.state.value);
   }
 
+  /** Nobody is there to call `update`, so a node follows its agent. */
+  get #isInFlow(): boolean {
+    return this.node.descriptor.internal;
+  }
+
+  /** A question can come before the agent, or a change of it, has been heard of. */
+  async #currentDefinition(): Promise<Definition> {
+    const { ins, outs } = this.node;
+    const before = outs.definition.value;
+    if (before && !this.#isInFlow) return before;
+    const now = await this.agents.read(ins.agent.value).catch((error) => {
+      if (before) return before; // It can go on without its agent.
+      throw error;
+    });
+    if (!before || !isSame(before, now)) this.#define(now);
+    return now;
+  }
+
   #define(definition: Definition): void {
     this.#conversation?.close?.();
     this.#conversation = null;
@@ -98,8 +116,10 @@ export class SessionRunner {
     if (!agent) return;
     this.#stopWatching = this.agents.watch(agent, (now) => {
       const before = outs.definition.value;
-      if (before) outs.outdated.set(!isSame(before, now));
-      else this.#define(now); // It had no agent until now.
+      const isDifferent = !before || !isSame(before, now);
+      const canFollow = !before || (this.#isInFlow && !this.#isWorking);
+      if (isDifferent && canFollow) this.#define(now);
+      else outs.outdated.set(isDifferent);
     });
   }
 
@@ -157,9 +177,7 @@ export class SessionRunner {
     outs.problem.set("");
     outs.state.set("loading");
     try {
-      // A question can come before the agent has been read.
-      if (!outs.definition.value) this.#define(await this.agents.read(this.node.ins.agent.value));
-      const definition = outs.definition.value!;
+      const definition = await this.#currentDefinition();
       const model = await prepareModel(this.hub, definition.model, signal);
       const key = this.node.id.slice(this.node.id.indexOf("/") + 1);
       this.#conversation ??= await this.program.open({ key, definition });

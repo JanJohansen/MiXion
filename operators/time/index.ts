@@ -75,11 +75,14 @@ const Timer = defineOperator(
       repeat: { type: "boolean", default: false, setting: true, description: "Start again each time it finishes" },
       autostart: { type: "boolean", default: false, setting: true, description: "Start together with the flow" },
     },
-    outs: { running: "boolean" },
+    outs: {
+      running: "boolean",
+      endsAt: { type: "time", label: "Ends in", default: 0, control: true, description: "When it finishes. 0 while it does not run" },
+    },
     events: { finished: {} },
     calls: {
-      start: { description: "Start, or start again from the beginning" },
-      stop: { description: "Stop without finishing" },
+      start: { label: "Start", control: true, description: "Start, or start again from the beginning" },
+      stop: { label: "Stop", control: true, description: "Stop without finishing" },
     },
   },
   {
@@ -90,15 +93,18 @@ const Timer = defineOperator(
       const stop = () => {
         clearTimeout(timer);
         outs.running.set(false);
+        outs.endsAt.set(0);
       };
       const start = () => {
         clearTimeout(timer);
+        const ms = ins.seconds.value! * 1000;
         outs.running.set(true);
+        outs.endsAt.set(Math.round(Date.now() + ms));
         timer = setTimeout(() => {
           if (ins.repeat.value) start();
           else stop();
           events.finished.emit();
-        }, ins.seconds.value! * 1000);
+        }, ms);
       };
       calls.start.handle(start);
       calls.stop.handle(stop);

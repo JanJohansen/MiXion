@@ -490,7 +490,7 @@ export const STANDARD_TYPES = [
       instructions: { type: "string", default: "", setting: true, description: "What it is, and how it should answer" },
     },
     outs: { agent: { type: "ref", of: "Agent@1", description: "Itself, to link to a conversation" } },
-    calls: { rename: { args: { name: "string" } } },
+    calls: { rename: { detail: true, args: { name: "string" } } },
   },
   {
     name: "Session",
@@ -509,11 +509,12 @@ export const STANDARD_TYPES = [
         default: "idle",
         description: "Loading is waiting for the model server to start, and waiting is for a person",
       },
-      problem: { type: "string", default: "", description: "Why it failed" },
+      problem: { type: "string", default: "", detail: true, description: "Why it failed" },
       answer: { type: "string", default: "", description: "The latest complete answer" },
       messages: {
         type: "map",
         default: {},
+        detail: true,
         description: "The latest messages. Their names are in the order that they came",
         items: {
           type: "struct",
@@ -526,9 +527,10 @@ export const STANDARD_TYPES = [
           },
         },
       },
-      queued: { type: "list", items: "string", default: [], description: "Questions that wait for their turn" },
+      queued: { type: "list", items: "string", default: [], detail: true, description: "Questions that wait for their turn" },
       definition: {
         type: "struct",
+        detail: true,
         description: "What it got from its agent. It is kept when the agent is changed",
         fields: {
           name: "string",
@@ -537,18 +539,20 @@ export const STANDARD_TYPES = [
           instructions: { type: "string", default: "" },
         },
       },
-      outdated: { type: "boolean", default: false, persist: false, description: "Its agent has been changed since" },
-      lastUsed: "time",
+      outdated: { type: "boolean", default: false, persist: false, detail: true, description: "Its agent has been changed since" },
+      lastUsed: { type: "time", detail: true },
       usage: {
         type: "struct",
+        detail: true,
         description: "In tokens, for the whole conversation",
         default: { input: 0, output: 0 },
         fields: { input: "integer", output: "integer" },
       },
-      speed: { type: "number", default: 0, unit: "tokens/s", description: "Of the latest complete answer. 0 if not known" },
+      speed: { type: "number", default: 0, detail: true, unit: "tokens/s", description: "Of the latest complete answer. 0 if not known" },
     },
     events: {
       piece: {
+        detail: true,
         description: "A part of an answer, while it is being written",
         data: {
           message: "string",
@@ -561,10 +565,10 @@ export const STANDARD_TYPES = [
     },
     calls: {
       send: { description: "Ask something. It waits for its turn if an answer is being written", args: { text: "string" } },
-      stop: { description: "Stop the answer, and forget the questions that wait" },
-      retry: { description: "Ask the latest question again" },
-      update: { description: "Go on with the agent as it is now" },
-      rename: { args: { name: "string" } },
+      stop: { detail: true, description: "Stop the answer, and forget the questions that wait" },
+      retry: { detail: true, description: "Ask the latest question again" },
+      update: { detail: true, description: "Go on with the agent as it is now" },
+      rename: { detail: true, args: { name: "string" } },
     },
   },
   {

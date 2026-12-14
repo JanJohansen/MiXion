@@ -44,6 +44,8 @@ function choose(event: Event) {
 
 <style scoped>
 .setting {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;

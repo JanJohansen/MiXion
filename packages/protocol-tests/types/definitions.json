@@ -182,6 +182,56 @@
     ]
   },
   {
+    "name": "4.1 control and detail can be added without a new version, in any order",
+    "anyOrder": true,
+    "steps": [
+      { "define": { "name": "A", "version": 1, "ins": { "a": "number" }, "outs": { "b": "number" }, "events": { "e": {} }, "calls": { "c": {} } } },
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "ins": { "a": { "type": "number", "control": true } },
+          "outs": { "b": { "type": "number", "control": true, "detail": true } },
+          "events": { "e": { "detail": true } },
+          "calls": { "c": { "control": true, "detail": false } }
+        }
+      }
+    ],
+    "result": {
+      "A@1": {
+        "ins": { "a": { "type": "number", "control": true } },
+        "outs": { "b": { "type": "number", "control": true, "detail": true } },
+        "events": { "e": { "detail": true } },
+        "calls": { "c": { "control": true, "detail": null } }
+      }
+    }
+  },
+  {
+    "name": "4.1 detail is not for ins, control is not for events, and both are inherited or added by a child",
+    "steps": [
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "ins": { "a": { "type": "number", "detail": true } },
+          "outs": { "b": { "type": "number", "detail": true } },
+          "events": { "e": { "control": true } },
+          "calls": { "c": {} }
+        },
+        "status": "stored",
+        "warnings": ["ins.a.detail", "events.e.control"]
+      },
+      { "define": { "name": "B", "version": 1, "extends": "A@1", "calls": { "c": { "control": true } } }, "status": "stored" },
+      { "define": { "name": "C", "version": 1, "calls": { "c": { "control": "yes" } } }, "error": "invalid_value", "paths": ["calls.c.control"] }
+    ],
+    "result": {
+      "B@1": {
+        "outs": { "b": { "type": "number", "detail": true } },
+        "calls": { "c": { "control": true } }
+      }
+    }
+  },
+  {
     "name": "5.1 a stream is an in or an out, and not part of a value",
     "steps": [
       {

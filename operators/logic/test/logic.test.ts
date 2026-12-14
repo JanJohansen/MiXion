@@ -25,6 +25,7 @@ const CASES: [string, Record<string, unknown>, unknown][] = [
   ["Convert", { input: "On" }, { number: null, text: "On", boolean: true }],
   ["Convert", { input: 0 }, { number: 0, text: "0", boolean: false }],
   ["Convert", { input: true }, { number: 1, text: "true", boolean: true }],
+  ["Show", { input: "a long text" }, { output: "a long text" }],
   ["Convert", { input: "" }, { number: null, text: "", boolean: null }],
   ["Convert", { input: { a: 1 } }, { number: null, text: '{"a":1}', boolean: null }],
 ];
@@ -164,6 +165,17 @@ test("Text sends a text with values in it", async () => {
   await node.calls.send!();
   await Bun.sleep(5);
   expect(sent).toEqual([{ text: "It is 21.5 at home $& {a}. 21.5, {e} {}" }]);
+  await stop();
+});
+
+test("Text box sends what is entered, and remembers it", async () => {
+  const { node, stop } = await tryOperator(find("TextBox"));
+  const sent: unknown[] = [];
+  node.events.entered!.subscribe((data: unknown) => sent.push(data));
+  for (const text of ["Hello", "Hello"]) await node.calls.enter!({ text });
+  await waitFor(node.outs.text!, "Hello");
+  await Bun.sleep(5);
+  expect(sent).toEqual([{ text: "Hello" }, { text: "Hello" }]);
   await stop();
 });
 

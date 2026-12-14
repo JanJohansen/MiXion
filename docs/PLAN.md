@@ -227,13 +227,19 @@ Small client that connects, asks for approval, and shares a lamp and a sensor. D
 
 **Done when** a real board can be approved and controlled, and recovers after power and Wi-Fi loss.
 
+### Own controls on nodes
+A type can mark ports as controls, and the editor shows standard ones (DESIGN 11.7). With this, a plugin can also bring its own, such as a graph, a picture or a dial. Its nodes then have three parts: the ports, the program behind them, and the look. The first two exist already.
+
+To be decided first: how the code gets into the page and what it may reach there, and whether the Explorer and dashboards use the same controls.
+
+**Done when** a plugin in its own repository has a node with a control of its own, and a mistake in that control does not stop the editor.
+
 ### Later
 - Flows as nodes in other flows
 - Several flow servers, with a choice of where a flow runs. An ESP32 could be a small one, with the operators that are built into its firmware
 - Each flow in a process of its own, with its own key
 - Flows with the permissions of whoever deployed them, when there are several users
 - Loop detection: stop code that never ends, and find links that go in a circle through devices or several flows. Today, only a loop of operators in one flow is found
-- Plugins can provide visuals that are shown on their nodes in the flow editor, such as a graph, a picture or a button that sends an event output on the node.
 - A plugin browser: find plugins in a list, and see what they are before they are installed. Implement a plugin registry somehow - maybe on github?
 - Management of plugins in the browser: install from an address, update and remove, also with the settings and stored values of the plugin
 - Publishing: a way to offer locally developed plugins, with versions that can be checked, and the SDK on npm

@@ -81,7 +81,9 @@ export function formatNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : String(Math.round(value * 1000) / 1000);
 }
 
+/** 0 stands for a time that is not there, such as when a timer ends that does not run. */
 export function formatTime(time: number): string {
+  if (time === 0) return "–";
   const date = new Date(time);
   if (Number.isNaN(date.getTime())) return String(time);
   const isToday = date.toDateString() === new Date().toDateString();

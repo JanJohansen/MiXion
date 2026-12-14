@@ -1,6 +1,6 @@
 // The parts of the editor that can be tested without a browser.
 
-import { checkValue, isEqual, type Json, type Port, type PortType, type ResolvedType } from "@mixion/core";
+import { type CallPort, checkValue, isEqual, type Json, type Port, type PortType, type ResolvedType } from "@mixion/core";
 import { newId } from "@mixion/ui/text";
 import {
   findPort,
@@ -15,6 +15,8 @@ import {
 // --- Where things are. The same numbers are used in the styles of NodeCard. ---
 
 export const NODE_WIDTH = 220;
+/** For a node that shows a text or a list. */
+const WIDE_NODE = 320;
 export const HEADER_HEIGHT = 46;
 export const ROW_HEIGHT = 26;
 const GRID = 10;
@@ -47,13 +49,17 @@ export function portsOf(id: string, flow: FlowContent, around: Surroundings): No
   const node = flow.nodes?.[id];
   const type = node && typeOfNode(node, around);
   if (!type) return { from: usedPorts(id, flow, "from"), to: usedPorts(id, flow, "to") };
-  const isShown = ([name, port]: [string, Port]) => !port.setting || node.object || isShownSetting(flow, id, name);
+  const hidden = new Set(detailsOf(id, flow, type).filter(({ isShown }) => !isShown).map(({ port }) => port));
+  const isShown = (kind: string, name: string, port: Port) =>
+    kind === "ins" ? !port.setting || node.object || isShownSetting(flow, id, name) : !hidden.has(`${kind}.${name}`);
   const values = (kind: "ins" | "outs"): PortPlace[] =>
     Object.entries(type[kind])
-      .filter(isShown)
+      .filter(([name, port]) => isShown(kind, name, port))
       .map(([name, port]) => ({ name, port: `${kind}.${name}`, type: port }));
   const others = (kind: "events" | "calls"): PortPlace[] =>
-    Object.keys(type[kind]).map((name) => ({ name, port: `${kind}.${name}` }));
+    Object.keys(type[kind])
+      .map((name) => ({ name, port: `${kind}.${name}` }))
+      .filter(({ port }) => !hidden.has(port));
   return { from: [...values("outs"), ...others("events")], to: [...values("ins"), ...others("calls")] };
 }
 
@@ -69,6 +75,123 @@ export function showSetting({ nodes }: FlowContent, id: string, name: string, is
   return { nodes: { [id]: { shown: shown.length > 0 ? shown : null } } };
 }
 
+export interface Detail {
+  /** The full name, such as "outs.speed". `shown` has these, and the short names of settings. */
+  port: string;
+  isShown: boolean;
+  /** A port with a link is always shown. */
+  isLinked: boolean;
+}
+
+/** The ports that are left out until somebody asks for them. */
+export function detailsOf(id: string, { nodes, links = {} }: FlowContent, type: ResolvedType): Detail[] {
+  const chosen = nodes?.[id]?.shown ?? [];
+  const ends = Object.values(links);
+  return (["outs", "events", "calls"] as const).flatMap((kind) =>
+    Object.entries(type[kind])
+      .filter(([, { detail }]) => detail)
+      .map(([name]) => {
+        const port = `${kind}.${name}`;
+        const isLinked = ends.some((link) => link[kind === "calls" ? "to" : "from"] === `${id}.${name}`);
+        return { port, isLinked, isShown: isLinked || chosen.includes(port) };
+      }),
+  );
+}
+
+/** Shows or hides some of the details of a node. */
+export function showDetails({ nodes }: FlowContent, id: string, ports: readonly string[], isShown: boolean): Change {
+  const others = (nodes?.[id]?.shown ?? []).filter((other) => !ports.includes(other));
+  const shown = isShown ? [...others, ...ports] : others;
+  return { nodes: { [id]: { shown: shown.length > 0 ? shown : null } } };
+}
+
+// --- Controls on a node (DESIGN 11.7) ---
+
+export interface ControlPlace {
+  /** The full name, such as "calls.send". */
+  port: string;
+  name: string;
+  kind: "button" | "form" | "in" | "out" | "log";
+  type: Port | CallPort;
+  height: number;
+  /** It has room for a long text or a list. */
+  isLarge: boolean;
+}
+export interface Controls {
+  /** They share one line. */
+  buttons: ControlPlace[];
+  others: ControlPlace[];
+}
+
+const LINE = 34;
+const LARGE = 130;
+const SMALL_TYPES = ["boolean", "integer", "number", "enum", "time", "color", "ref"];
+/** Types that this editor shows in its own way. */
+const LOG = "logic.Log";
+
+/** What the type has marked with `control`. */
+export function controlsOf(type: ResolvedType | undefined): Controls {
+  if (!type) return { buttons: [], others: [] };
+  const find = <P extends Port | CallPort>(kind: "ins" | "outs" | "calls", how: (port: P) => [ControlPlace["kind"], number]) =>
+    Object.entries(type[kind] as unknown as Record<string, P>)
+      .filter(([, port]) => port.control)
+      .map(([name, port]): ControlPlace => {
+        const [look, height] = how(port);
+        return { port: `${kind}.${name}`, name, type: port, kind: look, height, isLarge: height === LARGE };
+      });
+  const isSmall = ({ type }: Port) => SMALL_TYPES.includes(type);
+  const calls = find<CallPort>("calls", ({ args }) => {
+    const count = Object.keys(args).length;
+    return count === 0 ? ["button", LINE] : ["form", count === 1 ? LINE : (count + 1) * LINE];
+  });
+  const log: ControlPlace[] =
+    type.name === LOG ? [{ port: "ins.input", name: "input", kind: "log", type: type.ins.input!, height: LARGE, isLarge: true }] : [];
+  return {
+    buttons: calls.filter(({ kind }) => kind === "button"),
+    others: [
+      ...find<Port>("ins", (port) => ["in", isSmall(port) || port.type === "string" ? LINE : LARGE]),
+      ...calls.filter(({ kind }) => kind === "form"),
+      ...find<Port>("outs", (port) => ["out", isSmall(port) ? LINE : LARGE]),
+      ...log,
+    ],
+  };
+}
+
+export interface Size {
+  width: number;
+  height: number;
+}
+const MORE_HEIGHT = 24;
+
+/** The size of a node with its ports, its controls, and the line that shows more ports. */
+export function sizeOf(id: string, flow: FlowContent, around: Surroundings): Size {
+  const node = flow.nodes?.[id];
+  const type = node && typeOfNode(node, around);
+  const { buttons, others } = controlsOf(type);
+  const heights = [...others.map(({ height }) => height), ...(buttons.length > 0 ? [LINE] : [])];
+  const controls = heights.length > 0 ? heights.reduce((sum, height) => sum + height, 8) : 0;
+  const more = type && detailsOf(id, flow, type).some(({ isLinked }) => !isLinked) ? MORE_HEIGHT : 0;
+  return {
+    width: others.some(({ isLarge, kind }) => isLarge || kind === "form") ? WIDE_NODE : NODE_WIDTH,
+    height: heightOf(portsOf(id, flow, around)) + controls + more,
+  };
+}
+
+/** The time until something happens, such as "1:05". */
+export function formatRemaining(ms: number): string {
+  const seconds = Math.ceil(ms / 1000);
+  const [hours, minutes] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60];
+  const two = (value: number) => String(value).padStart(2, "0");
+  if (seconds < 60) return `${seconds} s`;
+  return hours > 0 ? `${hours}:${two(minutes)}:${two(seconds % 60)}` : `${minutes}:${two(seconds % 60)}`;
+}
+
+/** How to show a value whose port can have any type. */
+export function typeOfValue(type: PortType | undefined, value: Json | undefined): PortType {
+  if (type && type.type !== "any" && !type.type.startsWith("$")) return type;
+  return { type: ["boolean", "number", "string"].includes(typeof value) ? typeof value : "any" } as PortType;
+}
+
 /** For a device that is not known, all that can be shown are the ports with links. */
 function usedPorts(id: string, flow: FlowContent, side: Side): PortPlace[] {
   const ends = Object.values(flow.links ?? {}).map((link) => splitEnd(link[side]));
@@ -81,12 +204,12 @@ export function heightOf(ports: NodePorts): number {
 }
 
 /** Where a line ends, seen from the corner of the node. */
-export function anchor(ports: NodePorts, name: string, side: Side): Point {
+export function anchor(ports: NodePorts, name: string, side: Side, width = NODE_WIDTH): Point {
   const row = Math.max(
     0,
     ports[side].findIndex((port) => port.name === name),
   );
-  return { x: side === "from" ? NODE_WIDTH : 0, y: HEADER_HEIGHT + (row + 0.5) * ROW_HEIGHT };
+  return { x: side === "from" ? width : 0, y: HEADER_HEIGHT + (row + 0.5) * ROW_HEIGHT };
 }
 
 export function curve(from: Point, to: Point): string {
@@ -103,15 +226,16 @@ export function positionOf(flow: FlowContent, id: string): Point {
 
 /** Moves a new node down until it does not cover another one. `flow` has both already. */
 function freePlace(flow: FlowContent, newId: string, { x, y }: Point, around: Surroundings): Point {
-  const height = (id: string) => heightOf(portsOf(id, flow, around));
+  const size = (id: string) => sizeOf(id, flow, around);
+  const own = size(newId);
   const place = { x: toGrid(x), y: toGrid(y) };
   const others = Object.keys(flow.nodes ?? {})
     .filter((id) => id !== newId)
-    .map((id) => ({ ...positionOf(flow, id), height: height(id) }))
-    .filter((other) => Math.abs(other.x - place.x) < NODE_WIDTH + GAP)
+    .map((id) => ({ ...positionOf(flow, id), ...size(id) }))
+    .filter((other) => place.x < other.x + other.width + GAP && other.x < place.x + own.width + GAP)
     .sort((a, b) => a.y - b.y);
   for (const other of others) {
-    const isCovered = place.y < other.y + other.height + GAP && other.y < place.y + height(newId) + GAP;
+    const isCovered = place.y < other.y + other.height + GAP && other.y < place.y + own.height + GAP;
     if (isCovered) place.y = Math.ceil((other.y + other.height + GAP) / GRID) * GRID;
   }
   return place;

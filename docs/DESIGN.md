@@ -106,6 +106,8 @@ Example:
 - **Short form:** `"on": "boolean"` means `"on": { "type": "boolean" }`.
 - **Names:** an in and a call may not share a name, and neither may an out and an event. This lets a flow refer to a port simply as `lamp.on`.
 - **`setting: true`** marks an in that is usually only typed in, such as the time of a Delay. An editor shows it as a setting, and as an input only when somebody chooses that.
+- **`control: true`** marks an in, an out or a call that a node in a flow has a control for (11.7).
+- **`detail: true`** marks an out, an event or a call that few need. An editor leaves it out of the node until somebody asks for it, or links it.
 - **`persist: false`** marks an in or out that is not worth saving when its object is persistent (7.3).
 - **Unknown options are ignored with a warning** to the program that registers the type. A program made for a later version of MiXion can then still use an older hub, and a spelling mistake such as `maximum` for `max` is noticed. An unknown *type* is refused.
 
@@ -130,7 +132,7 @@ An in can **follow** one out, unless it is declared `"multi": true`. This suits 
 
 - `extends` takes one or more types, which must already be registered.
 - A type has all the ports of its parents, and its objects are found when someone searches for a parent. A client that knows `Switchable` can therefore control lamps, sockets and types added later.
-- A child may change an inherited port's `default`, `label` and `description`, and mark it with `setting` or `persist`, but nothing else.
+- A child may change an inherited port's `default`, `label` and `description`, and mark it with `setting`, `persist`, `control` or `detail`, but nothing else.
 - If two parents define the same port differently, the type is rejected. Inheriting the same port twice from one shared ancestor is fine.
 - A type also has the tags of its parents, so a search for `light` finds `acme.Lamp` if it extends `Lamp`.
 - A `Switchable` has the call `toggle`. The SDK handles it by setting `ins.on`, unless the program does something else.
@@ -687,7 +689,7 @@ An example of the content of `draft`:
 
 A node is either an existing object (`object`) or created for this flow (`create`). Nodes and links are maps, so moving or adding one sends only that change.
 
-A created node can also have `shown`, a list of the settings that the editor shows as inputs on the node. A setting with a link is always shown.
+A node can also have `shown`, a list of what the editor shows on it besides the usual ports: settings of a created node, such as `seconds`, and details, such as `outs.speed` (4.1). Those with a link are always shown.
 
 ### 11.3 Editing and deploying
 
@@ -708,7 +710,7 @@ A created node can also have `shown`, a list of the settings that the editor sho
 
 ### 11.4 Operators
 
-Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math and time, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, OnChange, Scale, Convert, Fallback, Initial, Start, Send, Text and Log.
+Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math and time, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, OnChange, Scale, Convert, Fallback, Initial, Start, Send, Text, Text box, Show and Log.
 
 **Text** puts values into a text, such as "It is {a} degrees outside", and can send it as an event with the field `text`. That is what a conversation wants as a question (14.7). It has room for four values, `a` to `d`, and gives nothing while one that it uses is missing.
 
@@ -773,6 +775,34 @@ Later, each flow and each operator package can run in a process of its own, with
 ### 11.6 Flows as nodes, later
 
 A flow could have ports of its own and be used as a node in another flow. `Flow@1` leaves room for this: such a flow would register its own type that extends `Flow@1`, with the chosen ports added.
+
+### 11.7 Controls on nodes
+
+A flow can be tried and used in the editor, without opening the Inspector. A type marks the ports that a node should have a control for with `control: true` (4.1), and the editor chooses the control from the kind of port and its type:
+
+| Port | Control |
+|---|---|
+| a call without arguments | a button |
+| a call with one text | a field, where Enter makes the call |
+| a call with other arguments | a field for each, and a button |
+| an in | the same control as in the Explorer. It is set at once, and is not a change of the draft |
+| an out | its value, with room for a long text. A time to come is a countdown |
+
+- **A control only uses the ports of its object.** What somebody presses can also be done by a link, a program or another browser, and everybody sees the same. The flow goes on with it when the page is closed, so nothing that a flow depends on is kept in the page.
+- **Every type can do this,** also those from plugins, without any code for the browser.
+- **They work when the flow runs.** What is only in the draft has no object yet.
+
+Some operators are made for it:
+
+| Operator | On the node |
+|---|---|
+| Text box | a field. What is written becomes its out `text`, and is sent as the event `entered` |
+| Start, Send, Text | a button that sends the event now |
+| Show | the value that it passes on, also a long text |
+| Log | the latest values |
+| Timer | the time that is left, and buttons to start and stop it |
+
+Later, a plugin can bring controls of its own (PLAN, "Own controls on nodes").
 
 ## 12. Identity and permissions
 
@@ -1225,7 +1255,7 @@ The fifth is the model provider (14.6), which the harness sends its requests to.
 
 The event `piece` is a part of an answer and where in the text it belongs, and `answered` is the whole of it.
 
-- **It keeps the definition that it started with,** also when the agent is changed or removed, until somebody calls `update`.
+- **It keeps the definition that it started with,** also when the agent is changed or removed, until somebody calls `update`. A node in a flow does this by itself.
 - **An answer that is being written is also saved in `messages`,** about once a second. Somebody who comes in the middle gets what is there, and adds the pieces that follow.
 - **It is saved by the hub,** so it can be read while the harness is not running, and goes on after a restart. An answer that was interrupted is marked as not complete, and can be asked for again.
 - **Everybody with `read` can see a conversation.**
@@ -1235,8 +1265,9 @@ The event `piece` is a part of an answer and where in the text it belongs, and `
 **In a flow**
 
 - **A conversation is a node,** such as "Conversation with Basic", and keeps one conversation. Its agent is a node too, whose out `agent` is linked to the conversation, or one from the chat app, chosen as a setting.
-- **A question** comes from an event with a `text`, such as from Text (11.4). The out `answer`, or the event `answered`, goes on to the rest of the flow.
-- **It may begin without an agent,** since the link gives it one a moment later. It then takes the definition. After that, it keeps it until somebody calls `update`, like any other.
+- **A question** comes from an event with a `text`, such as from Text or Text box (11.4, 11.7). The out `answer`, or the event `answered`, goes on to the rest of the flow.
+- **It may begin without an agent,** since the link gives it one a moment later. It then takes the definition.
+- **It follows its agent.** Nobody is there to call `update`, so a change of the agent is used from the next question. The conversation goes on with what was said before.
 - **The chat app shows it** with the others, marked "in a flow", and people can take part in it. The agents of flows are not listed there, since they are changed in the flow.
 - **It is not cleaned up,** since it belongs to its node.
 

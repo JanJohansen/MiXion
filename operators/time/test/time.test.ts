@@ -58,7 +58,11 @@ test("Timer runs once, can be stopped, and can repeat", async () => {
 
   await node.calls.start!();
   await waitFor(node.outs.running!, true);
+  const left = (await node.outs.endsAt!.get()) - Date.now();
+  expect(left).toBeGreaterThan(0);
+  expect(left).toBeLessThanOrEqual(100);
   await waitFor(node.outs.running!, false);
+  await waitFor(node.outs.endsAt!, 0);
   await Bun.sleep(5);
   expect(finished).toBe(1);
 

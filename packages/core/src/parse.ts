@@ -7,6 +7,7 @@ import {
   type Definition,
   type EventPort,
   type Field,
+  type Hints,
   type Port,
   PORT_KINDS,
   type PortType,
@@ -82,14 +83,15 @@ export function parseDefinition(input: unknown, warnings: Problem[] = []): Defin
     ins: record(def.ins, "ins", (port, path) => parseType(port, path, "in", context) as Port),
     outs: record(def.outs, "outs", (port, path) => parseType(port, path, "out", context) as Port),
     events: record(def.events, "events", (port, path): EventPort => {
-      const event = keepKnown(object(port, path), path, ["label", "description", "data"], context);
-      return { ...textsOf(event, path), data: fields(event.data, join(path, "data"), context) };
+      const event = keepKnown(object(port, path), path, ["label", "description", "detail", "data"], context);
+      return { ...textsOf(event, path), ...hintsOf(event, path), data: fields(event.data, join(path, "data"), context) };
     }),
     calls: record(def.calls, "calls", (port, path): CallPort => {
-      const known = ["label", "description", "args", "result"];
+      const known = ["label", "description", "control", "detail", "args", "result"];
       const call = keepKnown(object(port, path), path, known, context);
       return {
         ...textsOf(call, path),
+        ...hintsOf(call, path),
         args: fields(call.args, join(path, "args"), context),
         result: fields(call.result, join(path, "result"), context),
       };
@@ -123,12 +125,13 @@ function parseType(input: unknown, path: string, place: Place, context: Context)
 
   const known = ["type", ...Object.keys(options)];
   if (place !== "items") known.push("label", "description", "default");
-  if (isPort) known.push("persist");
+  if (isPort) known.push("persist", "control");
   if (place === "in") known.push("multi", "setting");
+  if (place === "out") known.push("detail");
   const given = keepKnown(raw, path, known, context);
   if (required && given[required] === undefined) fail(join(path, required), "is missing");
 
-  const result: PlainObject = { type: name, ...textsOf(given, path) };
+  const result: PlainObject = { type: name, ...textsOf(given, path), ...hintsOf(given, path) };
   for (const [option, read] of Object.entries<Reader>(options)) {
     if (given[option] !== undefined) {
       result[option] = read(given[option], join(path, option), context);
@@ -210,6 +213,16 @@ function enumOptions(input: unknown, path: string): string[] {
   if (options.length === 0) fail(path, "must not be empty");
   if (new Set(options).size < options.length) fail(path, "has the same option twice");
   return options;
+}
+
+/** What tells an editor how to show a port. */
+function hintsOf(given: PlainObject, path: string): Pick<Hints, "control" | "detail"> {
+  const result: Pick<Hints, "control" | "detail"> = {};
+  for (const key of ["control", "detail"] as const) {
+    if (given[key] !== undefined && typeof given[key] !== "boolean") fail(join(path, key), "must be true or false");
+    if (given[key]) result[key] = true;
+  }
+  return result;
 }
 
 function textsOf(given: PlainObject, path: string): Texts {

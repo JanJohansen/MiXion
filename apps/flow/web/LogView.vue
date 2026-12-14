@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // Earlier values of a port, and then new ones as they come.
-import type { Entry, Gap, Json, PortType } from "@mixion/core";
+import type { Entry, Gap } from "@mixion/core";
 import type { RemoteObject } from "@mixion/sdk";
 import { formatTime } from "@mixion/ui/text";
 import ValueView from "@mixion/ui/ValueView.vue";
 import { onScopeDispose, shallowRef } from "vue";
+import { typeOfValue } from "./logic";
 
 const props = defineProps<{ object: RemoteObject; port: `ins.${string}` }>();
 
@@ -15,11 +16,6 @@ onScopeDispose(() => void following.return());
 void (async () => {
   for await (const entry of following) entries.value = [entry, ...entries.value].slice(0, SHOWN);
 })();
-
-const typeOf = (value: Json): PortType => {
-  const isSimple = ["boolean", "number", "string"].includes(typeof value);
-  return { type: isSimple ? typeof value : "any" } as PortType;
-};
 </script>
 
 <template>
@@ -29,7 +25,7 @@ const typeOf = (value: Json): PortType => {
       <span v-if="'gap' in entry" class="dim">Something may be missing here</span>
       <template v-else>
         <time class="dim">{{ formatTime(entry.time) }}</time>
-        <ValueView :type="typeOf(entry.value)" :value="entry.value" />
+        <ValueView :type="typeOfValue(undefined, entry.value)" :value="entry.value" />
       </template>
     </li>
   </ol>

@@ -8,7 +8,7 @@ import HistoryButton from "@mixion/ui/HistoryButton.vue";
 import InPort from "@mixion/ui/InPort.vue";
 import { computed } from "vue";
 import { type FlowContent, followingIns, linkTypesOf, splitEnd, typeOfNode } from "../shared/flow";
-import { type Change, isShownSetting, newerType, showSetting, splitType, versionText } from "./logic";
+import { type Change, detailsOf, isShownSetting, showDetails, newerType, showSetting, splitType, versionText } from "./logic";
 import LogView from "./LogView.vue";
 import PortValue from "./PortValue.vue";
 import SettingControl from "./SettingControl.vue";
@@ -66,6 +66,15 @@ const settings = computed(() => {
     };
   });
 });
+
+/** The ports that the node leaves out until somebody asks for them. */
+const details = computed(() => {
+  const { id, type } = node.value ?? {};
+  return id && type ? detailsOf(id, props.draft, type) : [];
+});
+function setDetails(ports: string[], isShown: boolean) {
+  emit("change", showDetails(props.draft, node.value!.id, ports, isShown));
+}
 
 const link = computed(() => {
   const [id] = props.selection.links;
@@ -132,6 +141,21 @@ const changeLink = (exclusive: boolean) =>
               @change="emit('change', showSetting(draft, node.id, name, !isShown))"
             />
             Show as input
+          </label>
+        </div>
+      </section>
+
+      <section v-if="details.length > 0">
+        <header>
+          <h3>More ports</h3>
+          <button type="button" class="quiet" @click="setDetails(details.filter(({ isLinked }) => !isLinked).map(({ port }) => port), details.some(({ isShown }) => !isShown))">
+            {{ details.some(({ isShown }) => !isShown) ? "Show all of them" : "Hide them" }}
+          </button>
+        </header>
+        <div class="row">
+          <label v-for="{ port, isShown, isLinked } in details" :key="port" class="small">
+            <input type="checkbox" :checked="isShown" :disabled="isLinked" @change="setDetails([port], !isShown)" />
+            {{ port.slice(port.indexOf(".") + 1) }}
           </label>
         </div>
       </section>

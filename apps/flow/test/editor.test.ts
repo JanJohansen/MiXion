@@ -6,8 +6,13 @@ import { newId } from "@mixion/ui/text";
 import type { FlowContent, Surroundings } from "../shared/flow";
 import {
   addNode,
+  anchor,
   connect,
+  controlsOf,
+  detailsOf,
+  formatRemaining,
   groupRowsOf,
+  heightOf,
   isDeployed,
   isShownSetting,
   newerType,
@@ -19,7 +24,9 @@ import {
   portsOfRows,
   removeItems,
   rowsOf,
+  showDetails,
   showSetting,
+  sizeOf,
   updateNodes,
   versionText,
 } from "../web/logic";
@@ -135,6 +142,53 @@ test("settings are only inputs when somebody has chosen that, or has linked them
   const linked = { ...start, links: { l1: { from: "lamp.brightness", to: "d.seconds" } } };
   expect(names(linked)).toEqual(["input", "seconds"]);
   expect(isShownSetting(linked, "d", "seconds")).toBe(true);
+});
+
+test("details are left out of a node until somebody asks for them, or has linked them", () => {
+  const start: FlowContent = { nodes: { chat: { create: "Session@1" } }, links: {} };
+  const type = around.type("Session@1")!;
+  const names = (flow: FlowContent) => {
+    const { from, to } = portsOf("chat", flow, around);
+    return [...to, ...from].map(({ name }) => name).join(" ");
+  };
+  const change = (flow: FlowContent, ports: string[], isShown: boolean) =>
+    applyPatch(flow as Json, showDetails(flow, "chat", ports, isShown) as Json) as FlowContent;
+  expect(names(start)).toBe("agent send state answer answered");
+  const one = change(start, ["outs.speed", "calls.stop"], true);
+  expect(names(one)).toBe("agent send stop state answer speed answered");
+  expect(isDeployed(one, start)).toBe(true);
+  const all = change(one, detailsOf("chat", one, type).map(({ port }) => port), true);
+  expect(names(all)).toBe(
+    "agent send stop retry update rename state problem answer messages queued definition outdated lastUsed usage speed piece answered",
+  );
+  expect(change(one, ["outs.speed", "calls.stop"], false)).toEqual(start);
+
+  const linked = { ...start, links: { l1: { from: "chat.problem", to: "log.input" }, l2: { from: "x.y", to: "chat.retry" } } };
+  expect(names(linked)).toBe("agent send retry state problem answer answered");
+  expect(sizeOf("chat", linked, around).height).toBeGreaterThan(heightOf(portsOf("chat", linked, around)));
+});
+
+test("controls have room on the node", () => {
+  const nodes = {
+    text: { create: "logic.TextBox@1" }, show: { create: "logic.Show@1" }, log: { create: "logic.Log@1" },
+    timer: { create: "time.Timer@1" }, not: { create: "logic.Not@1" },
+  };
+  const of = (id: keyof typeof nodes) => controlsOf(around.type(nodes[id].create));
+  const portsIn = ({ buttons, others }: ReturnType<typeof controlsOf>) => [...others, ...buttons].map(({ port, kind }) => `${port} ${kind}`);
+  expect(portsIn(of("text"))).toEqual(["calls.enter form"]);
+  expect(portsIn(of("show"))).toEqual(["outs.output out"]);
+  expect(portsIn(of("log"))).toEqual(["ins.input log"]);
+  expect(portsIn(of("timer"))).toEqual(["outs.endsAt out", "calls.start button", "calls.stop button"]);
+  expect(portsIn(of("not"))).toEqual([]);
+  const flow: FlowContent = { nodes, links: {} };
+  const size = (id: string) => sizeOf(id, flow, around);
+  expect(size("not")).toEqual({ width: 220, height: heightOf(portsOf("not", flow, around)) });
+  expect(size("show").width).toBe(320);
+  // Its ports are on its sides, and the next node is put below it.
+  expect(anchor(portsOf("show", flow, around), "output", "from", 320).x).toBe(320);
+  const { change } = addNode({ nodes: { show: nodes.show }, layout: { show: [0, 0] } }, nodes.not, "Not", { x: 300, y: 0 }, around);
+  expect((Object.values(change.layout!)[0] as number[])[1]).toBeGreaterThan(size("show").height);
+  expect([900, 59_100, 65_000, 3_725_000].map(formatRemaining)).toEqual(["1 s", "1:00", "1:05", "1:02:05"]);
 });
 
 test("calls and events can have any number of named values", () => {

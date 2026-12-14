@@ -2,13 +2,14 @@
 // The diagram: moving nodes, drawing links, and looking around.
 import type { Json } from "@mixion/core";
 import { computed, onMounted, onScopeDispose, reactive, ref, shallowRef, watch } from "vue";
-import { type FlowContent, splitEnd } from "../shared/flow";
+import { type FlowContent, splitEnd, typeOfNode } from "../shared/flow";
 import {
   anchor,
   type Change,
   connect,
+  controlsOf,
   curve,
-  heightOf,
+  detailsOf,
   isSameNode,
   newerType,
   NODE_WIDTH,
@@ -18,7 +19,9 @@ import {
   type Point,
   portsOf,
   positionOf,
+  showDetails,
   type Side,
+  sizeOf,
   toGrid,
   versionText,
 } from "./logic";
@@ -71,8 +74,12 @@ const offers = computed(() => [...lists.offers.value.values()]);
 const nodes = computed(() =>
   Object.entries(props.draft.nodes ?? {}).map(([id, node]) => {
     const item = objectOf(store, props.flow, props.draft, id);
+    const type = typeOfNode(node, around);
     return {
       id,
+      size: sizeOf(id, props.draft, around),
+      controls: controlsOf(type),
+      details: type ? detailsOf(id, props.draft, type) : [],
       node,
       item,
       title: titleOf(store, node, item) ?? id,
@@ -89,8 +96,8 @@ const byId = computed(() => new Map(nodes.value.map((node) => [node.id, node])))
 const add = (a: Point, b: Point): Point => ({ x: a.x + b.x, y: a.y + b.y });
 function placeOfEnd(end: string, side: Side): Point {
   const { node, name } = splitEnd(end);
-  const ports: NodePorts = byId.value.get(node)?.ports ?? { from: [], to: [] };
-  return add(placeOf(node), anchor(ports, name, side));
+  const { ports, size } = byId.value.get(node) ?? { ports: { from: [], to: [] } as NodePorts };
+  return add(placeOf(node), anchor(ports, name, side, size?.width));
 }
 
 const links = computed(() =>
@@ -144,11 +151,11 @@ function onWheel(event: WheelEvent) {
   zoomAt(event.clientX - left, event.clientY - top, Math.exp(-event.deltaY / 600));
 }
 function fit() {
-  const boxes = nodes.value.map(({ id, ports }) => ({ ...placeOf(id), height: heightOf(ports) }));
+  const boxes = nodes.value.map(({ id, size }) => ({ ...placeOf(id), ...size }));
   const { clientWidth, clientHeight } = canvas.value!;
   if (boxes.length === 0) return Object.assign(view, { x: 40, y: 40, scale: 1 });
   const [left, top] = [Math.min(...boxes.map(({ x }) => x)), Math.min(...boxes.map(({ y }) => y))];
-  const width = Math.max(...boxes.map(({ x }) => x + NODE_WIDTH)) - left;
+  const width = Math.max(...boxes.map(({ x, width }) => x + width)) - left;
   const height = Math.max(...boxes.map(({ y, height }) => y + height)) - top;
   const margin = 40;
   const scale = Math.min(1, limit(Math.min((clientWidth - 2 * margin) / width, (clientHeight - 2 * margin) / height)));
@@ -363,6 +370,8 @@ function drop(event: DragEvent) {
         @grab="grabNode(node.id, $event)"
         @port="usePort"
         @move="(x, y) => moveSelected(node.id, x, y)"
+        @details="(ports, isShown) => emit('change', showDetails(draft, node.id, ports, isShown))"
+        @message="emit('message', $event)"
       />
     </div>
     <p v-if="nodes.length === 0" class="hint dim">

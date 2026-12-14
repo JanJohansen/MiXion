@@ -1,7 +1,7 @@
 // Works out everything a type has, parents included (DESIGN 4.3).
 
 import type { Problem } from "./errors";
-import { type AnyPort, isSamePort, mergePort, mergeTags } from "./merge";
+import { type AnyPort, HINTS, isSamePort, mergePort, mergeTags } from "./merge";
 import { type Definition, type Port, PORT_KINDS, type ResolvedType, type TypeId } from "./types";
 import { join, own } from "./util";
 
@@ -91,12 +91,13 @@ function isOverride(parent: AnyPort, child: AnyPort): boolean {
 
 function override(parent: AnyPort, child: AnyPort): AnyPort {
   const result: Port = { ...(parent as Port) };
-  const { label, description, setting, persist, default: value } = child as Port;
+  const { label, description, default: value } = child as Port;
   if (label !== undefined) result.label = label;
   if (description !== undefined) result.description = description;
   if (value !== undefined) result.default = value;
-  if (setting !== undefined) result.setting = setting;
-  if (persist !== undefined) result.persist = persist;
+  for (const hint of HINTS) {
+    if ((child as Port)[hint] !== undefined) Object.assign(result, { [hint]: (child as Port)[hint] });
+  }
   return result;
 }
 

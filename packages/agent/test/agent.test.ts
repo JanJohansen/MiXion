@@ -247,6 +247,39 @@ test("a conversation in a flow gets its agent from a link, also when it begins w
   await waitFor(session.outs.outdated, false);
 });
 
+test("a conversation in a flow uses a changed agent from the next question", async () => {
+  const { program, questions, ends, opened, closed } = manual();
+  const { user, agent } = await setUp({ program });
+  const session = (await user.create("test.Session@1", { internal: true, ins: { agent: agent.id } })) as any;
+  const change = (value: string) => user.object("owner/agent", "Agent@1").ins.instructions.set(value);
+  const answer = async (index: number) => {
+    await until(() => questions.length === index + 1);
+    questions[index]!.answer.text("yes");
+    ends[index]!.resolve();
+    await waitFor(session.outs.state, "idle");
+  };
+  // A question can come at once after the change.
+  await change("Be rude");
+  await session.calls.send({ text: "one" });
+  await until(() => questions.length === 1);
+  expect(opened).toEqual(["Be rude"]);
+  // An answer that is being written is not disturbed.
+  await change("Be brief");
+  await waitFor(session.outs.outdated, true);
+  expect(closed()).toBe(0);
+  await answer(0);
+  await session.calls.send({ text: "two" });
+  await answer(1);
+  expect(opened).toEqual(["Be rude", "Be brief"]);
+  expect(questions[1]!.messages).toHaveLength(3);
+  await waitFor(session.outs.outdated, false);
+  // The same agent does not begin anything again, and it can go on without it.
+  await agent.remove();
+  await session.calls.send({ text: "three" });
+  await answer(2);
+  expect(opened).toHaveLength(2);
+});
+
 test("a model that the server does not have is an error", async () => {
   const { program } = manual();
   const { start, user } = await setUp({ program });

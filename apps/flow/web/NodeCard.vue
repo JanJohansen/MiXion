@@ -4,7 +4,9 @@ import type { Json } from "@mixion/core";
 import type { ObjectItem } from "@mixion/ui/lists";
 import { shortText } from "@mixion/ui/text";
 import type { FlowNode } from "../shared/flow";
-import { HEADER_HEIGHT, heightOf, NODE_WIDTH, type NodePorts, portKey, type PortPlace, ROW_HEIGHT, type Side, splitType } from "./logic";
+import { computed } from "vue";
+import { type Controls, type Detail, HEADER_HEIGHT, heightOf, type NodePorts, portKey, type PortPlace, ROW_HEIGHT, type Side, type Size, splitType } from "./logic";
+import NodeControls from "./NodeControls.vue";
 import PortValue from "./PortValue.vue";
 
 const props = defineProps<{
@@ -15,6 +17,9 @@ const props = defineProps<{
   /** The newest version of its type, if it has an older one. */
   newer: string | undefined;
   ports: NodePorts;
+  size: Size;
+  controls: Controls;
+  details: Detail[];
   item: ObjectItem | undefined;
   isSelected: boolean;
   isChanged: boolean;
@@ -30,7 +35,14 @@ defineEmits<{
   grab: [event: PointerEvent];
   port: [side: Side, end: string, event: PointerEvent | KeyboardEvent];
   move: [x: number, y: number];
+  details: [ports: string[], isShown: boolean];
+  message: [text: string];
 }>();
+
+/** Those with a link are always there. */
+const optional = computed(() => props.details.filter(({ isLinked }) => !isLinked));
+const hidden = computed(() => optional.value.filter(({ isShown }) => !isShown));
+const hasControls = computed(() => props.controls.buttons.length + props.controls.others.length > 0);
 
 const SIDES: Side[] = ["to", "from"];
 const endOf = (port: PortPlace) => `${props.id}.${port.name}`;
@@ -46,7 +58,7 @@ function setting({ name, type }: PortPlace): Json | undefined {
   <section
     class="node"
     :class="{ selected: isSelected, wrong: problem, device: node.object, offline: node.object && !item?.descriptor.online }"
-    :style="{ width: `${NODE_WIDTH}px`, height: `${heightOf(ports)}px` }"
+    :style="{ width: `${size.width}px`, height: `${size.height}px` }"
     :aria-label="title"
     :data-node="id"
     tabindex="0"
@@ -93,6 +105,20 @@ function setting({ name, type }: PortPlace): Json | undefined {
           </span>
         </template>
       </div>
+    </div>
+    <div class="below" :style="{ top: `${heightOf(ports)}px` }">
+      <button
+        v-if="optional.length > 0"
+        type="button"
+        class="more"
+        @pointerdown.stop
+        @click="hidden.length > 0
+          ? $emit('details', hidden.map(({ port }) => port), true)
+          : $emit('details', optional.map(({ port }) => port), false)"
+      >
+        {{ hidden.length > 0 ? `${hidden.length} more` : "fewer" }}
+      </button>
+      <NodeControls v-if="hasControls" :controls :item @message="$emit('message', $event)" />
     </div>
   </section>
 </template>
@@ -178,6 +204,24 @@ header small {
 }
 .ports.alone {
   width: 100%;
+}
+.below {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.more {
+  display: block;
+  width: 100%;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font-size: 11px;
+}
+.more:hover {
+  color: var(--accent);
 }
 .port {
   position: relative;

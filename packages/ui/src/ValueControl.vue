@@ -139,6 +139,17 @@ function setField(name: string, value: Json) {
     <option v-for="option in type.options" :key="option">{{ option }}</option>
   </select>
 
+  <!-- It grows with its text. Enter is for being done, and Shift+Enter gives a new line. -->
+  <textarea
+    v-else-if="type.type === 'string' && !live && !type.maxLength"
+    class="text"
+    rows="1"
+    :aria-label="label"
+    :value="String(value ?? '')"
+    :disabled
+    @keydown.enter.exact.prevent="emit('change', inputValue($event))"
+    @change="emit('change', inputValue($event))"
+  />
   <input
     v-else-if="type.type === 'string'"
     type="text"
@@ -284,5 +295,13 @@ textarea {
   max-width: 100%;
   font-family: ui-monospace, monospace;
   font-size: 0.85rem;
+}
+textarea.text {
+  field-sizing: content;
+  width: min(22rem, 100%);
+  min-width: 10rem;
+  max-height: 16rem;
+  resize: none;
+  font: inherit;
 }
 </style>

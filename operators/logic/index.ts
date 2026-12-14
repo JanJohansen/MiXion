@@ -138,7 +138,7 @@ const Start = defineOperator(
     // The flow server calls `start` in operators with this tag when everything has been linked.
     tags: ["start"],
     events: { started: {} },
-    calls: { start: { description: "Send the event now" } },
+    calls: { start: { label: "Start", control: true, description: "Send the event now" } },
   },
   { label: "Start", category, run: ({ calls, events }) => calls.start.handle(() => events.started.emit()) },
 );
@@ -150,7 +150,7 @@ const Send = defineOperator(
     description: "Sends its value as an event, which can set an in",
     ins: { value: { type: "$T", setting: true } },
     events: { sent: { data: { value: "$T" } } },
-    calls: { send: {} },
+    calls: { send: { label: "Send", control: true } },
   },
   {
     label: "Send",
@@ -179,7 +179,7 @@ const Text = defineOperator(
     },
     outs: { text: { type: "string", description: "Not set while a value in it is missing" } },
     events: { sent: { data: { text: "string" } } },
-    calls: { send: {} },
+    calls: { send: { label: "Send", control: true } },
   },
   {
     label: "Text",
@@ -196,6 +196,37 @@ const Text = defineOperator(
       });
     },
   },
+);
+
+const TextBox = defineOperator(
+  {
+    name: "logic.TextBox",
+    version: 1,
+    description: "A field on the node. What somebody writes in it is sent when they press Enter",
+    outs: { text: "string" },
+    events: { entered: { data: { text: "string" } } },
+    calls: { enter: { control: true, args: { text: { type: "string", label: "Write, and press Enter" } } } },
+  },
+  {
+    label: "Text box",
+    category,
+    run: ({ outs, events, calls }) =>
+      calls.enter.handle(({ text }) => {
+        outs.text.set(text);
+        events.entered.emit({ text });
+      }),
+  },
+);
+
+const Show = defineOperator(
+  {
+    name: "logic.Show",
+    version: 1,
+    description: "Shows a value on the node, and passes it on. There is room for a long text",
+    ins: { input: "$T" },
+    outs: { output: { type: "$T", control: true } },
+  },
+  { label: "Show", category, compute: ({ input }) => ({ output: input }) },
 );
 
 const OnChange = defineOperator(
@@ -281,4 +312,4 @@ function toBoolean(value: unknown): boolean | null {
   return ["false", "off", "no", "0"].includes(word) ? false : null;
 }
 
-export default [Constant, And, Or, Not, Equals, Select, Fallback, Initial, Start, Send, Text, OnChange, Convert, Log];
+export default [Constant, And, Or, Not, Equals, Select, Fallback, Initial, Start, Send, Text, TextBox, Show, OnChange, Convert, Log];
