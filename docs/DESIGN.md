@@ -1300,7 +1300,7 @@ The event `piece` is a part of an answer and where in the text it belongs, and `
 The connector `models` uses model servers that run already: LM Studio, Ollama, OpenRouter, and others with the same format as OpenAI. Each server in its settings has a name, an address, perhaps a key, and perhaps the only models that should be shown. It is shared as a `ModelProvider`, such as `plugin-models/openrouter`.
 
 - **LM Studio and Ollama are found** while they run, at their usual ports. OpenRouter can be added with a button, and needs a key.
-- **The models come from the server's own list.** LM Studio, Ollama and OpenRouter also tell which models can see pictures, and which cannot answer questions. Those are left out. Ollama does not tell how long a conversation can be, so `context` is 0.
+- **The models come from the server's own list.** LM Studio, Ollama and OpenRouter also tell which models can see pictures, and which cannot answer questions. Those are left out. Ollama does not tell how long a conversation can be, so `context` is 0. The same is true of LM Studio until a model is loaded, since it can load one with much less than the model's own limit.
 - **The list is read every 15 seconds** from a server on the same machine, and every 10 minutes from others. A server that does not answer has a `problem` and no models until it is there again.
 - **It does not start or stop a server.** LM Studio and Ollama load a model when a question needs it, and have their own settings for when it is removed. Two large models seldom fit on one graphics card, also when one of them is in Seppia. MiXion does not keep them apart yet.
 

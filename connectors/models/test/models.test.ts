@@ -55,18 +55,19 @@ test("addresses can be written in several ways", () => {
 
 test("LM Studio and Ollama tell more about their models", async () => {
   const studio = serve({
-    "/v1/models": list("big", "eyes", "search"),
+    "/v1/models": list("big", "eyes", "helper", "search"),
     "/api/v0/models": {
       data: [
         { id: "big", type: "llm", max_context_length: 9000, loaded_context_length: 4000 },
         { id: "eyes", type: "vlm", max_context_length: 8000 },
+        { id: "helper", type: "llm", arch: "dflash", max_context_length: 8000 },
         { id: "search", type: "embeddings" },
       ],
     },
   });
   expect(await readModels(`${studio.address}/v1`, "")).toEqual({
     big: { name: "big", context: 4000, images: false },
-    eyes: { name: "eyes", context: 8000, images: true },
+    eyes: { name: "eyes", context: 0, images: true }, // Not loaded, so nobody knows.
   });
 
   const can: Record<string, string[]> = { "see:1b": ["completion", "vision"], "search:1b": ["embedding"] };

@@ -7,6 +7,8 @@ export interface Model {
 }
 export type Models = Record<string, Model>;
 
+/** Kinds of models that guess ahead for another one, and cannot answer by themselves. */
+const HELPERS = ["dflash"];
 const NEAR_MS = 5000;
 const FAR_MS = 20_000;
 
@@ -63,9 +65,10 @@ async function fromLmStudio(base: string, all: Models): Promise<Models | null> {
   const { data } = await ask(`${new URL(base).origin}/api/v0/models`, "").catch(() => ({ data: null }));
   if (!Array.isArray(data)) return null;
   const models: Models = {};
-  for (const { id, type, loaded_context_length: loaded, max_context_length: most } of data) {
-    if (!Object.hasOwn(all, id) || !["llm", "vlm"].includes(type)) continue;
-    models[id] = { ...all[id]!, context: Number(loaded ?? most) || 0, images: type === "vlm" };
+  for (const { id, type, arch, loaded_context_length: loaded } of data) {
+    if (!Object.hasOwn(all, id) || !["llm", "vlm"].includes(type) || HELPERS.includes(arch)) continue;
+    // It can load a model with less than the model's own limit, so that limit says nothing before.
+    models[id] = { ...all[id]!, context: Number(loaded) || 0, images: type === "vlm" };
   }
   return models;
 }
