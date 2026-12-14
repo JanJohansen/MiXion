@@ -6,6 +6,7 @@ import { createHub, type TypeDef } from "@mixion/sdk";
 import { effectOf, follow, type FollowMode } from "./follow";
 import { describe, PluginManager } from "./manager";
 import type { Plugin } from "./plugins";
+import { ControlFiles } from "./controls";
 import { serveWeb } from "./web";
 
 /** Makes the web apps reachable from other machines, always encrypted (DESIGN 12.6). */
@@ -51,7 +52,7 @@ export const HOST_UID = "host";
 
 const HOST_TYPE = {
   name: "mixion.Host",
-  version: 1,
+  version: 2,
   description: "Runs plugins and serves their web apps",
   tags: ["system"],
   outs: {
@@ -94,7 +95,7 @@ const HOST_TYPE = {
           /** Its address at the Host. Empty without one, or before it has been approved. */
           icon: "string",
           isOwn: { type: "boolean", description: "It belongs to MiXion, and needs no approval" },
-          parts: { type: "list", items: { type: "enum", options: ["server", "web", "operators"] } },
+          parts: { type: "list", items: { type: "enum", options: ["server", "web", "operators", "controls"] } },
           asksFor: { type: "list", items: "string", description: "The permissions that it wants" },
         },
       },
@@ -117,9 +118,10 @@ export async function startHost(options: HostOptions): Promise<Host> {
   await manager.prepare();
 
   const active = () => manager.active();
-  const server = serveWeb({ listenOn: "127.0.0.1", port, hubUrl }, active);
+  const controls = new ControlFiles(log);
+  const server = serveWeb({ listenOn: "127.0.0.1", port, hubUrl, controls }, active);
   const url = `http://localhost:${server.port}`;
-  const outside = options.network ? openNetwork(options.network, active, log) : null;
+  const outside = options.network ? openNetwork(options.network, active, controls, log) : null;
 
   manager.startPrograms().catch((error) => log(`The plugins could not be started: ${error.message}`));
   shareSelf().catch((error) => log(`The Host could not share itself: ${error.message}`));
@@ -203,11 +205,16 @@ export async function startHost(options: HostOptions): Promise<Host> {
   };
 }
 
-function openNetwork(options: HostNetworkOptions, plugins: () => Plugin[], log: (text: string) => void) {
+function openNetwork(
+  options: HostNetworkOptions,
+  plugins: () => Plugin[],
+  controls: ControlFiles,
+  log: (text: string) => void,
+) {
   const { hostname, certFile, keyFile, hubUrl } = options;
   const read = () => ({ cert: readFileSync(certFile, "utf8"), key: readFileSync(keyFile, "utf8") });
   let tls = read();
-  const open = (port: number) => serveWeb({ listenOn: "0.0.0.0", port, hubUrl, tls }, plugins);
+  const open = (port: number) => serveWeb({ listenOn: "0.0.0.0", port, hubUrl, controls, tls }, plugins);
   let server = open(options.port);
   const port = server.port!;
   const timer = setInterval(async () => {

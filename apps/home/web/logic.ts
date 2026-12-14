@@ -31,7 +31,7 @@ export interface PluginAbout {
   repository: string;
   icon: string;
   isOwn: boolean;
-  parts: ("server" | "web" | "operators")[];
+  parts: ("server" | "web" | "operators" | "controls")[];
   asksFor: string[];
 }
 export interface PluginState {

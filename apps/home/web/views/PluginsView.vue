@@ -15,6 +15,7 @@ const PARTS = {
   server: "a program",
   web: "a web app",
   operators: "nodes for flows",
+  controls: "a look for its nodes",
 };
 const PROGRAM = {
   running: "running",
@@ -30,6 +31,7 @@ const WARNINGS = {
   server: "Its program can also use the files and the network of the machine that MiXion runs on.",
   web: "Its web app can do everything that the browser showing it may do.",
   operators: "Its nodes can do everything that the flow server can.",
+  controls: "The look of its nodes can do everything that the browser showing it may do.",
 };
 
 const plugins = computed(() => {

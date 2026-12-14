@@ -31,6 +31,7 @@ mixion/
 │   ├── basic/         the smallest harness, without tools
 │   └── chat/          conversations with AI models, agents and the session manager
 ├── operators/         packages of nodes for the flow editor
+│   ├── graph/
 │   ├── logic/
 │   ├── math/
 │   └── time/
@@ -228,15 +229,24 @@ Small client that connects, asks for approval, and shares a lamp and a sensor. D
 **Done when** a real board can be approved and controlled, and recovers after power and Wi-Fi loss.
 
 ### Own controls on nodes
-A type can mark ports as controls, and the editor shows standard ones (DESIGN 11.7). With this, a plugin can also bring its own, such as a graph, a picture or a dial. Its nodes then have three parts: the ports, the program behind them, and the look. The first two exist already.
+A type can mark ports as controls, and the editor shows standard ones (DESIGN 11.7). With this, a plugin can also bring its own, such as a graph, a picture or a dial. Its nodes then have three parts: the ports, the program behind them, and the look. This is built, and described in DESIGN 11.8. The graph uses it.
 
 Decided on 2026-12-14:
 - **The code runs in the page itself,** without a sandbox, once the plugin has been approved. An approved plugin can do more than that already.
 - **A control uses the ports of its own node,** and nothing else. This is the rule for how to make one, and not something that is enforced.
 - **The same control works in the Explorer,** and later on dashboards, so a plugin makes it once.
-- A graph is the first example.
+- **It is below the ports and the standard controls,** which stay.
+- **The ports come from the type,** and not from the page.
+- A graph is the first example. It gets lists, and Collect makes a list from one value.
 
 **Done when** a plugin in its own repository has a node with a control of its own, and a mistake in that control does not stop the editor.
+
+Still to come:
+- [ ] Several lines in one graph, with names and colours
+- [ ] A history node that fills its list from what the Recorder has about the node that is linked to it, with a graph like the one in the Recorder
+- [ ] A template for the whole node, where the plugin decides where ports and controls are, and which are shown
+- [ ] Nodes whose ports depend on a setting. Their program decides that, not the page
+- [ ] The same controls on dashboards
 
 ### Later
 - Flows as nodes in other flows

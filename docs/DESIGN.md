@@ -710,7 +710,9 @@ A node can also have `shown`, a list of what the editor shows on it besides the 
 
 ### 11.4 Operators
 
-Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math and time, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, OnChange, Scale, Convert, Fallback, Initial, Start, Send, Text, Text box, Show and Log.
+Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math and time, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, OnChange, Scale, Convert, Fallback, Initial, Start, Send, Text, Text box, Show, Collect and Log.
+
+**Collect** keeps the latest values in a list, for a graph or a calculation. Its out `points` has the time of each value, and `values` has the values alone. The setting `most` is how many there can be, and the oldest one goes first. A value is added each time it changes, or with `every` after a number of seconds. The list is empty after a restart. The whole list is sent each time, which suits sensors, but not many values in a second.
 
 **Text** puts values into a text, such as "It is {a} degrees outside", and can send it as an event with the field `text`. That is what a conversation wants as a question (14.7). It has room for four values, `a` to `d`, and gives nothing while one that it uses is missing.
 
@@ -802,7 +804,35 @@ Some operators are made for it:
 | Log | the latest values |
 | Timer | the time that is left, and buttons to start and stop it |
 
-Later, a plugin can bring controls of its own, such as a graph (PLAN, "Own controls on nodes"). They follow the same rule, and only use the ports of their object.
+### 11.8 How a plugin shows its own nodes
+
+Standard controls are enough for most nodes. A graph, a dial or a picture needs code in the page. A plugin has it in its part `controls` (14.1), which exports what it has made for each of its types:
+
+```ts
+export default defineControls({
+  "acme.Dial@1": {
+    body: {
+      height: 120,
+      show({ area, node }) {
+        node.watch("outs.level", (level) => (area.textContent = `${level} %`));
+      },
+    },
+  },
+});
+```
+
+- **`body` is an area below the ports and the standard controls.** The plugin gets an empty element, and can fill it with any library, or none. Standard controls stay, so a port that the area has a control for is not marked with `control`.
+- **The size is known before anything is drawn,** since the editor places nodes and links by it. The `height` is fixed, and `width` is the least width of the node.
+- **`node` has only the ports of its own object:** `watch` for ins and outs, `on` for events, `set` for ins, and `call`. Watching ends when the area goes away. As in 11.7, nothing that a flow depends on is kept in the page.
+- **The ports come from the type, and never from the page.** Links and flows also work when no browser is open.
+- **The same code is used in the Explorer,** where the area is wider, and later on dashboards.
+- **A mistake is shown in the area.** The rest of the node and the editor go on. Code that never ends can still stop the page.
+- **It is not in a sandbox.** It runs in the page once the plugin has been approved, and can do what the browser may do. Administration says so before the approval.
+- The Host makes it into one file with everything that it uses, so a plugin needs no build. An editor that is open uses a new version within 10 seconds.
+
+The node **Graph** is made in this way, with D3. It draws its in `points`, such as those from Collect, or `values` without times. It remembers nothing, so everything that has a list can be shown.
+
+Later, a plugin may change more of a node than the `body`, with a template for the whole node. The editor will still draw the ends of links.
 
 ## 12. Identity and permissions
 
@@ -1033,6 +1063,7 @@ Connectors and apps are packaged as **plugins**. The Explorer, the flow app and 
 | `server` | a background program, such as a connector | its own process, with its own UID and key |
 | `web` | a web app | the browser, served by the Host |
 | `operators` | nodes for the flow editor | the flow server |
+| `controls` | how its nodes look, if the standard is not enough (11.8) | the flow editor and the Explorer |
 
 The name of the plugin's folder is its id. It is a part of the address of its web app, `/apps/example/`, and of the UID of its `server` part, `plugin-example`. All parts are optional. They are described in the plugin's `package.json`:
 
@@ -1053,6 +1084,7 @@ The name of the plugin's folder is its id. It is a part of the address of its we
     "detect": "./server/detect.ts",
     "web": "./web/dist",
     "operators": "./operators/index.ts",
+    "controls": "./controls/index.ts",
     "permissions": { "share": ["example.*"], "read": ["Switchable"] },
     "settings": {
       "url": "string",
@@ -1077,6 +1109,7 @@ The Host installs plugins, starts and restarts their background programs, and se
   | a web app, or what web apps share | it is built again, and open pages load it |
   | a plugin's program, or a package that only some plugins use | only those programs restart |
   | nodes for flows | the flow server restarts |
+  | how nodes look (`controls`) | open pages load it |
   | `core`, the SDK, the hub or the Host | nothing, until an administrator presses "New version: restart". Almost everything uses them, so later changes wait too |
 
   It uses each new commit, and not each saved file. Somebody may be working in the same folder, and half-finished code must not control a house. With `--every-save`, it uses files as they are saved, for those who write a plugin. In both cases the files are read from the folder, so a program that restarts for another reason also gets what has been saved there.

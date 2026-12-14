@@ -41,7 +41,7 @@ export function createStore(hub: Hub) {
   /** MiXion has a new version, which is used when it has been restarted. */
   const needsRestart = ref(false);
   // Without the permission to see the Host, they stay empty.
-  hub.discover("mixion.Host@1").on("added", (host) => {
+  hub.discover("mixion.Host@2").on("added", (host) => {
     host.port("outs.about").subscribe((value) => (about.value = (value ?? {}) as typeof about.value));
     host.port("outs.plugins").subscribe((value) => (states.value = (value ?? {}) as typeof states.value));
     // A web app may have been built while everything else is as before.

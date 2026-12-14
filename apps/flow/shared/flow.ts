@@ -24,6 +24,8 @@ export interface Surroundings {
   typeOfObject(id: string): string | undefined;
   isOffered(type: string): boolean;
   isA: IsA;
+  /** What a plugin shows on nodes of a type, below the ports. Only the editor needs it. */
+  areaOf?(type: string): { height: number; width?: number } | undefined;
 }
 
 /** Splits "motion.active" into the node and the port. */

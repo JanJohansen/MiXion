@@ -79,6 +79,7 @@ const nodes = computed(() =>
       id,
       size: sizeOf(id, props.draft, around),
       controls: controlsOf(type),
+      body: type && store.controls.bodies.value.get(type.id),
       details: type ? detailsOf(id, props.draft, type) : [],
       node,
       item,

@@ -4,6 +4,8 @@ A plugin for MiXion.
 
 - `server/` is the background program. The Host starts it, and restarts it if it fails.
 - `operators/` has nodes for the flow editor. They run in the flow server.
+- `controls/` is how the nodes look, if their ports and standard controls are not enough. It runs in the flow
+  editor and the Explorer, and needs no build of its own.
 - `web/` is the web app, at `/apps/example/`. The Host builds it when something has changed.
 
 Restart MiXion (`bun mixion start`) after a change.

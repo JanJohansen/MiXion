@@ -30,6 +30,30 @@ const CASES: [string, Record<string, unknown>, unknown][] = [
   ["Convert", { input: { a: 1 } }, { number: null, text: '{"a":1}', boolean: null }],
 ];
 
+test("Collect keeps the latest values with their times, and forgets them when somebody wants that", async () => {
+  const { node, stop } = await tryOperator(find("Collect"), { input: 1, most: 3 });
+  await waitFor(node.outs.values!, [1]);
+  const begin = Date.now();
+  for (const [value, list] of [[2, [1, 2]], [3, [1, 2, 3]], [4, [2, 3, 4]]] as const) {
+    await node.ins.input!.set(value);
+    await waitFor(node.outs.values!, list);
+  }
+  const points = (await node.outs.points!.get()) as { time: number; value: number }[];
+  expect(points.map(({ value }) => value)).toEqual([2, 3, 4]);
+  for (const { time } of points) expect(Math.abs(time - begin)).toBeLessThan(5000);
+  await node.ins.most!.set(2);
+  await waitFor(node.outs.values!, [3, 4]);
+  await node.calls.clear!();
+  await waitFor(node.outs.points!, []);
+  await stop();
+});
+
+test("Collect can add a value now and then, also if it is the same", async () => {
+  const { node, stop } = await tryOperator(find("Collect"), { input: 7, every: 0.05 });
+  await waitFor(node.outs.values!, [7, 7, 7]);
+  await stop();
+});
+
 for (const [name, ins, outs] of CASES) {
   test(`${name} ${JSON.stringify(ins)} gives ${JSON.stringify(outs)}`, async () => {
     const { node, stop } = await tryOperator(find(name), ins);

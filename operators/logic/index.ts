@@ -284,6 +284,59 @@ const Log = defineOperator(
   { label: "Log", category, keep: { "ins.input": 1000 }, run: () => {} },
 );
 
+const Collect = defineOperator(
+  {
+    name: "logic.Collect",
+    version: 1,
+    description: "Keeps the latest values in a list, for a graph or an average. The list is empty after a restart",
+    ins: {
+      input: "$T",
+      most: { type: "integer", min: 1, max: 2000, default: 300, setting: true, label: "Number of values", description: "The oldest one goes when there are more" },
+      every: { type: "number", unit: "s", min: 0, max: 86_400, default: 0, setting: true, label: "Every", description: "How often a value is added. 0 is each time that it changes" },
+    },
+    outs: {
+      points: { type: "list", items: { type: "struct", fields: { time: "time", value: "$T" } }, description: "The values with the time of each, oldest first" },
+      values: { type: "list", items: "$T", description: "The values alone" },
+    },
+    calls: { clear: { label: "Clear", control: true } },
+  },
+  {
+    label: "Collect",
+    category,
+    run: ({ ins, outs, calls }) => {
+      let points: { time: number; value: any }[] = [];
+      let timer: ReturnType<typeof setInterval> | undefined;
+      const show = () => {
+        points = points.slice(-ins.most.value!);
+        outs.points.set(points);
+        outs.values.set(points.map(({ value }) => value));
+      };
+      const add = () => {
+        // A value from a sensor that is gone is not a new one.
+        if (ins.input.value === null || ins.input.stale) return;
+        points = [...points, { time: Date.now(), value: ins.input.value }];
+        show();
+      };
+      // The first one is there at once, also if the others are added now and then.
+      ins.input.onUpdate(() => (ins.every.value === 0 || points.length === 0) && add());
+      const begin = () => {
+        clearInterval(timer);
+        if (ins.every.value! > 0) timer = setInterval(add, ins.every.value! * 1000);
+      };
+      ins.every.onChange(begin);
+      ins.most.onChange(show);
+      calls.clear.handle(() => {
+        points = [];
+        show();
+      });
+      show();
+      add();
+      begin();
+      return () => clearInterval(timer);
+    },
+  },
+);
+
 /** The same text for equal values, whatever the order of the fields. */
 function toKey(value: unknown): string {
   return JSON.stringify(value, (_, item) =>
@@ -312,4 +365,4 @@ function toBoolean(value: unknown): boolean | null {
   return ["false", "off", "no", "0"].includes(word) ? false : null;
 }
 
-export default [Constant, And, Or, Not, Equals, Select, Fallback, Initial, Start, Send, Text, TextBox, Show, OnChange, Convert, Log];
+export default [Constant, And, Or, Not, Equals, Select, Fallback, Initial, Start, Send, Text, TextBox, Show, OnChange, Convert, Collect, Log];

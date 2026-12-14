@@ -37,6 +37,8 @@ export interface Plugin {
   web?: string;
   /** A file with operators, which run in the flow server. */
   operators?: string;
+  /** A file with the looks of its nodes, which run in the pages that show them. */
+  controls?: string;
   /** Its program runs the operators of all plugins, so it restarts when they change. */
   usesOperators: boolean;
   /** Set if the web app can be built with `bun run build`. */
@@ -77,7 +79,7 @@ export function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | 
   if (mixion.api !== API_VERSION) {
     throw new Error(`it needs plugin format ${mixion.api}, and this Host has ${API_VERSION}`);
   }
-  const path = (key: "server" | "detect" | "web" | "operators" | "icon") => {
+  const path = (key: "server" | "detect" | "web" | "operators" | "controls" | "icon") => {
     if (mixion[key] === undefined) return {};
     const full = resolve(folder, String(mixion[key]));
     if (!full.startsWith(folder + sep)) throw new Error(`"${key}" is outside the plugin`);
@@ -103,6 +105,7 @@ export function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | 
     ...path("detect"),
     ...path("web"),
     ...path("operators"),
+    ...path("controls"),
     ...path("icon"),
   };
 }
@@ -116,7 +119,8 @@ export function needsBuild(plugin: Plugin, sharedFolders: string[]): boolean {
   return [plugin.folder, ...sharedFolders].some((folder) => newestIn(folder, plugin.web!) > builtAt);
 }
 
-function newestIn(folder: string, except: string): number {
+/** When something in a folder was last changed, in milliseconds. */
+export function newestIn(folder: string, except: string): number {
   if (!existsSync(folder)) return 0;
   let newest = 0;
   for (const entry of readdirSync(folder, { withFileTypes: true })) {

@@ -11,7 +11,7 @@ Last updated 2026-12-14. This file tells where the work stopped, and what is nex
 Steps 0 to 8 of [PLAN.md](PLAN.md) are built. Step 9A, AI chat, has begun. Its proposal is [AI.md](AI.md).
 
 - **There is a chat app.** It has conversations, agents and cleaning up, and is described in DESIGN 14.7. The harness is `basic`, which has no tools. It was tested in a browser with Seppia: two windows in the same conversation, stopping, a restart in the middle of an answer, and Seppia turned off.
-- **Nodes have controls** (DESIGN 11.7): a Text box, Show, buttons and a countdown. A type only marks its ports, so plugins can use it too. Controls that a plugin makes itself are next, and what was decided is in PLAN, "Own controls on nodes".
+- **Nodes have controls** (DESIGN 11.7): a Text box, Show, buttons and a countdown. A type only marks its ports, so plugins can use it too. **A plugin can also show its nodes in its own way** (DESIGN 11.8), which Graph does with D3: sensor → Collect → Graph. It was tested in a browser, also with a faulty control.
 - **Agents and conversations work in flows** (DESIGN 14.7): Text box → Conversation with Basic → Show, with an Agent linked to the conversation. It was tested in a browser with a pretend model server, also after a restart, but not yet with the real Seppia.
 - **Seppia is a plugin.** It has the modes `off`, `auto` and `on` (DESIGN 14.6). With `auto`, it starts when somebody asks a question, and stops when it has not been used for 30 minutes. It was tested with the real model, and its files are in [connectors/seppia/](../connectors/seppia/).
 - **Other model servers are a plugin too,** "Model servers" (DESIGN 14.8), for LM Studio, Ollama, OpenRouter and others. It was tested in a browser with the real LM Studio, and with a pretend server that needs a key. The first answer from LM Studio came after 14 seconds, while the model was loaded.
@@ -45,10 +45,9 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 
 ## Next tasks, in this order
 
-1. **Own controls on nodes** (PLAN), so that a plugin can bring its own look, such as a graph.
-2. **Pi,** with instructions, skills, tools and requests. It is the first harness made by others, so it shows whether the objects in AI.md, section 8, are right.
+1. **Pi,** with instructions, skills, tools and requests. It is the first harness made by others, so it shows whether the objects in AI.md, section 8, are right.
 
-After that come GitHub Copilot, and then Claude. A node for flows that starts a new conversation for each question, and `maxRunning`, are also still to come (AI.md, section 6).
+After that come GitHub Copilot, and then Claude. What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node. A node for flows that starts a new conversation for each question, and `maxRunning`, are also still to come (AI.md, section 6).
 
 ## Good to know
 

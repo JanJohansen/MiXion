@@ -162,8 +162,10 @@ export interface Size {
   height: number;
 }
 const MORE_HEIGHT = 24;
+/** Around what a plugin shows. */
+const AREA_SPACE = 12;
 
-/** The size of a node with its ports, its controls, and the line that shows more ports. */
+/** The size of a node with its ports, the line that shows more ports, its controls, and its own area. */
 export function sizeOf(id: string, flow: FlowContent, around: Surroundings): Size {
   const node = flow.nodes?.[id];
   const type = node && typeOfNode(node, around);
@@ -171,9 +173,11 @@ export function sizeOf(id: string, flow: FlowContent, around: Surroundings): Siz
   const heights = [...others.map(({ height }) => height), ...(buttons.length > 0 ? [LINE] : [])];
   const controls = heights.length > 0 ? heights.reduce((sum, height) => sum + height, 8) : 0;
   const more = type && detailsOf(id, flow, type).some(({ isLinked }) => !isLinked) ? MORE_HEIGHT : 0;
+  const area = type && around.areaOf?.(type.id);
+  const isWide = area || others.some(({ isLarge, kind }) => isLarge || kind === "form");
   return {
-    width: others.some(({ isLarge, kind }) => isLarge || kind === "form") ? WIDE_NODE : NODE_WIDTH,
-    height: heightOf(portsOf(id, flow, around)) + controls + more,
+    width: Math.max(isWide ? WIDE_NODE : NODE_WIDTH, area?.width ?? 0),
+    height: heightOf(portsOf(id, flow, around)) + controls + more + (area ? area.height + AREA_SPACE : 0),
   };
 }
 

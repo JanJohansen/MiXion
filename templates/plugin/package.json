@@ -32,6 +32,7 @@
     "server": "./server/index.ts",
     "web": "./web/dist",
     "operators": "./operators/index.ts",
+    "controls": "./controls/index.ts",
     "permissions": {
       "share": ["example.*"],
       "read": ["example.*"],

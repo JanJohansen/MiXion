@@ -60,8 +60,9 @@ export function effectOf(files: string[], root: string, plugins: Plugin[]): Effe
       if (FOLDERS.some((folder) => isInside(file, folder))) effect.needsRefresh = true;
       continue;
     }
-    if (plugin.operators) for (const other of plugins) if (other.usesOperators) add(other);
     const part = partOf(file, root, plugin);
+    if (part === "controls") continue; // Pages look for them by themselves.
+    if (plugin.operators) for (const other of plugins) if (other.usesOperators) add(other);
     if (part !== "server") effect.needsRefresh = true;
     if (part !== "web") add(plugin);
   }
@@ -70,10 +71,10 @@ export function effectOf(files: string[], root: string, plugins: Plugin[]): Effe
 }
 
 /** A plugin can have its program and its web app in folders of their own, and share the rest. */
-function partOf(file: string, root: string, { folder, server, web }: Plugin): "server" | "web" | "both" {
+function partOf(file: string, root: string, { folder, server, web, controls }: Plugin): "server" | "web" | "controls" | "both" {
   const has = (path: string | undefined) =>
     path !== undefined && dirname(path) !== folder && isInside(file, withSlashes(relative(root, dirname(path))));
-  return has(web) ? "web" : has(server) ? "server" : "both";
+  return has(controls) ? "controls" : has(web) ? "web" : has(server) ? "server" : "both";
 }
 
 function uses(folder: string, name: string): boolean {

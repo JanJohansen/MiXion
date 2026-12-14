@@ -3,6 +3,7 @@
 import { applyPatch, diff, isEqual, type Json } from "@mixion/core";
 import type { DefinitionOf, Hub, RemoteObject, ValueOf } from "@mixion/sdk";
 import { useValue } from "@mixion/sdk/vue";
+import type { PluginControls } from "@mixion/ui/controls";
 import { createLists, type ObjectItem } from "@mixion/ui/lists";
 import { computed, inject, type InjectionKey, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { EMPTY_FLOW, type FlowContent, type FlowNode, type Surroundings } from "../shared/flow";
@@ -44,12 +45,12 @@ export function knownCode({ list, scripts }: Store["functions"]): KnownCode {
 
 /** What the Host tells about the plugins, or nothing if this browser may not see it. */
 export async function installedPlugins({ lists }: Store): Promise<Parameters<typeof pluginsFor>[1]> {
-  const host = [...lists.objects.value.values()].find(({ descriptor }) => descriptor.type === "mixion.Host@1");
+  const host = [...lists.objects.value.values()].find(({ descriptor }) => descriptor.type === "mixion.Host@2");
   const about = await host?.object.port("outs.about").get().catch(() => null);
   return (about ?? {}) as Parameters<typeof pluginsFor>[1];
 }
 
-export function createStore(hub: Hub) {
+export function createStore(hub: Hub, controls: PluginControls) {
   const lists = createLists(hub, { urlOf: (id) => `../explorer/#/object/${id}` });
   const { objects, types, offers } = lists;
   const offered = computed(() => new Set([...offers.value.values()].map(({ type }) => type)));
@@ -59,13 +60,14 @@ export function createStore(hub: Hub) {
     typeOfObject: (id) => objects.value.get(id)?.descriptor.type,
     isOffered: (type) => offered.value.has(type),
     isA: lists.isA,
+    areaOf: (type) => controls.bodies.value.get(type),
   };
   const flows = computed(() =>
     [...objects.value.values()]
       .filter(({ descriptor }) => descriptor.lineage.includes("Flow@1"))
       .sort((a, b) => a.descriptor.name.localeCompare(b.descriptor.name)),
   );
-  return { hub, lists, around, flows, functions: useFunctions(objects) };
+  return { hub, lists, around, controls, flows, functions: useFunctions(objects) };
 }
 
 export type Store = ReturnType<typeof createStore>;

@@ -268,6 +268,8 @@ test("nothing in a plugin is used before it is approved", async () => {
   const approvals = new Approvals(join(root, "other"));
   approvals.approve({ ...radio!, operators: undefined } as never);
   expect(approvals.covers(radio!)).toBeFalse();
+  approvals.approve(radio!);
+  expect(approvals.covers({ ...radio!, controls: "x.ts" })).toBeFalse();
 }, 40_000);
 
 test("an administrator approves plugins, and turns them off and on, while everything runs", async () => {
@@ -438,6 +440,48 @@ test("a plugin is installed from another repository, at a fixed version", async 
   expect(await add({ name: "../up" }).catch(String)).toContain("cannot be the name");
   expect(inPlugins().sort()).toEqual(["next", "old", "radio"]);
 }, 60_000);
+
+test("the look of a plugin's nodes is made for browsers when it has been approved", async () => {
+  const mixion = { api: 1, title: "Radio", operators: "./ops.ts", controls: "./controls/index.ts" };
+  write("plugins/radio/package.json", { mixion });
+  write("plugins/radio/ops.ts", "export default [];");
+  write("plugins/radio/controls/size.ts", "export const height: number = 120;");
+  write(
+    "plugins/radio/controls/index.ts",
+    `import { height } from "./size"; export default { "radio.Dial@1": { body: { height, show() {} } } };`,
+  );
+  const { url } = await start();
+  const { calls } = user.object("host/plugins", "Plugins@1");
+  let state = "";
+  user.object("host/host").port("outs.plugins").subscribe((value) => (state = value?.radio?.program));
+  await until(() => state === "unapproved");
+  const list = async () => (await (await fetch(`${url}/controls.json`)).json()) as { id: string; title: string; address: string }[];
+  expect(await list()).toEqual([]);
+  expect((await fetch(`${url}/plugins/radio/controls.js`)).status).toBe(404);
+  // Whoever has only seen the operators has not approved this.
+  await expect(calls.approve({ plugin: "radio", asksFor: [], parts: ["operators"] })).rejects.toThrow("has changed");
+  await calls.approve({ plugin: "radio", asksFor: [], parts: ["operators", "controls"] });
+
+  const [first] = await list();
+  expect(first).toMatchObject({ id: "radio", title: "Radio" });
+  const answer = await fetch(url + first!.address);
+  expect(answer.headers.get("content-type")).toContain("text/javascript");
+  const code = await answer.text();
+  expect(code).not.toContain("./size"); // One file with everything.
+  write("made.mjs", code);
+  const { default: controls } = await import(join(root, "made.mjs"));
+  expect(controls["radio.Dial@1"].body.height).toBe(120);
+
+  // A change gives another address. One that cannot be used is told.
+  await Bun.sleep(20);
+  write("plugins/radio/controls/index.ts", `import "./missing";`);
+  const [second] = await list();
+  expect(second!.address).not.toBe(first!.address);
+  expect((await fetch(url + second!.address)).status).toBe(500);
+  expect(log.join("\n")).toContain("The controls of Radio cannot be used");
+  await calls.turnOff({ plugin: "radio" });
+  expect(await list()).toEqual([]);
+});
 
 test("a program gets its settings when they have been filled in, and secrets are never shown again", async () => {
   const SECRET = "a-long-secret-token";

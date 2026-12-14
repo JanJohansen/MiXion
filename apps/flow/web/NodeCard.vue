@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // One node in the diagram. The sizes must be the same as in logic.ts.
 import type { Json } from "@mixion/core";
+import type { Body } from "@mixion/sdk/controls";
 import type { ObjectItem } from "@mixion/ui/lists";
+import PluginArea from "@mixion/ui/PluginArea.vue";
 import { shortText } from "@mixion/ui/text";
 import type { FlowNode } from "../shared/flow";
 import { computed } from "vue";
@@ -19,6 +21,8 @@ const props = defineProps<{
   ports: NodePorts;
   size: Size;
   controls: Controls;
+  /** What a plugin shows on nodes of this type. */
+  body: Body | undefined;
   details: Detail[];
   item: ObjectItem | undefined;
   isSelected: boolean;
@@ -43,6 +47,11 @@ defineEmits<{
 const optional = computed(() => props.details.filter(({ isLinked }) => !isLinked));
 const hidden = computed(() => optional.value.filter(({ isShown }) => !isShown));
 const hasControls = computed(() => props.controls.buttons.length + props.controls.others.length > 0);
+
+/** The node can be moved by what is shown there, but not by what can be used. */
+function onArea(event: PointerEvent) {
+  if ((event.target as Element).closest("button, input, select, textarea, a, label, [contenteditable]")) event.stopPropagation();
+}
 
 const SIDES: Side[] = ["to", "from"];
 const endOf = (port: PortPlace) => `${props.id}.${port.name}`;
@@ -119,11 +128,25 @@ function setting({ name, type }: PortPlace): Json | undefined {
         {{ hidden.length > 0 ? `${hidden.length} more` : "fewer" }}
       </button>
       <NodeControls v-if="hasControls" :controls :item @message="$emit('message', $event)" />
+      <div v-if="body" class="own" @pointerdown="onArea">
+        <PluginArea v-if="item?.descriptor.online" :body :object="item.object" />
+        <p v-else class="dim" :style="{ height: `${body.height}px` }">It is shown when the flow has been deployed and runs.</p>
+      </div>
     </div>
   </section>
 </template>
 
 <style scoped>
+/* The space around it is AREA_SPACE in logic.ts. */
+.own {
+  padding: 6px 10px;
+}
+.own > p {
+  display: grid;
+  place-content: center;
+  font-size: 0.8rem;
+  text-align: center;
+}
 .node {
   position: absolute;
   background: var(--panel);

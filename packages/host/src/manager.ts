@@ -411,7 +411,7 @@ const uidOf = (plugin: string) => `plugin-${plugin}`;
 /** For the list of plugins, and to see whether one has changed. */
 export function describe(plugin: Plugin) {
   const { title, about, isOwn, permissions } = plugin;
-  const parts = (["server", "web", "operators"] as const).filter((part) => plugin[part]);
+  const parts = (["server", "web", "operators", "controls"] as const).filter((part) => plugin[part]);
   const asksFor = isNothing(permissions) ? [] : describePermissions(permissions);
   return { title, ...about, icon: iconAddress(plugin), isOwn, parts, asksFor };
 }

@@ -184,6 +184,10 @@ test("controls have room on the node", () => {
   const size = (id: string) => sizeOf(id, flow, around);
   expect(size("not")).toEqual({ width: 220, height: heightOf(portsOf("not", flow, around)) });
   expect(size("show").width).toBe(320);
+  // What a plugin shows is below the rest.
+  const withArea = { ...around, areaOf: (type: string) => (type === "logic.Not@1" ? { height: 100, width: 400 } : undefined) };
+  expect(sizeOf("not", flow, withArea)).toEqual({ width: 400, height: size("not").height + 112 });
+  expect(sizeOf("show", flow, withArea)).toEqual(size("show"));
   // Its ports are on its sides, and the next node is put below it.
   expect(anchor(portsOf("show", flow, around), "output", "from", 320).x).toBe(320);
   const { change } = addNode({ nodes: { show: nodes.show }, layout: { show: [0, 0] } }, nodes.not, "Not", { x: 300, y: 0 }, around);

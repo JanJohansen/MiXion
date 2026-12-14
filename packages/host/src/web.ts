@@ -3,6 +3,7 @@
 
 import { existsSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
+import type { ControlFiles } from "./controls";
 import type { Plugin } from "./plugins";
 
 export interface WebOptions {
@@ -11,13 +12,14 @@ export interface WebOptions {
   port: number;
   /** The address of the hub, for the pages. */
   hubUrl: string;
+  controls: ControlFiles;
   tls?: { cert: string; key: string };
 }
 
 /** So that a page can tell that the Host has been restarted. */
 const started = Date.now();
 
-export function serveWeb({ listenOn, port, hubUrl, tls }: WebOptions, plugins: () => Plugin[]) {
+export function serveWeb({ listenOn, port, hubUrl, controls, tls }: WebOptions, plugins: () => Plugin[]) {
   return Bun.serve({
     hostname: listenOn,
     port,
@@ -43,6 +45,12 @@ export function serveWeb({ listenOn, port, hubUrl, tls }: WebOptions, plugins: (
       }
       // Browsers cannot search for the hub, so web apps ask for its address here.
       if (pathname === "/mixion.json") return Response.json({ hub: hubUrl, started });
+
+      // How plugins show their own nodes, for the flow editor and the Explorer.
+      if (pathname === "/controls.json") return Response.json(controls.list(all));
+      const [, owner] = /^\/plugins\/([^/]+)\/controls\.js$/.exec(pathname) ?? [];
+      const maker = owner && all.find(({ id, controls }) => id === owner && controls);
+      if (maker) return controls.answer(maker);
 
       const icon = all.find((plugin) => iconAddress(plugin) === pathname)?.icon;
       if (icon) return new Response(Bun.file(icon), { headers: ICON_HEADERS });

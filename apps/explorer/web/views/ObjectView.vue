@@ -6,7 +6,9 @@ import { route, routeTo } from "../route";
 import { useStore } from "../store";
 import CallPort from "@mixion/ui/CallPort.vue";
 import EventPort from "@mixion/ui/EventPort.vue";
+import { useControls } from "@mixion/ui/controls";
 import InPort from "@mixion/ui/InPort.vue";
+import PluginArea from "@mixion/ui/PluginArea.vue";
 import OutPort from "./OutPort.vue";
 import PortRow from "./PortRow.vue";
 
@@ -43,6 +45,10 @@ watch(
   },
   { immediate: true },
 );
+
+/** What a plugin has made for this type. */
+const controls = useControls();
+const body = computed(() => controls?.bodies.value.get(descriptor.value?.type ?? ""));
 
 const TITLES: Record<PortKind, string> = { ins: "Ins", outs: "Outs", events: "Events", calls: "Calls" };
 const sections = computed(() => {
@@ -108,6 +114,10 @@ async function remove() {
     </p>
     <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
 
+    <div v-if="body && descriptor.online" class="panel own">
+      <PluginArea :key="id" :body :object="item.object" />
+    </div>
+
     <template v-if="type">
       <section v-for="{ kind, title, rows } in sections" :key="kind">
         <h2>{{ title }}</h2>
@@ -167,6 +177,9 @@ async function remove() {
 </template>
 
 <style scoped>
+.own {
+  padding: 0.75rem;
+}
 header {
   display: flex;
   flex-wrap: wrap;

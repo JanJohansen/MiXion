@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./connect": "./src/connect.ts",
+    "./controls": "./src/controls.ts",
     "./groups": "./src/groups.ts",
     "./lists": "./src/lists.ts",
     "./recorder": "./src/recorder.ts",
