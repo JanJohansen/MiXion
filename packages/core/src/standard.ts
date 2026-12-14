@@ -489,6 +489,7 @@ export const STANDARD_TYPES = [
       model: { ...MODEL, setting: true },
       instructions: { type: "string", default: "", setting: true, description: "What it is, and how it should answer" },
     },
+    outs: { agent: { type: "ref", of: "Agent@1", description: "Itself, to link to a conversation" } },
     calls: { rename: { args: { name: "string" } } },
   },
   {
@@ -497,7 +498,7 @@ export const STANDARD_TYPES = [
     description: "One conversation with an agent",
     tags: ["ai"],
     ins: {
-      agent: { type: "ref", of: "Agent@1", setting: true },
+      agent: { type: "ref", of: "Agent@1" },
       keep: { type: "boolean", default: false, setting: true, description: "Never remove it by itself" },
       startedBy: { ...STARTED_BY, setting: true },
     },

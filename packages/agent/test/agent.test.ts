@@ -222,11 +222,29 @@ test("a changed agent is used by new conversations, and by others when somebody 
   await change("Be rude");
   await waitFor(session.outs.outdated, false);
 
-  // A conversation can go on without its agent, but not begin.
+  // A conversation can go on without its agent, but not begin with one that is not there.
   await agent.remove();
   ends[1]!.resolve();
   await expect(start()).rejects.toThrow("There is no agent owner/agent");
-  await expect(start({ agent: null })).rejects.toThrow();
+});
+
+test("a conversation in a flow gets its agent from a link, also when it begins without one", async () => {
+  const { program, questions, ends, opened } = manual();
+  const { start, agent } = await setUp({ program });
+  const session = await start({ agent: null });
+  await session.calls.send({ text: "one" });
+  await waitFor(session.outs.problem, "A conversation needs an agent");
+  expect(await session.outs.definition.get()).toBeNull();
+
+  // The agent may be read while the question is on its way.
+  await session.ins.agent.set(agent.id);
+  await session.calls.retry();
+  await until(() => questions.length === 1);
+  expect(opened).toEqual(["Be kind"]);
+  questions[0]!.answer.text("first");
+  ends[0]!.resolve();
+  await waitFor(session.outs.state, "idle");
+  await waitFor(session.outs.outdated, false);
 });
 
 test("a model that the server does not have is an error", async () => {

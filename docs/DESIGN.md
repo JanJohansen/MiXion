@@ -697,6 +697,7 @@ A created node can also have `shown`, a list of the settings that the editor sho
 - Only nodes that have changed are restarted. A timer in an unchanged node continues.
 - A missing device does not stop a flow. The status becomes `problem`, and the flow recovers when the device returns.
 - Operator state, such as a running timer, is lost if the flow server restarts. Version 1 accepts this.
+- **A node that the hub saves (7.3), such as a conversation, is kept** when the flow server or its plugin restarts, and when the flow is stopped. It is removed when its node is removed and the flow is deployed, or when the flow is removed. If somebody removes the object itself, the node gets a new one.
 
 **Moving flows.** A flow can be exported to a JSON file, and imported as a new flow on the same hub or another one. The file has the draft, the names and types of the devices that it uses, which plugins it needs and, if chosen, the code of its functions and scripts.
 
@@ -707,7 +708,9 @@ A created node can also have `shown`, a list of the settings that the editor sho
 
 ### 11.4 Operators
 
-Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math and time, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, OnChange, Scale, Convert, Fallback, Initial, Start, Send and Log.
+Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math and time, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, OnChange, Scale, Convert, Fallback, Initial, Start, Send, Text and Log.
+
+**Text** puts values into a text, such as "It is {a} degrees outside", and can send it as an event with the field `text`. That is what a conversation wants as a question (14.7). It has room for four values, `a` to `d`, and gives nothing while one that it uses is missing.
 
 **Values at startup.** A link does not pass on a value that has never been set, so a lamp keeps its state when a flow starts. Three operators give a value to begin with:
 
@@ -1228,6 +1231,14 @@ The event `piece` is a part of an answer and where in the text it belongs, and `
 - **Everybody with `read` can see a conversation.**
 - **The chat app shows the `warning` of the model server,** since people notice there that something is slow.
 - **An answer is never shown as HTML.** A model can be fooled into writing anything, so the chat app shows no HTML or pictures from it.
+
+**In a flow**
+
+- **A conversation is a node,** such as "Conversation with Basic", and keeps one conversation. Its agent is a node too, whose out `agent` is linked to the conversation, or one from the chat app, chosen as a setting.
+- **A question** comes from an event with a `text`, such as from Text (11.4). The out `answer`, or the event `answered`, goes on to the rest of the flow.
+- **It may begin without an agent,** since the link gives it one a moment later. It then takes the definition. After that, it keeps it until somebody calls `update`, like any other.
+- **The chat app shows it** with the others, marked "in a flow", and people can take part in it. The agents of flows are not listed there, since they are changed in the flow.
+- **It is not cleaned up,** since it belongs to its node.
 
 **The session manager**
 

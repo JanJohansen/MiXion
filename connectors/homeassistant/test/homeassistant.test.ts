@@ -260,7 +260,7 @@ test("a button switches a lamp once for each press", async () => {
   // A button that sleeps, and is only there when it is pressed.
   home.set("event.remote", "unavailable");
   home.press("event.remote", "short_release");
-  await until(() => events.includes("single"));
+  await until(() => events.includes("single") && home.calls.length >= 2);
   expect(home.calls.map(({ service }) => service)).toEqual(["turn_on", "turn_off"]);
 });
 

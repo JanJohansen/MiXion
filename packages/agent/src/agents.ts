@@ -6,14 +6,14 @@ import type { DefinitionOf } from "@mixion/sdk";
 import type { Definition } from "./program";
 
 const PORTS = ["harness", "model", "instructions"] as const;
-type Listener = (isChanged: (definition: Definition) => boolean) => void;
+type Listener = (now: Definition) => void;
 
 export class Agents {
   readonly #found: Discovery<DefinitionOf<"Agent@1">>;
   readonly #watched = new Map<string, { listeners: Set<Listener>; stop: () => void }>();
 
   constructor(readonly hub: Hub) {
-    this.#found = hub.discover("Agent@1");
+    this.#found = hub.discover("Agent@1", { internal: true }); // Also those in flows.
   }
 
   /** What a conversation needs. Nothing in it changes when the agent does. */
@@ -32,12 +32,12 @@ export class Agents {
     return { name, harness: harness ?? "", model, instructions: instructions ?? "" };
   }
 
-  /** Calls the listener when the agent is known, and each time it changes. The result ends it. */
+  /** Calls the listener with the agent when it is known, and each time it changes. The result ends it. */
   watch(id: string, listener: Listener): () => void {
     const watched = this.#watched.get(id) ?? this.#start(id);
     watched.listeners.add(listener);
     void this.read(id).then(
-      (now) => watched.listeners.has(listener) && listener((definition) => !isSame(definition, now)),
+      (now) => watched.listeners.has(listener) && listener(now),
       () => {}, // It has been removed, or has no model any more. The conversation can go on.
     );
     return () => {
@@ -54,7 +54,7 @@ export class Agents {
     const tell = (_: unknown, { stale }: { stale: boolean }) => {
       if (stale) return;
       void this.read(id).then(
-        (now) => listeners.forEach((listener) => listener((definition) => !isSame(definition, now))),
+        (now) => listeners.forEach((listener) => listener(now)),
         () => {},
       );
     };
@@ -65,5 +65,5 @@ export class Agents {
   }
 }
 
-const isSame = (a: Definition, b: Definition) =>
+export const isSame = (a: Definition, b: Definition) =>
   isEqual(a.model, b.model) && a.instructions === b.instructions && a.harness === b.harness;

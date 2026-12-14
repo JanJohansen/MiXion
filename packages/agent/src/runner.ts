@@ -2,9 +2,9 @@
 
 import { MixionError } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
-import type { Agents } from "./agents";
+import { type Agents, isSame } from "./agents";
 import { prepareModel, unlessStopped } from "./model";
-import type { Conversation, HarnessProgram, Message } from "./program";
+import type { Conversation, Definition, HarnessProgram, Message } from "./program";
 
 const MOST_MESSAGES = 200;
 /** In characters. The hub refuses values above 1 MB. */
@@ -28,9 +28,10 @@ export class SessionRunner {
 
   async begin(): Promise<void> {
     const { ins, outs, calls } = this.node;
-    if (outs.definition.value) this.#restore();
+    if (outs.lastUsed.value) this.#restore();
     else {
-      outs.definition.set(await this.agents.read(ins.agent.value));
+      // In a flow, a link can give it an agent later.
+      if (ins.agent.value) outs.definition.set(await this.agents.read(ins.agent.value));
       outs.lastUsed.set(this.hub.now());
     }
     ins.agent.onChange(() => this.#watchAgent());
@@ -59,10 +60,7 @@ export class SessionRunner {
       this.#requireIdle();
       const definition = await this.agents.read(ins.agent.value);
       this.#requireIdle(); // Somebody can have asked something meanwhile.
-      this.#conversation?.close?.();
-      this.#conversation = null;
-      outs.definition.set(definition);
-      outs.outdated.set(false);
+      this.#define(definition);
     });
     if (outs.state.value === "idle" && outs.queued.value?.length) void this.#work();
   }
@@ -85,12 +83,24 @@ export class SessionRunner {
     outs.state.set(isInterrupted ? "failed" : outs.state.value);
   }
 
+  #define(definition: Definition): void {
+    this.#conversation?.close?.();
+    this.#conversation = null;
+    this.node.outs.definition.set(definition);
+    this.node.outs.outdated.set(false);
+  }
+
   #watchAgent(): void {
     this.#stopWatching();
+    this.#stopWatching = (): void => {};
     const { ins, outs } = this.node;
     const agent = ins.agent.value;
     if (!agent) return;
-    this.#stopWatching = this.agents.watch(agent, (isChanged) => outs.outdated.set(isChanged(outs.definition.value!)));
+    this.#stopWatching = this.agents.watch(agent, (now) => {
+      const before = outs.definition.value;
+      if (before) outs.outdated.set(!isSame(before, now));
+      else this.#define(now); // It had no agent until now.
+    });
   }
 
   #requireIdle(): void {
@@ -147,6 +157,8 @@ export class SessionRunner {
     outs.problem.set("");
     outs.state.set("loading");
     try {
+      // A question can come before the agent has been read.
+      if (!outs.definition.value) this.#define(await this.agents.read(this.node.ins.agent.value));
       const definition = outs.definition.value!;
       const model = await prepareModel(this.hub, definition.model, signal);
       const key = this.node.id.slice(this.node.id.indexOf("/") + 1);

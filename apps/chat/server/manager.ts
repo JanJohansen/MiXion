@@ -17,7 +17,7 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
     persist: true, // Its settings.
   });
   const harnesses = hub.discover("Harness@1");
-  const agents = hub.discover("Agent@1");
+  const agents = hub.discover("Agent@1", { internal: true }); // Also those in flows.
 
   const sessions = new Map<string, { session: Session; info: SessionInfo; stops: (() => void)[] }>();
   let showTimer: ReturnType<typeof setTimeout> | undefined;
@@ -30,8 +30,10 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
   };
 
   hub
-    .discover("Session@1")
+    .discover("Session@1", { internal: true })
     .on("added", (session) => {
+      // A node in a flow has a conversation of its own, which is there for as long as the node.
+      const isNode = session.descriptor.internal;
       const info: SessionInfo = {
         title: session.descriptor.name,
         agent: "",
@@ -39,10 +41,10 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
         provider: "",
         model: "",
         harness: session.id.slice(0, session.id.indexOf("/")),
-        node: "",
+        node: isNode ? session.id : "",
         state: "",
         lastUsed: 0,
-        keep: false,
+        keep: isNode,
       };
       const change = (part: Partial<SessionInfo>) => {
         Object.assign(info, part);
@@ -51,8 +53,8 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
       const { ins, outs, events: theirs } = session;
       const stops = [
         ins.agent.subscribe((agent) => change({ agent: agent ?? "" })),
-        ins.keep.subscribe((keep) => change({ keep: keep ?? false })),
-        ins.startedBy.subscribe((startedBy) => change({ node: startedBy?.node ?? "" })),
+        ins.keep.subscribe((keep) => change({ keep: isNode || (keep ?? false) })),
+        ins.startedBy.subscribe((startedBy) => change({ node: isNode ? session.id : (startedBy?.node ?? "") })),
         outs.state.subscribe((state, { stale }) => change({ state: stale ? "" : (state ?? "") })),
         outs.lastUsed.subscribe((time) => change({ lastUsed: time ?? 0 })),
         outs.definition.subscribe((definition) =>

@@ -11,6 +11,7 @@ Last updated 2026-12-14. This file tells where the work stopped, and what is nex
 Steps 0 to 8 of [PLAN.md](PLAN.md) are built. Step 9A, AI chat, has begun. Its proposal is [AI.md](AI.md).
 
 - **There is a chat app.** It has conversations, agents and cleaning up, and is described in DESIGN 14.7. The harness is `basic`, which has no tools. It was tested in a browser with Seppia: two windows in the same conversation, stopping, a restart in the middle of an answer, and Seppia turned off.
+- **Agents and conversations work in flows** (DESIGN 14.7): Text → Conversation with Basic → Log, with an Agent linked to the conversation. It was tested in a browser with a pretend model server, also after a restart, but not yet with the real Seppia.
 - **Seppia is a plugin.** It has the modes `off`, `auto` and `on` (DESIGN 14.6). With `auto`, it starts when somebody asks a question, and stops when it has not been used for 30 minutes. It was tested with the real model, and its files are in [connectors/seppia/](../connectors/seppia/).
 - **Models are found automatically.** After a plugin has been approved, its `detect` file looks for values for its settings (DESIGN 14.2). For Seppia it finds the program and the models. It was tested in a browser with the real model.
 - **Pi, GitHub Copilot and Claude were tried out** with small scripts, which are in [scripts/trials/](../scripts/trials/). Nothing is built for them yet.
@@ -42,14 +43,16 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 
 ## Next tasks, in this order
 
-1. **The plugin "Model servers"** for LM Studio, Ollama, OpenRouter and others with the same format, with a button that adds one. The settings of a plugin can have a list of texts, but not a list of servers that each have a name, an address and a key, which this needs first.
-2. **Pi,** with instructions, skills, tools and requests. It is the first harness made by others, so it shows whether the objects in AI.md, section 8, are right.
+1. **Controls on nodes in the flow editor,** to try a flow without the Inspector. It has been asked for, and is to be agreed on first.
+2. **The plugin "Model servers"** for LM Studio, Ollama, OpenRouter and others with the same format, with a button that adds one. The settings of a plugin can have a list of texts, but not a list of servers that each have a name, an address and a key, which this needs first.
+3. **Pi,** with instructions, skills, tools and requests. It is the first harness made by others, so it shows whether the objects in AI.md, section 8, are right.
 
-After that come GitHub Copilot, and then Claude. A node for flows that keeps a conversation, and `maxRunning`, are also still to come (AI.md, section 6).
+After that come GitHub Copilot, and then Claude. A node for flows that starts a new conversation for each question, and `maxRunning`, are also still to come (AI.md, section 6).
 
 ## Good to know
 
 - **`bun run dev` starts MiXion and uses each new commit while it runs** (DESIGN 14.2). So commit only what has been tested: it is used in a real house at once. After a change to `core`, the SDK, the hub or the Host, "New version: restart" is shown instead.
+- **The full check takes about 12 seconds,** but uses the whole processor. `bun test <folder>` is enough while working.
 - **Tests must not disturb the MiXion that is in use** on ports 7400 and 7420, or the folder `data/`. Use ports 7495 to 7499, `--data` with an empty folder, and the variable `MIXION_KEYS`.
 - **No real device is controlled** in tests without asking first, and no login or key is used.
 - **A session must not start without its tools.** In a trial, a model that could not reach ours wrote a file instead, and said that the lamp was on.

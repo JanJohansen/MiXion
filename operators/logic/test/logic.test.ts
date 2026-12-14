@@ -153,6 +153,20 @@ test("Initial has its first value until it gets another one", async () => {
   await stop();
 });
 
+test("Text sends a text with values in it", async () => {
+  const { node, stop } = await tryOperator(find("Text"), { text: "It is {a} at {b}. {a}, {e} {}", a: 21.5 });
+  const sent: unknown[] = [];
+  node.events.sent!.subscribe((data: unknown) => sent.push(data));
+  expect(await node.outs.text!.get()).toBeNull();
+  await expect(node.calls.send!()).rejects.toThrow("not known yet");
+  await node.ins.b!.set("home $& {a}");
+  await waitFor(node.outs.text!, "It is 21.5 at home $& {a}. 21.5, {e} {}");
+  await node.calls.send!();
+  await Bun.sleep(5);
+  expect(sent).toEqual([{ text: "It is 21.5 at home $& {a}. 21.5, {e} {}" }]);
+  await stop();
+});
+
 test("Send sends the value that it has", async () => {
   const { node, stop } = await tryOperator(find("Send"));
   const sent: unknown[] = [];

@@ -134,6 +134,14 @@ test("a conversation that a flow starts remembers the node", async () => {
     name: "test.Clock", version: 1,
     events: { ask: { data: { agent: "string", text: "string" } } },
   });
+  // A node in a flow can also have a conversation of its own. It is not removed with the old ones.
+  const own = await hub.create("one.Session@1", { key: "flow.ask", internal: true, ins: { agent: agent.id } });
+  const conversations = hub.object("all/sessions", "SessionManager@1");
+  await until(async () => (await conversations.outs.sessions.get())?.[own.id]?.agentName);
+  expect((await conversations.outs.sessions.get())![own.id]).toMatchObject({ node: own.id, keep: true });
+  expect(await conversations.calls.remove({ select: {}, isTrial: true })).toEqual({ count: 0 });
+  await hub.removeObject(own.id);
+
   const clock = (await hub.share(type, { key: "clock" })) as any;
   await hub.link("all/clock#events.ask", "all/sessions#calls.start");
   clock.events.ask.emit({ agent: agent.id, text: "Should the heating be on?" });

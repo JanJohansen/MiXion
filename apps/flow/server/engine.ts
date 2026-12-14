@@ -36,6 +36,7 @@ interface Created {
   ins: Map<string, string>;
 }
 const LINKED = "linked";
+const UNKNOWN = "unknown";
 /** Operators with this tag have a call `start`, which is made when everything is linked. */
 const START_TAG = "start";
 
@@ -51,6 +52,8 @@ interface WantedLink {
 
 export class Engine {
   readonly #flows = new Map<string, RunningFlow>();
+  /** What the flows that do not run consist of. Their saved nodes are kept. */
+  readonly #stopped = new Map<string, FlowContent>();
   /** By flow and node: "evening.delay". */
   readonly #created = new Map<string, Created>();
   readonly #linkErrors = new Map<string, string>();
@@ -84,12 +87,16 @@ export class Engine {
 
   /** Starts a flow, or replaces what it does. Resolves when everything has been tried once. */
   async run(flow: string, content: FlowContent): Promise<void> {
+    this.#stopped.delete(flow);
     this.#flows.set(flow, { content, problems: null, isStarted: this.#flows.get(flow)?.isStarted ?? false });
     await this.#applied();
   }
 
-  async stop(flow: string): Promise<void> {
-    if (!this.#flows.delete(flow)) return;
+  /** Nodes that the hub saves, such as a conversation, are kept if the flow can run again. */
+  async stop(flow: string, content: FlowContent | null): Promise<void> {
+    this.#flows.delete(flow);
+    if (content) this.#stopped.set(flow, content);
+    else this.#stopped.delete(flow);
     await this.#applied();
   }
 
@@ -154,6 +161,7 @@ export class Engine {
     };
 
     await this.#removeObjects(flows);
+    await this.#removeSaved(flows);
     await this.#createObjects(flows, report);
     const links = this.#wantedLinks(flows, report);
     await this.#removeLinks(links);
@@ -185,8 +193,8 @@ export class Engine {
   /** What an earlier run of this program left behind. Its operators have forgotten everything. */
   async #cleanUp(): Promise<void> {
     for (const { id } of this.#ownLinks()) await this.hub.unlink(id);
-    for (const { id, parent, created, online } of [...this.world.objects.values()]) {
-      const isLeftOver = created && online && !this.#isOwn(id) && parent && this.#isOwn(parent);
+    for (const { id, parent, created, online, persist } of [...this.world.objects.values()]) {
+      const isLeftOver = created && online && !persist && !this.#isOwn(id) && parent && this.#isOwn(parent);
       if (isLeftOver) await this.hub.removeObject(id).catch(() => {});
     }
   }
@@ -198,12 +206,39 @@ export class Engine {
       const { node: flow, name: node } = splitEnd(key);
       const isWanted = flows.get(flow)?.nodes?.[node]?.create === type;
       const known = this.world.objects.get(id);
+      if (known?.persist) {
+        // It comes back when its plugin does, and #removeSaved decides when it is not needed.
+        if (!isWanted) this.#created.delete(key);
+        continue;
+      }
       // Our own objects are only offline while there is no connection.
       const exists = known !== undefined && (known.online || this.#isOwn(id));
       if (isWanted && exists) continue;
       this.#created.delete(key);
       if (exists) await this.hub.removeObject(id).catch((error) => this.hub.onWarning(error.message));
     }
+  }
+
+  /** A saved object stays until its node or its flow has been removed, also after a restart. */
+  async #removeSaved(flows: Flows): Promise<void> {
+    for (const { id, type, parent, created, persist } of [...this.world.objects.values()]) {
+      if (!created || !persist || !parent || !this.#isOwn(parent)) continue;
+      const flow = parent.slice(this.hub.uid.length + 1);
+      const content = flows.get(flow) ?? this.#stopped.get(flow);
+      if (!content && this.world.objects.has(parent)) continue; // The flow is not known yet.
+      const isWanted = Object.entries(content?.nodes ?? {}).some(
+        ([node, { create }]) => create === type && id.endsWith(`/${flow}.${node}`),
+      );
+      if (!isWanted) await this.hub.removeObject(id).catch((error) => this.hub.onWarning(error.message));
+    }
+  }
+
+  #findSaved(flow: string, node: string, type: string): string | undefined {
+    const found = [...this.world.objects.values()].find(
+      ({ id, type: its, parent, created, persist }) =>
+        created && persist && its === type && parent === `${this.hub.uid}/${flow}` && id.endsWith(`/${flow}.${node}`),
+    );
+    return found?.id;
   }
 
   async #createObjects(flows: Flows, report: Report): Promise<void> {
@@ -213,6 +248,12 @@ export class Engine {
         const key = `${flow}.${id}`;
         if (!create || this.#created.has(key)) continue;
         const given = Object.entries(ins).filter(([port]) => !linked.has(`${id}.${port}`));
+        const saved = this.#findSaved(flow, id, create);
+        if (saved) {
+          // Its settings can have changed since it was saved.
+          this.#created.set(key, { id: saved, type: create, ins: new Map(given.map(([port]) => [port, UNKNOWN])) });
+          continue;
+        }
         try {
           const object = await this.hub.create(create, {
             key,
@@ -244,6 +285,8 @@ export class Engine {
         const value = (given[port] ?? null) as Json;
         const wanted = linked.has(`${node}.${port}`) ? LINKED : JSON.stringify(value);
         if (wanted === (created.ins.get(port) ?? "null")) continue;
+        // One that the hub has saved gets them when its plugin is back.
+        if (wanted !== LINKED && this.world.objects.get(created.id)?.online === false) continue;
         try {
           if (wanted !== LINKED) await this.hub.object(created.id).port(`ins.${port}`).set(value);
           created.ins.set(port, wanted);

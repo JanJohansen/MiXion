@@ -119,7 +119,7 @@ Built without tools, and described in DESIGN 14.7, with the session manager and 
 - **Uses of tools** are shown among the messages.
 - **The harness saves the conversation** in its own format, so that Pi, Copilot and Claude can go on with everything they know. `messages` is what people see.
 - **`maxRunning`** on the manager: how many may work at the same time, for each model server.
-- **In a flow,** a Session node keeps one conversation, or starts a new one for each question. Until then, a link to the manager's call `start` starts a new one.
+- **In a flow,** a Session node keeps one conversation, which is built and described in DESIGN 14.7. Still to come is a way to start a new one for each question. Until then, a script can send an event with `agent` and `text` to the manager's call `start`.
 
 ## 7. What an agent may do
 

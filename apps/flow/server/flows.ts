@@ -57,7 +57,7 @@ export class Flows {
       flow.restore();
       return () => {
         this.#flows.delete(key);
-        void this.engine.stop(key);
+        void this.engine.stop(key, null);
       };
     });
     for (const [key, { name, draft, autostart }] of old.found) {
@@ -111,7 +111,10 @@ class Flow {
     const { active, deployedBy } = this.object.outs;
     for (const out of [active, deployedBy]) out.set(out.value as any); // It is still true.
     if (this.active && (this.object.ins.autostart.value ?? true)) void this.start();
-    else this.publish();
+    else {
+      void this.flows.engine.stop(this.key, this.active);
+      this.publish();
+    }
   }
 
   async deploy(by: Identity): Promise<void> {
@@ -138,7 +141,7 @@ class Flow {
 
   async stop(): Promise<void> {
     this.#isRunning = false;
-    const applied = this.flows.engine.stop(this.key);
+    const applied = this.flows.engine.stop(this.key, this.active);
     this.publish();
     await applied;
   }

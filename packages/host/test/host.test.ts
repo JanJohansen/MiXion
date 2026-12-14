@@ -455,7 +455,8 @@ test("a program gets its settings when they have been filled in, and secrets are
   const got = () => {
     const file = join(root, "plugins/house/got");
     if (!existsSync(file)) return [];
-    return readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    const lines = readFileSync(file, "utf8").split("\n").slice(0, -1); // Only those that are complete.
+    return lines.map((line) => JSON.parse(line));
   };
   await start();
   const { calls, outs } = user.object("host/plugins", "Plugins@1");

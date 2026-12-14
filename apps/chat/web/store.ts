@@ -14,6 +14,7 @@ export function useChat() {
         .sort((a, b) => a.descriptor.name.localeCompare(b.descriptor.name)),
     );
   const managers = ofType("SessionManager@1");
+  const agents = ofType("Agent@1");
   return {
     objects,
     types,
@@ -21,7 +22,8 @@ export function useChat() {
       () => managers.value[0]?.object as RemoteObject<DefinitionOf<"SessionManager@1">> | undefined,
     ),
     isOnline: computed(() => managers.value[0]?.descriptor.online ?? false),
-    agents: ofType("Agent@1"),
+    /** Those in flows are changed there, and are used there. */
+    agents: computed(() => agents.value.filter(({ descriptor }) => !descriptor.internal)),
     harnesses: ofType("Harness@1"),
     providers: ofType("ModelProvider@1"),
   };

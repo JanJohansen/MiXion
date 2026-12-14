@@ -1,4 +1,4 @@
-import { defineOperator } from "@mixion/sdk/operator";
+import { computeOuts, defineOperator } from "@mixion/sdk/operator";
 
 const category = "Logic";
 
@@ -165,6 +165,39 @@ const Send = defineOperator(
   },
 );
 
+const Text = defineOperator(
+  {
+    name: "logic.Text",
+    version: 1,
+    description: "A text with values in it, such as \"It is {a} degrees outside\". It can be sent as a question",
+    ins: {
+      text: { type: "string", default: "", setting: true, description: "{a} to {d} are replaced by the values" },
+      a: "any",
+      b: "any",
+      c: "any",
+      d: "any",
+    },
+    outs: { text: { type: "string", description: "Not set while a value in it is missing" } },
+    events: { sent: { data: { text: "string" } } },
+    calls: { send: {} },
+  },
+  {
+    label: "Text",
+    category,
+    run(node) {
+      computeOuts(node, (ins) => ({
+        // Only the values that are in the text are read, so that the others are not needed.
+        text: ins.text.replace(/\{([a-d])\}/g, (_: string, name: string) => toText(ins[name])),
+      }));
+      node.calls.send.handle(() => {
+        const text = node.outs.text.value;
+        if (text === null) throw new Error("A value in the text is not known yet");
+        node.events.sent.emit({ text });
+      });
+    },
+  },
+);
+
 const OnChange = defineOperator(
   {
     name: "logic.OnChange",
@@ -248,4 +281,4 @@ function toBoolean(value: unknown): boolean | null {
   return ["false", "off", "no", "0"].includes(word) ? false : null;
 }
 
-export default [Constant, And, Or, Not, Equals, Select, Fallback, Initial, Start, Send, OnChange, Convert, Log];
+export default [Constant, And, Or, Not, Equals, Select, Fallback, Initial, Start, Send, Text, OnChange, Convert, Log];

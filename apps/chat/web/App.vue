@@ -22,6 +22,8 @@ const search = ref("");
 const groups = computed(() =>
   groupSessions((sessions.value ?? {}) as Record<string, SessionInfo>, search.value),
 );
+/** A node can start many conversations, or have one of its own. */
+const isGroup = (node: string, items: { id: string }[]) => node !== "" && node !== items[0]!.id;
 const now = ref(Date.now());
 const timer = setInterval(() => (now.value = Date.now()), 30_000);
 onScopeDispose(() => clearInterval(timer));
@@ -41,11 +43,11 @@ const BUSY = ["loading", "working", "waiting"];
         <input v-model="search" type="search" placeholder="Search" aria-label="Search" />
         <div class="list">
           <component
-            :is="node ? 'details' : 'div'"
+            :is="isGroup(node, items) ? 'details' : 'div'"
             v-for="{ node, items } in groups"
             :key="node || items[0]!.id"
           >
-            <summary v-if="node" :title="`Started by ${node}`">
+            <summary v-if="isGroup(node, items)" :title="`Started by ${node}`">
               {{ items[0]!.session.title }} ({{ items.length }})
             </summary>
             <a
@@ -60,7 +62,7 @@ const BUSY = ["loading", "working", "waiting"];
                 <b v-if="BUSY.includes(session.state)">answering</b>
                 <span v-else-if="session.state === 'failed'" class="warn">failed</span>
                 <template v-else>{{ describeAge(session.lastUsed, now) }}</template>
-                · {{ session.agentName }}{{ session.keep ? " · kept" : "" }}
+                · {{ session.agentName }}{{ session.node === id ? " · in a flow" : session.keep ? " · kept" : "" }}
               </small>
             </a>
           </component>

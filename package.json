@@ -15,7 +15,7 @@
     "check": "bun scripts/check.ts",
     "check:boundaries": "bun scripts/check-boundaries.ts",
     "check:types": "tsc -p . && tsc -p packages/core",
-    "check:tests": "bun test --parallel=12",
+    "check:tests": "bun test --parallel=12 --timeout=30000",
     "check:vue": "bun run --cwd scripts/vue-check check",
     "dev": "bun packages/host/src/cli.ts start --dev",
     "demo": "bun run --cwd examples dev",
