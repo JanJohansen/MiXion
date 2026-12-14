@@ -676,7 +676,12 @@ test("a plugin tells what it is, and its icon is shown when it has been approved
     const found = user.discover("mixion.Host");
     await until(() => found.objects[0]?.online);
     found.stop();
-    return (await user.object("host/host").port("outs.about").get()) as Record<string, any>;
+    // The object can be online a moment before its first values arrive.
+    for (;;) {
+      const value = (await user.object("host/host").port("outs.about").get()) as Record<string, any> | null;
+      if (value?.radio) return value;
+      await Bun.sleep(20);
+    }
   };
   const radio = {
     title: "Radio",

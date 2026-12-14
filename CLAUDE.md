@@ -14,12 +14,14 @@ agree on a change to the document first. Do not quietly build something else.
 
 - `bun install`
 - `bun run check`: everything below; run it before saying that work is done
-- `bun test`: tests only
+- `bun test`: tests only, one file at a time. `bun run check:tests` runs the files side by side, and
+  `bun test --changed` only those that use something that is not committed
 - `bun run check:types`: TypeScript
 - `bun run check:vue`: TypeScript in Vue components
 - `bun run check:boundaries`: which folders may depend on which
 - `bun mixion start`: the hub, the Host and all plugins; open http://localhost:7400
 - `bun run dev`: the same, and new commits are used while it runs. With `--every-save`, each saved file is
+  used at once
 - `bun mixion start --setup`: also gives a new setup code, if the administrator's browser is lost
 - `bun mixion plugin new <name>`: a new plugin from the template, in `plugins/`
 - `bun mixion plugin add <git url>`: a plugin from another repository, also in `plugins/`
