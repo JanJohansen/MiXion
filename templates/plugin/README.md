@@ -28,5 +28,15 @@ administrator fills it in under Plugins, and the program starts when nothing is 
 const settings = JSON.parse(process.env.MIXION_SETTINGS ?? "{}");
 ```
 
+If the program can find such a value by itself, add `"detect": "./server/detect.ts"` beside `settings`. It runs
+after the plugin has been approved, and the administrator chooses from what it finds. If there is only one
+choice, and nothing has been filled in, it is used at once:
+
+```ts
+export default async function detect(settings) {
+  return { url: [{ value: "http://192.168.1.10", label: "Living room", detail: "found on the network" }] };
+}
+```
+
 What the plugin may do is under `mixion.permissions` in `package.json`. If you ask for more there,
 approve it again there, or with `bun mixion plugin approve example`.

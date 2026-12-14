@@ -152,6 +152,7 @@ const MOST = 20;
             :is-running="plugin.program !== 'off' && plugin.program !== 'unconfigured'"
             :disabled="!!busy"
             @save="(values, clear) => configure(plugin.id, values, clear)"
+            @detect="attempt(plugin.id, () => pluginCalls.detect({ plugin: plugin.id }))"
           />
         </details>
         <p v-if="problem?.plugin === plugin.id" class="problem" role="alert">{{ problem.text }}</p>

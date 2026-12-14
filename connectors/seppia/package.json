@@ -12,6 +12,7 @@
     "title": "Seppia",
     "icon": "./icon.svg",
     "server": "./index.ts",
+    "detect": "./detect.ts",
     "permissions": {
       "share": ["seppia.*", "ModelProvider", "Switchable"]
     },
@@ -19,7 +20,7 @@
       "model": {
         "type": "string",
         "label": "Model",
-        "description": "The whole path of a .gguf file or a folder. If there are several files, the first one"
+        "description": "The whole path of a .gguf file, or of a folder with Safetensors. If there are several files, the first one"
       },
       "program": {
         "type": "string",
@@ -41,6 +42,13 @@
         "default": "",
         "label": "Other options",
         "description": "As on the command line, such as --drafter mtp --embed-host"
+      },
+      "folders": {
+        "type": "list",
+        "items": { "type": "string" },
+        "default": [],
+        "label": "Folders with models",
+        "description": "The whole path of a folder on each line. The usual folders of LM Studio, Hugging Face and llama.cpp are searched already"
       }
     }
   }

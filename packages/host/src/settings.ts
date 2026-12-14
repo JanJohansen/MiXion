@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import {
   checkValue,
   isPlainObject,
+  isEqual,
   isStream,
   isVariable,
   type Json,
@@ -14,6 +15,7 @@ import {
   parsePortType,
   type Problem,
 } from "@mixion/core";
+import type { Found } from "./detect";
 
 export interface Setting {
   type: Port;
@@ -130,6 +132,26 @@ export class SettingsStore {
       else stored.values[name] = value as Json;
     }
     this.#write({ ...all, [id]: stored });
+  }
+
+  /**
+   * Uses what has been found where nothing has been filled in, if there is only one choice.
+   * Returns whether something was changed.
+   */
+  fillIn(plugin: WithSettings, found: Found): boolean {
+    const stored = this.#read()[plugin.id]?.values ?? {};
+    const missing = this.missingFor(plugin);
+    const values: Record<string, Json> = {};
+    for (const [name, choices] of Object.entries(found)) {
+      const { type } = plugin.settings[name]!;
+      const isEmpty = missing.includes(name) || own(stored, name) === undefined;
+      const [choice, ...others] = choices.filter(({ warning }) => !warning);
+      if (!isEmpty || !choice || others.length > 0 || isEqual(choice.value, type.default)) continue;
+      values[name] = choice.value;
+    }
+    if (Object.keys(values).length === 0) return false;
+    this.change(plugin, values, []);
+    return true;
   }
 
   #read(): Record<string, Stored> {

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { type Descriptor, EVERYTHING, NOTHING, type Offer } from "@mixion/core";
 import { addressIn, hashOf, parseAddress, urlInFrame } from "../web/address";
-import { changesOf, contentsOf, describePermissions } from "../web/logic";
+import { changesOf, choicesFor, contentsOf, describePermissions } from "../web/logic";
 
 test("the address of the page leads to what an app shows, and back", () => {
   const origin = "http://localhost:7400";
@@ -44,6 +44,16 @@ test("only settings that have been changed are sent", () => {
     clear: ["every"],
     isChanged: true,
   });
+});
+
+test("what was found is only shown if there is something to choose", () => {
+  const choice = (value: string) => ({ value, label: value, detail: "", warning: "" });
+  const choices = { program: [choice("seppia")], model: [choice("a"), choice("b")], none: [] };
+  expect(choicesFor({ choices }, "program", "seppia")).toEqual([]);
+  expect(choicesFor({ choices }, "program", "other")).toHaveLength(1);
+  expect(choicesFor({ choices }, "model", "a")).toHaveLength(2);
+  expect(choicesFor({ choices }, "none", undefined)).toEqual([]);
+  expect(choicesFor({ choices }, "constructor", undefined)).toEqual([]);
 });
 
 test("the contents of a plugin are found by its name", () => {

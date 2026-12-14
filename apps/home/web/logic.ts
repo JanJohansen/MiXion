@@ -48,6 +48,25 @@ export interface PluginSettings {
   /** The secrets that have been filled in. */
   stored: string[];
   missing: string[];
+  /** Whether the plugin can look for values by itself, and whether it does so now. */
+  canDetect: boolean;
+  isDetecting: boolean;
+  /** What it found. A setting that it did not look for is not there. */
+  choices: Record<string, Choice[]>;
+  /** Why it could not look. */
+  problem: string;
+}
+export interface Choice {
+  value: Json;
+  label: string;
+  detail: string;
+  warning: string;
+}
+
+/** Nothing to choose if the only one is used already. */
+export function choicesFor({ choices }: Pick<PluginSettings, "choices">, name: string, current: Json | undefined): Choice[] {
+  const found = Object.hasOwn(choices, name) ? choices[name]! : [];
+  return found.length === 1 && isEqual(found[0]!.value, current) ? [] : found;
 }
 
 /** What must be sent to the Host. A setting that is edited to null is forgotten. */

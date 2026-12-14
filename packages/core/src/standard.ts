@@ -246,6 +246,26 @@ export const STANDARD_TYPES = [
             secrets: { type: "list", items: "string", description: "The settings that are secret" },
             stored: { type: "list", items: "string", description: "The secrets that have been filled in" },
             missing: { type: "list", items: "string", description: "The settings that the program cannot start without" },
+            canDetect: { type: "boolean", default: false, description: "It can look for values by itself" },
+            isDetecting: { type: "boolean", default: false, description: "It is looking now" },
+            choices: {
+              type: "map",
+              default: {},
+              description: "What was found for each setting. Empty before it has looked",
+              items: {
+                type: "list",
+                items: {
+                  type: "struct",
+                  fields: {
+                    value: "any",
+                    label: "string",
+                    detail: { type: "string", default: "" },
+                    warning: { type: "string", default: "", description: "Why it may not work" },
+                  },
+                },
+              },
+            },
+            problem: { type: "string", default: "", description: "Why it could not look" },
           },
         },
       },
@@ -265,6 +285,10 @@ export const STANDARD_TYPES = [
           values: { type: "map", items: "any" },
           clear: { type: "list", items: "string", default: [], description: "Settings to forget" },
         },
+      },
+      detect: {
+        description: "Look for values for the settings of a plugin. It fills in what is empty, if there is one choice",
+        args: { plugin: "string" },
       },
       refresh: { description: "Look for plugins that have been added, changed or removed" },
       restartAll: { description: "Restart the hub, the Host and all programs" },

@@ -173,7 +173,7 @@ Models, agents and conversations as objects, run by programs that others have ma
 
 1. Model servers and a simple conversation:
    - [x] Seppia as a plugin
-   - [ ] finding models automatically, to fill in what is missing in the settings
+   - [x] finding models automatically, to fill in what is missing in the settings
    - [ ] starting a model server when it is needed, and stopping it when it is not used
    - [ ] LM Studio, Ollama, OpenRouter and others with the same format
    - [ ] a conversation without tools, and the session manager

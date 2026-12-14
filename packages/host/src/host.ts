@@ -121,6 +121,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
     calls.restart.handle(told("restarts", ({ plugin }) => manager.restart(plugin)));
     // The values are not told to the log, since some are secret.
     calls.configure.handle(told("changes the settings of", ({ plugin, values, clear }) => manager.configure(plugin, values, clear)));
+    calls.detect.handle(({ plugin }) => manager.detect(plugin));
     calls.refresh.handle(() => manager.refresh());
     calls.restartAll.handle((_, { by }) => {
       if (!onRestart) throw new MixionError("denied", "MiXion was not started in a way that can restart it");

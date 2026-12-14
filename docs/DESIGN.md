@@ -1017,6 +1017,7 @@ The name of the plugin's folder is its id. It is a part of the address of its we
     "title": "Example",
     "icon": "./icon.svg",
     "server": "./server/index.ts",
+    "detect": "./server/detect.ts",
     "web": "./web/dist",
     "operators": "./operators/index.ts",
     "permissions": { "share": ["example.*"], "read": ["Switchable"] },
@@ -1047,6 +1048,20 @@ The Host installs plugins, starts and restarts their background programs, and se
 - The Host stores the settings in a file of its own, and gives them to the program as JSON in `MIXION_SETTINGS` when it starts. When they are changed, the program restarts.
 - **Secrets**, marked with `"secret": true`, are text. They can be replaced or removed, but are never shown again, sent back to a browser or shared as ports. They are stored unencrypted, like the keys of the plugins, so whoever can read the data folder can read them.
 - If a new version of a plugin no longer accepts a value, the setting must be filled in again.
+
+**Finding values for settings.** Nobody should have to type what a program can find by itself, such as the path of a file. A plugin can therefore have a `detect` file, which exports a function that gets the settings and returns what it has found:
+
+```ts
+export default async function detect(settings) {
+  return { model: [{ value: "D:/models/qwen.gguf", label: "Qwen", detail: "20 GB" }] };
+}
+```
+
+- **When it runs:** after the plugin has been approved, if a setting that it needs is empty. After that, it runs when an administrator asks for it with a button, and when the settings are changed after it has looked. It is never used before the approval, since it is code like the rest of the plugin.
+- **It fills in only what is empty,** and only if there is one choice. Otherwise the administrator chooses from a list, and can still type something else. What somebody has typed or chosen is never changed.
+- **A choice with a `warning`** is shown with it, and is never filled in by itself.
+- **It runs in a process of its own** for at most 20 seconds, without a connection to the hub. The Host checks what it returns against the types of the settings, and shows at most 100 choices for each. Secrets can be used by it, but not found by it.
+- The Host knows nothing about what is looked for. If `detect` fails, the administrator is told why, and can fill in the settings as usual.
 
 **One page for all apps.** The address of the Host shows a bar with all web apps, and the chosen app below it, in a frame. A plugin needs nothing special for this. An app that has been opened stays open while others are shown, so nothing is lost. The address has the app and what it shows, such as `#/flow/plugin-flow/hall`, so it can be bookmarked. Each app can also be opened without the bar, at `/apps/flow/`. After an update, pages that are open load the new version by themselves. Other web sites cannot show the apps in a frame.
 
@@ -1122,7 +1137,18 @@ The connector `seppia` runs the model server Seppia on the machine that MiXion r
 
 **`ModelProvider@1`** is the standard type for everything that answers requests to AI models: `models`, the `format` of the requests, `openai` or `anthropic`, the `url`, and the `problem` if it does not work. `seppia.Server@1` extends it and `Switchable`, and adds `status`, `busy`, `waiting`, the event `line` with what the program writes, and the call `restart`.
 
-**Settings:** the model, which is a file or a folder, the program, the longest conversation, the port, and other options as on the command line.
+**Settings:** the model, which is a file or a folder, the program, the longest conversation, the port, other options as on the command line, and folders with models. Only the model is needed. Without the others, Seppia chooses what fits the graphics card.
+
+**It finds the program and the models** (14.2):
+
+- The program is found in PATH, or where Seppia is usually installed.
+- Models are `.gguf` files in the usual folders of LM Studio, Hugging Face and llama.cpp, in the folders that have been added to the settings, and in the folder of the chosen model. It never searches a whole disk.
+- The name, size and longest conversation are read from the files. A model in several files is shown once, and files that only help a model, such as those for pictures, are left out.
+- Seppia can only run some kinds of models. The others are shown with a warning, since a newer Seppia may run them.
+- The size is shown without saying whether it fits, since Seppia can keep a part of a model in the ordinary memory. A model of 32 GB works on a graphics card with 24 GB.
+- Models in Ollama are not looked for, since their files have no `.gguf` in their names. A folder with Safetensors must be typed.
+
+**Running it:**
 
 - **It is off until somebody turns it on.** After that, the hub remembers whether it should be on, also after a restart.
 - **`on` is true when it can answer,** and not while the model is being loaded.

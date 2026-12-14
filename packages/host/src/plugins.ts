@@ -29,6 +29,8 @@ export interface Plugin {
   permissions: Permissions;
   /** What its background program must be told. */
   settings: Record<string, Setting>;
+  /** A file that finds values for the settings. */
+  detect?: string;
   /** The background program. */
   server?: string;
   /** The folder with the finished web app. */
@@ -75,7 +77,7 @@ export function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | 
   if (mixion.api !== API_VERSION) {
     throw new Error(`it needs plugin format ${mixion.api}, and this Host has ${API_VERSION}`);
   }
-  const path = (key: "server" | "web" | "operators" | "icon") => {
+  const path = (key: "server" | "detect" | "web" | "operators" | "icon") => {
     if (mixion[key] === undefined) return {};
     const full = resolve(folder, String(mixion[key]));
     if (!full.startsWith(folder + sep)) throw new Error(`"${key}" is outside the plugin`);
@@ -84,6 +86,9 @@ export function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | 
   const settings = parseSettings(mixion.settings);
   if (Object.keys(settings).length > 0 && mixion.server === undefined) {
     throw new Error('it has settings, but no "server" that can use them');
+  }
+  if (Object.keys(settings).length === 0 && mixion.detect !== undefined) {
+    throw new Error('it has "detect", but no settings that it can find values for');
   }
   return {
     id,
@@ -95,6 +100,7 @@ export function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | 
     usesOperators: mixion.usesOperators === true,
     canBuild: manifest.scripts?.build !== undefined,
     ...path("server"),
+    ...path("detect"),
     ...path("web"),
     ...path("operators"),
     ...path("icon"),

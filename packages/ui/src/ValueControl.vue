@@ -30,6 +30,13 @@ const targets = computed(() => {
 });
 
 // Values without a control of their own are edited as JSON, and are sent when they are valid.
+/** A list of texts has one on each line, unless a text has several lines itself. */
+const isLines = computed(() => {
+  const { type, value } = props;
+  if (type.type !== "list" || type.items.type !== "string") return false;
+  return !Array.isArray(value) || !value.some((item) => String(item).includes("\n"));
+});
+const linesOf = (value: Json | undefined) => (Array.isArray(value) ? value.join("\n") : "");
 const isJson = computed(() => ["list", "map", "any"].includes(props.type.type) || props.type.type[0] === "$");
 const text = ref("");
 const problem = ref("");
@@ -64,6 +71,10 @@ function setNumber(event: Event) {
 function setTime(event: Event) {
   const value = inputValue(event);
   emit("change", value === "" ? null : new Date(value).getTime());
+}
+function setLines(event: Event) {
+  const lines = (event.target as HTMLTextAreaElement).value.split("\n").map((line) => line.trim());
+  emit("change", lines.filter(Boolean));
 }
 function setField(name: string, value: Json) {
   const { [name]: _, ...rest } = (props.value ?? {}) as Record<string, Json>;
@@ -174,6 +185,16 @@ function setField(name: string, value: Json) {
       />
     </template>
   </div>
+
+  <textarea
+    v-else-if="isLines"
+    rows="3"
+    spellcheck="false"
+    :aria-label="`${label}, one on each line`"
+    :value="linesOf(value)"
+    :disabled
+    @change="setLines"
+  />
 
   <form v-else-if="isJson" class="json" @submit.prevent="applyJson">
     <textarea

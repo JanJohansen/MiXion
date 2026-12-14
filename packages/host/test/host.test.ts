@@ -21,6 +21,7 @@ import { createHub, type Hub, memoryKey } from "@mixion/sdk";
 import { addPlugin, Approvals, createPlugin, findPlugins, type Host, startHost } from "../src";
 import { aboutOf } from "../src/about";
 import { describePlugin } from "../src/approvals";
+import { readFound, startDetect } from "../src/detect";
 import { parseSettings } from "../src/settings";
 import { findFile } from "../src/web";
 
@@ -513,6 +514,112 @@ test("a program gets its settings when they have been filled in, and secrets are
   expect(log).toContain("user changes the settings of the plugin house");
 }, 40_000);
 
+test("a plugin finds values for its settings, but only after it has been approved", async () => {
+  const settings = {
+    model: "string",
+    program: { type: "string", default: "run" },
+    size: { type: "integer", default: 1 },
+    folders: { type: "list", items: "string", default: [] },
+  };
+  const mixion = { api: 1, title: "Models", server: "./index.ts", detect: "./detect.ts", settings };
+  write("plugins/models/package.json", { mixion });
+  write(
+    "plugins/models/index.ts",
+    `require("fs").appendFileSync("got", process.env.MIXION_SETTINGS + "\\n"); setInterval(() => {}, 1000)`,
+  );
+  // Finds one model in each folder, and one that may not work.
+  write(
+    "plugins/models/detect.ts",
+    `import { appendFileSync } from "node:fs";
+    export default async ({ folders, size }) => {
+      appendFileSync("looked", "x");
+      console.log("looking");
+      if (size === 13) throw new Error("no luck today");
+      return {
+        model: [...folders.map((value) => ({ value, detail: "good" })), { value: "odd", label: "Odd", warning: "Too odd" }],
+        program: [{ value: "run" }],
+        size: [{ value: 7 }],
+      };
+    };`,
+  );
+  const linesIn = (name: string) => {
+    const file = join(root, "plugins/models", name);
+    return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
+  };
+  await start();
+  const { calls, outs } = user.object("host/plugins", "Plugins@1");
+  let state = "";
+  let shown: any;
+  user.object("host/host").port("outs.plugins").subscribe((value) => (state = value?.models?.program));
+  outs.settings.subscribe((value) => (shown = value?.models));
+  await until(() => state === "unapproved" && shown);
+  expect(shown).toMatchObject({ canDetect: true, choices: {} });
+  await expect(calls.detect({ plugin: "models" })).rejects.toThrow("must be approved");
+
+  // It looks by itself. What may not work is not filled in, and neither is what is the default.
+  await calls.approve({ plugin: "models", asksFor: [], parts: ["server"] });
+  await until(() => shown.choices.model && !shown.isDetecting);
+  expect(shown.choices.model).toEqual([{ value: "odd", label: "Odd", detail: "", warning: "Too odd" }]);
+  expect(shown).toMatchObject({ values: { program: "run", size: 7 }, missing: ["model"], problem: "" });
+  expect(state).toBe("unconfigured");
+  expect(log).toContain("[models] looking");
+
+  // It looks again when the settings have changed. With one choice, the program starts.
+  await calls.configure({ plugin: "models", values: { folders: ["a"], size: 2 } });
+  await until(() => state === "running" && linesIn("got").length === 1);
+  expect(JSON.parse(linesIn("got")[0]!)).toEqual({ model: "a", program: "run", size: 2, folders: ["a"] });
+
+  // What has been filled in is never changed.
+  await calls.configure({ plugin: "models", values: { folders: ["b", "c"] } });
+  await until(() => shown.choices.model.length === 3 && !shown.isDetecting);
+  expect(shown.values).toMatchObject({ model: "a", size: 2 });
+
+  // A failure is told, and the program goes on.
+  await calls.configure({ plugin: "models", values: { size: 13 } });
+  await until(() => shown.problem === "no luck today");
+  expect(shown).toMatchObject({ choices: {}, isDetecting: false });
+  expect(state).toBe("running");
+
+  // After a restart, it only looks when somebody asks, since nothing is missing.
+  await calls.configure({ plugin: "models", values: { size: 2 } });
+  await until(() => shown.choices.model);
+  const before = linesIn("looked")[0]!.length;
+  await host!.stop();
+  state = "";
+  await start();
+  await until(() => state === "running" && shown && !shown.choices.model);
+  await calls.detect({ plugin: "models" });
+  await until(() => shown.choices.model?.length === 3);
+  expect(linesIn("looked")[0]).toHaveLength(before + 1);
+  await calls.turnOff({ plugin: "models" });
+  await until(() => !shown.choices.model);
+  await expect(calls.detect({ plugin: "models" })).rejects.toThrow("turned on");
+}, 40_000);
+
+test("looking for values ends if it takes too long, and mistakes in what it returns are told", async () => {
+  const settings = parseSettings({ url: "string", size: "integer", token: { type: "string", secret: true } });
+  const run = (code: string, longestMs?: number) => {
+    write("plugins/slow/detect.ts", code);
+    const folder = join(root, "plugins/slow");
+    return startDetect({ folder, detect: join(folder, "detect.ts"), settings }, {}, () => {}, longestMs).found;
+  };
+  await expect(run("export default () => new Promise(() => setInterval(() => {}, 1000));", 1500)).rejects.toThrow("1.5 seconds");
+  await expect(run("export const other = 1;")).rejects.toThrow("export default");
+  await expect(run("process.exit(4);")).rejects.toThrow("code 4");
+  expect(await run("export default () => ({ url: [{ value: 'http://house' }] });")).toEqual({
+    url: [{ value: "http://house", label: "http://house", detail: "", warning: "" }],
+  });
+
+  const read = (found: unknown) => () => readFound(found, settings);
+  expect(read(undefined)).toThrow("must return an object");
+  expect(read({ other: [] })).toThrow('no setting "other"');
+  expect(read({ constructor: [] })).toThrow("no setting");
+  expect(read({ token: [{ value: "x" }] })).toThrow("secret");
+  expect(read({ size: 5 })).toThrow("must be a list");
+  expect(read({ size: [{ value: "large" }] })).toThrow("size");
+  expect(readFound({ size: Array.from({ length: 500 }, (_, value) => ({ value })) }, settings).size).toHaveLength(100);
+}, 20_000);
+
 test("settings that cannot be used are reported", () => {
   const read = (settings: unknown) => () => parseSettings(settings);
   expect(parseSettings({ url: "string" })).toEqual({ url: { type: { type: "string" }, isSecret: false } });
@@ -528,6 +635,7 @@ test("a plugin with mistakes is reported, and the others are used", () => {
   write("plugins/future/package.json", { mixion: { api: 2 } });
   write("plugins/outside/package.json", { mixion: { api: 1, server: "../ok/index.ts" } });
   write("plugins/settings/package.json", { mixion: { api: 1, settings: { url: "string" } } });
+  write("plugins/detect/package.json", { mixion: { api: 1, server: "./index.ts", detect: "./detect.ts" } });
   write("plugins/picture/package.json", { mixion: { api: 1, icon: "../../secret.svg" } });
   write("plugins/broken/package.json", "{");
   write("plugins/Wrong Name/package.json", { mixion: { api: 1 } });
@@ -536,7 +644,7 @@ test("a plugin with mistakes is reported, and the others are used", () => {
   const problems: string[] = [];
   const plugins = findPlugins(root, (text) => problems.push(text));
   expect(plugins.map(({ id }) => id)).toEqual(["ok"]);
-  expect(problems).toHaveLength(7);
+  expect(problems).toHaveLength(8);
 });
 
 test("a connector that comes with MiXion does nothing until somebody has approved it", async () => {

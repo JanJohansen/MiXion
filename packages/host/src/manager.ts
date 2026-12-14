@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { isNothing, MixionError } from "@mixion/core";
 import type { Hub } from "@mixion/sdk";
 import { Approvals, describePermissions } from "./approvals";
+import { type Found, startDetect } from "./detect";
 import { findPlugins, needsBuild, type Plugin } from "./plugins";
 import { SettingsStore } from "./settings";
 import { type ProcessStatus, Supervisor } from "./supervisor";
@@ -32,6 +33,11 @@ interface Entry {
   program: ProgramStatus;
   restarts: number;
   supervisor?: Supervisor;
+  /** While it looks for values for its settings. */
+  search?: { stop(): void; done: Promise<void> };
+  /** What it found the last time. */
+  found?: Found;
+  searchProblem: string;
 }
 
 export class PluginManager {
@@ -93,6 +99,7 @@ export class PluginManager {
 
   async stop(): Promise<void> {
     this.#isStopping = true;
+    for (const entry of this.#entries.values()) endSearch(entry);
     await Promise.all([...this.#entries.values()].map(({ supervisor }) => supervisor?.stop()));
   }
 
@@ -141,26 +148,40 @@ export class PluginManager {
 
   /** The settings of a plugin, without what is secret. */
   settingsOf(plugin: Plugin) {
-    return this.#settings.describe(plugin);
+    const { search, found, searchProblem } = this.#find(plugin.id);
+    return {
+      ...this.#settings.describe(plugin),
+      canDetect: plugin.detect !== undefined,
+      isDetecting: search !== undefined,
+      choices: found ?? {},
+      problem: searchProblem,
+    };
   }
 
   /** Changes settings, and starts the program with them. */
   configure(id: string, values: Record<string, unknown>, clear: string[]): Promise<void> {
     return this.#inOrder(async () => {
       const entry = this.#find(id);
-      const { plugin, supervisor } = entry;
+      const { plugin } = entry;
       if (entry.program === "unapproved") throw new MixionError("denied", `${plugin.title} must be approved first`);
       this.#settings.change(plugin, values, clear);
       if (entry.isActive) {
-        if (this.#settings.missingFor(plugin).length > 0) {
-          await supervisor?.stop();
-          delete entry.supervisor;
-          entry.program = this.#idleStatus(plugin);
-        } else if (supervisor) await supervisor.restart();
-        else await this.#startProgram(entry);
+        await this.#useSettings(entry);
+        // It may find something else now, for example in a folder that was added.
+        if (entry.search || entry.found || this.#settings.missingFor(plugin).length > 0) this.#search(entry);
       }
       this.onChange();
     });
+  }
+
+  /** Looks for values for the settings, and returns when it has finished. */
+  async detect(id: string): Promise<void> {
+    const entry = this.#find(id);
+    const { title, detect } = entry.plugin;
+    if (!detect) throw new MixionError("denied", `${title} cannot look for values for its settings`);
+    if (!entry.isActive) throw new MixionError("denied", `${title} must be approved and turned on first`);
+    if (!entry.search) this.#search(entry);
+    await entry.search?.done;
   }
 
   restart(id: string): Promise<void> {
@@ -200,7 +221,7 @@ export class PluginManager {
   }
 
   #add(plugin: Plugin): Entry {
-    const entry: Entry = { plugin, isActive: false, program: "none", restarts: 0 };
+    const entry: Entry = { plugin, isActive: false, program: "none", restarts: 0, searchProblem: "" };
     entry.program = this.#idleStatus(plugin);
     this.#entries.set(plugin.id, entry);
     return entry;
@@ -234,6 +255,9 @@ export class PluginManager {
 
   async #deactivate(entry: Entry): Promise<void> {
     entry.isActive = false;
+    endSearch(entry);
+    delete entry.found;
+    entry.searchProblem = "";
     await entry.supervisor?.stop();
     delete entry.supervisor;
     entry.program = this.#idleStatus(entry.plugin);
@@ -243,7 +267,8 @@ export class PluginManager {
   async #startProgram(entry: Entry): Promise<void> {
     const { plugin } = entry;
     const { id, title, folder, server } = plugin;
-    if (!server || this.#settings.missingFor(plugin).length > 0) return;
+    if (!server) return;
+    if (this.#settings.missingFor(plugin).length > 0) return this.#search(entry);
     const key = await this.#keyFor(plugin);
     if (this.#isStopping) return;
     const { data, hubUrl, log, firstDelayMs } = this.#options;
@@ -273,6 +298,46 @@ export class PluginManager {
         this.onCrash(id, exitCode ?? -1);
       },
     });
+  }
+
+  async #useSettings(entry: Entry): Promise<void> {
+    const { plugin, supervisor } = entry;
+    if (this.#settings.missingFor(plugin).length > 0) {
+      await supervisor?.stop();
+      delete entry.supervisor;
+      entry.program = this.#idleStatus(plugin);
+    } else if (supervisor) await supervisor.restart();
+    else await this.#startProgram(entry);
+  }
+
+  /** Starts `detect` in the background, and fills in what it finds. */
+  #search(entry: Entry): void {
+    const { plugin } = entry;
+    endSearch(entry);
+    if (!plugin.detect || this.#isStopping) return;
+    const { log } = this.#options;
+    const { found, stop } = startDetect(plugin, this.#settings.valuesFor(plugin), (line) => log(`[${plugin.id}] ${line}`));
+    const finish = (result: Found, problem: string) =>
+      this.#inOrder(async () => {
+        if (entry.search !== search) return; // It was stopped, or has begun again.
+        delete entry.search;
+        entry.found = result;
+        entry.searchProblem = problem;
+        if (problem) log(`[${plugin.id}] could not look for settings: ${problem}`);
+        try {
+          if (this.#settings.fillIn(plugin, result)) await this.#useSettings(entry);
+        } finally {
+          this.onChange();
+        }
+      });
+    const done = found.then(
+      (result) => finish(result, ""),
+      (error) => finish({}, (error as Error).message),
+    );
+    const search = { stop, done };
+    entry.search = search;
+    done.catch((error) => log(`[${plugin.id}] could not use what was found: ${error.message}`));
+    this.onChange();
   }
 
   #operators(): { plugin: string; file: string }[] {
@@ -316,6 +381,11 @@ export class PluginManager {
     this.#queue = result.catch(() => {});
     return result;
   }
+}
+
+function endSearch(entry: Entry): void {
+  entry.search?.stop();
+  delete entry.search;
 }
 
 const uidOf = (plugin: string) => `plugin-${plugin}`;
