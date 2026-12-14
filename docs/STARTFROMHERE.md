@@ -49,6 +49,7 @@ After that come GitHub Copilot, and then Claude. A node for flows that keeps a c
 
 ## Good to know
 
+- **`bun run dev` starts MiXion and uses each new commit while it runs** (DESIGN 14.2). So commit only what has been tested: it is used in a real house at once. After a change to `core`, the SDK, the hub or the Host, "New version: restart" is shown instead.
 - **Tests must not disturb the MiXion that is in use** on ports 7400 and 7420, or the folder `data/`. Use ports 7495 to 7499, `--data` with an empty folder, and the variable `MIXION_KEYS`.
 - **No real device is controlled** in tests without asking first, and no login or key is used.
 - **A session must not start without its tools.** In a trial, a model that could not reach ours wrote a file instead, and said that the lamp was on.

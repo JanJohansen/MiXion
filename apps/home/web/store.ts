@@ -38,10 +38,15 @@ export function createStore(hub: Hub) {
 
   const about = shallowRef<Record<string, PluginAbout>>({});
   const states = shallowRef<Record<string, PluginState>>({});
+  /** MiXion has a new version, which is used when it has been restarted. */
+  const needsRestart = ref(false);
   // Without the permission to see the Host, they stay empty.
   hub.discover("mixion.Host@1").on("added", (host) => {
     host.port("outs.about").subscribe((value) => (about.value = (value ?? {}) as typeof about.value));
     host.port("outs.plugins").subscribe((value) => (states.value = (value ?? {}) as typeof states.value));
+    // A web app may have been built while everything else is as before.
+    host.port("outs.updated").subscribe((time) => time !== null && void readApps());
+    host.port("outs.needsRestart").subscribe((value) => (needsRestart.value = value === true));
   });
 
   /** Null until they are known. */
@@ -98,6 +103,7 @@ export function createStore(hub: Hub) {
     lists,
     about,
     states,
+    needsRestart,
     apps,
     isAdmin,
     devices,

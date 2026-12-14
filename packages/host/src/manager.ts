@@ -200,6 +200,24 @@ export class PluginManager {
     });
   }
 
+  /** Uses what has changed on the disk: builds web apps, and restarts these programs. */
+  useChanges({ needsRefresh, programs }: { needsRefresh: boolean; programs: string[] }): Promise<void> {
+    return this.#inOrder(async () => {
+      const before = new Map([...this.#entries].map(([id, { supervisor }]) => [id, supervisor]));
+      if (needsRefresh) {
+        await this.#refresh();
+        await this.#renewOperators();
+      }
+      for (const id of programs) {
+        const supervisor = this.#entries.get(id)?.supervisor;
+        // Another one has just been started, with the new files.
+        if (!supervisor || supervisor !== before.get(id)) continue;
+        this.#options.log(`Restarting ${this.#find(id).plugin.title}`);
+        await supervisor.restart();
+      }
+    });
+  }
+
   // --- Helpers ---
 
   async #refresh(): Promise<void> {

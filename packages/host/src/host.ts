@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { MixionError } from "@mixion/core";
 import { createHub, type TypeDef } from "@mixion/sdk";
+import { effectOf, follow, type FollowMode } from "./follow";
 import { describe, PluginManager } from "./manager";
 import type { Plugin } from "./plugins";
 import { serveWeb } from "./web";
@@ -30,6 +31,10 @@ export interface HostOptions {
   /** 0 picks a free port. */
   port?: number;
   firstDelayMs?: number;
+  /** Uses changes to the files while it runs. */
+  follow?: FollowMode;
+  /** For tests: how often it looks for them. */
+  followMs?: number;
   /** Restarts the hub and the Host. */
   onRestart?: () => void;
   log?: (text: string) => void;
@@ -51,6 +56,12 @@ const HOST_TYPE = {
   tags: ["system"],
   outs: {
     address: "string",
+    updated: { type: "time", description: "When something was last changed while it ran, such as a web app" },
+    needsRestart: {
+      type: "boolean",
+      default: false,
+      description: "There is a new version of the hub, the Host or what all programs share",
+    },
     plugins: {
       type: "map",
       items: {
@@ -95,6 +106,13 @@ const HOST_TYPE = {
 export async function startHost(options: HostOptions): Promise<Host> {
   const { root, data, hubUrl, port = 7400, firstDelayMs, onRestart, log = console.log } = options;
   const hub = createHub({ url: hubUrl, uid: HOST_UID, name: "Host", key: options.hubKey, onWarning: log });
+  let onFiles = async (_files: string[]): Promise<void> => {};
+  let markReady = (): void => {};
+  const ready = new Promise<void>((resolve) => (markReady = resolve));
+  // It begins before anything is built, so that nothing is missed.
+  const following =
+    options.follow &&
+    follow({ root, mode: options.follow, log, onChange: (files) => ready.then(() => onFiles(files)), ...(options.followMs && { pauseMs: options.followMs }) });
   const manager = new PluginManager({ root, data, hubUrl, hub, firstDelayMs, log });
   await manager.prepare();
 
@@ -158,12 +176,26 @@ export async function startHost(options: HostOptions): Promise<Host> {
     };
     manager.onChange();
     manager.onCrash = (plugin, exitCode) => self.events.crashed.emit({ plugin, exitCode });
+    self.outs.needsRestart.set(false);
+    onFiles = async (files) => {
+      if (self.outs.needsRestart.value) return; // Everything waits for it, since the parts must fit together.
+      const { needsRestart, ...effect } = effectOf(files, root, manager.list().map(({ plugin }) => plugin));
+      if (needsRestart) {
+        log("There is a new version of MiXion. Restart it in Administration to use it");
+        return self.outs.needsRestart.set(true);
+      }
+      if (!effect.needsRefresh && effect.programs.length === 0) return;
+      await manager.useChanges(effect);
+      self.outs.updated.set(hub.now());
+    };
+    markReady();
   }
 
   return {
     url,
     networkUrl: outside?.url ?? null,
     async stop() {
+      following?.stop();
       await manager.stop();
       hub.close();
       await Promise.all([server.stop(true), outside?.stop()]);

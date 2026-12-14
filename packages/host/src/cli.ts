@@ -1,4 +1,5 @@
 // bun mixion start                    starts the hub, the Host and all plugins
+//   --dev                             uses changes to MiXion while it runs
 // bun mixion plugin new <name>        makes a plugin from the template
 // bun mixion plugin add <git url>     installs a plugin from another repository
 // bun mixion plugin approve <name>    lets a plugin do what it asks for
@@ -20,7 +21,7 @@ import { Supervisor } from "./supervisor";
 const ROOT = resolve(import.meta.dir, "../../..");
 /** What a process ends with when an administrator has asked for a restart. */
 const RESTART = 75;
-const USAGE = `bun mixion start [--port 7400] [--hub-port 7420] [--data data] [--setup]
+const USAGE = `bun mixion start [--port 7400] [--hub-port 7420] [--data data] [--setup] [--dev] [--every-save]
 bun mixion plugin new <name>
 bun mixion plugin add <git url>[#version] [--name name]
 bun mixion plugin approve <name>
@@ -28,6 +29,8 @@ bun mixion backup [folder] [--data data]
 bun mixion restore <folder> [--data data] [--replace]
 
 --setup gives a new setup code, for example if the administrator's browser has been lost.
+--dev uses new commits while MiXion runs: it builds web apps, and restarts the plugins that have
+changed. With --every-save, it uses each file as soon as it is saved, also one that is half finished.
 
 To use MiXion from other machines, give a name and a certificate for it:
   bun mixion start --hostname hub.home.example.com --cert cert.pem --key key.pem
@@ -40,6 +43,8 @@ const { values, positionals } = parseArgs({
     "hub-port": { type: "string", default: "7420" },
     data: { type: "string", default: join(ROOT, "data") },
     setup: { type: "boolean", default: false },
+    dev: { type: "boolean", default: false },
+    "every-save": { type: "boolean", default: false },
     replace: { type: "boolean", default: false },
     hostname: { type: "string" },
     cert: { type: "string" },
@@ -97,6 +102,7 @@ async function start(): Promise<void> {
   if ([hostname, cert, key].some(Boolean) && !(hostname && cert && key)) {
     throw new Error("--hostname, --cert and --key must be given together");
   }
+  const follow = values["every-save"] ? "saves" : values.dev ? "commits" : undefined;
   const hubPort = values["hub-port"];
   const hubKey = randomBytes(32).toString("base64url");
   // A process of its own, so that a faulty plugin or Host cannot stop it.
@@ -137,6 +143,7 @@ async function start(): Promise<void> {
     hubUrl: `ws://127.0.0.1:${hubPort}`,
     hubKey,
     port: Number(values.port),
+    ...(follow && { follow }),
     ...(hostname &&
       cert &&
       key && {
@@ -150,6 +157,7 @@ async function start(): Promise<void> {
       }),
   });
   console.log(`\nMiXion is running. Open ${host.url}`);
+  if (follow) console.log(`It uses ${follow === "saves" ? "each file that is saved" : "new commits"} while it runs.`);
   if (host.networkUrl) console.log(`From other machines: ${host.networkUrl}`);
   console.log("");
 }

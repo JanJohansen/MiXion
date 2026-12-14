@@ -16,6 +16,7 @@
     "check:boundaries": "bun scripts/check-boundaries.ts",
     "check:types": "tsc -p . && tsc -p packages/core",
     "check:vue": "bun run --cwd scripts/vue-check check",
+    "dev": "bun packages/host/src/cli.ts start --dev",
     "demo": "bun run --cwd examples dev",
     "mixion": "bun packages/host/src/cli.ts"
   },

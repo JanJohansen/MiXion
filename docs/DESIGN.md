@@ -1037,6 +1037,16 @@ The Host installs plugins, starts and restarts their background programs, and se
 
 - **The administrator approves plugins in the browser.** All plugins that are there are listed, with their parts and the permissions they ask for. An approved plugin starts at once, and its `server` part gets its key without a code. If a plugin has changed since the administrator saw it, the approval is refused, and a version that asks for more permissions must be approved again. `bun mixion plugin approve <name>` does the same at the terminal, for the next start.
 - **Plugins can be turned off and on again,** and their programs can be restarted. If the nodes for flows have changed, the flow server restarts too.
+- **`bun run dev` uses changes while MiXion runs,** and does as little as possible. It is the same as `bun mixion start --dev`:
+
+  | What has changed | What happens |
+  |---|---|
+  | a web app, or what web apps share | it is built again, and open pages load it |
+  | a plugin's program, or a package that only some plugins use | only those programs restart |
+  | nodes for flows | the flow server restarts |
+  | `core`, the SDK, the hub or the Host | nothing, until an administrator presses "New version: restart". Almost everything uses them, so later changes wait too |
+
+  It uses each new commit, and not each saved file. Somebody may be working in the same folder, and half-finished code must not control a house. With `--every-save`, it uses files as they are saved, for those who write a plugin. In both cases the files are read from the folder, so a program that restarts for another reason also gets what has been saved there.
 - **This needs `admin`,** since a plugin can do everything that its user account on the machine can. The Host therefore has two objects: `host/host`, which tells what is there, and `host/plugins`, with the standard type `Plugins@1`, which only identities with `admin` can see and use.
 - Our own apps and operators need no approval, and cannot be turned off. The connectors in `connectors/` come with MiXion, but contact other systems, so they are approved in the same way as plugins and do nothing until then.
 - **All web apps in one browser share the browser's key**, because they come from the same address. A browser is therefore approved once, not once per app. It also means that the web apps in a browser all have the same permissions. Among the devices it is called "Browser on" and the name of the system.

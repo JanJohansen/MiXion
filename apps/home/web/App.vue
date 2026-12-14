@@ -4,10 +4,12 @@
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
 import { computed, ref, watch, watchEffect } from "vue";
 import { type Address, addressIn, hashOf, HOME, isSameAddress, parseAddress, urlInFrame } from "./address";
+import { useRestart } from "./restart";
 import { useStore } from "./store";
 import AdminView from "./views/AdminView.vue";
 
-const { apps, isAdmin, waitingCount } = useStore();
+const { apps, isAdmin, needsRestart, waitingCount } = useStore();
+const { problem, isRestarting, restart } = useRestart();
 const status = useStatus();
 const STATUS_TEXT = { online: "", waiting: "", connecting: "Connecting…", offline: "No connection" };
 
@@ -115,6 +117,16 @@ function onLoad(id: string): void {
         </a>
         <span class="space" />
         <span v-if="STATUS_TEXT[status]" class="status" role="status">{{ STATUS_TEXT[status] }}</span>
+        <button
+          v-if="isAdmin && needsRestart"
+          type="button"
+          class="update"
+          :title="problem || 'There is a new version of MiXion'"
+          :disabled="isRestarting"
+          @click="restart"
+        >
+          {{ isRestarting ? "Restarting…" : "New version: restart" }}
+        </button>
         <a v-if="isAdmin" :href="`#/${HOME}`" :aria-current="current.app === HOME ? 'page' : undefined">
           Administration
           <span v-if="waitingCount > 0" class="badge" :title="`${waitingCount} waiting for approval`">{{ waitingCount }}</span>
@@ -189,6 +201,11 @@ nav img {
 .status {
   color: var(--warn);
   font-size: 0.85rem;
+}
+.update {
+  padding-block: 0.15rem;
+  border-color: var(--warn);
+  color: var(--warn);
 }
 .badge {
   padding: 0 0.45rem;
