@@ -8,6 +8,9 @@ import MessageView from "./MessageView.vue";
 import RequestView from "./RequestView.vue";
 import { useChat } from "./store";
 import ToolView from "./ToolView.vue";
+import { type Ask, useVoice } from "./voice";
+import VoiceButton from "./VoiceButton.vue";
+import VoiceStatus from "./VoiceStatus.vue";
 
 const { id } = defineProps<{ id: string }>();
 const { objects, types } = useChat();
@@ -74,9 +77,16 @@ async function attempt(action: (session: RemoteObject<DefinitionOf<"Session@1">>
     failure.value = (error as Error).message;
   }
 }
+const { leave } = useVoice();
 const send = (text: string) => {
   isAtEnd = true;
+  leave();
   return session.value!.calls.send({ text });
+};
+const ask: Ask = async (text, read) => {
+  isAtEnd = true;
+  await read(id);
+  await session.value!.calls.send({ text });
 };
 
 const provider = computed(() => objects.value.get(definition.value?.model.provider ?? ""));
@@ -197,8 +207,10 @@ function remove() {
       <p v-if="warning" class="warn">{{ provider?.descriptor.name }}: {{ warning }}.</p>
       <p v-if="!isOnline" class="warn">What runs this conversation is not running, so it can only be read.</p>
       <p v-if="failure" class="problem" role="alert">{{ failure }}</p>
+      <VoiceStatus />
       <Composer :send :disabled="!isOnline">
         <button v-if="isBusy" type="button" @click="attempt(({ calls }) => calls.stop())">Stop</button>
+        <VoiceButton :ask :disabled="!isOnline" />
       </Composer>
     </footer>
   </article>

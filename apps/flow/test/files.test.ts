@@ -1,9 +1,11 @@
 // Flows in files, and what an import works out (DESIGN 11.3).
 
 import { expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { TypeRegistry } from "@mixion/core";
 import logic from "@mixion/operators-logic";
-import type { FlowContent, Surroundings } from "../shared/flow";
+import { checkFlow, type FlowContent, type Surroundings } from "../shared/flow";
 import {
   codeTypesIn,
   contentOf,
@@ -148,4 +150,24 @@ test("a device is replaced by one that fits the links", () => {
   expect(draft.nodes!.lamp).toEqual({ object: "mine" });
   expect(draft.nodes!.sum).toEqual({ create: "function.Sum2@1", ins: { a: 1 } });
   expect([draft.links, draft.layout, draft.nodes!.not]).toEqual([DRAFT.links, DRAFT.layout, DRAFT.nodes!.not]);
+});
+
+test("the flows in examples can be imported and have no problems", () => {
+  const folder = join(import.meta.dir, "../../../examples/flows");
+  const standard = new TypeRegistry();
+  for (const { type } of logic) standard.define(type);
+  standard.define({ name: "basic.Session", version: 1, extends: "Session@1" });
+  const names = readdirSync(folder);
+  expect(names.length).toBeGreaterThan(0);
+  for (const name of names) {
+    const { draft, devices, ...file } = readFlowFile(readFileSync(join(folder, name), "utf8"));
+    const own: Surroundings = {
+      type: (id) => standard.get(id),
+      typeOfObject: (id) => devices[id]?.type,
+      isOffered: (type) => standard.get(type) !== undefined,
+      isA: (id, ancestor) => standard.isA(id, ancestor),
+    };
+    expect(checkFlow(draft, own)).toEqual({});
+    expect(file.code).toEqual({});
+  }
 });

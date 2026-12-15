@@ -32,6 +32,7 @@ agree on a change to the document first. Do not quietly build something else.
 - `node scripts/agentScripts/<name>.mjs`: browser tests in a copy of the repository, see its README
 - `bun examples/new-type.ts`, `bun examples/lamp.ts <name>`, `bun examples/motion.ts <name>`,
   `bun examples/buttons.ts <name>` and `bun examples/streams.ts`: objects to look at in the Explorer, or to use in a flow
+- `examples/flows/`: flows to import in Flows, such as one that talks with an agent
 
 ## Main rules
 

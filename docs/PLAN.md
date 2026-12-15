@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A and 9B are built. Step 10, audio and voice, is next. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Step 11, video and direct streams, is next. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
 
 ## Approach
 
@@ -20,6 +20,7 @@ mixion/
 │   ├── host/          installs and runs plugins, serves web apps
 │   ├── ui/            Vue components that the web apps share
 │   ├── agent/         what all harnesses have in common
+│   ├── speech/        what all models for speech have in common
 │   └── protocol-tests/  test cases as JSON, for clients in any language
 ├── apps/              each in plugin format
 │   ├── home/          the page around all web apps, with administration
@@ -29,7 +30,8 @@ mixion/
 │   │   └── web/       flow editor
 │   ├── recorder/      stores history for selected ports
 │   ├── basic/         the smallest harness, without tools
-│   └── chat/          conversations with AI models, agents and the session manager
+│   ├── chat/          conversations with AI models, agents and the session manager
+│   └── audio/         microphones, speakers and voices
 ├── operators/         packages of nodes for the flow editor
 │   ├── graph/
 │   ├── logic/
@@ -233,9 +235,17 @@ Decided on 2026-12-15:
 - **Everything must work on a processor alone.** A graphics card can be used when it is free, such as when the language model is online.
 - **Sound is not kept.**
 
-Still to be agreed: which models turn speech into text and text into speech.
+- **Models:** Parakeet for speech to text. Pocket for text to speech on the processor, and OmniVoice as the better one on the graphics card, with the same voices. Priorities decide which one is used, and can be changed by a flow.
+- **What a model has learned from a voice is kept,** so that it begins to speak earlier.
 
-**Done when** microphone → speech-to-text → agent → text-to-speech → speaker runs as a flow with measured delay, and the microphone is released when nobody is listening.
+It is described in DESIGN 14.11 to 14.13.
+
+**Done when**
+- [x] microphone → speech to text → agent → text to speech → speaker runs as a flow with measured delay: 1.3 seconds from releasing the button until the first sound, with a model that answers at once
+- [x] the microphone is released when nobody is listening
+- [x] a button in Chat does the same without a flow
+- [x] a voice can be made from a recording or a file, with settings for each model
+- [ ] somebody has used it at home, with a real microphone and a real language model
 
 ### 11. Video and direct streams
 The direct route with temporary URLs, a video library, then Plex. Live JPEG from cameras, then H.264 in a low and a high quality. Long lists through `Collection`.

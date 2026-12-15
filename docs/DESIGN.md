@@ -173,7 +173,7 @@ Any approved device can register a type. Sharing *objects* of that type is what 
 - **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
 - **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
 - **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.
-- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Functions`, `Recorder`, `ModelProvider`, `Harness`, `Agent`, `Session`, `AskAgent`, `Tool`, `SessionManager`, `Instructions`, `Skill`, `AgentFiles` and `OutsideAgent`.
+- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Functions`, `Recorder`, `ModelProvider`, `Harness`, `Agent`, `Session`, `AskAgent`, `Tool`, `SessionManager`, `Instructions`, `Skill`, `AgentFiles`, `OutsideAgent`, `AudioSink`, `AudioStation`, `SpeechModel`, `SpeechToTextModel`, `TextToSpeechModel`, `Voice`, `Voices`, `SpeechToText` and `TextToSpeech`.
 - **During development,** `hub --dev` allows an incompatible replacement if no other client is sharing objects of that type.
 
 Types other than the standard ones normally live in the hub's memory only. Clients register them again when they reconnect.
@@ -577,15 +577,15 @@ delay.remove();
 
 ```ts
 mic.outs.audio.onDemand(({ active }) => active ? start() : stop());
-mic.outs.audio.write(samples, { time });                   // also `start` and `end`
+mic.outs.audio.write({ sampleRate: 48_000, channels: 1, samples }, { time });   // also `start` and `end`
 
-const stop = mic.outs.audio.listen((samples, { time, seq }) => play(samples));
+const stop = mic.outs.audio.listen((sound, { time, seq }) => play(sound));
 for await (const { data } of mic.outs.audio.open({ maxLatencyMs: 200 })) play(data);
 
 speaker.ins.audio.listen(play);                            // what the in is linked to
 ```
 
-`text` gives strings, `records` gives values of their type, and the others give bytes. An object whose type is not known has its streams in `object.port("outs.audio")`.
+`text` gives strings, `records` gives values of their type, and `audio` gives samples as an `Int16Array` with their rate and channels. `video` and `bytes` give bytes. An object whose type is not known has its streams in `object.port("outs.audio")`.
 
 **Lists and history:** see 6.3 and 6.4.
 
@@ -644,7 +644,7 @@ With the direct route, the consumer can pause, seek and buffer. URLs must be tem
 
 **Start and end:** a piece can tell that something begins or is complete, such as an answer or a sentence. The stream itself goes on.
 
-Today only the relay route exists. Routes, formats and quality are not asked for yet: formats of sound come with step 10 of the plan, and the direct route with step 11. `follow`, which joins history and new entries, does not work for streams yet.
+Today only the relay route exists. Routes, formats and quality are not asked for yet. Sound has one format (13.3), which the source chooses the rate and the channels of, and whoever receives it converts it. The direct route comes with step 11 of the plan. `follow`, which joins history and new entries, does not work for streams yet.
 
 **Measured** with `bun scripts/load-test.ts` on one machine: 300 clients, 30 streams with 200 views, and 100 recorded ports. No frames were lost. At 0.4 Mbps per view, 99% of the frames arrived within 2 ms and the hub used 17% of one processor core. At 8 Mbps, it was 3 ms and 29%. The hub used about 70 MB of memory. A real network was not a part of this.
 
@@ -1070,7 +1070,18 @@ Numbers are little-endian. A frame has at most 4 MB. `text` is UTF-8, and each o
 
 Each stream quality has one channel number across the whole hub, so the same bytes can go to every consumer without being rewritten. A client that opens the same stream twice gets each frame once.
 
-The cases in `packages/protocol-tests/frames.json` show how frames are written.
+**Each piece of `audio` tells its own format,** so somebody can begin to listen at any time. The data begins with 8 bytes:
+
+| Bytes | Content |
+|---|---|
+| 1 | format: 1 is samples of 16 bits. Others, such as Opus, get other numbers |
+| 1 | channels, 1 to 255 |
+| 2 | reserved |
+| 4 | samples per second, for each channel |
+
+The samples follow, one for each channel and then the next for each, in the order of WAV files: left, right, centre, low, left and right behind, left and right at the side. A piece may have no samples, such as one that only tells where speech ends. 20 ms in each piece is usual.
+
+The cases in `packages/protocol-tests/frames.json` and `sounds.json` show how frames and sound are written.
 
 ### 13.4 Error codes
 
@@ -1495,6 +1506,75 @@ Flows that are tools are listed too, while they run. All tools are always listed
 
 **Later:** asking the program's own user, which MCP calls elicitation, instructions and skills as its prompts and resources, and login through the browser. Files and commands are not offered, since the programs have their own.
 
+### 14.11 Sound and voice
+
+The app Audio has the microphones, the speakers, and what turns speech into text and text into speech. It is one of our own apps, and its program offers the nodes.
+
+**A browser is an object.** While the app is open, this browser is an `AudioStation@1`, with the out `audio` from its microphone and the in `audio` for its speaker. A flow uses it like any other device.
+
+- **Push to talk:** sound is sent only while somebody holds the button. The first piece has `start` and the last has `end`, so nobody has to guess when a sentence is over.
+- **The microphone is on only when it is used.** It is turned on by the first press, and off 30 seconds after the last one, or at once when nobody receives the sound. Browsers allow it only on `localhost` or with a certificate (12.6).
+- **Pressing the button interrupts.** The speaker is silent at once, and the event `began` of "Speech to text" can be linked to `stop` of "Text to speech". Only the voice stops: the agent writes the rest of its answer, and a new question waits for it (14.7).
+
+**Two nodes** do the work, in flows and in Chat:
+
+- **Speech to text:** takes sound, and has the event `heard` with the text, which fits `send` of a conversation.
+- **Text to speech:** takes a stream of text, such as `writing` of a conversation, or the call `say`. It begins with the first sentence while the rest is being written. Code is left out, and signs for headings and bold text are not read. Sound is sent at most 400 ms before it is heard, so `stop` works with any speaker.
+
+`examples/flows/talk-with-an-agent.json` is a flow with both, and can be imported in Flows. A model must then be chosen on its agent.
+
+**In Chat,** a button beside the field for messages does the same without a flow. The page makes the same two nodes for itself, which are removed when it is closed. What is said is sent as a message, and the answer is read aloud. The answer to a typed question is not.
+
+**Models are objects,** of the types `SpeechToTextModel@1` and `TextToSpeechModel@1`. Any plugin can share one, and both nodes use what is there.
+
+- **The one with the highest `priority` that is ready is used.** If a better one is not ready, it is started for the next time, so nobody waits for it. If one fails, the next one says the same sentence. A node can also be told to use a certain model, and then waits for it.
+- **`mode`** is `off`, `auto` or `on`, as for Seppia (14.6). With `auto`, a model stops when it has not been used for `stopAfter` minutes.
+- **`priority` and `mode` are ins,** so a flow can change them, such as turning off a model on the graphics card while a game runs. People set them in Audio, under "Models".
+- **`install`** gets what the model needs from the internet. This can be several GB, so a person starts it, and `needs` tells first what it gets and from where. It needs the permission `system`.
+
+**Voices are objects too.** A `Voice@1` is a sample of 3 to 12 seconds, the text that is said in it, and settings for each model. The same voice therefore works with all models, also with one that is added later. They are made in Audio, from the microphone or a file, and the text is written by "Speech to text".
+
+- **They belong to the app and not to a node,** since Chat and several flows use the same ones. Each node can choose a voice, and `voice` of the object `Voices@1` is the usual one.
+- **Each model tells what can be set for it,** in its out `settings`. The app shows fields for that, and knows no model.
+- **A model can keep what it has learned from a sample,** so that it begins to speak earlier. It does so when a voice is made or changed, and when it starts.
+- **A sample must have whole sentences.** If it stops in the middle of one, its last word can come into everything that is said. The app warns about it.
+- **They are files,** in `plugins/audio/voices` in the data folder. A voice that is removed goes to a trash folder beside it.
+
+**Between the nodes and a model,** requests go directly by HTTP, only on the same machine, and with a token from the call `token`:
+
+| Request | Content |
+|---|---|
+| `POST /hear` | a WAV file; the answer is `{ text }` |
+| `POST /speak` | `{ text, voice: { id, text, settings } }`; the answer is samples of 16 bits while they are made, with the rate in the header `x-sample-rate` |
+| `PUT /samples/<id>` | the sample of a voice as a WAV file, after `/speak` has answered 409 because it does not have it |
+| `POST /learn` | the voice, so that it is ready before it is used |
+
+`packages/speech` has all of this, also for models in Python: the model runs in a process of its own, which gets its work through standard input. When it crashes or is stopped, the plugin goes on.
+
+**Nothing that is said is kept.** The sound is forgotten when the text has been written. The text is kept only where it is sent, such as in a conversation.
+
+**Measured** on one machine, with a short question, a model that answers at once, and OmniVoice: the first sound came 1.3 seconds after the button was released. Writing the text took 0.25 seconds, and the first sentence about 0.65.
+
+**Not yet:** other languages than English, microphones and speakers without a browser, a word that wakes it, and knowing who speaks.
+
+### 14.12 Speech on the processor
+
+The connector `sherpa` has two models that need no graphics card. Both run with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) in Bun.
+
+- **Parakeet** (`parakeet-tdt-0.6b-v2`) turns English speech into text. A question of a few seconds takes 0.1 to 0.3 seconds. It was chosen after comparing four models with the same ten clips: one other was as fast with more mistakes, and one had fewer mistakes but was ten times slower.
+- **Pocket** turns text into speech with any voice, about 2.5 times faster than it is heard. The first sound comes after 0.6 to 1.3 seconds, since this version of it gives a sentence only when it is complete.
+
+They are about 660 and 200 MB, and may be used freely if the makers are named (CC-BY-4.0). The addresses and checksums of the files are fixed in the connector. They can be in a folder of their own, which is a setting.
+
+### 14.13 OmniVoice
+
+The connector `omnivoice` turns text into speech on an Nvidia graphics card, with [OmniVoice](https://github.com/k2-fsa/OmniVoice). It sounds better than Pocket. **The model may not be used commercially.**
+
+- **It runs in Python.** The connector can install its own, with fixed versions, which is about 9 GB. A setting can choose a Python that has it already.
+- **It starts by itself only if the card has room:** 6 GB free, and at most 60% busy. Otherwise Pocket speaks, and `problem` tells why. With the mode `on` it always starts. It uses about 5 GB, and is ready after 12 seconds.
+- **The time depends on the steps,** and hardly on how long the sentence is: 0.4 seconds with 8 steps and 0.7 with 16, on an RTX 4090. Each voice has its own number of steps, and 12 is used if nothing is chosen.
+- **What it has learned from each voice is kept** beside the sample, so a voice is ready after a few milliseconds.
+
 ## 15. Decisions
 
 | Topic | Decision |
@@ -1526,6 +1606,9 @@ Flows that are tools are listed too, while they run. All tools are always listed
 | Editing flows | draft, then deploy |
 | Language | Bun and TypeScript |
 | Media transport | WebSocket or direct URL |
+| Sound | samples of 16 bits with any rate and number of channels; each piece tells its format |
+| Models for speech | objects from any plugin; the one with the highest priority that is ready is used |
+| Voices | a sample, its text and settings for each model, which belong to the app Audio |
 | Finding the hub | mDNS, or a fixed address |
 | Repository | one repository for MiXion; plugins may have their own |
 | Settings of plugins | filled in by the administrator in the browser, stored by the Host; secrets are never shown again |

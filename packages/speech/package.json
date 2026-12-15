@@ -1,0 +1,16 @@
+{
+  "name": "@mixion/speech",
+  "version": "0.1.0",
+  "private": true,
+  "description": "What all models that turn speech into text, or text into speech, have in common",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./wav": "./src/wav.ts",
+    "./worker": "./src/worker-side.ts"
+  },
+  "dependencies": {
+    "@mixion/core": "workspace:*",
+    "@mixion/sdk": "workspace:*"
+  }
+}

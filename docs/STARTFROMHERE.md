@@ -14,15 +14,21 @@ Last updated 2026-12-15. This file tells where the work stopped, and what is nex
 
 ## First, when you are back
 
-1. **Restart MiXion,** with "New version: restart". The core, the SDK and the hub have been changed for streams.
-2. **Approve Pi again** in Administration. It now also asks to share skills. Until then, agents that use it do not answer.
-3. **Approve "Outside agents (MCP)"** in Administration, if programs such as Claude Code should use the things in MiXion. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
+1. **Run `bun install`, and restart MiXion.** The core, the SDK and the hub have been changed for streams and sound, and there are new packages.
+2. **Approve "Speech on the processor" and "OmniVoice"** in Administration. Then open **Audio**, choose "Models", and press Install on each: about 660 MB, 200 MB and 9 GB. If there is a Python with OmniVoice already, give its whole path in the setting "Python" of OmniVoice instead.
+3. **Try it** in Audio, under "Try it", then make a voice under "Voices", and talk in Chat with the new button beside the field for messages.
+4. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The app Audio must be open in the browser, and has the button. Stop the flow after trying it.
+5. **Browsers that are known already** ask for a new permission, to share their microphone and speaker. If Audio or the button in Chat says that it is denied, approve the browser again in Administration.
+6. **Approve Pi again** in Administration. It now also asks to share skills. Until then, agents that use it do not answer.
+7. **Approve "Outside agents (MCP)"** in Administration, if programs such as Claude Code should use the things in MiXion. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
 
 ## Where we are
 
-Steps 0 to 9B of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, [AI.md](AI.md), is for later. Step 10, audio and voice, is next.
+Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, [AI.md](AI.md), is for later. Step 11, video and direct streams, is next.
 
-- **Streams work** (DESIGN 10 and 13.3): text, records, sound and video through the hub, while somebody receives them, and nothing is kept. They can be linked in the Explorer and in flows, and the Recorder keeps `records`. There is no real microphone, speaker or camera yet: the tests pretend. `bun examples/streams.ts` shows how it works, and `bun scripts/load-test.ts` measures it.
+- **MiXion can hear and speak** (DESIGN 14.11 to 14.13): the app Audio, the nodes "Speech to text" and "Text to speech", a button in Chat, voices, and models with priorities. It was tested in a browser with the real models for speech, but the person was a computer voice and the language model was pretended. The first sound came 1.3 seconds after the button was released. Nobody has used it with a real microphone yet.
+
+- **Streams work** (DESIGN 10 and 13.3): text, records, sound and video through the hub, while somebody receives them, and nothing is kept. They can be linked in the Explorer and in flows, and the Recorder keeps `records`. There is no camera yet. `bun examples/streams.ts` shows how it works, and `bun scripts/load-test.ts` measures it.
 - **A flow can ask an agent, and an agent can use a flow** (DESIGN 14.7): the nodes "Ask an agent" and "Tool for agents". It was tested in a browser with Pi and a pretend model, without the internet and after a restart, but not with a real model.
 - **There is a chat app.** It has conversations, agents and cleaning up, and is described in DESIGN 14.7. It was tested with `basic`, the harness without tools, in a browser with Seppia: two windows in the same conversation, stopping, a restart in the middle of an answer, and Seppia turned off.
 - **Pi is a plugin** (DESIGN 14.9). Its agents can find, read and change things in MiXion, and use files and commands after a person has said yes. It is configured with Pi's normal files and can extend itself. It was tested in a browser with a pretend model server: a lamp, a command, a tool that it wrote itself, a restart in the middle, and an agent that does not ask. It was also tried with Qwen on Seppia: it used the tools as it should, said so when a lamp was not there, accepted a no, and made itself a tool and a skill that worked.
@@ -36,7 +42,7 @@ Steps 0 to 9B of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Models are found automatically.** After a plugin has been approved, its `detect` file looks for values for its settings (DESIGN 14.2). For Seppia it finds the program and the models. It was tested in a browser with the real model.
 - **GitHub Copilot and Claude were tried out** with small scripts, which are in [scripts/trials/](../scripts/trials/). Nothing is built for them yet.
 - **Data from the version before Pi still works.** Old agents and conversations were opened with the new version in a browser.
-- Everything is committed on `main`, and the full check passes with 657 tests.
+- Everything is committed on `main`, and the full check passes with 732 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -66,12 +72,16 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 7. **Local models first.** OpenRouter may be used for tests. GitHub Copilot and Claude come later.
 8. **Streams are not kept by the hub.** Sound and video skip ahead when somebody is slow. Text and records end for that one only.
 9. **Questions from one node wait for each other,** each with a conversation of its own. More detailed rules for agents, shared rules and a limit for each model server come later.
-10. **Removed instructions and skills go to a trash folder.** Files in folders that somebody adds can only be read, unless that is allowed for the folder.
+10. **The model for speech with the highest priority that is ready is used.** Parakeet and Pocket run on the processor, and OmniVoice on the graphics card when it has room. OmniVoice may not be used commercially.
+11. **Voices belong to the app Audio,** with settings for each model, and nodes choose one of them.
+12. **Pressing the button to talk stops the voice only.** The agent still writes the rest of its answer.
+13. **Removed instructions and skills go to a trash folder.** Files in folders that somebody adds can only be read, unless that is allowed for the folder.
 
 ## Next tasks, in this order
 
 1. **Try the MCP server with Claude Code** and with a real model: `node outside.mjs` in [scripts/agentScripts](../scripts/agentScripts/README.md) with `MODEL_URL`, when a model server runs.
-2. **Step 10, audio and voice.** Most of it is agreed, and is in PLAN. Agree on the models for speech-to-text and text-to-speech before building.
+2. **Use step 10 at home,** with a real microphone and a real language model, and correct what is not good enough.
+3. **Step 11, video and direct streams.** Agree on the details first.
 
 GitHub Copilot and Claude come later. What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node.
 

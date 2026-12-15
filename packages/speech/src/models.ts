@@ -1,0 +1,190 @@
+// Finds the models that others share, and chooses the best one that works (DESIGN 14.11).
+
+import type { Json, Sound } from "@mixion/core";
+import type { DefinitionOf, Discovery, Hub, RemoteObject } from "@mixion/sdk";
+import { writeWav } from "./wav";
+
+type Kind = "SpeechToTextModel@1" | "TextToSpeechModel@1";
+type Remote = RemoteObject<DefinitionOf<"TextToSpeechModel@1">>;
+
+export interface VoiceChoice {
+  /** Made with `sampleId`. */
+  id: string;
+  text: string;
+  wav: () => Promise<Uint8Array> | Uint8Array;
+  /** For each model, by the id of its object. */
+  settings: Record<string, Record<string, Json>>;
+}
+
+interface Known {
+  object: Remote;
+  priority: number;
+  mode: string;
+  state: string;
+  problem: string;
+  stops: (() => void)[];
+  preparing: Promise<ReadyModel> | null;
+}
+
+/** A large model can take long to load, and is then used from the next time. */
+const LONGEST_MS = 5 * 60_000;
+const FIRST_MS = 1000;
+
+export class ModelList {
+  readonly #known = new Map<string, Known>();
+  readonly #found: Discovery<DefinitionOf<"TextToSpeechModel@1">>;
+  readonly #listeners = new Set<(id: string) => void>();
+
+  constructor(
+    readonly hub: Hub,
+    readonly kind: Kind,
+  ) {
+    this.#found = hub.discover(kind) as unknown as Discovery<DefinitionOf<"TextToSpeechModel@1">>;
+    this.#found.on("added", (object) => {
+      const known: Known = { object, priority: 0, mode: "auto", state: "", problem: "", stops: [], preparing: null };
+      this.#known.set(object.id, known);
+      known.stops.push(
+        object.ins.priority.subscribe((priority) => (known.priority = priority ?? 0)),
+        object.ins.mode.subscribe((mode) => (known.mode = mode ?? "auto")),
+        object.outs.problem.subscribe((problem) => (known.problem = problem ?? "")),
+        object.outs.state.subscribe((state, { stale }) => {
+          const before = known.state;
+          known.state = stale ? "" : (state ?? "");
+          if (known.state === "ready" && before !== "ready") for (const tell of this.#listeners) tell(object.id);
+        }),
+      );
+    });
+    this.#found.on("removed", ({ id }) => {
+      for (const stop of this.#known.get(id)?.stops ?? []) stop();
+      this.#known.delete(id);
+    });
+  }
+
+  /** Calls `listener` each time a model has become ready. */
+  onReady(listener: (id: string) => void): void {
+    this.#listeners.add(listener);
+  }
+
+  get readyIds(): string[] {
+    return [...this.#known.values()].filter(({ state }) => state === "ready").map(({ object }) => object.id);
+  }
+
+  /**
+   * The best model that is ready. Better ones are started meanwhile, for the next time. If none is
+   * ready, the first that becomes so. `except` are those that have just failed.
+   */
+  async use(wanted: string | null, { except = new Set<string>() }: { except?: ReadonlySet<string> } = {}): Promise<ReadyModel> {
+    await this.#found.ready;
+    // Their values come a moment after they have been found.
+    for (const end = Date.now() + FIRST_MS; [...this.#known.values()].some(({ state, object }) => !state && object.online) && Date.now() < end; ) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const does = this.kind === "SpeechToTextModel@1" ? "speech into text" : "text into speech";
+    const all = [...this.#known.values()].filter(({ object, state }) => state && (!wanted || object.id === wanted));
+    if (all.length === 0) {
+      throw new Error(wanted ? "The chosen model is not running" : `No model can turn ${does}. A plugin for it must be approved in Administration`);
+    }
+    const usable = all
+      .filter(({ mode, state, object }) => mode !== "off" && !["missing", "installing"].includes(state) && !except.has(object.id))
+      .sort((a, b) => b.priority - a.priority || a.object.id.localeCompare(b.object.id));
+    if (usable.length === 0) {
+      const failed = all.find(({ object }) => except.has(object.id));
+      if (failed) throw new Error(failed.problem || `${failed.object.name} failed`);
+      const missing = all.find(({ state }) => ["missing", "installing"].includes(state));
+      throw new Error(missing ? `${missing.object.name} must be installed first, in the app Audio` : "All models for it have been turned off");
+    }
+    const ready = usable.findIndex(({ state }) => state === "ready");
+    const starting = (ready < 0 ? usable : usable.slice(0, ready)).map((known) => this.#prepare(known));
+    if (ready >= 0) {
+      for (const attempt of starting) attempt.catch(() => {});
+      return this.#prepare(usable[ready]!);
+    }
+    try {
+      return await Promise.any(starting);
+    } catch (error) {
+      // What is said about the best one.
+      throw (error as AggregateError).errors[0];
+    }
+  }
+
+  #prepare(known: Known): Promise<ReadyModel> {
+    return (known.preparing ??= (async () => {
+      const { object } = known;
+      try {
+        for (const end = Date.now() + LONGEST_MS; known.state !== "ready" || !(await object.outs.url.get()); ) {
+          if ((await object.calls.prepare()).isReady) break;
+          if (Date.now() > end) throw new Error("It takes too long to start");
+        }
+        const [url, { token }] = await Promise.all([object.outs.url.get(), object.calls.token()]);
+        return new ReadyModel(object.id, object.descriptor.name, url!, token);
+      } catch (error) {
+        throw new Error(`${object.descriptor.name}: ${(error as Error).message}`);
+      } finally {
+        known.preparing = null;
+      }
+    })());
+  }
+
+  /** One that is ready already, such as to let it learn a voice. */
+  get(id: string): Promise<ReadyModel> | null {
+    const known = this.#known.get(id);
+    return known?.state === "ready" ? this.#prepare(known) : null;
+  }
+
+  stop(): void {
+    this.#found.stop();
+    for (const { stops } of this.#known.values()) for (const stop of stops) stop();
+  }
+}
+
+/** Answers requests now. */
+export class ReadyModel {
+  constructor(
+    readonly id: string,
+    readonly name: string,
+    readonly url: string,
+    readonly token: string,
+  ) {}
+
+  async hear(speech: Sound, signal?: AbortSignal): Promise<string> {
+    const answer = await this.#ask("/hear", { body: writeWav(speech), ...(signal && { signal }) });
+    return ((await answer.json()) as { text: string }).text;
+  }
+
+  /** The speech in pieces, as it is made. */
+  async *speak(text: string, voice: VoiceChoice | null, signal?: AbortSignal): AsyncGenerator<Sound, void> {
+    const answer = await this.#askWithVoice("/speak", text, voice, signal);
+    const sampleRate = Number(answer.headers.get("x-sample-rate"));
+    // A piece can end in the middle of a sample.
+    let rest = new Uint8Array();
+    for await (const piece of answer.body as ReadableStream<Uint8Array>) {
+      const bytes = new Uint8Array(rest.length + piece.length);
+      bytes.set(rest);
+      bytes.set(piece, rest.length);
+      const whole = bytes.length - (bytes.length % 2);
+      rest = bytes.slice(whole);
+      if (whole > 0) yield { sampleRate, channels: 1, samples: new Int16Array(bytes.buffer, 0, whole / 2) };
+    }
+  }
+
+  async learn(voice: VoiceChoice): Promise<void> {
+    await this.#askWithVoice("/learn", "", voice);
+  }
+
+  async #askWithVoice(path: string, text: string, voice: VoiceChoice | null, signal?: AbortSignal): Promise<Response> {
+    const about = voice && { id: voice.id, text: voice.text, settings: voice.settings[this.id] ?? {} };
+    const request = { body: JSON.stringify({ text, voice: about }), ...(signal && { signal }) };
+    const answer = await this.#ask(path, request, [409]);
+    if (answer.status !== 409) return answer;
+    await this.#ask(`/samples/${voice!.id}`, { method: "PUT", body: (await voice!.wav()) as Uint8Array<ArrayBuffer> });
+    return this.#ask(path, request);
+  }
+
+  async #ask(path: string, request: RequestInit, alsoFine: number[] = []): Promise<Response> {
+    const headers = { authorization: `Bearer ${this.token}` };
+    const answer = await fetch(`${this.url}${path}`, { method: "POST", ...request, headers, redirect: "error" });
+    if (answer.ok || alsoFine.includes(answer.status)) return answer;
+    const { problem } = (await answer.json().catch(() => ({}))) as { problem?: string };
+    throw new Error(`${this.name}: ${problem ?? `It answered with ${answer.status}`}`);
+  }
+}

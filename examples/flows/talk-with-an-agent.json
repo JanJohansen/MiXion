@@ -1,0 +1,37 @@
+{
+  "mixion": "flow",
+  "version": 1,
+  "name": "Talk with an agent",
+  "draft": {
+    "nodes": {
+      "station": { "object": "browser/station" },
+      "ear": { "create": "SpeechToText@1" },
+      "agent": {
+        "create": "Agent@1",
+        "ins": {
+          "instructions": "You talk with somebody in their home, and your answers are read aloud. Answer in one to three short sentences, as people speak. Use no lists, headings, links or symbols."
+        }
+      },
+      "conversation": { "create": "basic.Session@1" },
+      "mouth": { "create": "TextToSpeech@1" }
+    },
+    "links": {
+      "microphone": { "from": "station.audio", "to": "ear.audio" },
+      "question": { "from": "ear.heard", "to": "conversation.send" },
+      "who": { "from": "agent.agent", "to": "conversation.agent" },
+      "answer": { "from": "conversation.writing", "to": "mouth.text" },
+      "speaker": { "from": "mouth.audio", "to": "station.audio" },
+      "interrupt": { "from": "ear.began", "to": "mouth.stop" }
+    },
+    "layout": {
+      "station": [0, 120],
+      "ear": [320, 0],
+      "agent": [320, 300],
+      "conversation": [640, 160],
+      "mouth": [960, 60]
+    }
+  },
+  "devices": { "browser/station": { "name": "A browser with the Audio app", "type": "AudioStation@1" } },
+  "plugins": [],
+  "code": {}
+}

@@ -3,11 +3,16 @@
 
 import { createHub, findHub, type Hub } from "@mixion/sdk";
 
-export async function connectBrowser(): Promise<Hub> {
+export function browserName(): string {
   const system = /Android|iPhone|iPad|Windows|Mac|Linux/.exec(navigator.userAgent)?.[0];
+  return system ? `Browser on ${system}` : "Browser";
+}
+
+export async function connectBrowser(): Promise<Hub> {
   return createHub({
     url: await findHub(),
-    name: system ? `Browser on ${system}` : "Browser",
-    wants: { read: ["*"], control: ["*"], create: ["*"] },
+    name: browserName(),
+    // Its microphone and speaker, for the apps Audio and Chat.
+    wants: { share: ["AudioStation"], read: ["*"], control: ["*"], create: ["*"] },
   });
 }

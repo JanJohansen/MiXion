@@ -1,0 +1,38 @@
+{
+  "name": "@mixion/connector-omnivoice",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Turns text into speech on the graphics card with OmniVoice. Its model may not be used commercially",
+  "type": "module",
+  "homepage": "https://github.com/k2-fsa/OmniVoice",
+  "dependencies": {
+    "@mixion/sdk": "workspace:*",
+    "@mixion/speech": "workspace:*"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "OmniVoice",
+    "icon": "./icon.svg",
+    "server": "./index.ts",
+    "permissions": {
+      "share": ["TextToSpeechModel"]
+    },
+    "settings": {
+      "python": {
+        "type": "string",
+        "default": "",
+        "label": "Python",
+        "description": "The whole path of a Python that has OmniVoice already, such as the python.exe of a virtual environment. Without one, MiXion can install its own in the app Audio"
+      },
+      "freeMemory": {
+        "type": "number",
+        "min": 0,
+        "max": 100,
+        "default": 6,
+        "unit": "GB",
+        "label": "Free memory",
+        "description": "It starts by itself only if the graphics card has this much memory free, and is not busy with something else. It uses about 5 GB"
+      }
+    }
+  }
+}
