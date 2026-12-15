@@ -1,7 +1,7 @@
 // The rules of the Recorder (DESIGN 6.5). The Recorder and the editors must agree on what they
 // select. This file has nothing from Vue, since the Recorder itself uses it too.
 
-import { type Descriptor, matchesPattern } from "@mixion/core";
+import { type Descriptor, isStream, matchesPattern, type PortType } from "@mixion/core";
 
 /** Where the Recorder is found. */
 export const RECORDER_TYPE = "Recorder@1";
@@ -13,6 +13,13 @@ export interface Rule {
   keepDays: number;
 }
 export type Rules = Record<string, Rule>;
+
+/** Of the streams, only records can be recorded. */
+export const isRecordable = (type: PortType): boolean => type.type === "records" || !isStream(type);
+
+/** It happens, and does not last until the next one. */
+export const isMoment = (port: string, type: PortType | undefined): boolean =>
+  port.startsWith("events.") || type?.type === "records";
 
 /** What is left out in `ins.rules` has the defaults from the type. */
 export function readRules(value: unknown): Rules {

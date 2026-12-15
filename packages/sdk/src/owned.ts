@@ -25,6 +25,7 @@ import {
 import type { Client } from "./client";
 import { readEntries } from "./history";
 import { callHandle, RemoteObjectHandle, RemotePort } from "./remote";
+import { StreamSource } from "./streams";
 import type { Caller, Cause } from "./typed";
 
 export interface ShareOptions extends Partial<Omit<ShareMessage, "created">> {
@@ -263,10 +264,31 @@ export class EventPort extends SourcePort {
   protected sendCurrent(): void {} // An event has no current value.
 }
 
+/** An out that is a stream. An in is received like any other stream, and gives what it is linked to. */
+class OwnedStreamPort extends RemotePort {
+  readonly source: StreamSource;
+
+  constructor(client: Client, object: string, port: string, type: Port) {
+    super(client, object, port);
+    this.source = new StreamSource(client, this.ref, type as Extract<Port, { type: "text" }>);
+  }
+
+  get isActive(): boolean {
+    return this.source.isActive;
+  }
+  onDemand(listener: (demand: { active: boolean }) => void): () => void {
+    return this.source.onDemand(listener);
+  }
+  write(data: unknown, options?: Parameters<StreamSource["write"]>[1]): void {
+    this.source.write(data, options);
+  }
+}
+
 type CallHandler = (args: any, caller: Caller) => unknown;
 
 export class OwnedObjectHandle extends RemoteObjectHandle {
   readonly #sourcePorts = new Map<string, SourcePort>();
+  readonly #streams = new Map<string, OwnedStreamPort>();
   readonly #handlers = new Map<string, CallHandler>();
   #stopSharing: (() => void) | null = null;
   #toggling: Promise<void> = Promise.resolve();
@@ -345,6 +367,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
 
   goOffline(): void {
     for (const port of this.#sourcePorts.values()) port.stop();
+    for (const { source } of this.#streams.values()) source.stop();
   }
 
   override async describe(): Promise<ResolvedType> {
@@ -352,6 +375,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
   }
 
   protected override createPort(name: string): unknown {
+    if (this.#isStream(name)) return this.#stream(name);
     if (!name.startsWith("calls.")) return this.#source(name);
     const call = name.slice("calls.".length);
     if (!own(this.definition.calls, call)) throw this.#unknown(name);
@@ -364,6 +388,9 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
     switch (message.op) {
       case "subscribe":
         return this.#source(message.ports[0]!).start(message.id);
+      case "open":
+        if ("channel" in message) this.#stream(message.port).source.start(message.id, message.channel);
+        return;
       case "set":
         this.#value(message.port).receive(message);
         return {};
@@ -372,6 +399,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
       case "in.unlinked":
         return this.#value(message.port).receiveUnlinked(message.source);
       case "history":
+        if (this.#isStream(message.port)) throw new MixionError("no_history", `${message.port} has no history`);
         return { ...this.#source(message.port).readHistory(message) };
       case "call":
         return this.#call(message);
@@ -385,6 +413,11 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
     for (const port of this.#sourcePorts.values()) {
       if (port.sub !== sub) continue;
       port.stop();
+      return true;
+    }
+    for (const { source } of this.#streams.values()) {
+      if (source.sub !== sub) continue;
+      source.stop();
       return true;
     }
     return false;
@@ -418,6 +451,22 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
     throw this.#unknown(name);
   }
 
+  #isStream(name: string): boolean {
+    const [kind = "", id = ""] = name.split(".", 2);
+    const type = kind === "ins" || kind === "outs" ? own(this.definition[kind], id) : undefined;
+    return type !== undefined && isStream(type);
+  }
+
+  #stream(name: string): OwnedStreamPort {
+    let port = this.#streams.get(name);
+    if (port) return port;
+    if (!this.#isStream(name)) throw this.#unknown(name);
+    const [kind, id] = name.split(".", 2) as ["ins" | "outs", string];
+    port = new OwnedStreamPort(this.client, this.id, name, this.definition[kind][id]!);
+    this.#streams.set(name, port);
+    return port;
+  }
+
   #source(name: string): SourcePort {
     let port = this.#sourcePorts.get(name);
     if (port) return port;
@@ -427,7 +476,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
       const type = own(this.definition[kind], id);
       if (!type) throw this.#unknown(name);
       if (isStream(type)) {
-        throw new MixionError("not_implemented", `${name} is a stream, which is not supported yet`);
+        throw new MixionError("invalid_value", `${name} is a stream, which has no value`);
       }
       port = new ValuePort(this.client, this.id, name, type, keep);
     } else {

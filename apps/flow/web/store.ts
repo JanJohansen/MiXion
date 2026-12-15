@@ -1,6 +1,6 @@
 // What all parts of the editor use.
 
-import { applyPatch, diff, isEqual, type Json } from "@mixion/core";
+import { applyPatch, diff, isEqual, isStream, type Json } from "@mixion/core";
 import type { DefinitionOf, Hub, RemoteObject, ValueOf } from "@mixion/sdk";
 import { useValue } from "@mixion/sdk/vue";
 import type { PluginControls } from "@mixion/ui/controls";
@@ -77,11 +77,12 @@ export function useStore(): Store {
   return inject(storeKey)!;
 }
 
-/** The handle for an in or out, unless the object has another version of the type without it. */
+/** The handle for an in or out, unless it is a stream, or the object has another version of the type without it. */
 export function valuePort(store: Store, object: RemoteObject, port: string) {
   const [kind, name = ""] = port.split(".") as ["ins" | "outs", string];
   const type = store.around.type(object.descriptor.type);
-  return type && !Object.hasOwn(type[kind], name) ? undefined : object.port(port as `outs.${string}`);
+  if (type && (!Object.hasOwn(type[kind], name) || isStream(type[kind][name]!))) return undefined;
+  return object.port(port as `outs.${string}`);
 }
 
 const MOST_UNDO = 100;

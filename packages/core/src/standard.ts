@@ -705,6 +705,10 @@ export const STANDARD_TYPES = [
       },
       problem: { type: "string", default: "", detail: true, description: "Why it failed" },
       answer: { type: "string", default: "", description: "The latest complete answer" },
+      writing: {
+        type: "text",
+        description: "The text of the answers while they are written, such as for a voice. It starts anew after each tool",
+      },
       messages: {
         type: "map",
         default: {},

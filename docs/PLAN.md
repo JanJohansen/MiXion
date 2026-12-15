@@ -204,10 +204,18 @@ Local models are used first. GitHub Copilot and Claude as harnesses, and logging
 ### 9B. Streams
 Stream socket, relay route, start and stop on demand, realtime and reliable delivery. The first uses are the text of an answer, and `records` in the Recorder.
 
+This is built, and described in DESIGN 10 and 13. Decided on 2026-12-15:
+- **Streams are not kept.** The hub sends each piece on at once, and whoever comes later gets what follows. The text so far is in the messages of the conversation.
+- **Too slow:** sound and video skip ahead. Text and records end, only for the client that was too slow.
+- **A linked stream runs only while the receiver reads it.**
+- The direct route waits for step 11, formats of sound for step 10, and a choice of quality for video.
+
 **Done when**
-- the source starts with the first consumer and stops after the last
-- a slow consumer of a realtime stream loses frames but stays connected
-- an answer can be followed as a stream, also from the middle
+- [x] the source starts with the first consumer and stops after the last
+- [x] a slow consumer of a realtime stream loses frames but stays connected
+- [x] an answer can be followed as a stream while it is written
+- [x] `records` can be recorded, and their history has a gap where some were missed
+- [x] the load test below has been run once
 
 ### 10. Audio and voice
 Browser microphone and speaker. PCM first, at about 0.8 Mbps for 48 kHz mono, then Opus. Then speech-to-text and text-to-speech as nodes.
@@ -272,7 +280,7 @@ Still to come:
 
 ## Load test
 
-Run from step 9B onwards, on one hub: 300 clients, 30 streams, 200 views, and 100 recorded ports. Measure delay, memory, and frames dropped.
+Run from step 9B onwards, on one hub: 300 clients, 30 streams, 200 views, and 100 recorded ports. Measure delay, memory, and frames dropped. `bun scripts/load-test.ts` does this, and the result is in DESIGN 10.
 
 At 0.4 Mbps per view, 200 views is 80 Mbps. At 4 Mbps per view it is 800 Mbps, which nearly fills a 1 Gbps network, so low quality has to be the default for overviews.
 

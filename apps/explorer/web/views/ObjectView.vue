@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isStream, type PortKind, type ResolvedType } from "@mixion/core";
+import { isStream, type PortKind, type ResolvedType, type StreamType } from "@mixion/core";
 import { computed, ref, shallowRef, watch } from "vue";
 import { describeType, formatTime } from "@mixion/ui/text";
 import { route, routeTo } from "../route";
@@ -9,6 +9,7 @@ import EventPort from "@mixion/ui/EventPort.vue";
 import { useControls } from "@mixion/ui/controls";
 import InPort from "@mixion/ui/InPort.vue";
 import PluginArea from "@mixion/ui/PluginArea.vue";
+import StreamView from "@mixion/ui/StreamView.vue";
 import OutPort from "./OutPort.vue";
 import PortRow from "./PortRow.vue";
 
@@ -62,7 +63,7 @@ const sections = computed(() => {
         name,
         isMissing: missing.includes(`${kind}.${name}`),
         typeText: port ? describeType(port) : undefined,
-        isStream: port !== null && isStream(port),
+        stream: port !== null && isStream(port) ? (port as StreamType) : null,
       };
     });
   };
@@ -131,9 +132,14 @@ async function remove() {
             :name="row.name"
             :type-text="row.typeText"
             :is-missing="row.isMissing"
-            :can-link="!row.isStream"
           >
-            <p v-if="row.isStream" class="dim">Streams come in a later version.</p>
+            <StreamView
+              v-if="row.stream"
+              :key="`${id} ${row.name}`"
+              :object="item.object"
+              :port="`${kind as 'ins' | 'outs'}.${row.name}`"
+              :type="row.stream"
+            />
             <InPort
               v-else-if="kind === 'ins'"
               :object="item.object"

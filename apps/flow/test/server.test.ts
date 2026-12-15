@@ -354,3 +354,36 @@ test("a flow needs a key that can be a file name, and cannot start before it is 
   await flow.calls.deploy();
   await status(flow, "running");
 });
+
+test("a stream goes through a link of a flow, and its source works only while somebody receives", async () => {
+  const setup = await Setup.start();
+  const writer = setup.connect("writer");
+  const reader = setup.connect("reader");
+  const Writer = await writer.defineType({ name: "x.Writer", version: 1, outs: { text: "text", other: "text" } });
+  const Reader = await reader.defineType({ name: "x.Reader", version: 1, ins: { text: "text", loud: { type: "boolean", default: false } } });
+  const source = await writer.share(Writer, { key: "a" });
+  await reader.offer(Reader, {}, (node) => {
+    const stop = node.ins.text.listen((text) => heard.push(text), { onClose: () => heard.push("(closed)") });
+    return stop;
+  });
+  const heard: string[] = [];
+  const nodes = { writer: { object: source.id }, reader: { create: "x.Reader@1" } };
+  const flow = await setup.newFlow("speak", { nodes, links: { l1: { from: "writer.text", to: "reader.text" } } });
+  await flow.calls.deploy();
+  await status(flow, "running");
+  await until(() => source.outs.text.isActive);
+  source.outs.text.write("Hello");
+  source.outs.other.write("Not this");
+  await until(() => heard.length === 1);
+  expect(heard).toEqual(["Hello"]);
+
+  // Without its link, the in has no value to go back to.
+  await flow.ins.draft.set({ nodes });
+  await flow.calls.deploy();
+  await until(() => !source.outs.text.isActive);
+  await until(() => heard.length === 2);
+  expect(heard).toEqual(["Hello", "(closed)"]);
+  await status(flow, "running");
+  expect(await flow.outs.problems.get()).toEqual({});
+  expect(setup.warnings).toEqual([]);
+});

@@ -5,6 +5,7 @@ import type { RemoteObject } from "@mixion/sdk";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { addItem, isGap, type Item, loadHistory } from "./history";
 import HistoryGraph from "./HistoryGraph.vue";
+import { isMoment } from "./recording";
 import { formatNumber, formatTime } from "./text";
 import ValueView from "./ValueView.vue";
 
@@ -37,7 +38,7 @@ const isLoading = ref(true);
 const problem = ref("");
 /** Whoever has the history may be away for a moment. */
 const attempt = ref(0);
-const isEvent = computed(() => props.port.startsWith("events."));
+const isEvent = computed(() => isMoment(props.port, props.type));
 const to = computed(() => {
   const latest = items.value.at(-1);
   return end.value ?? Math.max(now.value, latest && !isGap(latest) ? latest.time : 0);
@@ -61,18 +62,23 @@ watch(
     let isHeld = true;
     if (isLive) {
       // It listens while it reads, so that nothing is lost in between.
-      stop = port.subscribe((value, { run, seq, time, stale }) => {
-        if (seq === 0) return;
-        if (stale) {
-          const latest = known.value.at(-1);
-          const isOver = isHeld || !latest || isGap(latest);
-          if (!isOver) known.value = [...known.value, { gap: true, from: Date.now(), to: Date.now() }];
-          return;
-        }
-        const entry = { run, seq, time, value };
+      const onLost = () => {
+        const latest = known.value.at(-1);
+        const isOver = isHeld || !latest || isGap(latest);
+        if (!isOver) known.value = [...known.value, { gap: true, from: Date.now(), to: Date.now() }];
+      };
+      const onEntry = (entry: Entry) => {
         if (isHeld) arrived.push(entry);
         else known.value = addItem(known.value, entry);
-      });
+      };
+      stop =
+        props.type.type === "records"
+          ? port.listen((value, { run, seq, time }) => onEntry({ run, seq, time, value }), { onClose: onLost })
+          : port.subscribe((value, { run, seq, time, stale }) => {
+              if (seq === 0) return;
+              if (stale) onLost();
+              else onEntry({ run, seq, time, value });
+            });
     }
     try {
       const until = isLive ? now.value + HOUR : to.value;
@@ -168,7 +174,8 @@ const rangeText = computed(() => `${formatTime(from.value)} – ${end.value === 
             </template>
             <template v-else>
               <time class="dim">{{ formatTime(item.time) }}</time>
-              <ValueView v-if="!isEvent || Object.keys(item.value ?? {}).length > 0" :type :value="item.value" />
+              <ValueView v-if="type.type === 'records'" :type="type.items as PortType" :value="item.value" />
+              <ValueView v-else-if="!isEvent || Object.keys(item.value ?? {}).length > 0" :type :value="item.value" />
               <span v-else>happened</span>
             </template>
           </li>

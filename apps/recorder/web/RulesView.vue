@@ -3,6 +3,8 @@
 import { useLists } from "@mixion/ui/lists";
 import { describeLimits, describeSelection, useRecorder } from "@mixion/ui/recorder";
 import { computed, ref, watch } from "vue";
+import { isMoment } from "@mixion/ui/recording";
+import { portTypeOf } from "@mixion/ui/text";
 import { parseLabels, recordablePorts } from "./logic";
 
 const { objects, types } = useLists();
@@ -64,6 +66,11 @@ const removeRule = (name: string) =>
     await remove(name);
     if (editing.value === name) clear();
   });
+/** `name` is with or without a version. */
+const hasMoments = (name: string, port: string) => {
+  const found = [...types.value.values()].find((type) => (type.id === name || type.name === name) && portTypeOf(type, port));
+  return isMoment(port, found && portTypeOf(found, port));
+};
 const nameOf = (id: string) => objects.value.get(id)?.descriptor.name;
 </script>
 
@@ -79,7 +86,7 @@ const nameOf = (id: string) => objects.value.get(id)?.descriptor.name;
           <div>
             <b>{{ describeSelection(rule, nameOf) }}</b> <code>{{ rule.select.port }}</code>
             <p class="dim small">
-              {{ name }}: {{ describeLimits(rule, rule.select.port.startsWith("events.")) }}<template v-if="status[name]">,
+              {{ name }}: {{ describeLimits(rule, hasMoments(rule.select.type || (objects.get(rule.select.object)?.descriptor.type ?? ""), rule.select.port)) }}<template v-if="status[name]">,
                 {{ status[name]!.ports === 1 ? "1 port" : `${status[name]!.ports} ports` }}, made by
                 {{ status[name]!.createdBy.device }}</template>
             </p>
@@ -113,7 +120,7 @@ const nameOf = (id: string) => objects.value.get(id)?.descriptor.name;
           <label>Only with labels <input v-model="labels" type="text" placeholder="room: kitchen" /></label>
         </template>
         <label>Keep for, in days <input v-model.number="keepDays" type="number" min="1" max="36500" required /></label>
-        <label v-if="!port.startsWith('events.')">
+        <label v-if="!hasMoments(type, port)">
           At least this many seconds between two values
           <input v-model.number="minInterval" type="number" min="0" max="86400" step="any" />
         </label>

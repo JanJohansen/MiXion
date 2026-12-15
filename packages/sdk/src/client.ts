@@ -12,6 +12,7 @@ import {
   type Wants,
 } from "@mixion/core";
 import type { KeyStore } from "./keys";
+import { StreamConnection } from "./streams";
 import type { Transport, Wire } from "./transport";
 
 export type Unnumbered<T> = T extends { id: number } ? Omit<T, "id"> : never;
@@ -82,6 +83,7 @@ export abstract class Client {
   #approval: Approval | null = null;
   #permissions: Permissions = EVERYTHING;
   readonly #credentials: Credentials;
+  readonly streams = new StreamConnection(this);
 
   /** Resolves when the hub has let this program in for the first time. */
   readonly ready = new Promise<void>((resolve) => (this.#setReady = resolve));
@@ -161,6 +163,17 @@ export abstract class Client {
       onMessage: (message) => this.#receive(message),
       onClose: () => this.#onClose(),
     });
+  }
+
+  /** For the connection for streams. */
+  get wire(): Wire | null {
+    return this.#status === "online" ? this.#wire : null;
+  }
+
+  /** A message that came on the connection for streams. */
+  receiveStreamMessage(message: HubMessage): void {
+    if (message.op !== "opened" && message.op !== "closed") return;
+    this.#subscriptions.get(message.sub)?.onMessage?.(message);
   }
 
   send(message: ClientMessage): void {
@@ -318,12 +331,14 @@ export abstract class Client {
     this.#attempts = 0;
     this.#approval = null;
     this.#setStatus("online");
+    this.streams.restart();
     for (const declaration of [...this.#declarations]) this.#start(declaration);
     this.#setReady();
   }
 
   #onClose(): void {
     this.#wire = null;
+    this.streams.stop();
     const wasOnline = this.#status === "online";
     if (wasOnline) this.#setStatus("offline");
     this.#approval = null;

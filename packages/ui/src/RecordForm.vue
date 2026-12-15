@@ -1,15 +1,16 @@
 <script setup lang="ts">
 // "Record this port": makes, changes or removes the rule of the Recorder for one port.
-import type { Descriptor } from "@mixion/core";
+import type { Descriptor, PortType } from "@mixion/core";
 import { computed, ref, watch } from "vue";
 import { useLists } from "./lists";
 import { describeLimits, describeSelection, useRecorder } from "./recorder";
+import { isMoment } from "./recording";
 
-const props = defineProps<{ descriptor: Descriptor; port: string }>();
+const props = defineProps<{ descriptor: Descriptor; port: string; type: PortType }>();
 
 const { objects } = useLists();
 const { recorder, isOnline, rules, about, save, remove, forget } = useRecorder();
-const isEvent = computed(() => props.port.startsWith("events."));
+const isEvent = computed(() => isMoment(props.port, props.type));
 const state = computed(() => about(props.descriptor, props.port));
 /** Rules for a type, which are also about other objects. */
 const wide = computed(() => state.value.found?.names.filter((name) => name !== state.value.own) ?? []);

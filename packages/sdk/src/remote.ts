@@ -10,10 +10,12 @@ import {
   type HubMessage,
   type Json,
   MixionError,
+  type OpenOptions,
   type ResolvedType,
 } from "@mixion/core";
 import type { Client } from "./client";
-import type { FollowOptions, SubscribeOptions, ValueInfo } from "./typed";
+import { listen, read } from "./streams";
+import type { FollowOptions, StreamListener, StreamOptions, SubscribeOptions, ValueInfo } from "./typed";
 
 /** What a subscription to one port reports. */
 interface PortListener {
@@ -153,6 +155,16 @@ export class RemotePort {
       stop = this.#subscription.add({ onValue: finish, onStale: finish });
       if (isDone) stop();
     });
+  }
+
+  // For streams, which have no value.
+
+  listen(listener: StreamListener<any>, options?: StreamOptions): () => void {
+    return listen(this.client, this.object, this.port, listener, options);
+  }
+
+  open(options: OpenOptions = {}): AsyncGenerator<any, void> {
+    return read(this.client, this.object, this.port, options);
   }
 
   async set(value: Json): Promise<void> {

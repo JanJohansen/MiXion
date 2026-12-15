@@ -153,18 +153,18 @@ test("details are left out of a node until somebody asks for them, or has linked
   };
   const change = (flow: FlowContent, ports: string[], isShown: boolean) =>
     applyPatch(flow as Json, showDetails(flow, "chat", ports, isShown) as Json) as FlowContent;
-  expect(names(start)).toBe("agent send state answer answered");
+  expect(names(start)).toBe("agent send state answer writing answered");
   const one = change(start, ["outs.speed", "calls.stop"], true);
-  expect(names(one)).toBe("agent send stop state answer speed answered");
+  expect(names(one)).toBe("agent send stop state answer writing speed answered");
   expect(isDeployed(one, start)).toBe(true);
   const all = change(one, detailsOf("chat", one, type).map(({ port }) => port), true);
   expect(names(all)).toBe(
-    "agent send reply stop retry update rename state problem answer messages uses requests queued definition outdated lastUsed usage speed piece answered",
+    "agent send reply stop retry update rename state problem answer writing messages uses requests queued definition outdated lastUsed usage speed piece answered",
   );
   expect(change(one, ["outs.speed", "calls.stop"], false)).toEqual(start);
 
   const linked = { ...start, links: { l1: { from: "chat.problem", to: "log.input" }, l2: { from: "x.y", to: "chat.retry" } } };
-  expect(names(linked)).toBe("agent send retry state problem answer answered");
+  expect(names(linked)).toBe("agent send retry state problem answer writing answered");
   expect(sizeOf("chat", linked, around).height).toBeGreaterThan(heightOf(portsOf("chat", linked, around)));
 });
 

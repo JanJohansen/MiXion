@@ -76,7 +76,7 @@ const current = computed(() => all.value.find(({ ref }) => ref === chosen.value)
           <div class="panel graph">
             <HistoryView :object="current.item.object" :port="current.port" :type="current.portType" />
           </div>
-          <RecordForm :descriptor="current.item.descriptor" :port="current.port" />
+          <RecordForm :descriptor="current.item.descriptor" :port="current.port" :type="current.portType" />
         </article>
       </main>
     </div>

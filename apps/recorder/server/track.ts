@@ -9,6 +9,8 @@ import type { HistoryStore, RecordedPort } from "./store";
 
 /** A clock that is a little fast must not make entries from the future. */
 const MAX_AHEAD_MS = 1000;
+/** Before it tries again, when more records came than this program could receive. */
+const TOO_SLOW_MS = 1000;
 
 export interface TrackOptions {
   keepDays: number;
@@ -21,6 +23,7 @@ export class Track {
   readonly isEvent: boolean;
   #options: TrackOptions;
   #stop: (() => void) | null = null;
+  #retry: ReturnType<typeof setTimeout> | undefined;
   #latest: ReturnType<HistoryStore["latest"]>;
   #period: ReturnType<HistoryStore["latestPeriod"]>;
 
@@ -29,10 +32,12 @@ export class Track {
     readonly store: HistoryStore,
     readonly object: RemoteObject,
     readonly name: string,
+    /** The port is a stream of records, which happen like events. */
+    readonly isRecords: boolean,
     options: TrackOptions,
   ) {
     this.#options = options;
-    this.isEvent = name.startsWith("events.");
+    this.isEvent = isRecords || name.startsWith("events.");
     this.row = store.keep(object.id, name, options.keepDays);
     this.#latest = store.latest(this.row);
     this.#period = store.latestPeriod(this.row);
@@ -57,6 +62,7 @@ export class Track {
   }
 
   stop(): void {
+    clearTimeout(this.#retry);
     this.#stop?.();
     this.#stop = null;
     this.pause(false);
@@ -64,6 +70,22 @@ export class Track {
 
   #subscribe(): void {
     const { minInterval } = this.#options;
+    if (this.isRecords) {
+      this.#stop = this.object.port(this.name as `outs.${string}`).listen(
+        (data: Json, info) => {
+          if (this.#period?.end !== null) this.#start(this.#timeOf(info));
+          this.#write(data, info, this.#timeOf(info));
+        },
+        {
+          onOpen: (run, seq) => this.#onEventsStart(run, seq),
+          onClose: (code) => {
+            this.pause(this.hub.status === "online");
+            if (code === "too_slow") this.#retry = setTimeout(() => this.#subscribe(), TOO_SLOW_MS);
+          },
+        },
+      );
+      return;
+    }
     if (this.isEvent) {
       this.#stop = this.object
         .port(this.name as `events.${string}`)
@@ -100,13 +122,13 @@ export class Track {
     else this.#start(this.store.now());
   }
 
-  #write(value: Json, { run, seq }: ValueInfo, time: number): void {
+  #write(value: Json, { run, seq }: { run: string; seq: number }, time: number): void {
     this.#latest = { run, seq, time };
     this.store.add(this.row, { run, seq, time, value });
   }
 
   /** Entries are in the order in which they came, also if somebody changes a clock. */
-  #timeOf({ time }: ValueInfo): number {
+  #timeOf({ time }: { time: number }): number {
     return Math.max(Math.min(Math.round(time), this.store.now() + MAX_AHEAD_MS), this.#latest?.time ?? 0);
   }
 

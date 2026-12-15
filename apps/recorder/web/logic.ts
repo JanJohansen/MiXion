@@ -1,6 +1,6 @@
 import type { PortType, ResolvedType } from "@mixion/core";
-import { isStream } from "@mixion/core";
 import type { ObjectItem } from "@mixion/ui/lists";
+import { isRecordable } from "@mixion/ui/recording";
 import { matchesText, portTypeOf } from "@mixion/ui/text";
 
 export interface RecordedPort {
@@ -35,7 +35,7 @@ export function recordedPorts(
 export function recordablePorts(type: ResolvedType): string[] {
   return (["outs", "events", "ins"] as const)
     .flatMap((kind) => Object.keys(type[kind]).map((name) => `${kind}.${name}`))
-    .filter((port) => !isStream(portTypeOf(type, port)!));
+    .filter((port) => isRecordable(portTypeOf(type, port)!));
 }
 
 /** "room: hall, floor: 2" as labels. */

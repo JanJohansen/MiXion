@@ -2,7 +2,7 @@
 // changes or removes only what differs. The same comparison handles a deploy, a device that comes
 // back and a hub that has restarted, and it leaves the timers in unchanged nodes alone.
 
-import type { Json, LinkInfo, ResolvedType } from "@mixion/core";
+import { isStream, type Json, type LinkInfo, type ResolvedType } from "@mixion/core";
 import type { Hub } from "@mixion/sdk";
 import { findPort, type FlowContent, followingIns, splitEnd } from "../shared/flow";
 import type { World } from "./world";
@@ -281,7 +281,8 @@ export class Engine {
       if (!content || !type) continue;
       const linked = followingIns(content, this.world);
       const given = content.nodes?.[node]?.ins ?? {};
-      for (const port of Object.keys(type.ins)) {
+      for (const [port, about] of Object.entries(type.ins)) {
+        if (isStream(about)) continue; // It has no value.
         const value = (given[port] ?? null) as Json;
         const wanted = linked.has(`${node}.${port}`) ? LINKED : JSON.stringify(value);
         if (wanted === (created.ins.get(port) ?? "null")) continue;

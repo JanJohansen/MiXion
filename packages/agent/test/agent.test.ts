@@ -80,6 +80,12 @@ test("a question is answered piece by piece, and others see it", async () => {
   const session = await start();
   const pieces: unknown[] = [];
   session.events.piece.subscribe(({ part, at, text }: any) => pieces.push([part, at, text]));
+  const written: unknown[] = [];
+  let isListening = false;
+  session.outs.writing.listen((text: string, { start, end }: any) => written.push([text, start && "start", end && "end"].filter(Boolean)), {
+    onOpen: () => (isListening = true),
+  });
+  await until(() => isListening);
   expect(await session.outs.definition.get()).toEqual({
     name: "Helper",
     harness: "",
@@ -108,6 +114,9 @@ test("a question is answered piece by piece, and others see it", async () => {
   await waitFor(session.outs.usage, { input: 10, output: 2 });
   await waitFor(session.outs.speed, 66.7);
   expect(pieces).toEqual([["thinking", 0, "Hmm"], ["text", 0, "Copen"], ["text", 5, "hagen"]]);
+  // What the model thought is not a part of it.
+  await until(() => written.length === 3);
+  expect(written).toEqual([["Copen", "start"], ["hagen"], ["end"]]);
   await until(async () => {
     const found = user.discover("Session", { id: session.id });
     await found.ready;

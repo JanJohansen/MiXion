@@ -1,6 +1,6 @@
 // Texts and first values that are worked out from types.
 
-import { isVariable, type Json, type PortType, type ResolvedType } from "@mixion/core";
+import { isStream, isVariable, type Json, type PortType, type ResolvedType } from "@mixion/core";
 
 /** A short text for a type, such as "number 0–100 %" or "list of Lamp@1". */
 export function describeType(type: PortType): string {
@@ -81,6 +81,13 @@ export function formatNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : String(Math.round(value * 1000) / 1000);
 }
 
+/** What came through a stream in some time, such as "50 a second, 96 kB/s". */
+export function describeRate(frames: number, bytes: number, ms: number): string {
+  if (frames === 0) return "nothing comes";
+  const perSecond = (count: number) => formatNumber(Math.round((count * 10_000) / ms) / 10);
+  return `${perSecond(frames)} a second, ${perSecond(bytes / 1000)} kB/s`;
+}
+
 /** 0 stands for a time that is not there, such as when a timer ends that does not run. */
 export function formatTime(time: number): string {
   if (time === 0) return "–";
@@ -119,6 +126,7 @@ export function matchesText(search: string, ...texts: (string | undefined)[]): b
 
 /** A value in a few characters, for where there is little room. */
 export function shortText(type: PortType | undefined, value: Json | undefined): string {
+  if (type && isStream(type)) return type.type;
   if (value === null || value === undefined) return "–";
   if (typeof value === "boolean") return value ? "on" : "off";
   if (type?.type === "time" && typeof value === "number") return formatTime(value);

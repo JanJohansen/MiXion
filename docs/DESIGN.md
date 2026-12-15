@@ -208,7 +208,7 @@ Types other than the standard ones normally live in the hub's memory only. Clien
 | `records` | `items`: a value type | reliable |
 | `bytes` | `mime` | reliable |
 
-**Realtime** drops old frames when a client is slow. **Reliable** drops nothing, but disconnects a client that falls too far behind.
+**Realtime** drops old frames when a client is slow. **Reliable** drops nothing, but ends the stream of a client that falls too far behind, with `too_slow`. The client stays connected, and can open it again.
 
 This small set is used instead of full JSON Schema because an ESP32 can check it, and a generic UI can choose a control from it: a slider for a `number` with a range, a switch for a `boolean`. It can be exported to JSON Schema, for example to offer calls as tools to an AI model.
 
@@ -576,11 +576,16 @@ delay.remove();
 **Streams**
 
 ```ts
-mic.outs.audio.onDemand(d => d.active ? start(d) : stop());
-mic.outs.audio.write(frame, { timestamp });
+mic.outs.audio.onDemand(({ active }) => active ? start() : stop());
+mic.outs.audio.write(samples, { time });                   // also `start` and `end`
 
-for await (const frame of mic.outs.audio.open({ maxLatencyMs: 200 })) play(frame);
+const stop = mic.outs.audio.listen((samples, { time, seq }) => play(samples));
+for await (const { data } of mic.outs.audio.open({ maxLatencyMs: 200 })) play(data);
+
+speaker.ins.audio.listen(play);                            // what the in is linked to
 ```
+
+`text` gives strings, `records` gives values of their type, and the others give bytes. An object whose type is not known has its streams in `object.port("outs.audio")`.
 
 **Lists and history:** see 6.3 and 6.4.
 
@@ -629,7 +634,19 @@ A film and a camera both have a `video` out, and a link looks the same for both.
 
 With the direct route, the consumer can pause, seek and buffer. URLs must be temporary, because the hub's permissions no longer apply once a URL has been handed out. For a consumer in a browser, the URL must also be HTTPS.
 
-**Only on demand:** the hub tells the owner when the first consumer appears and when the last one leaves, so a microphone or encoder runs only in between. However many consumers there are, the owner sends each relayed stream once per requested quality.
+**Only on demand:** the hub tells the owner when the first consumer appears and when the last one leaves, so a microphone or encoder runs only in between. However many consumers there are, the owner sends each relayed stream once per requested quality. A link alone is not a consumer: the source runs when the program with the linked in receives it.
+
+**Nothing is kept.** The hub sends each piece on when it comes, and forgets it. Whoever comes later gets only what follows. What somebody must be able to see afterwards is therefore also a value or an event, such as the messages of a conversation. The Recorder can keep `records`. It is a consumer, so it keeps their source running.
+
+**Too slow:** the hub sends nothing more to a client while more than 8 MB waits for it.
+- Of `audio` and `video`, pieces are also left out when the oldest one has waited for longer than `maxLatencyMs`, which is 500 ms if nothing else is asked for. Video goes on with a frame that has `start`.
+- `text`, `records` and `bytes` would be wrong with a hole, so the stream ends for this client with `too_slow`. Its other streams, and its control connection, are not affected.
+
+**Start and end:** a piece can tell that something begins or is complete, such as an answer or a sentence. The stream itself goes on.
+
+Today only the relay route exists. Routes, formats and quality are not asked for yet: formats of sound come with step 10 of the plan, and the direct route with step 11. `follow`, which joins history and new entries, does not work for streams yet.
+
+**Measured** with `bun scripts/load-test.ts` on one machine: 300 clients, 30 streams with 200 views, and 100 recorded ports. No frames were lost. At 0.4 Mbps per view, 99% of the frames arrived within 2 ms and the hub used 17% of one processor core. At 8 Mbps, it was 3 ms and 29%. The hub used about 70 MB of memory. A real network was not a part of this.
 
 **Objects with a selection:** if a Plex object had one `title` in, two viewers would change the film for each other. Plex therefore *offers* a player type, and each viewer or flow creates its own.
 
@@ -956,7 +973,7 @@ The details are settled in step 5 of the plan. Until then, everything runs on lo
 
 ### 13.1 Transport
 
-Each client has a **control** WebSocket, and opens a second one for **streams** when needed. This keeps a large video frame from delaying a button press.
+Each client has a **control** WebSocket, and opens a second one for **streams** when needed. This keeps a large video frame from delaying a button press. To open it, the client asks for a ticket with `streams`, connects once more to the same address, and sends the ticket as the first message. A ticket can be used once, within 10 seconds. When the control connection closes, the hub closes the other one too.
 
 All relayed media uses WebSocket in version 1. On a poor Wi-Fi connection this can cause short stalls. WebRTC can be added later as another route, mainly for calls and internet video.
 
@@ -1005,7 +1022,8 @@ One message per line here:
 {"op":"call","id":9,"object":"esp32-a1b2c3/ceiling","call":"identify","args":{}}
 {"op":"link","id":10,"from":"knob-1/main#outs.value","to":"esp32-a1b2c3/ceiling#ins.brightness"}
 {"op":"unlink","id":19,"link":"link-4f9a"}
-{"op":"open","id":11,"object":"plex/player-7","port":"outs.video","accept":[{"route":"direct","formats":["mp4"]}]}
+{"op":"streams","id":22}
+{"op":"open","id":11,"object":"porch/camera","port":"outs.video","maxLatencyMs":200}
 {"op":"history.provide","id":12,"object":"esp32-a1b2c3/ceiling","ports":["outs.on"]}
 {"op":"history","id":13,"object":"esp32-a1b2c3/ceiling","port":"outs.on","last":100}
 {"op":"result","id":13,"entries":[{"run":"k3f9","seq":8,"time":1765627200000,"value":true}],"next":""}
@@ -1019,7 +1037,21 @@ One message per line here:
 - `stored` gives the saved values of a persistent object to its owner, such as `{"ins.draft":{}}`. The owner asks before it shares the object. The hub saves what it gets from its own subscription to the ports.
 - `rename` gives an object another name or other labels, and is only for its owner. Its id, links and subscriptions stay the same.
 - `watch` reports types, offers or links with `added`, `changed` and `removed`, in the same way as `discover` does for objects.
-- `in.stale` and `in.unlinked` tell the owner of a linked in what happens to the source of the link.
+- `in.stale` and `in.unlinked` tell the owner of a linked in what happens to the source of the link. They are not used for streams.
+- `open` starts to receive a stream, and `stop` ends it. The hub sends `open` to the owner when the first receiver comes, with the number of the `channel` to use, and `stop` when the last one has left. Opening an in gives what it is linked to, also when the link changes.
+
+These are sent on the connection for streams, so that they are in order with the frames:
+
+```jsonl
+{"op":"streams","ticket":"8c1f..."}
+{"op":"streams"}
+{"op":"opened","sub":4,"run":"k3f9","seq":120}
+{"op":"opened","sub":11,"port":"outs.video","type":"video","channel":7,"run":"k3f9","seq":120}
+{"op":"closed","sub":11,"port":"outs.video","code":"offline"}
+```
+
+- The owner sends `opened` before its first frame, with the number of the frame before it. The hub passes it on to every receiver, and sends it again if the source changes.
+- `closed` tells why nothing comes any more. After `offline`, there is a new `opened` when the source is back. After `too_slow`, the client must open the stream again.
 
 ### 13.3 Stream frames
 
@@ -1028,13 +1060,17 @@ Relayed frames are binary, with a 20-byte header followed by the data:
 | Bytes | Content |
 |---|---|
 | 1 | header version |
-| 1 | flags: keyframe, end of stream |
+| 1 | flags: 1 if something starts here, such as an answer or a picture that does not need the ones before, and 2 if it is complete |
 | 2 | reserved |
 | 4 | channel number, assigned by the hub |
 | 4 | frame number, also used as the sequence number in history |
 | 8 | capture time, in hub time (ms) |
 
-Each stream quality has one channel number across the whole hub, so the same bytes can go to every consumer without being rewritten.
+Numbers are little-endian. A frame has at most 4 MB. `text` is UTF-8, and each of the `records` is JSON, which the hub checks. Frames are counted also when nobody receives them, so a hole in the numbers tells that something was missed.
+
+Each stream quality has one channel number across the whole hub, so the same bytes can go to every consumer without being rewritten. A client that opens the same stream twice gets each frame once.
+
+The cases in `packages/protocol-tests/frames.json` show how frames are written.
 
 ### 13.4 Error codes
 
@@ -1293,7 +1329,7 @@ The fifth is the model provider (14.6), which the harness sends its requests to.
 | `update` | goes on with the agent as it is now |
 | `rename` | gives it another title. The first is made from the first question |
 
-The event `piece` is a part of an answer and where in the text it belongs, and `answered` is the whole of it.
+The event `piece` is a part of an answer and where in the text it belongs, and `answered` is the whole of it. The out `writing` is a stream of the text alone, without what the model thought, for something that reads it aloud. It starts anew after each tool, and ends when that text is complete.
 
 - **It keeps the definition that it started with,** also when the agent is changed or removed, until somebody calls `update`. A node in a flow does this by itself.
 - **An answer that is being written is also saved in `messages`,** about once a second. Somebody who comes in the middle gets what is there, and adds the pieces that follow.

@@ -140,7 +140,7 @@ const CASES: [string, FlowContent, Record<string, string>][] = [
     flow({ h: "heater", c: "math.Compare" }, "h.temperature > c.value", "c.output > h.on"),
     {},
   ],
-  ["streams", flow({ a: "camera", b: "screen" }, "a.picture > b.picture"), { "links.l1": "Streams are not supported yet" }],
+  ["streams", flow({ a: "camera", b: "screen" }, "a.picture > b.picture"), {}],
 ];
 
 for (const [name, content, problems] of CASES) {

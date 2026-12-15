@@ -7,6 +7,7 @@
   "exports": {
     "./types/*": "./types/*",
     "./updates.json": "./updates.json",
-    "./history.json": "./history.json"
+    "./history.json": "./history.json",
+    "./frames.json": "./frames.json"
   }
 }

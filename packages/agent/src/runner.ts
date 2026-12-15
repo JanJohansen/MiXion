@@ -210,6 +210,12 @@ export class SessionRunner {
     const begin = () => ({ role: "assistant" as const, text: "", thinking: "", time: this.hub.now(), isStopped: false });
     let reply = begin();
     let id = "";
+    /** Whether what is sent as a stream has begun, and is not complete. */
+    let isStreaming = false;
+    const endStream = () => {
+      if (isStreaming) outs.writing.write("", { end: true });
+      isStreaming = false;
+    };
     /** The latest text, since nothing may come after a tool. */
     let latest = "";
     let hasDone = false;
@@ -228,6 +234,9 @@ export class SessionRunner {
       isSaved = false;
       if (!id) save();
       events.piece.emit({ message: id, part, at, text });
+      if (part === "thinking") return;
+      outs.writing.write(text, { start: !isStreaming });
+      isStreaming = true;
     };
     const timer = setInterval(save, this.saveMs);
 
@@ -260,6 +269,7 @@ export class SessionRunner {
         tool: (name: string, args: Record<string, unknown>): ToolUse => {
           if (signal.aborted) return { done: () => {}, failed: () => {} };
           save();
+          endStream();
           latest = reply.text || latest;
           reply = begin();
           id = "";
@@ -287,6 +297,7 @@ export class SessionRunner {
       await unlessStopped(this.#conversation.ask(question), signal);
       if (!reply.text.trim() && !hasDone) throw new Error("The model gave no answer");
       save();
+      endStream();
       latest = reply.text || latest;
       outs.answer.set(latest);
       outs.state.set("idle");
@@ -294,6 +305,7 @@ export class SessionRunner {
       return true;
     } catch (error) {
       if (this.#isClosed) return false;
+      endStream();
       if (id) {
         Object.assign(reply, { isStopped: true });
         isSaved = false;

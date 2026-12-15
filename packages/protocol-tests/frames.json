@@ -1,0 +1,10 @@
+[
+  {"name": "13.3 a piece of text", "channel": 1, "seq": 1, "time": 1765800000000, "start": true, "end": false, "data": "48656a2070c3a520646967", "frame": "01010000010000000100000000bae1219b01000048656a2070c3a520646967"},
+  {"name": "13.3 something in the middle", "channel": 7, "seq": 258, "time": 1765800000123, "start": false, "end": false, "data": "00ff10", "frame": "0100000007000000020100007bbae1219b01000000ff10"},
+  {"name": "13.3 the end, with no data", "channel": 7, "seq": 259, "time": 1765800000124, "start": false, "end": true, "data": "", "frame": "0102000007000000030100007cbae1219b010000"},
+  {"name": "13.3 complete in one frame", "channel": 2, "seq": 5, "time": 0, "start": true, "end": true, "data": "7b2278223a317d", "frame": "01030000020000000500000000000000000000007b2278223a317d"},
+  {"name": "13.3 the largest numbers", "channel": 4294967295, "seq": 4294967295, "time": 9007199254740991, "start": false, "end": false, "data": "01", "frame": "01000000ffffffffffffffffffffffffffff1f0001"},
+  {"name": "13.3 too short for a header", "frame": "0102000007000000030100007cbae1219b0100", "error": "invalid_value"},
+  {"name": "13.3 a version that is not known", "frame": "02010000010000000100000000bae1219b01000048656a2070c3a520646967", "error": "not_implemented"},
+  {"name": "13.3 nothing", "frame": "", "error": "invalid_value"}
+]

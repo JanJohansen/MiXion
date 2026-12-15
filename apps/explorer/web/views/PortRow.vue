@@ -14,7 +14,6 @@ const props = defineProps<{
   name: string;
   typeText?: string;
   isMissing: boolean;
-  canLink: boolean;
 }>();
 
 const { linksByPort, objects } = useStore();
@@ -45,7 +44,7 @@ const links = computed(() => linksByPort.value.get(`${props.object}#${port.value
     </div>
     <div v-if="!isMissing" class="actions">
       <HistoryButton v-if="item" :item :type :port />
-      <button v-if="canLink" type="button" class="quiet" @click="isLinking = true">Link…</button>
+      <button type="button" class="quiet" @click="isLinking = true">Link…</button>
     </div>
     <LinkDialog v-if="isLinking" :end="{ object, type, port }" @close="isLinking = false" />
   </div>

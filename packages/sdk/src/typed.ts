@@ -4,11 +4,13 @@
 import type {
   Descriptor,
   Entry,
+  ErrorCode,
   Flag,
   Gap,
   HistoryPage,
   HistoryQuery,
   Identity,
+  OpenOptions,
   ResolvedType,
   STANDARD_TYPES,
 } from "@mixion/core";
@@ -57,6 +59,13 @@ type Fields<F> = Simplify<
   }
 >;
 
+/** What a piece of a stream is, or `never` if the port has a value. */
+type StreamData<T> =
+  T extends "text" | { type: "text" } ? string
+  : T extends { type: "records"; items: infer I } ? ValueOf<I>
+  : T extends "audio" | "video" | "bytes" | { type: "audio" | "video" | "bytes" } ? Uint8Array
+  : never;
+
 type FieldsIn<P, K extends string> = P extends { [key in K]: infer F } ? Fields<F> : {};
 type Intersection<U> = (U extends unknown ? (item: U) => void : never) extends (all: infer I) => void
   ? I
@@ -73,7 +82,7 @@ type ParentSection<I, K extends string> = I extends unknown
 
 /** The values of all ins, or all outs, of a type. */
 export type PortValues<D, K extends "ins" | "outs"> = {
-  [N in keyof Section<D, K>]: ValueOf<Section<D, K>[N]>;
+  [N in keyof Section<D, K> as [StreamData<Section<D, K>[N]>] extends [never] ? N : never]: ValueOf<Section<D, K>[N]>;
 };
 
 // --- Ports ---
@@ -158,6 +167,52 @@ interface Demand {
   onDemand(listener: (demand: { active: boolean }) => void): Stop;
 }
 
+// --- Streams ---
+
+export interface FrameInfo {
+  run: string;
+  /** Counts the frames. A hole tells that some were left out, or that nobody received them. */
+  seq: number;
+  /** When it was made. */
+  time: number;
+  /** Something begins here, such as an answer. */
+  start: boolean;
+  /** What began is complete. More can come. */
+  end: boolean;
+}
+export type StreamFrame<T> = FrameInfo & { data: T };
+export type StreamListener<T> = (data: T, info: FrameInfo) => void;
+
+export interface StreamOptions extends OpenOptions {
+  /** Somebody sends now. `seq` is the number of the latest frame before this. */
+  onOpen?: (run: string, seq: number) => void;
+  /**
+   * Nobody sends any more, for now: `onOpen` tells if it begins again. With "too_slow", it does
+   * not, since this program did not receive fast enough.
+   */
+  onClose?: (code: ErrorCode) => void;
+}
+
+/** Pieces that are sent on at once, and are not kept. An in gives those of what it is linked to. */
+export interface RemoteStream<T> {
+  readonly ref: string;
+  /** Calls `listener` with each piece from now on. The source may run only while somebody listens. */
+  listen(listener: StreamListener<T>, options?: StreamOptions): Stop;
+  /** The same as a loop: `for await (const { data } of port.open())`. It ends when the loop is left. */
+  open(options?: OpenOptions): AsyncGenerator<StreamFrame<T>, void>;
+  /** For `records` that the Recorder keeps. */
+  history(query?: HistoryQuery): Promise<HistoryPage>;
+}
+
+export interface OwnedStream<T> extends RemoteStream<T>, Demand {
+  /** Somebody receives it now. */
+  readonly isActive: boolean;
+  /** Sends a piece to those who receive now, and to nobody else. */
+  write(data: T, info?: Partial<Pick<FrameInfo, "time" | "start" | "end">>): void;
+}
+
+type PortFor<P, Stream, Value> = [StreamData<P>] extends [never] ? Value : Stream;
+
 export interface OwnedIn<T> extends RemoteIn<T> {
   readonly value: T | null;
   readonly stale: boolean;
@@ -211,28 +266,33 @@ interface ObjectInfo {
   remove(): Promise<void>;
 }
 
+/** Without a known type, a stream is found with `port`: `object.port("outs.sound").listen(…)`. */
 export interface RemoteObject<D = Unknown> extends ObjectInfo {
   readonly ins: IsUnknown<D> extends true ? AnyPorts<RemoteIn<any>>
-    : { readonly [K in keyof Section<D, "ins">]: RemoteIn<ValueOf<Section<D, "ins">[K]>> };
+    : { readonly [K in keyof Section<D, "ins">]: PortFor<Section<D, "ins">[K],
+        RemoteStream<StreamData<Section<D, "ins">[K]>>, RemoteIn<ValueOf<Section<D, "ins">[K]>>> };
   readonly outs: IsUnknown<D> extends true ? AnyPorts<RemoteOut<any>>
-    : { readonly [K in keyof Section<D, "outs">]: RemoteOut<ValueOf<Section<D, "outs">[K]>> };
+    : { readonly [K in keyof Section<D, "outs">]: PortFor<Section<D, "outs">[K],
+        RemoteStream<StreamData<Section<D, "outs">[K]>>, RemoteOut<ValueOf<Section<D, "outs">[K]>>> };
   readonly events: IsUnknown<D> extends true ? AnyPorts<RemoteEvent<any>>
     : { readonly [K in keyof Section<D, "events">]: RemoteEvent<FieldsIn<Section<D, "events">[K], "data">> };
   readonly calls: IsUnknown<D> extends true ? AnyPorts<RemoteCall<any, any>>
     : { readonly [K in keyof Section<D, "calls">]:
         RemoteCall<FieldsIn<Section<D, "calls">[K], "args">, FieldsIn<Section<D, "calls">[K], "result">> };
   /** An in or out by its full name, such as "outs.on". */
-  port(name: `ins.${string}`): RemoteIn<any>;
-  port(name: `outs.${string}`): RemoteOut<any>;
+  port(name: `ins.${string}`): RemoteIn<any> & RemoteStream<any>;
+  port(name: `outs.${string}`): RemoteOut<any> & RemoteStream<any>;
   port(name: `events.${string}`): RemoteEvent<any>;
   port(name: `calls.${string}`): RemoteCall<any, any>;
 }
 
 export interface OwnedObject<D = Unknown> extends ObjectInfo {
-  readonly ins: IsUnknown<D> extends true ? AnyPorts<OwnedIn<any>>
-    : { readonly [K in keyof Section<D, "ins">]: OwnedIn<ValueOf<Section<D, "ins">[K]>> };
-  readonly outs: IsUnknown<D> extends true ? AnyPorts<OwnedOut<any>>
-    : { readonly [K in keyof Section<D, "outs">]: OwnedOut<ValueOf<Section<D, "outs">[K]>> };
+  readonly ins: IsUnknown<D> extends true ? AnyPorts<OwnedIn<any> & RemoteStream<any>>
+    : { readonly [K in keyof Section<D, "ins">]: PortFor<Section<D, "ins">[K],
+        RemoteStream<StreamData<Section<D, "ins">[K]>>, OwnedIn<ValueOf<Section<D, "ins">[K]>>> };
+  readonly outs: IsUnknown<D> extends true ? AnyPorts<OwnedOut<any> & OwnedStream<any>>
+    : { readonly [K in keyof Section<D, "outs">]: PortFor<Section<D, "outs">[K],
+        OwnedStream<StreamData<Section<D, "outs">[K]>>, OwnedOut<ValueOf<Section<D, "outs">[K]>>> };
   readonly events: IsUnknown<D> extends true ? AnyPorts<OwnedEvent<any>>
     : { readonly [K in keyof Section<D, "events">]: OwnedEvent<FieldsIn<Section<D, "events">[K], "data">> };
   readonly calls: IsUnknown<D> extends true ? AnyPorts<OwnedCall<any, any>>
@@ -240,8 +300,8 @@ export interface OwnedObject<D = Unknown> extends ObjectInfo {
         OwnedCall<FieldsIn<Section<D, "calls">[K], "args">, FieldsIn<Section<D, "calls">[K], "result">> };
   /** Gives it another name or other labels. What is linked to it stays linked. */
   rename(change: { name?: string; labels?: Record<string, string> }): Promise<void>;
-  port(name: `ins.${string}`): OwnedIn<any>;
-  port(name: `outs.${string}`): OwnedOut<any>;
+  port(name: `ins.${string}`): OwnedIn<any> & RemoteStream<any>;
+  port(name: `outs.${string}`): OwnedOut<any> & OwnedStream<any>;
   port(name: `events.${string}`): OwnedEvent<any>;
   port(name: `calls.${string}`): OwnedCall<any, any>;
 }

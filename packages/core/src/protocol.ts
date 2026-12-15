@@ -133,8 +133,17 @@ type CommonMessage =
   // Requests that the hub passes on to the owner.
   | { op: "subscribe"; id: number; object: string; ports: string[]; maxHz?: number }
   | { op: "stop"; sub: number }
+  // Streams. These two come on the connection for streams, in the right order with the frames.
+  | { op: "opened"; sub: number; port?: string; type?: string; channel?: number; run: string; seq: number }
+  | { op: "closed"; sub: number; port: string; code: ErrorCode }
   | ({ op: "history"; id: number; object: string; port: string } & HistoryQuery)
   | { op: "remove"; id: number; object: string };
+
+/** Receives a stream. An in gives what it is linked to. */
+export interface OpenOptions {
+  /** Sound and video that have waited for longer are left out. */
+  maxLatencyMs?: number;
+}
 
 export type ClientMessage =
   | CommonMessage
@@ -168,7 +177,11 @@ export type ClientMessage =
   /** This client answers for the history of these ports. An empty list ends it. */
   | { op: "history.provide"; id: number; object: string; ports: string[] }
   | { op: "link"; id: number; from: string; to: string; exclusive?: boolean }
-  | { op: "unlink"; id: number; link: string };
+  | { op: "unlink"; id: number; link: string }
+  | ({ op: "open"; id: number; object: string; port: string } & OpenOptions)
+  /** With an id: asks for a ticket. With the ticket: the first message on the connection for streams. */
+  | { op: "streams"; id: number }
+  | { op: "streams"; ticket: string };
 
 /** The part of a discover or watch answer that differs by what is being watched. */
 export interface Found {
@@ -199,6 +212,10 @@ export type HubMessage =
       source?: string;
       stale?: boolean;
     } & Update)
+  /** Somebody receives this stream now. Its frames must have this channel. */
+  | { op: "open"; id: number; object: string; port: string; channel: number }
+  /** The connection for streams is ready. */
+  | { op: "streams" }
   /** An in is stale, or no longer, because the source of its link is. */
   | { op: "in.stale"; object: string; port: string; source: string; stale: boolean }
   /** A link to an in is gone. */

@@ -2,7 +2,6 @@
 
 import {
   type IsA,
-  isStream,
   LinkTypes,
   type LinkInfo,
   type PortKind,
@@ -45,7 +44,7 @@ export function candidates(
     const other: LinkEnd = { object, type, port: `${COUNTERPART[kind]}.${name}` };
     const [from, to] = isSource ? [end, other] : [other, end];
     if (from.object === to.object) continue;
-    if (new LinkTypes(isA).link("test", from, to) !== null || usesStream(other)) continue;
+    if (new LinkTypes(isA).link("test", from, to) !== null) continue;
     const ref = `${object}#${other.port}`;
     result.push({ ref, port: other.port, obstacle: obstacleFor(from, to, linksByPort) });
   }
@@ -61,9 +60,4 @@ function obstacleFor(from: LinkEnd, to: LinkEnd, linksByPort: Map<string, LinkIn
   const isValue = (ref: string) => ref.includes("#outs.");
   const isFollowing = links.some((link) => isValue(link.from)) && !to.type.ins[to.port.slice("ins.".length)]?.multi;
   return isFollowing && from.port.startsWith("outs.") ? "follows another value" : null;
-}
-
-function usesStream({ type, port }: LinkEnd): boolean {
-  const [kind, name] = port.split(".") as [PortKind, string];
-  return (kind === "ins" || kind === "outs") && isStream(type[kind][name]!);
 }

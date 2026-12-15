@@ -8,6 +8,7 @@ export {
   type StoredState,
 } from "./broker";
 export { type ErrorCode, MixionError, type Problem } from "./errors";
+export { type FrameHeader, MAX_FRAME_BYTES, readFrame, writeFrame } from "./frames";
 export type { StoredValues } from "./keeper";
 export { LinkTypes, type PortRef } from "./link-types";
 export type { StoredLink } from "./links";
@@ -18,6 +19,7 @@ export * from "./permissions";
 export * from "./protocol";
 export { type DefineResult, TypeRegistry } from "./registry";
 export { STANDARD_TYPES } from "./standard";
+export { isRealtime, LATENCY_MS, MOST_WAITING, StreamOutlet, type StreamSink } from "./streams";
 export * from "./types";
 export { isEqual, isPlainObject, own } from "./util";
 export { checkPatched, checkValue } from "./values";

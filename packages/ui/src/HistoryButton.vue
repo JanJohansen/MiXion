@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // Opens the history of a port, and lets somebody record it. It is not there without a Recorder
 // or history, or for ports that cannot be recorded.
-import { isStream, type ResolvedType } from "@mixion/core";
+import type { ResolvedType } from "@mixion/core";
 import { computed, nextTick, ref } from "vue";
 import HistoryView from "./HistoryView.vue";
 import type { ObjectItem } from "./lists";
 import { useRecorder } from "./recorder";
+import { isRecordable } from "./recording";
 import RecordForm from "./RecordForm.vue";
 import { portTypeOf } from "./text";
 
@@ -17,7 +18,7 @@ const isOpen = ref(false);
 const portType = computed(() => portTypeOf(props.type, props.port));
 const hasHistory = computed(() => props.item.descriptor.recorded.includes(props.port));
 const isShown = computed(
-  () => portType.value && !isStream(portType.value) && (hasHistory.value || recorder.value !== undefined),
+  () => portType.value && isRecordable(portType.value) && (hasHistory.value || recorder.value !== undefined),
 );
 const isRecorded = computed(() => hasHistory.value || about(props.item.descriptor, props.port).found !== null);
 
@@ -38,7 +39,7 @@ async function open() {
       <button type="button" class="quiet" @click="dialog?.close()">Close</button>
     </header>
     <HistoryView v-if="isRecorded" :key="String(hasHistory)" :object="item.object" :port :type="portType!" />
-    <RecordForm :descriptor="item.descriptor" :port />
+    <RecordForm :descriptor="item.descriptor" :port :type="portType!" />
   </dialog>
 </template>
 

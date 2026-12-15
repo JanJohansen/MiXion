@@ -1,7 +1,7 @@
 // What an agent may do with the objects in MiXion (DESIGN 14.7). The rules are checked here, and not
 // by the model, since a name or a text from a device can fool a model.
 
-import { checkValue, type Descriptor, isPlainObject, type Json, matchesPattern, own, type PortType, type ResolvedType } from "@mixion/core";
+import { checkValue, type Descriptor, isPlainObject, isStream, type Json, matchesPattern, own, type PortType, type ResolvedType } from "@mixion/core";
 import type { DefinitionOf, Discovery, Hub, RemoteObject, ValueOf } from "@mixion/sdk";
 import type { AgentTool, Allow } from "./program";
 
@@ -212,8 +212,10 @@ export class House {
       const value = object.has(`${kind}.${name}`) ? await soon((object[kind][name] as { get(): Promise<Json> }).get()) : null;
       return [name, { value, type: typeText(type) }] as const;
     };
-    const all = async (kind: "ins" | "outs", ports: Record<string, PortType>) =>
-      Object.fromEntries(await Promise.all(Object.entries(ports).map(([name, type]) => port(kind, name, type))));
+    const all = async (kind: "ins" | "outs", ports: Record<string, PortType>) => {
+      const withValues = Object.entries(ports).filter(([, type]) => !isStream(type));
+      return Object.fromEntries(await Promise.all(withValues.map(([name, type]) => port(kind, name, type))));
+    };
     return {
       ...aboutObject(object.descriptor),
       ...(description && { description }),

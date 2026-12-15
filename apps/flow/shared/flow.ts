@@ -1,7 +1,7 @@
 // What a flow consists of, and how it is checked. The flow server decides, and the editor uses
 // the same rules to show problems while somebody is drawing (DESIGN 11.3).
 
-import { checkValue, type IsA, isStream, LinkTypes, type ResolvedType } from "@mixion/core";
+import { checkValue, type IsA, LinkTypes, type ResolvedType } from "@mixion/core";
 import type { DefinitionOf, ValueOf } from "@mixion/sdk";
 
 type FlowType = DefinitionOf<"Flow@1">;
@@ -138,8 +138,6 @@ export function checkFlow(flow: FlowContent, around: Surroundings): Record<strin
     if (isIn && others.length > 0 && [link, ...others].some(({ exclusive }) => exclusive)) {
       return `${link.to} has an exclusive link, which must be the only one`;
     }
-    const ends = [from.type.outs[splitEnd(link.from).name], to.type.ins[name]];
-    if (ends.some((port) => port && isStream(port))) return "Streams are not supported yet";
     const problem = types.link(id, from, to);
     if (!problem) return null;
     const detail = [problem.path, problem.message].filter(Boolean).join(" ");

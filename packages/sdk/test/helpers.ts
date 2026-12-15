@@ -41,6 +41,7 @@ export function connect(broker: Broker | (() => Broker), uid = `test-${randomId(
     });
     close = () => wire.close();
     return {
+      ...wire,
       send: (message) => {
         log.push(message);
         wire.send(message);

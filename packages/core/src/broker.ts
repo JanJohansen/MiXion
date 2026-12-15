@@ -46,6 +46,7 @@ import {
   type TypeDef,
   type TypeId,
 } from "./types";
+import { StreamOutlet, type StreamSink, Streams } from "./streams";
 import { isEqual, isPlainObject, own, type PlainObject } from "./util";
 import { checkPatched, checkValue } from "./values";
 
@@ -164,6 +165,18 @@ export class Broker {
   readonly #discoveries = new Set<Discovery>();
   readonly #watchers = new Set<Watcher>();
   readonly #subscriptions = new Set<PortSubscription>();
+  readonly streams = new Streams({
+    ownerOf: (object, port) => {
+      const entry = this.#objects.get(object);
+      return entry?.session && !entry.descriptor.missing.includes(port) ? entry.session : null;
+    },
+    typeOf: (ref) => this.#typeOf(ref),
+    sourceOf: (ref) => {
+      if (!ref.includes("#ins.")) return ref;
+      return this.#linksTo(ref).find(({ info }) => !info.problem)?.from ?? null;
+    },
+    mayRead: (by, object) => this.#mayRead(by, object),
+  });
   readonly #options: BrokerOptions;
   readonly #linkContext: LinkContext;
 
@@ -302,6 +315,7 @@ export class Broker {
     }
     for (const watcher of this.#watchers) this.#fill(watcher);
     for (const subscription of this.#subscriptions) this.#refreshSubscription(subscription);
+    this.streams.refresh(({ session }) => isConcerned(session.identity));
     this.#recheckLinks([...this.#links.values()].filter(({ stored }) => isConcerned(stored.createdBy)));
     for (const session of this.#sessions) {
       if (!isConcerned(session.identity)) continue;
@@ -409,6 +423,7 @@ export class Broker {
     for (const feed of this.#feeds.values()) {
       if (feed.object === id) this.#startFeed(feed);
     }
+    this.streams.objectOnline(id);
     for (const link of this.#linksOf(id)) {
       if (link.target.object === id) link.refresh();
     }
@@ -532,6 +547,7 @@ export class Broker {
     for (const feed of this.#feeds.values()) {
       if (feed.object === entry.descriptor.id) feed.goOffline();
     }
+    this.streams.objectOffline(entry.descriptor.id);
     entry.removeTimer = setTimeout(() => {
       entry.removeTimer = null;
       this.#forgetIfUnused(entry);
@@ -562,6 +578,7 @@ export class Broker {
     for (const feed of this.#feeds.values()) {
       if (feed.object === id) feed.goOffline();
     }
+    this.streams.objectOffline(id);
     for (const discovery of this.#discoveries) discovery.remove(entry.descriptor);
   }
 
@@ -718,6 +735,24 @@ export class Broker {
 
   // --- Values, events and calls ---
 
+  openStream(session: Session, sub: number, message: PlainObject): () => void {
+    const object = text(message, "object");
+    const port = text(message, "port");
+    const maxLatencyMs = message.maxLatencyMs;
+    if (maxLatencyMs !== undefined && !(Number.isFinite(maxLatencyMs) && (maxLatencyMs as number) > 0)) {
+      invalid("maxLatencyMs", "must be larger than 0");
+    }
+    const descriptor = this.#objects.get(object)?.descriptor;
+    // Like with `subscribe`, the object may come later.
+    if (descriptor) {
+      this.#require(session.identity, "read", descriptor);
+      const type = this.types.get(descriptor.type)!;
+      this.#requirePort(type, port, ["ins", "outs"], "any");
+      if (!isStreamPort(type, port)) invalid("port", `${port} is a value. Subscribe to it instead`);
+    }
+    return this.streams.open(session, sub, `${object}#${port}`, maxLatencyMs as number | undefined);
+  }
+
   subscribe(session: Session, sub: number, message: PlainObject): () => void {
     const object = text(message, "object");
     const ports = message.ports;
@@ -841,7 +876,7 @@ export class Broker {
     const { descriptor } = this.#object(object);
     this.#require(session.identity, "read", descriptor);
     const type = this.types.get(descriptor.type)!;
-    this.#requirePort(type, port, ["ins", "outs", "events"]);
+    this.#requirePort(type, port, ["ins", "outs", "events"], "any");
     const recorder = this.#recorderOf(descriptor, port);
     if (recorder) {
       try {
@@ -884,7 +919,7 @@ export class Broker {
     const recordings = this.#recordings.get(id) ?? new Map<string, Recording>();
     const before = recordings.get(session.uid)?.ports ?? [];
     // A port that has gone from the type may still have history.
-    for (const port of ports) if (!before.includes(port)) this.#requirePort(type, port, ["ins", "outs", "events"]);
+    for (const port of ports) if (!before.includes(port)) this.#requirePort(type, port, ["ins", "outs", "events"], "any");
     if (ports.length > 0) recordings.set(session.uid, { ports, session });
     else recordings.delete(session.uid);
     if (recordings.size > 0) this.#recordings.set(id, recordings);
@@ -982,13 +1017,12 @@ export class Broker {
     this.#startFeed(feed);
   }
 
-  #requirePort(type: ResolvedType, port: string, kinds: string[]): void {
+  #requirePort(type: ResolvedType, port: string, kinds: string[], content: "values" | "any" = "values"): void {
     if (!kinds.includes(port.split(".", 1)[0]!) || !hasPort(type, port)) {
       throw new MixionError("not_found", `${type.id} has no ${port} that can be used here`);
     }
-    const [kind, name] = [port.slice(0, port.indexOf(".")), port.slice(port.indexOf(".") + 1)];
-    if ((kind === "ins" || kind === "outs") && isStream(type[kind][name]!)) {
-      throw new MixionError("not_implemented", `${port} is a stream, which is not supported yet`);
+    if (content === "values" && isStreamPort(type, port)) {
+      throw new MixionError("invalid_value", `${port} is a stream, which has no value. Open it instead`);
     }
   }
 
@@ -1014,7 +1048,7 @@ export class Broker {
       const { descriptor } = this.#object(object);
       this.#require(createdBy, ref === from ? "read" : "control", descriptor);
       const type = this.types.get(descriptor.type)!;
-      this.#requirePort(type, port, [...PORT_KINDS]);
+      this.#requirePort(type, port, [...PORT_KINDS], "any");
     }
     const existing = this.#linksTo(to);
     if (existing.some((link) => link.from === from)) {
@@ -1060,8 +1094,10 @@ export class Broker {
     this.#links.delete(id);
     this.#linkTypes.unlink(id);
     this.#deactivate(link);
+    this.#refreshStream(link);
     const { object, port } = link.target;
-    if (port.startsWith("ins.") && !link.isEvent) {
+    const to = this.#portRef(link.to);
+    if (port.startsWith("ins.") && !link.isEvent && !(to && isStreamPort(to.type, port))) {
       this.#objects
         .get(object)
         ?.session?.send({ op: "in.unlinked", object, port, source: link.from });
@@ -1076,12 +1112,19 @@ export class Broker {
 
   #activate(link: Link): void {
     const { object, port } = splitPortRef(link.from);
-    link.feed = this.#attach(object, port, link);
+    const from = this.#portRef(link.from);
+    // A stream runs only while the one that has the in receives it.
+    if (from && isStreamPort(from.type, port)) this.#refreshStream(link);
+    else link.feed = this.#attach(object, port, link);
   }
 
   #deactivate(link: Link): void {
     if (link.feed) this.#detach(link.feed, link);
     link.feed = null;
+  }
+
+  #refreshStream(link: Link): void {
+    this.streams.refresh(({ ref }) => ref === link.to);
   }
 
   /** For when the type of an object, or the permissions of those who made links, have changed. */
@@ -1092,6 +1135,7 @@ export class Broker {
       if (problem) {
         this.#deactivate(link);
         link.setProblem(problem.code, problem.message);
+        this.#refreshStream(link);
       } else if (!link.feed) {
         link.setProblem(null);
         this.#activate(link);
@@ -1263,6 +1307,7 @@ export class Session implements Outlet, Target {
   readonly definitions = new Map<TypeId, Definition>();
   /** The broker's subscriptions at this client. */
   readonly upstreams = new Map<number, Feed>();
+  streams: StreamOutlet | null = null;
 
   #lastId = 0;
   #isClosed = false;
@@ -1330,6 +1375,37 @@ export class Session implements Outlet, Target {
     this.#waiting.add(subscriber);
   }
 
+  /** The client has opened its connection for streams. Returns a function for when it is closed. */
+  attachStreams(sink: StreamSink): () => void {
+    const outlet = new StreamOutlet(sink);
+    // A new one replaces one that was lost, which nobody may have noticed yet.
+    if (this.streams) this.#setStreams(null);
+    this.#setStreams(outlet);
+    return () => {
+      if (this.streams === outlet) this.#setStreams(null);
+    };
+  }
+
+  #setStreams(outlet: StreamOutlet | null): void {
+    this.streams = outlet;
+    this.broker.streams.outletChanged(this);
+  }
+
+  /** What comes on the connection for streams: frames, and `opened` before the first of them. */
+  receiveStream(data: Uint8Array | object): void {
+    if (this.#isClosed) return;
+    try {
+      if (data instanceof Uint8Array) return this.broker.streams.frame(this, data);
+      const message = data as PlainObject;
+      if (message.op !== "opened") invalid("op", 'must be "opened" here');
+      this.broker.streams.opened(this, message.sub, text(message, "run"), number(message, "seq", true));
+    } catch (error) {
+      if (!(error instanceof MixionError)) throw error;
+      const { code, message, problems } = error;
+      this.send({ op: "error", code, message, ...(problems.length > 0 && { problems }) });
+    }
+  }
+
   /** The transport has sent what was waiting. */
   drain(): void {
     for (const subscriber of [...this.#waiting]) {
@@ -1345,6 +1421,7 @@ export class Session implements Outlet, Target {
     for (const stop of this.#subscriptions.values()) stop();
     this.#subscriptions.clear();
     this.#waiting.clear();
+    this.streams = null;
     this.broker.removeSession(this);
     this.broker.gate?.leave(this);
     for (const { reject, timer } of this.#requests.values()) {
@@ -1463,6 +1540,8 @@ export class Session implements Outlet, Target {
       }
       case "subscribe":
         return this.#subscribe(id, () => broker.subscribe(this, id, message));
+      case "open":
+        return this.#subscribe(id, () => broker.openStream(this, id, message));
       case "stop": {
         const sub = message.sub as number;
         this.#subscriptions.get(sub)?.();
@@ -1559,6 +1638,12 @@ function hasPort(type: ResolvedType, port: string): boolean {
   const at = port.indexOf(".");
   const kind = PORT_KINDS.find((item) => item === port.slice(0, at));
   return kind !== undefined && Object.hasOwn(type[kind], port.slice(at + 1));
+}
+
+function isStreamPort(type: ResolvedType, port: string): boolean {
+  const [kind, name] = [port.slice(0, port.indexOf(".")), port.slice(port.indexOf(".") + 1)];
+  const found = (kind === "ins" || kind === "outs") && own(type[kind], name);
+  return found ? isStream(found) : false;
 }
 
 function invalid(path: string, message: string): never {

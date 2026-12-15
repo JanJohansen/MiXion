@@ -1,6 +1,6 @@
 // Records what the rules select, and answers for it (DESIGN 6.5).
 
-import { isEqual, isStream, own, PORT_KINDS } from "@mixion/core";
+import { isEqual, isStream, own, PORT_KINDS, type PortType } from "@mixion/core";
 import type { Hub, RemoteObject, ResolvedType } from "@mixion/sdk";
 import { readRules, RECORDER_TYPE, rulesFor, selects } from "@mixion/ui/recording";
 import { HistoryStore, type RecordedPort } from "./store";
@@ -61,7 +61,12 @@ export async function startRecorder(hub: Hub, { file }: RecorderOptions = {}) {
     if (port.startsWith("calls.")) return "Calls cannot be recorded";
     const found = portOf(object, port);
     if (!found) return `${object.id} has no ${port}`;
-    return "type" in found && isStream(found as Parameters<typeof isStream>[0]) ? "Streams cannot be recorded yet" : "";
+    if (!("type" in found) || found.type === "records" || !isStream(found as PortType)) return "";
+    return `${port} is a stream of ${found.type}, which cannot be recorded`;
+  };
+  const isRecords = (object: RemoteObject | undefined, port: string) => {
+    const found = object && portOf(object, port);
+    return found !== undefined && "type" in found && found.type === "records";
   };
 
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
@@ -103,7 +108,7 @@ export async function startRecorder(hub: Hub, { file }: RecorderOptions = {}) {
     for (const [ref, { object, port, options }] of wanted) {
       const track = tracks.get(ref);
       if (track) track.change(options);
-      else tracks.set(ref, new Track(hub, store, object, port, options));
+      else tracks.set(ref, new Track(hub, store, object, port, isRecords(object, port), options));
     }
     if (!isEqual(status, recorder.outs.rules.value)) recorder.outs.rules.set(status);
     if (recorder.outs.ports.value !== tracks.size) recorder.outs.ports.set(tracks.size);
@@ -168,11 +173,12 @@ export async function startRecorder(hub: Hub, { file }: RecorderOptions = {}) {
     isCleaning = true;
     try {
       for (const row of store.ports()) {
-        let result = store.cleanUp(row, !row.port.startsWith("events."));
+        const hasValue = !row.port.startsWith("events.") && !isRecords(objects.get(row.object), row.port);
+        let result = store.cleanUp(row, hasValue);
         while (result === false) {
           await Bun.sleep(20);
           if (isClosed) return;
-          result = store.cleanUp(row, !row.port.startsWith("events."));
+          result = store.cleanUp(row, hasValue);
         }
         if (result !== "empty" || tracks.has(`${row.object}#${row.port}`)) continue;
         await tellHub(row);

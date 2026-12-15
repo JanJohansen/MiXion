@@ -322,3 +322,57 @@ test("history that the owner keeps is used for what the Recorder does not have",
   stop();
   await until(async () => (await temperatures(user)).length === 2);
 });
+
+test("records of a stream are recorded, and other streams are not", async () => {
+  const { connect, record } = setUp();
+  const sensors = connect("sensors");
+  const type = await sensors.defineType({
+    name: "test.Plug",
+    version: 1,
+    outs: {
+      power: { type: "records", items: { type: "struct", fields: { watts: "number" } } },
+      sound: { type: "audio" },
+    },
+  });
+  const plug = await sensors.share(type, { key: "plug" });
+  const first = await record();
+  const user = connect("user");
+  await rules(user).set({
+    power: { select: { type: "test.Plug", port: "outs.power" } },
+    sound: { select: { type: "test.Plug", port: "outs.sound" } },
+  });
+  const status = user.object("recorder/main", "Recorder@1").outs.rules;
+  await until(async () => (await status.get())?.sound?.problem);
+  expect((await status.get())!.sound!.problem).toBe("outs.sound is a stream of audio, which cannot be recorded");
+  expect((await status.get())!.power).toMatchObject({ ports: 1, problem: "" });
+
+  // The Recorder is enough to make it run.
+  await until(() => plug.outs.power.isActive);
+  for (const watts of [1, 2, 3]) plug.outs.power.write({ watts });
+  const history = async () => {
+    const found = await user.object("sensors/plug").port("outs.power").history().catch(() => ({ entries: [] }));
+    return found.entries.map((item: any) => ("gap" in item ? "gap" : item.value.watts));
+  };
+  await until(async () => (await history()).length === 3);
+  expect(await history()).toEqual([1, 2, 3]);
+
+  // Without the Recorder, some are lost, and their numbers tell so.
+  first.stop();
+  await until(() => !plug.outs.power.isActive);
+  await Bun.sleep(20);
+  plug.outs.power.write({ watts: 4 });
+  const second = await record();
+  await until(() => plug.outs.power.isActive);
+  plug.outs.power.write({ watts: 5 });
+  await until(async () => (await history()).includes(5));
+  expect(await history()).toEqual([1, 2, 3, "gap", 5]);
+
+  // With none lost, there is no gap.
+  second.stop();
+  await until(() => !plug.outs.power.isActive);
+  await record();
+  await until(() => plug.outs.power.isActive);
+  plug.outs.power.write({ watts: 6 });
+  await until(async () => (await history()).includes(6));
+  expect(await history()).toEqual([1, 2, 3, "gap", 5, 6]);
+});

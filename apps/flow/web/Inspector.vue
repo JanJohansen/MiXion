@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // What is selected: the settings in the draft, and the live values.
-import { applyPatch, diff, type Json, type PortType } from "@mixion/core";
+import { applyPatch, diff, isStream, type Json, type PortType } from "@mixion/core";
 import { describeType } from "@mixion/ui/text";
 import CallPort from "@mixion/ui/CallPort.vue";
 import EventPort from "@mixion/ui/EventPort.vue";
 import HistoryButton from "@mixion/ui/HistoryButton.vue";
 import InPort from "@mixion/ui/InPort.vue";
+import StreamView from "@mixion/ui/StreamView.vue";
 import { computed } from "vue";
 import { type FlowContent, followingIns, linkTypesOf, splitEnd, typeOfNode } from "../shared/flow";
 import { type Change, detailsOf, isShownSetting, showDetails, newerType, showSetting, splitType, versionText } from "./logic";
@@ -168,14 +169,16 @@ const changeLink = (exclusive: boolean) =>
           </p>
           <div v-for="(port, name) in node.type.ins" :key="name" class="field">
             <span>{{ port.label ?? name }}</span>
-            <InPort :object="node.item.object" :name="String(name)" :type="port" :online="node.isOnline" />
+            <StreamView v-if="isStream(port)" :key="`${node.item.descriptor.id} ${name}`" :object="node.item.object" :port="`ins.${name}`" :type="port" />
+            <InPort v-else :object="node.item.object" :name="String(name)" :type="port" :online="node.isOnline" />
           </div>
         </template>
         <dl>
           <template v-for="(port, name) in node.type.outs" :key="name">
             <dt>{{ port.label ?? name }}</dt>
             <dd>
-              <PortValue :object="node.item.object" :port="{ name: String(name), port: `outs.${name}`, type: port }" />
+              <StreamView v-if="isStream(port)" :key="`${node.item.descriptor.id} ${name}`" :object="node.item.object" :port="`outs.${name}`" :type="port" />
+              <PortValue v-else :object="node.item.object" :port="{ name: String(name), port: `outs.${name}`, type: port }" />
               <HistoryButton :item="node.item" :type="node.type" :port="`outs.${name}`" />
             </dd>
           </template>
