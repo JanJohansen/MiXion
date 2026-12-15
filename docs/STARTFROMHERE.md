@@ -14,14 +14,16 @@ Last updated 2026-12-15. This file tells where the work stopped, and what is nex
 
 ## First, when you are back
 
-1. **Restart MiXion,** with "New version: restart", if it was started before instructions and skills were added.
+1. **Restart MiXion,** with "New version: restart". The core, the SDK and the hub have been changed for streams.
 2. **Approve Pi again** in Administration. It now also asks to share skills. Until then, agents that use it do not answer.
 3. **Approve "Outside agents (MCP)"** in Administration, if programs such as Claude Code should use the things in MiXion. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
 
 ## Where we are
 
-Steps 0 to 8 of [PLAN.md](PLAN.md) are built. Step 9A, AI chat, has begun. Its proposal is [AI.md](AI.md).
+Steps 0 to 9B of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, [AI.md](AI.md), is for later. Step 10, audio and voice, is next.
 
+- **Streams work** (DESIGN 10 and 13.3): text, records, sound and video through the hub, while somebody receives them, and nothing is kept. They can be linked in the Explorer and in flows, and the Recorder keeps `records`. There is no real microphone, speaker or camera yet: the tests pretend. `bun examples/streams.ts` shows how it works, and `bun scripts/load-test.ts` measures it.
+- **A flow can ask an agent, and an agent can use a flow** (DESIGN 14.7): the nodes "Ask an agent" and "Tool for agents". It was tested in a browser with Pi and a pretend model, without the internet and after a restart, but not with a real model.
 - **There is a chat app.** It has conversations, agents and cleaning up, and is described in DESIGN 14.7. It was tested with `basic`, the harness without tools, in a browser with Seppia: two windows in the same conversation, stopping, a restart in the middle of an answer, and Seppia turned off.
 - **Pi is a plugin** (DESIGN 14.9). Its agents can find, read and change things in MiXion, and use files and commands after a person has said yes. It is configured with Pi's normal files and can extend itself. It was tested in a browser with a pretend model server: a lamp, a command, a tool that it wrote itself, a restart in the middle, and an agent that does not ask. It was also tried with Qwen on Seppia: it used the tools as it should, said so when a lamp was not there, accepted a no, and made itself a tool and a skill that worked.
 - **Instructions and skills are files that objects show** (DESIGN 14.7). They are made and changed in Chat, under "Instructions and skills", or in an editor, and are chosen on each agent. Skills that Pi makes itself are there too. It was tested in a browser with the real model.
@@ -34,7 +36,7 @@ Steps 0 to 8 of [PLAN.md](PLAN.md) are built. Step 9A, AI chat, has begun. Its p
 - **Models are found automatically.** After a plugin has been approved, its `detect` file looks for values for its settings (DESIGN 14.2). For Seppia it finds the program and the models. It was tested in a browser with the real model.
 - **GitHub Copilot and Claude were tried out** with small scripts, which are in [scripts/trials/](../scripts/trials/). Nothing is built for them yet.
 - **Data from the version before Pi still works.** Old agents and conversations were opened with the new version in a browser.
-- Everything is committed on `main`, and the full check passes with 623 tests.
+- Everything is committed on `main`, and the full check passes with 657 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -62,14 +64,16 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 5. **Pi has a fixed version in its plugin,** is configured with its own normal files, and can extend itself. Each agent has a folder of its own, unless another one is chosen.
 6. **A program outside MiXion may only read,** until it is given more. It has a token and no login, must run on the same machine, and asks for a yes in the chat app.
 7. **Local models first.** OpenRouter may be used for tests. GitHub Copilot and Claude come later.
-8. **Removed instructions and skills go to a trash folder.** Files in folders that somebody adds can only be read, unless that is allowed for the folder.
+8. **Streams are not kept by the hub.** Sound and video skip ahead when somebody is slow. Text and records end for that one only.
+9. **Questions from one node wait for each other,** each with a conversation of its own. More detailed rules for agents, shared rules and a limit for each model server come later.
+10. **Removed instructions and skills go to a trash folder.** Files in folders that somebody adds can only be read, unless that is allowed for the folder.
 
 ## Next tasks, in this order
 
 1. **Try the MCP server with Claude Code** and with a real model: `node outside.mjs` in [scripts/agentScripts](../scripts/agentScripts/README.md) with `MODEL_URL`, when a model server runs.
-2. **Choose what is next:** the rest of step 9A below, or streams, which are step 9B in PLAN.
+2. **Step 10, audio and voice.** Agree on the questions about it first: the formats of sound, where the microphone and the speaker are, and which programs turn speech into text and text into speech.
 
-GitHub Copilot and Claude come later. What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node. A node for flows that starts a new conversation for each question, and `maxRunning`, are also still to come (AI.md, section 6).
+GitHub Copilot and Claude come later. What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node.
 
 ## Good to know
 

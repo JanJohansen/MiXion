@@ -107,7 +107,7 @@ class PiConversation implements Conversation {
     const { access, model } = question;
     const cwd = access.folder || this.ownFolder;
     const skills = this.#skillsFor(access);
-    const about = JSON.stringify([cwd, access.ownTools === "off", access.tools.map(({ name }) => name), skills]);
+    const about = JSON.stringify([cwd, access.ownTools === "off", access.tools.map(({ name, description }) => [name, description]), skills]);
     if (this.#opened && this.#opened.about !== about) this.close();
     const opened = (this.#opened ??= await this.#create(cwd, about, question));
     const { session, settings, runtime } = opened;

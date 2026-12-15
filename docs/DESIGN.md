@@ -727,7 +727,7 @@ A node can also have `shown`, a list of what the editor shows on it besides the 
 
 ### 11.4 Operators
 
-Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math and time, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, OnChange, Scale, Convert, Fallback, Initial, Start, Send, Text, Text box, Show, Collect and Log.
+Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math, time and ai, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, OnChange, Scale, Convert, Fallback, Initial, Start, Send, Text, Text box, Show, Collect and Log. Tool for agents came later (14.7).
 
 **Collect** keeps the latest values in a list, for a graph or a calculation. Its out `points` has the time of each value, and `values` has the values alone. The setting `most` is how many there can be, and the oldest one goes first. A value is added each time it changes, or with `every` after a number of seconds. The list is empty after a restart. The whole list is sent each time, which suits sensors, but not many values in a second.
 
@@ -749,7 +749,7 @@ Start and Send together set an in once at startup. If the in also follows a sens
 
 - An operator computes again when any of its ins changes.
 - If an in it needs is `null`, the out is `null`.
-- A loop is refused when deploying, unless it passes through an operator with the tag `delay`, such as Delay. Only operators count as a part of a loop. A device can be linked to itself, as in a thermostat.
+- A loop is refused when deploying, unless it passes through an operator with the tag `delay`, such as Delay. A Tool for agents has it too: a flow begins and ends there, and an answer never starts the flow again. Only operators count as a part of a loop. A device can be linked to itself, as in a thermostat.
 - Log uses `follow`, so it shows earlier entries first and then live ones.
 
 **Functions and scripts** contain code written by the user. Their ports and their code are written in the editor, and each registers its own type, such as `function.Average` or `script.HallLight`. They are in the palette, and all flows can use them, like any other node. TypeScript comes first. Python comes later, with a runner of its own.
@@ -1364,7 +1364,7 @@ Two ins of the agent decide this, a third where it works with files, and a fourt
 - **The rule that says most about an object counts:** first one for the object itself, then one with a type, then the one with most labels. If two say as much, the strictest counts.
 - **The chat app shows one choice for everything,** which for a new agent is `use`. An agent made in another way may do nothing from the start. Other rules are written in the Explorer for now.
 - **The rules are checked by MiXion, not by the model.** A name or a text from a device could contain instructions that fool a model, but it still cannot do more than the rules allow.
-- **Never allowed:** objects whose types have the tag `ai` or `system`, such as agents, conversations, model servers, flows, the Host and the hub, and nodes in flows. An agent could otherwise answer its own requests.
+- **Never allowed:** objects whose types have the tag `ai` or `system`, such as agents, conversations, model servers, flows, the Host and the hub, and nodes in flows. An agent could otherwise answer its own requests. The only exception is a flow that has been made a tool, and it can only be used as that.
 - **Models send values of the wrong type,** such as `"True"`. What is clear is converted, and the rest is refused with an explanation that the model can use.
 - **An answer never begins without the tools that the agent should have.** A model that lacks a tool may pretend that it used it. The chat app therefore also shows what was done, and not only what the model says about it.
 
@@ -1402,8 +1402,20 @@ An agent is complete in itself, with its instructions typed on it. What several 
 - **A question** comes from an event with a `text`, such as from Text or Text box (11.4, 11.7). The out `answer`, or the event `answered`, goes on to the rest of the flow.
 - **It may begin without an agent,** since the link gives it one a moment later. It then takes the definition.
 - **It follows its agent.** Nobody is there to call `update`, so a change of the agent is used from the next question. The conversation goes on with what was said before.
-- **The chat app shows it** with the others, marked "in a flow", and people can take part in it. The agents of flows are not listed there, since they are changed in the flow.
+- **"Ask an agent" has a new conversation for each question,** where the agent knows nothing from before. Its call `ask` takes a text, its out `answer` has the latest answer, and its event `answered` has the `question`, the answer as `text`, and the `session`. Questions wait for each other, at most 200, and the out `queued` shows them. They also go on after a restart. If one fails, the out `problem` says why, its conversation is kept, and the next one begins. While no harness is running, they wait. Each node has a queue of its own, and all conversations from one node are one group in the chat app. They are cleaned up like other old ones. Both the node and the manager belong to the server of the chat app.
+- **"Tool for agents" makes the flow something that agents can do,** see below.
+- **The chat app shows a conversation that is a node** with the others, marked "in a flow", and people can take part in it. The agents of flows are not listed there, since they are changed in the flow.
 - **It is not cleaned up,** since it belongs to its node.
+
+**A flow as a tool**
+
+The operator `ai.Tool` has a `name` and a `description`, which the model reads. An agent that is asked about the weather can thus use the tool `flow_weather`, next to the four for MiXion's objects.
+
+- **When an agent uses it,** the event `used` has the text that the agent wrote. The flow sends its result to the call `answer`, and the agent goes on with that text.
+- **One at a time.** An answer does not tell which use it belongs to, so the others wait. Without an answer within `seconds`, which is 60 from the start, the agent is told that the flow did not answer. An answer that comes later than that could be taken for the next one, so `seconds` should be long enough.
+- **The rules of the agent decide,** as for any object, with the type `Tool`. It needs `use`, or `ask`. To `read` is not enough, since a flow can do anything, also what the agent itself may not.
+- **The tools are there while the flow runs,** also for programs outside MiXion (14.10).
+- **Other plugins can offer tools too.** Any object that extends `Tool@1` is one. Its call `use` returns at once with an id, and the event `finished` with the same id has the `text` or the `problem`.
 
 **The session manager**
 
@@ -1479,7 +1491,7 @@ The connector `mcp` lets programs with an agent of their own, such as Claude Cod
 
 **The connector remembers nothing between two requests,** except the tokens and what is shown on the objects. So a program goes on after a restart of MiXion, and both the older versions of MCP and the one from 2026-07-28 can be used.
 
-All four tools are always listed, also to a program that may only read, since many programs ask for the list only once. The answer then says what it may not do, and where a person can allow it.
+Flows that are tools are listed too, while they run. All tools are always listed, also to a program that may only read, since many programs ask for the list only once. The answer then says what it may not do, and where a person can allow it.
 
 **Later:** asking the program's own user, which MCP calls elicitation, instructions and skills as its prompts and resources, and login through the browser. Files and commands are not offered, since the programs have their own.
 

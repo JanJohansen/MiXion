@@ -786,6 +786,78 @@ export const STANDARD_TYPES = [
     },
   },
   {
+    name: "AskAgent",
+    version: 1,
+    description: "Asks an agent, with a new conversation for each question. Questions wait for each other, so none is lost",
+    tags: ["ai"],
+    ins: {
+      agent: { type: "ref", of: "Agent@1" },
+    },
+    outs: {
+      answer: { type: "string", default: "", description: "The latest answer" },
+      problem: { type: "string", default: "", detail: true, description: "Why the latest question got no answer, or still waits" },
+      queued: {
+        type: "list",
+        default: [],
+        detail: true,
+        description: "The question that is being answered, and those that wait",
+        items: {
+          type: "struct",
+          fields: {
+            text: "string",
+            session: { type: "string", default: "", description: "Its conversation, if that has begun" },
+            device: { type: "string", default: "", description: "Who asked" },
+            maySystem: { type: "boolean", default: false, description: "Whoever asked has the permission `system`" },
+          },
+        },
+      },
+    },
+    events: {
+      answered: {
+        description: "`text` is the answer",
+        data: { question: "string", text: "string", session: "string" },
+      },
+    },
+    calls: {
+      ask: { args: { text: "string" } },
+    },
+  },
+  {
+    name: "Tool",
+    version: 1,
+    description: "Something that AI agents can do, with a name and a description of its own",
+    tags: ["ai"],
+    ins: {
+      name: { type: "string", default: "", maxLength: 50, setting: true, description: "Without one, its own name is used" },
+      description: {
+        type: "string",
+        default: "",
+        setting: true,
+        description: "What it does, when an agent should use it, and what the agent should write to it",
+      },
+      seconds: { type: "number", min: 1, max: 3600, unit: "s", default: 60, setting: true, description: "How long it may take" },
+    },
+    events: {
+      finished: {
+        detail: true,
+        description: "A use of it is over",
+        data: {
+          use: "string",
+          text: { type: "string", default: "" },
+          problem: { type: "string", default: "", description: "Empty if it worked" },
+        },
+      },
+    },
+    calls: {
+      use: {
+        detail: true,
+        description: "It returns at once. The event `finished` with the same `use` has the result",
+        args: { text: { type: "string", default: "" } },
+        result: { use: "string" },
+      },
+    },
+  },
+  {
     name: "SessionManager",
     version: 1,
     description: "Starts conversations, lists them, and removes the old ones",

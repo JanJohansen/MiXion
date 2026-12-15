@@ -1,0 +1,17 @@
+{
+  "name": "@mixion/operators-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Operators that let AI agents use a flow",
+  "type": "module",
+  "exports": "./index.ts",
+  "dependencies": {
+    "@mixion/sdk": "workspace:*"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "AI in flows",
+    "icon": "./icon.svg",
+    "operators": "./index.ts"
+  }
+}

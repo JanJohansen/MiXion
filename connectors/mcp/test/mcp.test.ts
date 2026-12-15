@@ -207,3 +207,26 @@ test("the token still works after a restart, and what was being done has failed"
     expect.stringContaining("done"),
   ]);
 });
+
+test("a flow is a tool with its own name, as long as it runs", async () => {
+  const { connector, connect, make } = await setUp();
+  const { agent, token } = await make("Laptop", { tools: { all: { access: "use" } } });
+  const { client, use } = await connectTo(connector.url, token);
+  const names = async () => (await client.listTools()).tools.map(({ name }) => name).filter((name) => name.startsWith("flow_"));
+  expect(await names()).toEqual([]);
+  const flow = connect("flow");
+  const tool = await flow.share("Tool@1", { key: "house.tool", internal: true, ins: { name: "Good night" } });
+  tool.calls.use.handle(({ text }) => {
+    tool.events.finished.emit({ use: "1", text: `Slept ${text}` });
+    return { use: "1" };
+  });
+  await until(async () => (await names()).length === 1);
+  await until(async () => (await names())[0] === "flow_good_night");
+  expect(await use("flow_good_night", { text: "well" })).toBe("Slept well");
+  expect(Object.values((await agent.outs.uses.get())!).map(({ title, isChange }) => [title, isChange])).toEqual([['Use Good night: "well"', true]]);
+  await agent.ins.tools.set({ all: { access: "read" } });
+  expect(await use("flow_good_night", {})).toStartWith("ERROR You may not change anything");
+  flow.close();
+  await until(async () => (await names()).length === 0);
+  expect(await use("flow_good_night", {})).toStartWith("ERROR There is no tool");
+});

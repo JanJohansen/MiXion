@@ -120,6 +120,52 @@ test("with ask, a person is asked before a change, and not before reading", asyn
   await waitFor(desk.outs.on, true);
 });
 
+test("flows are tools with their own name, if the rules let the agent use them", async () => {
+  const { broker, devices } = await furnish();
+  const house = new House(connect(broker, "pi"));
+  await house.ready();
+  const flows = connect(broker, "flow");
+  const add = async (key: string, ins: object) => {
+    const tool = await flows.share("Tool@1", { key, name: key, internal: true, ins } as never);
+    tool.calls.use.handle(({ text }) => {
+      // It can be over before the one who uses it knows the id.
+      tool.events.finished.emit(text === "bad" ? { use: text, problem: "The flow failed" } : { use: text, text: `${text} done` });
+      return { use: text };
+    });
+    return tool;
+  };
+  const good = await add("night.tool", { name: "Sig godnat!", description: "Turns everything off" });
+  await add("other.tool", { name: "sig godnat" });
+  const named = (rules: Rules) => house.tools(rules).filter(({ name }) => name.startsWith("flow_"));
+  await until(() => named({ all: { access: "use" } })[0]?.description === "Turns everything off");
+  const tools = named({ all: { access: "use" } });
+  expect(tools.map(({ name, description }) => [name, description])).toEqual([
+    ["flow_sig_godnat", "Turns everything off"],
+    ["flow_sig_godnat_2", 'Run the flow "sig godnat".'],
+  ]);
+  expect(tools[0]!.describe({ text: "now" })).toBe('Use Sig godnat!: "now"');
+  expect(await tools[0]!.run({ text: "now" }, refuse)).toBe("now done");
+  await expect(tools[0]!.run({ text: "bad" }, refuse)).rejects.toThrow("The flow failed");
+
+  // To read is not enough, since a flow can do anything. It cannot be used in another way either.
+  expect(named({ all: { access: "read" } })).toEqual([]);
+  expect(named({ all: { access: "use" }, tools: { select: { type: "Tool" }, access: "none" } })).toEqual([]);
+  expect(named({ all: { access: "read" }, one: { select: { object: good.id }, access: "use" } })).toHaveLength(1);
+  await expect(use(house.tools({ all: { access: "use" } }), "call", { object: good.id, name: "use" })).rejects.toThrow("There is no object");
+  const [asking] = named({ all: { access: "ask" } });
+  await expect(asking!.run({ text: "now" }, refuse)).rejects.toThrow("no");
+
+  // A flow that is stopped takes its tools with it, also from somebody who waits.
+  good.calls.use.handle(() => ({ use: "never" }));
+  const waiting = tools[0]!.run({ text: "now" }, refuse);
+  waiting.catch(() => {});
+  await Bun.sleep(50);
+  flows.close();
+  await expect(waiting).rejects.toThrow("The flow was stopped");
+  await until(() => named({ all: { access: "use" } }).length === 0);
+  expect(devices.status).toBe("online");
+});
+
 // --- In a conversation ---
 
 async function until(condition: () => unknown | Promise<unknown>): Promise<void> {

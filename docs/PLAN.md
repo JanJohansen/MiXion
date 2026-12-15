@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7 and 8 are built. Step 9A has begun: there is a chat app, agents can use the things in MiXion with Pi, and so can programs outside MiXion with MCP. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A and 9B are built. Step 10, audio and voice, is next. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
 
 ## Approach
 
@@ -187,19 +187,23 @@ Models, agents and conversations as objects, run by programs that others have ma
    - [x] files and commands, with the permission `system`
    - [x] its normal configuration, which it can change itself
    - [x] instructions and skills as files that objects show, also those that Pi makes itself
+   - [x] a node that asks an agent, with a new conversation for each question
+   - [x] a flow as a tool for agents
 3. Agents outside MiXion:
    - [x] an MCP server that any agent can connect to, with a token and rules for each of them (DESIGN 14.10)
 
 Local models are used first. GitHub Copilot and Claude as harnesses, and logging in with a subscription, come later.
 
+This step is built, except for what is under "Later". What has not been tried is in [STARTFROMHERE.md](STARTFROMHERE.md).
+
 **Done when**
-- a local model can be chosen from a list, without typing a path or an address
-- the same chat app and the same flow work with all of them, without code for any of them
-- a second browser can join in the middle of an answer and see all of it
-- an agent can use calls on discovered objects as tools, within its permissions, and asks a person first where it has been told to
-- a conversation continues after MiXion has been restarted
-- it works without the internet
-- no key can be found in a port, a log or the files of an agent
+- [x] a local model can be chosen from a list, without typing a path or an address
+- [x] the same chat app and the same flow work with all of them, without code for any of them
+- [x] a second browser can join in the middle of an answer and see all of it
+- [x] an agent can use calls on discovered objects as tools, within its permissions, and asks a person first where it has been told to
+- [x] a conversation continues after MiXion has been restarted
+- [x] it works without the internet
+- [x] no key can be found in a port, a log or the files of an agent
 
 ### 9B. Streams
 Stream socket, relay route, start and stop on demand, realtime and reliable delivery. The first uses are the text of an answer, and `records` in the Recorder.
@@ -262,6 +266,9 @@ Still to come:
 
 ### Later
 - GitHub Copilot and Claude as harnesses (AI.md, sections 2, 3 and 8)
+- More detailed rules for agents: a way to choose them by type or room in the chat app, and rules that several agents share. Today there is one choice for everything, and others are written in the Explorer
+- A limit on how many conversations work at the same time, for each model server
+- `follow` for `records`, and a choice of formats and quality for streams (DESIGN 10)
 - Flows as nodes in other flows
 - Several flow servers, with a choice of where a flow runs. An ESP32 could be a small one, with the operators that are built into its firmware
 - Each flow in a process of its own, with its own key

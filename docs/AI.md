@@ -2,7 +2,7 @@
 
 This is the proposal for step 9A in [PLAN.md](PLAN.md). When a part has been agreed on and built, it moves to [DESIGN.md](DESIGN.md). In the end this file is deleted.
 
-**Agreed on 2026-12-14:** everything in the table in section 1 is an object, a conversation is separate from the agent it uses, a changed definition is used by new conversations, the harnesses may use their own tools, local models come first, and the order in section 9. Also: instructions and skills are files that objects show and edit (section 4), the permission `system` with `ask` as the start (section 7), removal of old sessions with a time that can be changed (DESIGN 14.7), and model servers that start and stop by themselves (section 3). **Built:** the connector for Seppia, finding its program and models, starting and stopping it automatically, the plugin "Model servers" (DESIGN 14.8), and conversations without tools, with the session manager and the chat app. Also Pi, with tools and requests (DESIGN 14.7 and 14.9), and instructions and skills as files with objects (DESIGN 14.7). **Decided on 2026-12-15:** the MCP server comes next, and GitHub Copilot and Claude come later. The rest is a proposal, and section 10 has the answers so far.
+**Agreed on 2026-12-14:** everything in the table in section 1 is an object, a conversation is separate from the agent it uses, a changed definition is used by new conversations, the harnesses may use their own tools, local models come first, and the order in section 9. Also: instructions and skills are files that objects show and edit (section 4), the permission `system` with `ask` as the start (section 7), removal of old sessions with a time that can be changed (DESIGN 14.7), and model servers that start and stop by themselves (section 3). **Built:** the connector for Seppia, finding its program and models, starting and stopping it automatically, the plugin "Model servers" (DESIGN 14.8), and conversations without tools, with the session manager and the chat app. Also Pi, with tools and requests (DESIGN 14.7 and 14.9), and instructions and skills as files with objects (DESIGN 14.7). **Decided on 2026-12-15:** the MCP server comes next, and GitHub Copilot and Claude come later. **Built on 2026-12-15:** the MCP server, the node "Ask an agent", and flows as tools. What is left here is for later, and section 10 has the answers.
 
 ## 1. The idea
 
@@ -108,15 +108,13 @@ What only one harness can do is added by a type that extends it, such as `pi.Age
 
 Built, and described in DESIGN 14.7, with requests, uses of tools, the session manager and its rules. Still to come:
 
-- **`maxRunning`** on the manager: how many may work at the same time, for each model server.
-- **In a flow,** a Session node keeps one conversation, which is built and described in DESIGN 14.7. Still to come is a way to start a new one for each question. Until then, a script can send an event with `agent` and `text` to the manager's call `start`.
+- **A limit** on how many may work at the same time, for each model server. The questions from one node wait for each other already.
 
 ## 7. What an agent may do
 
 Rules for MiXion's objects, the harness's own tools, requests and the permission `system` are built, and described in DESIGN 14.7. The rest is still to come:
 
 - **A Tools object** with rules that several agents share, linked to the in `tools`.
-- **A flow as a tool,** with its own name and description.
 - **More choices in the chat app,** such as other rules for some rooms or types.
 
 ### An MCP server for any agent
@@ -190,6 +188,10 @@ Answered on 2026-12-15:
 13. Each program has a token, which is pasted into its settings. There is no login through the browser.
 14. Only programs on the same machine can connect, until there are certificates.
 15. When a program needs a yes, it is asked for in the chat app, and the event `needsPerson` is sent.
+16. "Ask an agent" makes a new conversation for each question, and all from one node are one group. Questions wait for each other, and there is no other limit for now.
+17. No access, read, or read and change is enough for now. More detailed rules may come later.
+18. A flow can be a tool, with one text in and one text out. An agent needs to be allowed to use it.
+19. The text of an answer is also a stream while it is written, so that it can be read aloud.
 
 ## 11. Sources
 

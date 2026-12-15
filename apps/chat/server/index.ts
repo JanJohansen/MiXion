@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { createHub } from "@mixion/sdk";
 import { offerAgents } from "./agents";
+import { offerAsk } from "./ask";
 import { type FolderSetting, offerFiles } from "./files";
 import { startManager } from "./manager";
 
@@ -11,7 +12,7 @@ const hub = createHub({
   name: process.env.MIXION_NAME ?? "Chat",
   key: process.env.MIXION_KEY,
   wants: {
-    share: ["Agent", "SessionManager", "Instructions", "Skill", "AgentFiles"],
+    share: ["Agent", "SessionManager", "Instructions", "Skill", "AgentFiles", "AskAgent"],
     read: ["Harness", "Agent", "Session", "OutsideAgent"],
     control: ["Session"],
     create: ["Session"],
@@ -20,4 +21,5 @@ const hub = createHub({
 });
 await offerFiles(hub, { data: process.env.MIXION_DATA ?? join(import.meta.dir, "../data"), folders });
 await offerAgents(hub);
-await startManager(hub);
+const manager = await startManager(hub);
+await offerAsk(hub, manager);

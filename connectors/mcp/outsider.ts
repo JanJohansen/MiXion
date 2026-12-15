@@ -5,7 +5,7 @@ import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import { createMcpHandler, type McpHttpHandler, Server } from "@modelcontextprotocol/server";
 
 const MOST_USES = 100;
-/** All tools are always listed, since many programs ask for the list only once. The rules decide what they do. */
+/** All tools are always listed, since many programs ask for the list only once. The rules decide what they do. Flows can come and go. */
 const EVERYTHING: Rules = { all: { select: {}, access: "use" } };
 const CLIENT = "io.modelcontextprotocol/clientInfo";
 
@@ -28,7 +28,6 @@ interface Call {
 export class Outsider {
   readonly #people: People;
   readonly #handler: McpHttpHandler;
-  readonly #tools: AgentTool[];
   /** Ends everything that is being done. */
   #stopping = new AbortController();
   /** What is being done, with the number that the program gave it. */
@@ -36,9 +35,8 @@ export class Outsider {
   #isClosed = false;
 
   constructor(readonly options: OutsiderOptions) {
-    const { hub, node, house } = options;
+    const { hub, node } = options;
     const { outs, calls } = node;
-    this.#tools = house.tools(EVERYTHING);
     this.#people = new People({
       patch: (change) => outs.requests.patch(change),
       now: () => hub.now(),
@@ -80,7 +78,7 @@ export class Outsider {
       { capabilities: { tools: {} }, instructions: ABOUT_TOOLS },
     );
     server.setRequestHandler("tools/list", () => ({
-      tools: this.#tools.map(({ name, description, parameters, isChange = false }) => ({
+      tools: this.options.house.tools(EVERYTHING).map(({ name, description, parameters, isChange = false }) => ({
         name,
         description,
         inputSchema: parameters as { type: "object" },
@@ -112,7 +110,7 @@ export class Outsider {
   async #use({ name, args, signal, progress }: Call): Promise<string> {
     const { hub, node, house, progressMs } = this.options;
     const { ins, outs } = node;
-    const about = this.#tools.find((tool) => tool.name === name);
+    const about = house.tools(EVERYTHING).find((tool) => tool.name === name);
     if (!about) throw new Error(`There is no tool ${name}`);
     outs.lastUsed.set(hub.now());
     const isStopped = AbortSignal.any([signal, this.#stopping.signal]);

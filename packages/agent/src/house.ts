@@ -3,6 +3,7 @@
 
 import { checkValue, type Descriptor, isPlainObject, isStream, type Json, matchesPattern, own, type PortType, type ResolvedType } from "@mixion/core";
 import type { DefinitionOf, Discovery, Hub, RemoteObject, ValueOf } from "@mixion/sdk";
+import { type FlowTool, FlowTools } from "./flow-tools";
 import type { AgentTool, Allow } from "./program";
 
 /** The rules of an agent, by their names. */
@@ -93,9 +94,12 @@ const ANY = { description: "Of the type that mixion_read told" };
 
 export class House {
   readonly #types = new Map<string, Promise<ResolvedType>>();
+  readonly #flows: FlowTools;
   #found: Discovery | null = null;
 
-  constructor(readonly hub: Hub) {}
+  constructor(readonly hub: Hub) {
+    this.#flows = new FlowTools(hub);
+  }
 
   /** The tools that an agent gets. None if the rules allow nothing. */
   tools(rules: Rules): AgentTool[] {
@@ -142,7 +146,24 @@ export class House {
       describe: ({ object, name, args }) => `Call ${this.#nameOf(object)}: ${name} ${args ? shortJson(args) : ""}`.trim(),
       run: (args, allow) => this.#call(rules, args, allow),
     };
-    return canChange ? [find, read, set, call] : [find, read];
+    return canChange ? [find, read, set, call, ...this.#flowTools(rules)] : [find, read];
+  }
+
+  /** Flows have the tag `ai`, so this is the only way to use them. They can do anything, so `read` is not enough. */
+  #flowTools(rules: Rules): AgentTool[] {
+    const isAllowed = ({ object }: FlowTool) => ["ask", "use"].includes(accessTo(object.descriptor, rules));
+    return this.#flows.list().filter(isAllowed).map(({ name, title, description, object }) => ({
+      name,
+      isChange: true,
+      description: description || `Run the flow "${title}".`,
+      parameters: schema({ text: text("What to give it, if its description says so") }),
+      describe: ({ text }) => `Use ${title}${text ? `: ${shortJson(text)}` : ""}`,
+      run: async ({ text = "" }, allow) => {
+        const given = typeof text === "string" ? text : JSON.stringify(text);
+        await this.#allow(rules, object, `Use ${title}${given ? `: ${shortJson(given)}` : ""}?`, allow);
+        return (await this.#flows.use(object.id, given)) || "Done.";
+      },
+    }));
   }
 
   async #find(rules: Rules, { words = "", type = "" }: Record<string, unknown>): Promise<string> {
@@ -243,9 +264,9 @@ export class House {
     return described;
   }
 
-  /** Looks for the objects now, so that their names are known when the first tool is used. */
+  /** Looks for the objects now, so that their names and the flows are known when the first tool is used. */
   async ready(): Promise<void> {
-    await this.#objects();
+    await Promise.all([this.#objects(), this.#flows.ready()]);
   }
 
   async #objects(): Promise<RemoteObject[]> {

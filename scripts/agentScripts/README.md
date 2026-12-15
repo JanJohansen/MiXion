@@ -19,6 +19,7 @@ node pi.mjs              a test
 | `graph.mjs` | nodes with a look of their own, also with mistakes | none |
 | `agentflow.mjs` | an agent and a conversation in a flow | pretended |
 | `streams.mjs` | streams in the Explorer, the Recorder and a flow | none |
+| `flowtools.mjs` | a flow as a tool for Pi, a flow that asks an agent, no internet, and where keys are | pretended |
 | `outside.mjs` | a program outside MiXion that uses MCP: Pi, started by itself | pretended, or real with `MODEL_URL` |
 | `real-pi.mjs` | how a real model uses the tools, takes a no, and extends itself | real |
 | `skills.mjs` | instructions and skills that agents share | real |

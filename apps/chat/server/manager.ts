@@ -8,10 +8,16 @@ const HOUR = 60 * 60 * 1000;
 /** Pieces of many conversations can change at once. */
 const TOGETHER_MS = 100;
 
-type Session = RemoteObject<DefinitionOf<"Session@1">>;
+export type Session = RemoteObject<DefinitionOf<"Session@1">>;
 type Asking = Session | RemoteObject<DefinitionOf<"OutsideAgent@1">>;
 
-export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise<{ stop(): void }> {
+export interface Manager {
+  /** Makes a conversation, without a question. `maySystem` is about whoever wants it. */
+  open(agent: string, about: { startedBy: { device: string; node: string }; maySystem: boolean }): Promise<Session>;
+  stop(): void;
+}
+
+export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise<Manager> {
   const { ins, outs, calls, events } = await hub.share("SessionManager@1", {
     key: "sessions",
     name: "Conversations",
@@ -113,13 +119,12 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
     return online.find((_, index) => fits[index]) ?? online[0];
   };
 
-  calls.start.handle(async ({ agent: id, text }, { by, may, source }) => {
-    if (!text.trim()) throw new MixionError("invalid_value", "The question is empty");
+  const open: Manager["open"] = async (id, { startedBy, maySystem }) => {
     await Promise.all([agents.ready, harnesses.ready]);
     const agent = agents.objects.find((object) => object.id === id);
     if (!agent) throw new MixionError("not_found", `There is no agent ${id}`);
     // The session only sees that we ask, and not for whom.
-    if (!may.includes("system") && (await agent.outs.isTrusted.get()) && (await agent.ins.ownTools.get()) !== "off") {
+    if (!maySystem && (await agent.outs.isTrusted.get()) && (await agent.ins.ownTools.get()) !== "off") {
       throw new MixionError("denied", `Only those with the permission \`system\` may use ${agent.descriptor.name}`);
     }
     const wanted = await agent.ins.harness.get();
@@ -129,9 +134,14 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
     }
     const type = await harness.outs.sessionType.get();
     if (!type) throw new MixionError("offline", `${harness.descriptor.name} cannot start conversations`);
-    const startedBy = { device: by.device, node: source?.split("#")[0] ?? "" };
     const session = (await hub.create(type, { ins: { agent: id, startedBy } })) as unknown as Session;
     events.started.emit({ session: session.id });
+    return session;
+  };
+  calls.start.handle(async ({ agent, text }, { by, may, source }) => {
+    if (!text.trim()) throw new MixionError("invalid_value", "The question is empty");
+    const startedBy = { device: by.device, node: source?.split("#")[0] ?? "" };
+    const session = await open(agent, { startedBy, maySystem: may.includes("system") });
     await session.calls.send({ text });
     return { session: session.id };
   });
@@ -161,6 +171,7 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
   calls.cleanUp.handle(cleanUp);
   const timer = setInterval(() => void cleanUp(), cleanUpMs);
   return {
+    open,
     stop() {
       clearInterval(timer);
       clearTimeout(showTimer);

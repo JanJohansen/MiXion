@@ -163,6 +163,13 @@
         "vite": "^8.4.2",
       },
     },
+    "operators/ai": {
+      "name": "@mixion/operators-ai",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/sdk": "workspace:*",
+      },
+    },
     "operators/graph": {
       "name": "@mixion/operators-graph",
       "version": "0.1.0",
@@ -399,6 +406,8 @@
     "@mixion/host": ["@mixion/host@workspace:packages/host"],
 
     "@mixion/hub": ["@mixion/hub@workspace:packages/hub"],
+
+    "@mixion/operators-ai": ["@mixion/operators-ai@workspace:operators/ai"],
 
     "@mixion/operators-graph": ["@mixion/operators-graph@workspace:operators/graph"],
 
