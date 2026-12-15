@@ -14,3 +14,6 @@ dist/
 /scripts/trials/home/
 /scripts/trials/work/
 /scripts/trials/bun.lock
+
+# Not a workspace, so it has its own
+/scripts/agentScripts/bun.lock
