@@ -4,13 +4,21 @@ import { isEqual, MixionError } from "@mixion/core";
 import type { Discovery, Hub } from "@mixion/sdk";
 import type { DefinitionOf } from "@mixion/sdk";
 import type { Rules } from "./house";
-import type { Access, Definition } from "./program";
+import type { Access, Definition, SkillFolder } from "./program";
 
 const PORTS = ["harness", "model", "instructions"] as const;
 type Listener = (now: Definition) => void;
 
+/** What an agent may do now, before its rules have become tools. */
+export interface AgentAccess extends Omit<Access, "tools"> {
+  rules: Rules;
+  /** Chosen skills that cannot be used, with the reason. */
+  missing: { id: string; problem: string }[];
+}
+
 export class Agents {
   readonly #found: Discovery<DefinitionOf<"Agent@1">>;
+  #skills: Discovery<DefinitionOf<"Skill@1">> | null = null;
   readonly #watched = new Map<string, { listeners: Set<Listener>; stop: () => void }>();
 
   constructor(readonly hub: Hub) {
@@ -37,19 +45,39 @@ export class Agents {
    * What the agent may do now. It is not a part of the definition, so that what is taken away is also
    * taken from the conversations that have begun. Without its agent, a conversation may do nothing.
    */
-  async readAccess(id: string | null): Promise<Omit<Access, "tools"> & { rules: Rules }> {
+  async readAccess(id: string | null): Promise<AgentAccess> {
     await this.#found.ready;
     const agent = this.#found.objects.find((object) => object.id === id);
-    if (!agent) return { ownTools: "off", folder: "", rules: {} };
+    if (!agent) return { ownTools: "off", folder: "", rules: {}, skills: [], missing: [] };
     const { ins, outs } = agent;
-    const [rules, ownTools, folder, isTrusted] = await Promise.all([
+    const [rules, ownTools, folder, chosen, isTrusted] = await Promise.all([
       ins.tools.get(),
       ins.ownTools.get(),
       ins.folder.get(),
+      ins.skills.get(),
       outs.isTrusted.get(),
     ]);
     const own = ownTools === "ask" && isTrusted ? "on" : (ownTools ?? "off");
-    return { rules: rules ?? {}, ownTools: own, folder: folder ?? "" };
+    return { rules: rules ?? {}, ownTools: own, folder: folder ?? "", ...(await this.#readSkills(chosen ?? [])) };
+  }
+
+  async #readSkills(ids: readonly string[]): Promise<Pick<AgentAccess, "skills" | "missing">> {
+    const skills: SkillFolder[] = [];
+    const missing: AgentAccess["missing"] = [];
+    if (ids.length === 0) return { skills, missing };
+    this.#skills ??= this.hub.discover("Skill@1");
+    await this.#skills.ready;
+    for (const id of new Set(ids)) {
+      const skill = this.#skills.objects.find((object) => object.id === id);
+      if (!skill?.descriptor.online) {
+        missing.push({ id, problem: "It is not there any more" });
+        continue;
+      }
+      const [folder, problem] = await Promise.all([skill.outs.folder.get(), skill.outs.problem.get()]);
+      if (folder && !problem) skills.push({ name: skill.descriptor.name, folder });
+      else missing.push({ id: skill.descriptor.name, problem: problem || "It has no folder" });
+    }
+    return { skills, missing };
   }
 
   /** Calls the listener with the agent when it is known, and each time it changes. The result ends it. */

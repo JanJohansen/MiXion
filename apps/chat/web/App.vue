@@ -6,6 +6,8 @@ import type { SessionInfo } from "../shared/select";
 import AgentForm from "./AgentForm.vue";
 import CleanUpView from "./CleanUpView.vue";
 import ConversationView from "./ConversationView.vue";
+import FileForm from "./FileForm.vue";
+import FilesView from "./FilesView.vue";
 import { addressOf, describeAge, groupSessions, parseAddress } from "./logic";
 import NewView from "./NewView.vue";
 import { useChat } from "./store";
@@ -85,6 +87,9 @@ const BUSY = ["loading", "working"];
           <a :href="addressOf('agent')" class="item" :class="{ selected: isChosen('agent') }">New agent</a>
         </section>
         <section>
+          <a :href="addressOf('files')" class="item" :class="{ selected: ['files', 'file'].includes(address.page) }">
+            Instructions and skills
+          </a>
           <a :href="addressOf('clean')" class="item" :class="{ selected: isChosen('clean') }">Clean up</a>
         </section>
       </nav>
@@ -92,6 +97,8 @@ const BUSY = ["loading", "working"];
       <main>
         <ConversationView v-if="address.page === 'session'" :id="address.id" :key="address.id" />
         <AgentForm v-else-if="address.page === 'agent'" :id="address.id" :key="`agent ${address.id}`" />
+        <FilesView v-else-if="address.page === 'files'" />
+        <FileForm v-else-if="address.page === 'file'" :id="address.id" :key="`file ${address.id}`" />
         <CleanUpView v-else-if="address.page === 'clean'" />
         <NewView v-else />
       </main>

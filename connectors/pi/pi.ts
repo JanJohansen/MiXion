@@ -18,7 +18,7 @@ import {
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import type { AgentTool, Conversation, Definition, HarnessProgram, Question, ReadyModel, ToolUse } from "@mixion/agent";
-import { configState, isInside, problemsIn } from "./config";
+import { configState, isInside, problemsIn, skillState } from "./config";
 import { dialogs } from "./dialogs";
 import { describeUse, guard } from "./guard";
 import { promptFor } from "./prompt";
@@ -106,16 +106,16 @@ class PiConversation implements Conversation {
   async #open(question: Question): Promise<Opened> {
     const { access, model } = question;
     const cwd = access.folder || this.ownFolder;
-    const about = JSON.stringify([cwd, access.ownTools === "off", access.tools.map(({ name }) => name)]);
+    const skills = this.#skillsFor(access);
+    const about = JSON.stringify([cwd, access.ownTools === "off", access.tools.map(({ name }) => name), skills]);
     if (this.#opened && this.#opened.about !== about) this.close();
     const opened = (this.#opened ??= await this.#create(cwd, about, question));
     const { session, settings, runtime } = opened;
 
-    const config = configState(this.options.config);
-    if (config !== opened.config) {
+    if (this.#stateOf(skills) !== opened.config) {
       await session.reload();
       this.#tellProblems(opened, "Read Pi's configuration again");
-      opened.config = configState(this.options.config); // Pi may have written something itself.
+      opened.config = this.#stateOf(skills); // Pi may have written something itself.
     }
     // The address, the token or the model can be another one each time.
     runtime.registerProvider(PROVIDER, providerFor(model));
@@ -124,12 +124,24 @@ class PiConversation implements Conversation {
     return opened;
   }
 
+  /** The folders of the skills that were chosen for the agent. Those in the configuration come by themselves. */
+  #skillsFor({ skills, ownTools }: Question["access"]): string[] {
+    const { config } = this.options;
+    return skills.map(({ folder }) => folder).filter((folder) => ownTools === "off" || !isInside(folder, config));
+  }
+
+  #stateOf(skills: readonly string[]): string {
+    return [configState(this.options.config), ...skills.map(skillState)].join("\n");
+  }
+
   async #create(cwd: string, about: string, question: Question): Promise<Opened> {
     const { options, history, definition } = this;
     const { access, model } = question;
     const { config } = options;
     for (const folder of [history, cwd === this.ownFolder ? cwd : ""]) if (folder) mkdirSync(folder, { recursive: true });
     const hasOwnTools = access.ownTools !== "off";
+    const skills = this.#skillsFor(access);
+    const isChosen = (file: string) => skills.some((folder) => isInside(file, folder));
     // A folder may contain programs for Pi, which nobody has said yes to.
     const settings = SettingsManager.create(cwd, config, { projectTrusted: false });
     const runtime = await ModelRuntime.create({ authPath: join(config, "auth.json"), modelsPath: join(config, "models.json") });
@@ -142,19 +154,18 @@ class PiConversation implements Conversation {
       settingsManager: settings,
       packageCommandOutput: "capture",
       noExtensions: !hasOwnTools,
-      extensionFactories: hasOwnTools
-        ? [
-            createCodemodeExtension({ mode: "on" }),
-            createToolSearchExtension(),
-            createMcpExtension(),
-            guard({ cwd, config, free: [...ours, CHECK], question: () => this.#question }),
-          ]
-        : [],
+      additionalSkillPaths: skills,
+      extensionFactories: [
+        ...(hasOwnTools ? [createCodemodeExtension({ mode: "on" }), createToolSearchExtension(), createMcpExtension()] : []),
+        guard({ cwd, config, skills, free: [...ours, CHECK], question: () => this.#question }),
+      ],
       ...promptFor({ definition, config, cwd, hasOwnTools, hasHouse: ours.length > 0 }),
       // Those that another Pi on this machine uses are not for the house.
+      // Without files, an agent has only those that were chosen for it.
       skillsOverride: ({ skills, diagnostics }) => {
         const others = join(homedir(), ".agents");
-        return { skills: skills.filter(({ filePath }) => !isInside(filePath, others)), diagnostics };
+        const isOurs = (file: string) => isChosen(file) || (hasOwnTools && !isInside(file, others));
+        return { skills: skills.filter(({ filePath }) => isOurs(filePath)), diagnostics };
       },
       // Pi also looks in the folders above, which are MiXion's own when an agent has its own folder.
       agentsFilesOverride: ({ agentsFiles }) => ({
@@ -174,8 +185,11 @@ class PiConversation implements Conversation {
       settingsManager: settings,
       sessionManager: SessionManager.continueRecent(cwd, history),
       customTools,
-      ...(!hasOwnTools && { tools: ours }),
+      // The skills are read with Pi's own tool, and the guard refuses everything else.
+      ...(!hasOwnTools && { tools: skills.length > 0 ? [...ours, "read"] : ours }),
     });
+    // Without it, Pi looks in folders with commands, and a person must say yes to each.
+    if (hasOwnTools) session.setActiveToolsByName([...new Set([...session.getActiveToolNames(), "ls"])]);
     await session.bindExtensions({
       mode: "rpc",
       uiContext: dialogs(() => this.#question, (note) => this.#notes.push(note)),
@@ -186,7 +200,7 @@ class PiConversation implements Conversation {
       session.dispose();
       throw new Error(`Pi did not get the tools ${missing.join(", ")}`);
     }
-    const opened = { session, runtime, settings, loader, about, config: configState(config) };
+    const opened = { session, runtime, settings, loader, about, config: this.#stateOf(skills) };
     this.#tellProblems(opened, "Read Pi's configuration");
     return opened;
   }

@@ -29,7 +29,7 @@ async function ask(url: string, { instructions = "", signal = new AbortControlle
     ],
     model: { url, format, name: "small", context: 0, token: "" },
     isRetry: false,
-    access: { ownTools: "off", folder: "", tools: [] },
+    access: { ownTools: "off", folder: "", tools: [], skills: [] },
     allow: async () => {},
     request: async () => "",
     answer: {

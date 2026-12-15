@@ -1,19 +1,23 @@
+import { join } from "node:path";
 import { createHub } from "@mixion/sdk";
 import { offerAgents } from "./agents";
+import { type FolderSetting, offerFiles } from "./files";
 import { startManager } from "./manager";
 
+const { folders = {} } = JSON.parse(process.env.MIXION_SETTINGS ?? "{}") as { folders?: Record<string, FolderSetting> };
 const hub = createHub({
   url: process.env.MIXION_URL ?? "ws://127.0.0.1:7420",
   uid: process.env.MIXION_UID ?? "plugin-chat",
   name: process.env.MIXION_NAME ?? "Chat",
   key: process.env.MIXION_KEY,
   wants: {
-    share: ["Agent", "SessionManager"],
+    share: ["Agent", "SessionManager", "Instructions", "Skill", "AgentFiles"],
     read: ["Harness", "Agent", "Session"],
     control: ["Session"],
     create: ["Session"],
     system: true,
   },
 });
+await offerFiles(hub, { data: process.env.MIXION_DATA ?? join(import.meta.dir, "../data"), folders });
 await offerAgents(hub);
 await startManager(hub);

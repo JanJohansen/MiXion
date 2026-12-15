@@ -8,6 +8,7 @@ import { House } from "./house";
 import type { HarnessProgram } from "./program";
 import { SessionRunner } from "./runner";
 
+export { type FilesOptions, requireCode, SharedFiles, shareFiles, skillText } from "./files";
 export { accessTo, fitValue, House, type Rules } from "./house";
 export type * from "./program";
 

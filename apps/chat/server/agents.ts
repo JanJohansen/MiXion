@@ -14,7 +14,7 @@ export async function offerAgents(hub: Hub): Promise<void> {
       outs.isTrusted.set(isTrusted);
     });
     // Somebody trusted it as it was, and not as others have made it since.
-    for (const port of [ins.instructions, ins.folder, ins.model, ins.harness, ins.tools, ins.ownTools]) {
+    for (const port of [ins.instructions, ins.folder, ins.model, ins.harness, ins.tools, ins.ownTools, ins.skills]) {
       let before = port.value;
       port.onChange((value: unknown) => {
         if (!isEqual(before, value)) outs.isTrusted.set(false);

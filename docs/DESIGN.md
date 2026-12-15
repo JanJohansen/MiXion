@@ -173,7 +173,7 @@ Any approved device can register a type. Sharing *objects* of that type is what 
 - **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
 - **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
 - **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.
-- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Functions`, `Recorder`, `ModelProvider`, `Harness`, `Agent`, `Session` and `SessionManager`.
+- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Functions`, `Recorder`, `ModelProvider`, `Harness`, `Agent`, `Session`, `SessionManager`, `Instructions`, `Skill` and `AgentFiles`.
 - **During development,** `hub --dev` allows an incompatible replacement if no other client is sharing objects of that type.
 
 Types other than the standard ones normally live in the hub's memory only. Clients register them again when they reconnect.
@@ -886,7 +886,7 @@ A type definition is only a description and needs no approval. But a type name i
 | `control` | set ins, make calls |
 | `create` | create objects from an offer |
 | `record` | answer history requests for other devices' ports |
-| `code` | see, change and import the code of functions and scripts (11.4) |
+| `code` | see, change and import the code of functions and scripts (11.4), and change the skills of AI agents (14.7) |
 | `system` | let an AI agent change files and run commands on the machine (14.7) |
 | `admin` | approve devices and plugins, change permissions; includes `code` and `system` |
 
@@ -1304,13 +1304,14 @@ The event `piece` is a part of an answer and where in the text it belongs, and `
 
 **What an agent may do**
 
-Two ins of the agent decide this, and a third where it works with files. They are not a part of the definition that a conversation keeps: a change counts in all of its conversations from the next question, so that something can be taken away. Without its agent, a conversation may do nothing.
+Two ins of the agent decide this, a third where it works with files, and a fourth which skills it has. They are not a part of the definition that a conversation keeps: a change counts in all of its conversations from the next question, so that something can be taken away. Without its agent, a conversation may do nothing.
 
 | In | Meaning |
 |---|---|
 | `tools` | rules for MiXion's objects. Without any, it may do nothing with them |
 | `ownTools` | the harness's own tools, for files and commands: `off`, or `ask`, which it is from the start |
 | `folder` | where it works with files. Without one, each agent has a folder of its own in MiXion's data folder |
+| `skills` | the skills that have been chosen for it, see below |
 
 **MiXion's objects.** An agent gets four tools: `mixion_find`, `mixion_read`, `mixion_set` (an in) and `mixion_call`. One tool for each call of each device would be hundreds in a house with Home Assistant. Rules say which objects they work on:
 
@@ -1338,6 +1339,26 @@ Two ins of the agent decide this, and a third where it works with files. They ar
 - **An agent can be trusted** with the call `trust`, which also needs `system`. It then does not ask, and can only be used by those with `system`. This is an out, `isTrusted`, and not a setting, so that it does not come along when a flow is copied. If the agent is changed, the trust ends.
 
 **Asking people.** A request in `requests` has a title, a text, and the possible answers, or none if any text will do. While it waits, the state is `waiting`, for as long as it takes. The chat app shows it in the conversation and in the list. The manager has the event `needsPerson`, such as for a message to a phone. In a flow nobody may be there, so an agent for flows should use rules without `ask`.
+
+**Instructions and skills that agents share**
+
+An agent is complete in itself, with its instructions typed on it. What several agents use is a file, and an object shows it:
+
+| Type | File | What it is for |
+|---|---|---|
+| `Instructions@1` | `instructions/<name>.md` | its out `text` is linked to the in `instructions` of any number of agents |
+| `Skill@1` | `skills/<name>/SKILL.md` | something an agent reads only when it needs it. It begins with a `description` that says when, and its folder can have other files, also programs. The format is the same as in Pi, Claude Code and GitHub Copilot |
+
+- **The file is what counts.** It can be changed in MiXion or in any editor, and the object follows within a second. There is no other copy that could differ.
+- **The server of the chat app has them** in its data folder, `plugins/chat`. Other folders with `instructions/` or `skills/` in them can be added in its settings, such as the `.claude` folder of a repository. They can only be read, unless the setting says that they may be changed too.
+- **A harness can show skills of its own.** Those that Pi writes for itself are objects too, so that other agents can use them (14.9).
+- **The call `save`** can be given the `version` that was read. It then fails if somebody has changed the file since.
+- **Nothing is deleted.** The call `remove` moves the file to the folder `trash` in the data folder of its owner. Agents that were linked to instructions keep the latest text as their own.
+- **Changing a skill needs the permission `code`,** since it can have programs, and an agent does what it says.
+- **New ones** are made with `plugin-chat/files`, of the type `AgentFiles@1`, or by making the file.
+- **A skill is used from the next question,** like what the agent may do. If one that was chosen is not there any more, this is shown among the messages, and the agent answers without it.
+- **A skill can be read without asking,** also by an agent that may not use files. To run a program in it is a command like any other.
+- The harness must run on the same machine as the files of the skill.
 
 **In a flow**
 
@@ -1391,7 +1412,7 @@ The connector `pi` runs conversations with [Pi](https://pi.dev), a harness made 
 
 - **It has its own fixed version of Pi.** An update of Pi cannot change what the house does. A new version comes with a new version of MiXion, when it has been tested.
 - **The agent's instructions replace Pi's own,** which are for writing programs. Pi is also told about the home, its folder and its configuration.
-- **It asks** before it changes files, runs commands, or uses what an extension or an MCP server has added. It may read in its own folder, in Pi's manual and in its configuration without asking, but not the files that can have keys.
+- **It asks** before it changes files, runs commands, or uses what an extension or an MCP server has added. It may read in its own folder, in its skills, in Pi's manual and in its configuration without asking, but not the files that can have keys.
 - **Pi saves its own conversation,** so it goes on after a restart with all that it knew, and makes a long one shorter before the model's limit. It is removed together with the conversation in MiXion.
 - **What it runs does not get MiXion's key.** The environment of commands does not have it. A command that somebody says yes to can still find it in the data folder.
 
@@ -1399,6 +1420,7 @@ The connector `pi` runs conversations with [Pi](https://pi.dev), a harness made 
 
 **It can extend itself.** When somebody asks for it, Pi reads its own manual and writes an extension, a skill or a setting, after somebody has said yes to each file. `pi install` in a command installs a package for this Pi.
 
+- **The skills in its configuration are objects too,** such as `plugin-pi/skill-weather`. All of Pi's agents that may use files have them already, and others can be given them. They can be changed in MiXion, but only if the configuration is MiXion's own.
 - **A change is used from the next question,** in all conversations. The files are looked at before each question, so this is also true when a person edits them.
 - **A mistake is shown among the messages** and does not stop the conversation, so that Pi can repair it. The tool `pi_check_config` finds mistakes before they are used.
 - **An extension runs in the connector, with everything that the machine's user may do.** To say yes to one is to trust it completely, in the same way as a plugin.

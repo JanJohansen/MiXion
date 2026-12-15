@@ -5,7 +5,7 @@ import { useLists } from "@mixion/ui/lists";
 import { computed } from "vue";
 
 export function useChat() {
-  const { objects, types, isA } = useLists();
+  const { objects, types, links, isA } = useLists();
   const ofType = (type: string) =>
     computed(() =>
       [...objects.value.values()]
@@ -15,9 +15,11 @@ export function useChat() {
     );
   const managers = ofType("SessionManager@1");
   const agents = ofType("Agent@1");
+  const files = ofType("AgentFiles@1");
   return {
     objects,
     types,
+    links,
     manager: computed(
       () => managers.value[0]?.object as RemoteObject<DefinitionOf<"SessionManager@1">> | undefined,
     ),
@@ -26,6 +28,10 @@ export function useChat() {
     agents: computed(() => agents.value.filter(({ descriptor }) => !descriptor.internal)),
     harnesses: ofType("Harness@1"),
     providers: ofType("ModelProvider@1"),
+    instructions: ofType("Instructions@1"),
+    skills: ofType("Skill@1"),
+    /** Makes new ones. */
+    files: computed(() => files.value[0]?.object as RemoteObject<DefinitionOf<"AgentFiles@1">> | undefined),
   };
 }
 

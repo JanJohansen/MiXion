@@ -91,6 +91,22 @@ const versionsOf = <const F>(fields: F) =>
     },
   }) as const;
 
+/** A file that people can read and change through its object. */
+const FILE_OUTS = {
+  text: { type: "string", default: "", description: "What the file has" },
+  version: { type: "string", default: "", detail: true, description: "Another one each time that the text is changed" },
+  file: { type: "string", default: "", detail: true, description: "Where it is" },
+  canEdit: { type: "boolean", default: false, detail: true, description: "It can be changed and removed in MiXion" },
+} as const;
+const FILE_CALLS = {
+  save: {
+    detail: true,
+    description: "Replace the text. With a version, this fails if somebody has changed it since",
+    args: { text: "string", version: { type: "string", default: "" } },
+  },
+  remove: { detail: true, description: "Move it to the trash, which is a folder where its owner keeps its files" },
+} as const;
+
 /** One of the models of a provider. */
 const MODEL = {
   type: "struct",
@@ -529,6 +545,13 @@ export const STANDARD_TYPES = [
         description: "Files and commands on the machine, if its harness can use them",
       },
       folder: { type: "string", default: "", setting: true, description: "Where it works with files. Without one, it gets its own" },
+      skills: {
+        type: "list",
+        items: { type: "ref", of: "Skill@1" },
+        default: [],
+        setting: true,
+        description: "What it can read about when it needs it",
+      },
     },
     outs: {
       agent: { type: "ref", of: "Agent@1", description: "Itself, to link to a conversation" },
@@ -545,6 +568,48 @@ export const STANDARD_TYPES = [
         detail: true,
         description: "Let it use files and commands without asking. This needs the permission `system`",
         args: { isTrusted: "boolean" },
+      },
+    },
+  },
+  {
+    name: "Instructions",
+    version: 1,
+    description: "A text that tells AI agents how to behave. It is a file, and any number of agents can be linked to it",
+    tags: ["ai"],
+    outs: FILE_OUTS,
+    calls: FILE_CALLS,
+  },
+  {
+    name: "Skill",
+    version: 1,
+    description: "Something that AI agents read when they need it. It is a folder with the file SKILL.md",
+    tags: ["ai"],
+    outs: {
+      description: { type: "string", default: "", description: "When an agent should use it" },
+      folder: { type: "string", default: "", detail: true, description: "Where it is, with the other files that it uses" },
+      problem: { type: "string", default: "", description: "Why agents cannot use it" },
+      ...FILE_OUTS,
+    },
+    calls: FILE_CALLS,
+  },
+  {
+    name: "AgentFiles",
+    version: 1,
+    description: "Makes instructions and skills that AI agents can share",
+    tags: ["ai"],
+    calls: {
+      createInstructions: {
+        args: { name: "string", text: "string" },
+        result: { object: "string" },
+      },
+      createSkill: {
+        description: "This needs the permission `code`",
+        args: {
+          name: "string",
+          description: { type: "string", description: "When an agent should use it" },
+          text: { type: "string", description: "What it should do then" },
+        },
+        result: { object: "string" },
       },
     },
   },

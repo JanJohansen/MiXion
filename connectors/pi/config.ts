@@ -24,6 +24,12 @@ export function configState(folder: string): string {
   return found.sort().join("\n");
 }
 
+/** Pi reads the text itself when it needs it, but has the name and the description from the start. */
+export function skillState(folder: string): string {
+  const about = statSync(join(folder, "SKILL.md"), { throwIfNoEntry: false });
+  return `${folder} ${about?.mtimeMs} ${about?.size}`;
+}
+
 function list(folder: string): Dirent[] {
   try {
     return readdirSync(folder, { withFileTypes: true });

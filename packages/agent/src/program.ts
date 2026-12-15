@@ -50,6 +50,14 @@ export interface Access {
   folder: string;
   /** For MiXion's objects. */
   tools: readonly AgentTool[];
+  /** Those that have been chosen for the agent. It may read them without asking. */
+  skills: readonly SkillFolder[];
+}
+
+/** A folder with the file SKILL.md, and perhaps others. */
+export interface SkillFolder {
+  name: string;
+  folder: string;
 }
 
 /** A tool that is being used. */

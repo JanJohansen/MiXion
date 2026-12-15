@@ -17,7 +17,7 @@ import {
 import { latestAgent, useChat } from "./store";
 
 const { id } = defineProps<{ id: string; isFirst?: boolean }>();
-const { harnesses, providers, objects } = useChat();
+const { harnesses, providers, objects, links, instructions: shared, skills } = useChat();
 const hub = useHub();
 const item = computed(() => objects.value.get(id));
 const agent = computed(() => item.value?.object as RemoteObject<DefinitionOf<"Agent@1">> | undefined);
@@ -33,6 +33,7 @@ const rules = shallowRef<Rules>({});
 const things = ref<Things>(id ? "none" : "use");
 const own = ref<"off" | "ask" | "on">("ask");
 const folder = ref("");
+const chosenSkills = ref<string[]>([]);
 const wasTrusted = ref(false);
 const isLoaded = ref(!id);
 const problem = ref("");
@@ -59,7 +60,7 @@ const stopWaiting = watch(
       const { ins, outs } = agent;
       const [first, about] = await Promise.all([
         Promise.all([ins.model.get(), ins.instructions.get(), ins.harness.get()]),
-        Promise.all([ins.tools.get(), ins.ownTools.get(), ins.folder.get(), outs.isTrusted.get()]),
+        Promise.all([ins.tools.get(), ins.ownTools.get(), ins.folder.get(), outs.isTrusted.get(), ins.skills.get()]),
       ]);
       model.value = first[0];
       instructions.value = first[1] ?? "";
@@ -69,6 +70,7 @@ const stopWaiting = watch(
       wasTrusted.value = about[3] ?? false;
       own.value = about[1] === "ask" && wasTrusted.value ? "on" : (about[1] ?? "ask");
       folder.value = about[2] ?? "";
+      chosenSkills.value = about[4] ?? [];
       name.value = agent.descriptor.name;
       isLoaded.value = true;
     });
@@ -76,6 +78,39 @@ const stopWaiting = watch(
   { immediate: true },
 );
 onScopeDispose(stopWaiting);
+
+/** Its instructions can be its own, or follow a text that several agents share. */
+const link = computed(() => [...links.value.values()].find(({ to }) => id && to === `${id}#ins.instructions`));
+const linked = computed(() => link.value?.from.split("#")[0] ?? "");
+/** What has been chosen here. Null until then. */
+const source = ref<string | null>(null);
+const follows = computed(() => source.value ?? linked.value);
+const sharedText = ref("");
+watch(
+  () => shared.value.find(({ id }) => id === follows.value)?.object,
+  (object, _, onCleanup) => {
+    sharedText.value = "";
+    if (!object) return;
+    const { outs } = object as RemoteObject<DefinitionOf<"Instructions@1">>;
+    onCleanup(outs.text.subscribe((text) => (sharedText.value = text ?? "")));
+  },
+  { immediate: true },
+);
+async function saveInstructions({ ins }: RemoteObject<DefinitionOf<"Agent@1">>) {
+  if (link.value && follows.value !== linked.value) await hub.unlink(link.value.id);
+  if (!follows.value) await ins.instructions.set(instructions.value);
+  else if (follows.value !== linked.value) {
+    await hub.link(`${follows.value}#outs.text`, ins.instructions, { exclusive: true });
+  }
+}
+
+/** Those that there are, and those that were chosen but are gone. */
+const skillChoices = computed(() => [
+  ...skills.value.map(({ id, descriptor }) => ({ id, name: descriptor.name, isGone: !descriptor.online })),
+  ...chosenSkills.value
+    .filter((chosen) => !skills.value.some(({ id }) => id === chosen))
+    .map((id) => ({ id, name: id, isGone: true })),
+]);
 
 /** What each provider has now. */
 const models = ref<Record<string, Provider["models"]>>({});
@@ -125,6 +160,7 @@ const save = () =>
       tools: things.value === "rules" ? rules.value : rulesFor(canUse.value ? things.value : "none"),
       ownTools: own.value === "off" ? ("off" as const) : ("ask" as const),
       folder: folder.value.trim(),
+      skills: canUse.value ? [...chosenSkills.value] : [],
     };
     const isTrusted = canUse.value && own.value === "on";
     const title = name.value.trim() || "Agent";
@@ -133,11 +169,12 @@ const save = () =>
       const { ins, calls } = agent.value;
       await Promise.all([
         ins.model.set(value),
-        ins.instructions.set(instructions.value),
+        saveInstructions(agent.value),
         ins.harness.set(harness.value),
         ins.tools.set(may.tools),
         ins.ownTools.set(may.ownTools),
         ins.folder.set(may.folder),
+        ins.skills.set(may.skills),
         title !== item.value?.descriptor.name && calls.rename({ name: title }),
       ]);
       // A change ends the trust, so it is given again.
@@ -146,11 +183,12 @@ const save = () =>
       const ins = {
         ...may,
         model: value,
-        instructions: instructions.value,
+        instructions: follows.value ? "" : instructions.value,
         ...(harness.value && { harness: harness.value }),
       };
       const made = await hub.create("Agent@1", { name: title, ins });
       latestAgent.set(made.id);
+      if (follows.value) await saveInstructions(made);
       if (isTrusted) await made.calls.trust({ isTrusted });
     }
     location.hash = addressOf("new");
@@ -188,10 +226,31 @@ function remove() {
       </select>
       <span v-else class="warn">There is no model server. Approve one in Administration, such as Model servers.</span>
     </label>
-    <label>
-      <b>Instructions</b>
-      <textarea v-model="instructions" rows="8" :disabled="!isLoaded" />
-    </label>
+    <div class="part">
+      <label>
+        <b>Instructions</b>
+        <select
+          v-if="shared.length > 0 || follows"
+          aria-label="Where its instructions are"
+          :value="follows"
+          :disabled="!isLoaded"
+          @change="source = ($event.target as HTMLSelectElement).value"
+        >
+          <option value="">Its own</option>
+          <option v-for="{ id: key, descriptor } in shared" :key="key" :value="key">Shared: {{ descriptor.name }}</option>
+          <option v-if="follows && !shared.some(({ id: key }) => key === follows)" :value="follows">
+            {{ follows }} (not there)
+          </option>
+        </select>
+      </label>
+      <template v-if="follows">
+        <textarea :value="sharedText" rows="8" aria-label="Shared instructions" readonly />
+        <small class="dim">
+          Other agents can use these too. <a :href="addressOf('file', follows)">Change them for all</a>
+        </small>
+      </template>
+      <textarea v-else v-model="instructions" rows="8" aria-label="Instructions" :disabled="!isLoaded" />
+    </div>
     <label v-if="harnesses.length > 1">
       <b>Harness</b>
       <select v-model="harness" :disabled="!isLoaded">
@@ -230,6 +289,16 @@ function remove() {
         <input v-model="folder" type="text" placeholder="One of its own" spellcheck="false" autocapitalize="off" />
         <small class="dim">Where it starts. It may read in this folder without asking.</small>
       </label>
+      <div v-if="skillChoices.length > 0" class="part" role="group" aria-label="Skills">
+        Skills
+        <label v-for="{ id: key, name: skill, isGone } in skillChoices" :key="key" class="check">
+          <input v-model="chosenSkills" type="checkbox" :value="key" />
+          <span :class="{ warn: isGone }">{{ skill }}{{ isGone ? " (not there)" : "" }}</span>
+        </label>
+        <small class="dim">
+          What it reads about only when it needs it. <a :href="addressOf('files')">See what they say</a>
+        </small>
+      </div>
     </fieldset>
     <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
     <div class="chips">
@@ -252,9 +321,18 @@ function remove() {
   max-width: 42rem;
   padding: 1.5rem 2rem 4rem;
 }
-label {
+label,
+.part {
   display: grid;
   gap: 0.3rem;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+textarea[readonly] {
+  color: var(--dim);
 }
 fieldset {
   display: grid;

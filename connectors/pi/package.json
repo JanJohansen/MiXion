@@ -16,7 +16,7 @@
     "icon": "./icon.svg",
     "server": "./index.ts",
     "permissions": {
-      "share": ["pi.*", "Session", "Harness"],
+      "share": ["pi.*", "Session", "Harness", "Skill"],
       "read": ["*"],
       "control": ["*"]
     },

@@ -186,12 +186,10 @@ Models, agents and conversations as objects, run by programs that others have ma
    - [x] tools for MiXion's objects, with rules, and requests that a person answers
    - [x] files and commands, with the permission `system`
    - [x] its normal configuration, which it can change itself
-   - [ ] instructions and skills as files that objects show
-3. GitHub Copilot.
-4. Claude.
-5. An MCP server that any agent can connect to, also from outside MiXion (AI.md, section 7).
+   - [x] instructions and skills as files that objects show, also those that Pi makes itself
+3. An MCP server that any agent can connect to, also from outside MiXion (AI.md, section 7).
 
-Local models are used first. Logging in with a subscription comes later.
+Local models are used first. GitHub Copilot and Claude as harnesses, and logging in with a subscription, come later.
 
 **Done when**
 - a local model can be chosen from a list, without typing a path or an address
@@ -254,6 +252,7 @@ Still to come:
 - [ ] The same controls on dashboards
 
 ### Later
+- GitHub Copilot and Claude as harnesses (AI.md, sections 2, 3 and 8)
 - Flows as nodes in other flows
 - Several flow servers, with a choice of where a flow runs. An ESP32 could be a small one, with the operators that are built into its firmware
 - Each flow in a process of its own, with its own key

@@ -241,14 +241,16 @@ export class SessionRunner {
       const definition = await this.#currentDefinition();
       const model = await prepareModel(this.hub, definition.model, signal);
       const agent = this.node.ins.agent.value;
-      const { rules, ...access } = await this.agents.readAccess(agent);
+      const { rules, missing, ...access } = await this.agents.readAccess(agent);
       // An agent that lacks its tools may pretend that it used them.
-      if (!this.house && Object.keys(rules).length > 0) {
-        throw new Error(`${definition.name} may use things in MiXion, but what runs this conversation cannot. Start a new conversation`);
+      const uses = Object.keys(rules).length > 0 ? "things in MiXion" : access.skills.length > 0 ? "skills" : "";
+      if (!this.house && uses) {
+        throw new Error(`${definition.name} may use ${uses}, but what runs this conversation cannot. Start a new conversation`);
       }
       const tools = this.house?.tools(rules) ?? [];
       this.#conversation ??= await this.program.open({ key: this.#key, agent: agent ?? "", definition });
       signal.throwIfAborted();
+      for (const { id, problem } of missing) this.#use(`Read the skill ${id}`, {}).failed(problem);
       outs.state.set("working");
       const request = async (about: PersonRequest) => {
         const given = await this.#request(about, signal);

@@ -91,7 +91,8 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
 
   /** One that can use tools, if the agent may use something. Otherwise, the simplest. */
   const firstFor = async (agent: RemoteObject<DefinitionOf<"Agent@1">>) => {
-    const needsTools = Object.keys((await agent.ins.tools.get()) ?? {}).length > 0;
+    const [tools, skills] = await Promise.all([agent.ins.tools.get(), agent.ins.skills.get()]);
+    const needsTools = Object.keys(tools ?? {}).length > 0 || (skills ?? []).length > 0;
     const online = harnesses.objects.filter(({ descriptor }) => descriptor.online);
     const fits = await Promise.all(online.map(async ({ outs }) => (await outs.usesTools.get()) === needsTools));
     return online.find((_, index) => fits[index]) ?? online[0];

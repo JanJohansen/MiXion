@@ -26,6 +26,7 @@
       "name": "@mixion/chat",
       "version": "0.1.0",
       "dependencies": {
+        "@mixion/agent": "workspace:*",
         "@mixion/core": "workspace:*",
         "@mixion/sdk": "workspace:*",
         "@mixion/ui": "workspace:*",
@@ -33,7 +34,6 @@
         "vue": "^3.5.47",
       },
       "devDependencies": {
-        "@mixion/agent": "workspace:*",
         "@types/markdown-it": "^14.1.2",
         "@vitejs/plugin-vue": "^6.1.1",
         "vite": "^8.4.2",

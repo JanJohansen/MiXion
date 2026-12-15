@@ -2,7 +2,7 @@
 
 This is the proposal for step 9A in [PLAN.md](PLAN.md). When a part has been agreed on and built, it moves to [DESIGN.md](DESIGN.md). In the end this file is deleted.
 
-**Agreed on 2026-12-14:** everything in the table in section 1 is an object, a conversation is separate from the agent it uses, a changed definition is used by new conversations, the harnesses may use their own tools, local models come first, and the order in section 9. Also: instructions and skills are files that objects show and edit (section 4), the permission `system` with `ask` as the start (section 7), removal of old sessions with a time that can be changed (DESIGN 14.7), and model servers that start and stop by themselves (section 3). **Built:** the connector for Seppia, finding its program and models, starting and stopping it automatically, the plugin "Model servers" (DESIGN 14.8), and conversations without tools, with the session manager and the chat app. Also Pi, with tools and requests (DESIGN 14.7 and 14.9). The rest is a proposal, and section 10 has the answers so far.
+**Agreed on 2026-12-14:** everything in the table in section 1 is an object, a conversation is separate from the agent it uses, a changed definition is used by new conversations, the harnesses may use their own tools, local models come first, and the order in section 9. Also: instructions and skills are files that objects show and edit (section 4), the permission `system` with `ask` as the start (section 7), removal of old sessions with a time that can be changed (DESIGN 14.7), and model servers that start and stop by themselves (section 3). **Built:** the connector for Seppia, finding its program and models, starting and stopping it automatically, the plugin "Model servers" (DESIGN 14.8), and conversations without tools, with the session manager and the chat app. Also Pi, with tools and requests (DESIGN 14.7 and 14.9), and instructions and skills as files with objects (DESIGN 14.7). **Decided on 2026-12-15:** the MCP server comes next, and GitHub Copilot and Claude come later. The rest is a proposal, and section 10 has the answers so far.
 
 ## 1. The idea
 
@@ -87,23 +87,18 @@ Built for Seppia, and described in DESIGN 14.6. A session calls `prepare` before
 
 ## 4. Instructions and skills
 
-**They are files, and the objects show them.** The data folder has `ai/instructions/<name>.md` and `ai/skills/<name>/SKILL.md`. Each file is one object, with its content in the out `text`.
+Built, and described in DESIGN 14.7. Still to come:
 
-- Edited in MiXion, the file is written. Edited in another editor, the object follows at once.
-- More folders can be added in the settings, such as a Git repository. A skill can then be shared with Claude Code or Copilot outside MiXion, in the same format.
-- `version` changes with the content, so that a session knows whether it is outdated.
-- A text can also be linked from something else, such as a flow that adds who is at home.
-- Until this is built, skills for Pi are in its configuration folder (DESIGN 14.9), and count for all of its agents.
-
-**Skills can contain programs.** Changing one therefore needs the permission `code`.
+- **Linking skills in a flow.** An agent in a flow has them as a setting.
+- **Renaming.** Today, a new one is made, or the file is renamed, which makes it another object.
+- **A harness on another machine** cannot read the files of a skill.
 
 ## 5. Agents
 
-Built with `harness`, `model`, `instructions`, `tools`, `ownTools` and `folder`, and described in DESIGN 14.7. The rest is added when a harness can use it, which needs no new version of the type:
+Built with `harness`, `model`, `instructions`, `tools`, `ownTools`, `folder` and `skills`, and described in DESIGN 14.7. The rest is added when a harness can use it, which needs no new version of the type:
 
 | In | Meaning |
 |---|---|
-| `skills` | any number |
 | `effort` | how much it should think |
 | `maxSteps` | how many requests to the model one question may lead to |
 
@@ -126,12 +121,18 @@ Rules for MiXion's objects, the harness's own tools, requests and the permission
 
 ### An MCP server for any agent
 
-Decided on 2026-12-14, for later: MiXion gets an MCP server that any agent can connect to, such as your usual Claude Code or Pi, also from outside MiXion.
+Decided on 2026-12-14: MiXion gets an MCP server that any agent can connect to, such as your usual Claude Code or Pi, also from outside MiXion. It offers the same four tools as our own agents have, from the same code (`packages/agent`). It is the next step since 2026-12-15. This is the proposal for how:
 
-- It offers the same four tools as our own agents have, from the same code (`packages/agent`).
-- Whoever connects is a device, which is approved and gets permissions like any other, and has rules like those of an agent.
-- A person who must agree to something is asked in the chat app, or in the program that is connected.
-- Pi does not need it, since it gets the tools directly, and can therefore never start without them. Copilot and Claude run as programs of their own, and may be the first to use it.
+- **A plugin, `mcp`,** is the server. It is approved like any other, and asks for `read` and `control` of everything, like Pi, since the rules decide the rest.
+- **Each program that connects is an object,** such as "Claude Code on the laptop", with the same in `tools` as an agent: which objects it may read, change, or must ask about. It is made in the chat app, with rules that only read from the start.
+- **Making one gives an address and a token,** which is shown once, with the text to paste into the program. The plugin saves only a hash of it. The token stops working when the object is removed.
+- **Over HTTP** ("streamable HTTP"), which Claude Code, Pi and most others can use. At first it can only be reached from the same machine. From others it needs the certificates of DESIGN 12.6.
+- **Someone must agree to what has `ask`.** The request is shown in the chat app, as for our own agents, and the tool waits. Programs that can ask their own user, which MCP calls elicitation, can do that later.
+- **What was done is shown** on the object: the latest uses, with the time and the result, so that a person can see what an outside agent has changed.
+- **Files and commands are not offered.** The programs have their own.
+- **Instructions and skills** could be offered too, since MCP has prompts and resources. This waits until somebody needs it.
+
+Pi does not need the server, since it gets the tools directly, and can therefore never start without them.
 
 ## 8. How a harness is added
 
@@ -145,14 +146,14 @@ Decided on 2026-12-14, for later: MiXion gets an MCP server that any agent can c
 | Model provider | Seppia, and others | the address of the request | `registerProvider` | `provider` | `ANTHROPIC_BASE_URL` |
 | Agent: model | the chat app's server | `model` in the request | `model` | `model` | `model` |
 | Agent: instructions | the same | the first message | its resource loader | system message | `systemPrompt` |
-| Skills | the same, later | none | its configuration folder; later `additionalSkillPaths` | `skillDirectories` | a local plugin |
+| Skills | the chat app's server, and Pi's own | none | `additionalSkillPaths`, and its configuration folder | `skillDirectories` | a local plugin |
 | Our tools | the same | none | `customTools` | `mcpServers` | `mcpServers` |
 | Session | the harness's plugin | `messages` | `SessionManager`, a file | `createSession`, `resumeSession` | a session, and `resume` |
 | `send` | | a request | `session.prompt` | `session.send` | `query()` |
 | Requests for permission | the same | none | an extension | `onPermissionRequest` | `canUseTool` |
 | Session manager | the chat app's server | none | none | none | none |
 
-The column for Basic has been tested with Seppia, and the one for Pi with a pretend model server, in a browser: the objects were enough, and the chat app knows nothing about Basic, Pi or Seppia. The columns for Copilot and Claude are from the trials and from their documentation. Each is confirmed when its plugin is built.
+The column for Basic has been tested with Seppia, and the one for Pi with Qwen on Seppia, in a browser: the objects were enough, and the chat app knows nothing about Basic, Pi or Seppia. The columns for Copilot and Claude are from the trials and from their documentation. Each is confirmed when its plugin is built.
 
 **Basic is the smallest harness there can be.** It sends the conversation to the model and shows the answer, without tools or skills. It is there so that a simple conversation needs nothing to be downloaded, and it uses only what the others also get, so it shows whether these objects are enough.
 
@@ -167,9 +168,10 @@ Each harness is configured with its own normal files, in a folder that belongs t
    4. a session without tools, with the harness Basic, and the session manager (built)
    5. a chat app (built)
    6. LM Studio, Ollama, OpenRouter and others with the same format, in one plugin, "Model servers", with a list of servers
-2. **Pi,** with tools and requests (built). Instructions and skills as files with objects are still to come (section 4).
-3. **GitHub Copilot.**
-4. **Claude.**
+2. **Pi,** with tools and requests, and instructions and skills as files with objects (built).
+3. **An MCP server** that any agent can connect to (section 7).
+
+Later: GitHub Copilot, and then Claude.
 
 PLAN has what must be true before the step is done.
 
@@ -185,6 +187,20 @@ Answered on 2026-12-14:
 
 6. Pi has a fixed version in its plugin. It may read and control MiXion's objects, but asks before it uses files or commands. Each agent has a folder of its own.
 7. Pi is configured in its normal way, and can extend itself. An MCP server for any agent comes later (section 7).
+
+Answered on 2026-12-15:
+
+8. Removed instructions and skills are moved to a trash folder.
+9. Files in folders that somebody adds can only be read, unless that is allowed for the folder.
+10. Skills that Pi makes for itself are objects too, so that other agents can use them.
+11. The MCP server comes before GitHub Copilot and Claude, which come later.
+
+**About the MCP server, not answered yet:**
+
+12. May a new program only read, until you give it more? *Suggestion: yes.*
+13. Is a token for each program, pasted into its settings, good enough? MCP also has a login through the browser (OAuth), which is more work, and is only needed by programs on the internet. *Suggestion: yes, tokens.*
+14. Only from the same machine at first? *Suggestion: yes, until there are certificates.*
+15. When something needs a yes: is the chat app enough at first? *Suggestion: yes. It can also send the event `needsPerson`, for a message to a phone.*
 
 ## 11. Sources
 

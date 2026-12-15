@@ -12,20 +12,26 @@ const SECRET = /^(auth|models|mcp)\.json$/i;
 interface GuardOptions {
   cwd: string;
   config: string;
+  /** The folders of the skills that were chosen for the agent. */
+  skills: readonly string[];
   /** Tools that ask by themselves, if that is needed. */
   free: readonly string[];
   /** The question that is being answered. */
   question: () => Question | null;
 }
 
-export function guard({ cwd, config, free, question }: GuardOptions): ExtensionFactory {
+export function guard({ cwd, config, skills, free, question }: GuardOptions): ExtensionFactory {
   return (pi) => {
     pi.on("tool_call", async ({ toolName, input }) => {
       const now = question();
       const args = input as Record<string, unknown>;
       if (!now) return { block: true, reason: "Nobody has asked for this" };
       if (free.includes(toolName) || now.access.ownTools === "on") return;
-      if (mayRead(toolName, args, cwd, config)) return;
+      if (now.access.ownTools === "off") {
+        if (toolName === "read" && mayReadIn(skills, args, cwd)) return;
+        return { block: true, reason: "You may only read your skills" };
+      }
+      if (mayRead(toolName, args, cwd, config, skills)) return;
       try {
         await now.allow({ ...requestFor(toolName, args), needsSystem: true });
       } catch (error) {
@@ -35,14 +41,28 @@ export function guard({ cwd, config, free, question }: GuardOptions): ExtensionF
   };
 }
 
-/** Its own folder, its configuration and its manual may be read without asking, but not its keys. */
-export function mayRead(tool: string, { path = "." }: Record<string, unknown>, cwd: string, config: string): boolean {
+/** A file in one of these folders. */
+function mayReadIn(folders: readonly string[], { path }: Record<string, unknown>, cwd: string): boolean {
+  if (typeof path !== "string" || /^[~@]/.test(path.trim())) return false;
+  const file = resolve(cwd, path.trim());
+  return folders.some((folder) => isInside(file, folder)) && !SECRET.test(basename(file));
+}
+
+/** Its own folder, its skills, its configuration and its manual may be read without asking, but not its keys. */
+export function mayRead(
+  tool: string,
+  args: Record<string, unknown>,
+  cwd: string,
+  config: string,
+  skills: readonly string[] = [],
+): boolean {
+  const { path = "." } = args;
   if (tool === "tool_search") return true;
   if (!["read", "ls", "find", "grep"].includes(tool) || typeof path !== "string") return false;
   // Pi gives these a meaning of their own.
   if (/^[~@]/.test(path.trim())) return false;
+  if (mayReadIn([cwd, getPackageDir(), ...skills], { path }, cwd)) return true;
   const file = resolve(cwd, path.trim());
-  if (isInside(file, cwd) || isInside(file, getPackageDir())) return !SECRET.test(basename(file));
   // Grep shows what is in files.
   return tool !== "grep" && isInside(file, config) && !SECRET.test(basename(file));
 }

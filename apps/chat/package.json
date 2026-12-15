@@ -9,6 +9,7 @@
     "build": "vite build web"
   },
   "dependencies": {
+    "@mixion/agent": "workspace:*",
     "@mixion/core": "workspace:*",
     "@mixion/sdk": "workspace:*",
     "@mixion/ui": "workspace:*",
@@ -16,7 +17,6 @@
     "vue": "^3.5.47"
   },
   "devDependencies": {
-    "@mixion/agent": "workspace:*",
     "@types/markdown-it": "^14.1.2",
     "@vitejs/plugin-vue": "^6.1.1",
     "vite": "^8.4.2"
@@ -28,11 +28,49 @@
     "server": "./server/index.ts",
     "web": "./web/dist",
     "permissions": {
-      "share": ["Agent", "SessionManager"],
-      "read": ["Harness", "Agent", "Session"],
-      "control": ["Session"],
-      "create": ["Session"],
+      "share": [
+        "Agent",
+        "SessionManager",
+        "Instructions",
+        "Skill",
+        "AgentFiles"
+      ],
+      "read": [
+        "Harness",
+        "Agent",
+        "Session"
+      ],
+      "control": [
+        "Session"
+      ],
+      "create": [
+        "Session"
+      ],
       "system": true
+    },
+    "settings": {
+      "folders": {
+        "type": "map",
+        "default": {},
+        "label": "Folders with instructions and skills",
+        "description": "MiXion has its own. Others can be added, such as the .claude folder of a repository",
+        "items": {
+          "type": "struct",
+          "fields": {
+            "name": "string",
+            "folder": {
+              "type": "string",
+              "label": "Folder",
+              "description": "It has instructions/<name>.md, skills/<name>/SKILL.md, or both"
+            },
+            "canEdit": {
+              "type": "boolean",
+              "default": false,
+              "label": "Can be changed in MiXion"
+            }
+          }
+        }
+      }
     }
   }
 }

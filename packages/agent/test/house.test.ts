@@ -262,3 +262,31 @@ test("a harness without tools does not pretend, and what was saved is forgotten 
   await Bun.sleep(2200);
   expect(forgotten).toEqual([session.id.slice("pi/".length)]);
 });
+
+test("an agent gets the skills that were chosen for it, and people see which are missing", async () => {
+  const asked: Question[] = [];
+  const act = async (question: Question) => (asked.push(question), question.answer.text("ok"));
+  const { broker, agent, session } = await setUp(act);
+  const owner = connect(broker, "files");
+  await owner.share("Skill@1", { key: "tea", name: "tea", outs: { folder: "/skills/tea" } });
+  await owner.share("Skill@1", { key: "bad", name: "bad", outs: { folder: "/skills/bad", problem: "It has no description" } });
+  agent.ins.skills.set(["files/tea", "files/bad", "files/gone", "files/tea"]);
+  await session.calls.send({ text: "Tea?" });
+  await waitFor(session.outs.answer, "ok");
+  expect(asked[0]!.access.skills).toEqual([{ name: "tea", folder: "/skills/tea" }]);
+  expect(await told(session)).toEqual([
+    "user Tea?",
+    "tool Read the skill bad (failed: It has no description)",
+    "tool Read the skill files/gone (failed: It is not there any more)",
+    "assistant ok",
+  ]);
+});
+
+test("a harness without tools does not pretend that it has skills", async () => {
+  const { broker, agent, session } = await setUp(async () => {}, { usesTools: false });
+  await connect(broker, "files").share("Skill@1", { key: "tea", name: "tea", outs: { folder: "/skills/tea" } });
+  agent.ins.skills.set(["files/tea"]);
+  await session.calls.send({ text: "Tea?" });
+  await waitFor(session.outs.state, "failed");
+  expect(await session.outs.problem.get()).toContain("may use skills");
+});

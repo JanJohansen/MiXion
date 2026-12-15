@@ -83,7 +83,7 @@ function setUp(replies: Reply[], { folder = newFolder(), instructions = "Be kind
       messages: [],
       model: { url: server.url, format: "openai", name: "small", context: 100_000, token: "secret" },
       isRetry: false,
-      access: { ownTools: "off", folder: "", tools: [], ...access },
+      access: { ownTools: "off", folder: "", tools: [], skills: [], ...access },
       answer: {
         text: (piece) => void (answer += piece),
         thinking: (piece) => void told.push(`thinking ${piece}`),
@@ -259,4 +259,68 @@ test("only what Pi reads counts as a change of the configuration", () => {
   mkdirSync(join(config, "skills", "tea"), { recursive: true });
   writeFileSync(join(config, "skills", "tea", "SKILL.md"), "x");
   expect(configState(config)).not.toBe(before);
+});
+
+/** A skill outside Pi's configuration, as the chat app has them. */
+function newSkill(name: string, description: string): { name: string; folder: string } {
+  const folder = join(newFolder(), name);
+  mkdirSync(folder);
+  writeFileSync(join(folder, "SKILL.md"), `---\nname: ${name}\ndescription: ${description}\n---\nUse two bags`);
+  return { name, folder };
+}
+
+test("an agent without files can read its skills, and nothing else", async () => {
+  const tea = newSkill("tea", "When somebody wants tea");
+  const { open, ask, requests, told, asked, config, folder } = setUp([
+    { tool: "read", args: { path: join(tea.folder, "SKILL.md") } },
+    { tool: "read", args: { path: "../../config/settings.json" } },
+    { text: "Two" },
+    { text: "Again" },
+    { text: "None" },
+  ]);
+  mkdirSync(join(config, "skills", "own"), { recursive: true });
+  writeFileSync(join(config, "skills", "own", "SKILL.md"), "---\nname: own\ndescription: Of Pi\n---\nx");
+  writeFileSync(join(config, "settings.json"), "{}");
+  const conversation = open();
+  expect(await ask(conversation, "Tea?", { tools: [lamp], skills: [tea] })).toBe("Two");
+  expect(toolsIn(requests[0]).sort()).toEqual(["mixion_set", "read"]);
+  expect(systemIn(requests[0])).toContain("When somebody wants tea");
+  expect(systemIn(requests[0])).not.toContain("Of Pi");
+  expect(told).toContainEqual(expect.stringContaining("Use two bags"));
+  expect(told).toContainEqual(expect.stringContaining("failed: You may only read your skills"));
+  expect(asked).toEqual([]);
+  expect(folder).toBeString();
+
+  // A change is used from the next question, and so is a skill that is taken away.
+  writeFileSync(join(tea.folder, "SKILL.md"), "---\nname: tea\ndescription: When somebody is thirsty\n---\nx");
+  await ask(conversation, "More?", { tools: [lamp], skills: [tea] });
+  expect(systemIn(requests[3])).toContain("When somebody is thirsty");
+  await ask(conversation, "More?", { tools: [lamp] });
+  expect(systemIn(requests[4])).not.toContain("thirsty");
+  expect(toolsIn(requests[4])).toEqual(["mixion_set"]);
+});
+
+test("an agent with files has Pi's own skills too, and looks in folders without asking", async () => {
+  const tea = newSkill("tea", "When somebody wants tea");
+  const { open, ask, requests, told, asked, config } = setUp([
+    { tool: "ls", args: { path: tea.folder } },
+    { tool: "ls", args: { path: "." } },
+    { text: "ok" },
+    { text: "ok" },
+  ]);
+  const own = join(config, "skills", "own");
+  mkdirSync(own, { recursive: true });
+  writeFileSync(join(own, "SKILL.md"), "---\nname: own\ndescription: Of Pi\n---\nx");
+  const conversation = open();
+  // One that Pi has anyway can also have been chosen.
+  const access = { ownTools: "ask" as const, skills: [tea, { name: "own", folder: own }] };
+  await ask(conversation, "Look", access);
+  expect(systemIn(requests[0])).toContain("When somebody wants tea");
+  expect(systemIn(requests[0]).split("Of Pi")).toHaveLength(2);
+  expect(told).toContainEqual(expect.stringContaining("SKILL.md"));
+  expect(told.filter((text) => text.includes("failed"))).toEqual([]);
+  expect(asked).toEqual([]);
+  writeFileSync(join(config, "AGENTS.md"), "Be quick");
+  await ask(conversation, "Again", access);
+  expect(toolsIn(requests[3])).toContain("ls"); // Also after Pi has read its configuration again.
 });
