@@ -91,6 +91,57 @@ const versionsOf = <const F>(fields: F) =>
     },
   }) as const;
 
+/** What an agent may do with objects. */
+const RULES = {
+  type: "map",
+  items: {
+    type: "struct",
+    fields: {
+      select: {
+        type: "struct",
+        default: {},
+        description: "Everything that is given must fit. Without any of it, the rule is for all objects",
+        fields: {
+          object: { type: "string", default: "" },
+          type: { type: "string", default: "", description: "Such as Lamp or homeassistant.*" },
+          labels: { type: "map", items: "string", default: {} },
+        },
+      },
+      access: {
+        type: "enum",
+        options: ["none", "read", "ask", "use"],
+        description: "Ask is reading, and asking a person before each change",
+      },
+    },
+  },
+} as const;
+
+/** What something asks people. */
+const REQUESTS = {
+  type: "map",
+  default: {},
+  persist: false,
+  detail: true,
+  description: "What it asks a person, who answers with the call `reply`",
+  items: {
+    type: "struct",
+    fields: {
+      title: "string",
+      text: { type: "string", default: "" },
+      options: { type: "list", items: "string", default: [], description: "Empty if any text can be the answer" },
+      suggestion: { type: "string", default: "" },
+      needsSystem: { type: "boolean", default: false, description: "Only for those with the permission `system`" },
+      time: "time",
+    },
+  },
+} as const;
+
+const REPLY = {
+  detail: true,
+  description: "Answer a request. An empty answer is a no",
+  args: { request: "string", answer: { type: "string", default: "" } },
+} as const;
+
 /** A file that people can read and change through its object. */
 const FILE_OUTS = {
   text: { type: "string", default: "", description: "What the file has" },
@@ -511,32 +562,7 @@ export const STANDARD_TYPES = [
       harness: { type: "ref", of: "Harness@1", setting: true, description: "Without one, the first that fits" },
       model: { ...MODEL, setting: true },
       instructions: { type: "string", default: "", setting: true, description: "What it is, and how it should answer" },
-      tools: {
-        type: "map",
-        default: {},
-        setting: true,
-        description: "What it may do with other objects. Nothing from the start",
-        items: {
-          type: "struct",
-          fields: {
-            select: {
-              type: "struct",
-              default: {},
-              description: "Everything that is given must fit. Without any of it, the rule is for all objects",
-              fields: {
-                object: { type: "string", default: "" },
-                type: { type: "string", default: "", description: "Such as Lamp or homeassistant.*" },
-                labels: { type: "map", items: "string", default: {} },
-              },
-            },
-            access: {
-              type: "enum",
-              options: ["none", "read", "ask", "use"],
-              description: "Ask is reading, and asking a person before each change",
-            },
-          },
-        },
-      },
+      tools: { ...RULES, default: {}, setting: true, description: "What it may do with other objects. Nothing from the start" },
       ownTools: {
         type: "enum",
         options: ["off", "ask"],
@@ -614,6 +640,53 @@ export const STANDARD_TYPES = [
     },
   },
   {
+    name: "OutsideAgent",
+    version: 1,
+    description: "A program outside MiXion with an AI agent that may use objects here, such as Claude Code",
+    tags: ["ai"],
+    ins: {
+      tools: {
+        ...RULES,
+        default: { all: { access: "read" } },
+        setting: true,
+        description: "What it may do with objects. It may only read from the start",
+      },
+    },
+    outs: {
+      url: { type: "string", default: "", detail: true, description: "The address that the program connects to" },
+      hasToken: { type: "boolean", default: false, description: "It can connect with the token that was made last" },
+      program: { type: "string", default: "", description: "What the program calls itself" },
+      lastUsed: { type: "time" },
+      requests: REQUESTS,
+      uses: {
+        type: "map",
+        default: {},
+        detail: true,
+        description: "The latest that it has done. Their names are in the order that they came",
+        items: {
+          type: "struct",
+          fields: {
+            title: "string",
+            time: "time",
+            isChange: { type: "boolean", default: false, description: "It was not only to read something" },
+            input: { type: "string", default: "" },
+            output: { type: "string", default: "" },
+            state: { type: "enum", options: ["running", "done", "failed"] },
+          },
+        },
+      },
+    },
+    calls: {
+      newToken: {
+        detail: true,
+        description: "Make the token that the program must have. It is told only once, and the one before stops working",
+        result: { token: "string" },
+      },
+      reply: REPLY,
+      rename: { detail: true, args: { name: "string" } },
+    },
+  },
+  {
     name: "Session",
     version: 1,
     description: "One conversation with an agent",
@@ -662,24 +735,7 @@ export const STANDARD_TYPES = [
           },
         },
       },
-      requests: {
-        type: "map",
-        default: {},
-        persist: false,
-        detail: true,
-        description: "What it asks a person, who answers with the call `reply`",
-        items: {
-          type: "struct",
-          fields: {
-            title: "string",
-            text: { type: "string", default: "" },
-            options: { type: "list", items: "string", default: [], description: "Empty if any text can be the answer" },
-            suggestion: { type: "string", default: "" },
-            needsSystem: { type: "boolean", default: false, description: "Only for those with the permission `system`" },
-            time: "time",
-          },
-        },
-      },
+      requests: REQUESTS,
       queued: { type: "list", items: "string", default: [], detail: true, description: "Questions that wait for their turn" },
       definition: {
         type: "struct",
@@ -718,11 +774,7 @@ export const STANDARD_TYPES = [
     },
     calls: {
       send: { description: "Ask something. It waits for its turn if an answer is being written", args: { text: "string" } },
-      reply: {
-        detail: true,
-        description: "Answer a request. An empty answer is a no",
-        args: { request: "string", answer: { type: "string", default: "" } },
-      },
+      reply: REPLY,
       stop: { detail: true, description: "Stop the answer, and forget the questions that wait" },
       retry: { detail: true, description: "Ask the latest question again" },
       update: { detail: true, description: "Go on with the agent as it is now" },
@@ -788,7 +840,7 @@ export const STANDARD_TYPES = [
     events: {
       started: { data: { session: "string" } },
       finished: { data: { session: "string", text: "string" } },
-      needsPerson: { description: "A conversation waits for an answer to a request", data: { session: "string", title: "string" } },
+      needsPerson: { description: "A conversation or an outside agent waits for an answer to a request", data: { session: "string", title: "string" } },
     },
     calls: {
       start: {

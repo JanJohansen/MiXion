@@ -4,8 +4,9 @@ import { MixionError } from "@mixion/core";
 import type { Caller, DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import { type Agents, isSame } from "./agents";
 import type { House } from "./house";
+import { People } from "./people";
 import { prepareModel, unlessStopped } from "./model";
-import type { Allow, Conversation, Definition, HarnessProgram, Message, PersonRequest, Question, ToolUse } from "./program";
+import type { Conversation, Definition, HarnessProgram, Message, PersonRequest, Question, ToolUse } from "./program";
 
 const MOST_MESSAGES = 200;
 /** In characters. The hub refuses values above 1 MB. */
@@ -16,19 +17,12 @@ const LONGEST_DETAIL = 1000;
 /** When the hub has had time to remove an object. */
 const REMOVED_MS = 2000;
 
-const YES = "Yes";
-const ALWAYS = "Always in this conversation";
-const NO = "No";
-
 export class SessionRunner {
   #conversation: Conversation | null = null;
   #abort: AbortController | null = null;
   #isWorking = false;
   #isClosed = false;
-  /** What somebody has said "always" to. */
-  readonly #allowed = new Set<string>();
-  readonly #requests = new Map<string, { needsSystem: boolean; options: string[]; answer(text: string): void }>();
-  #requestCount = 0;
+  readonly #people: People;
   #stopWatching = (): void => {};
 
   constructor(
@@ -38,7 +32,18 @@ export class SessionRunner {
     readonly house: House | null,
     readonly program: HarnessProgram,
     readonly saveMs: number,
-  ) {}
+  ) {
+    const { requests, state } = node.outs;
+    this.#people = new People({
+      patch: (change) => requests.patch(change),
+      now: () => hub.now(),
+      always: "Always in this conversation",
+      onChange: (waiting) => {
+        if (waiting > 0) state.set("waiting");
+        else if (state.value === "waiting") state.set("working");
+      },
+    });
+  }
 
   async begin(): Promise<void> {
     const { ins, outs, calls } = this.node;
@@ -62,17 +67,7 @@ export class SessionRunner {
       outs.queued.set([]);
       this.#abort?.abort();
     });
-    calls.reply.handle(({ request: id, answer }, { may }) => {
-      const request = this.#requests.get(id);
-      if (!request) throw new MixionError("not_found", "It is not waiting for this any more");
-      if (request.needsSystem && !may.includes("system")) {
-        throw new MixionError("denied", "Only those with the permission `system` may answer this");
-      }
-      if (answer && request.options.length > 0 && !request.options.includes(answer)) {
-        throw new MixionError("invalid_value", `The answer must be one of: ${request.options.join(", ")}`);
-      }
-      request.answer(answer);
-    });
+    calls.reply.handle((given, caller) => this.#people.reply(given, caller));
     calls.retry.handle(async (_, caller) => {
       await this.#requireRight(caller);
       this.#requireIdle();
@@ -94,6 +89,7 @@ export class SessionRunner {
 
   close(): void {
     this.#isClosed = true;
+    this.#people.close();
     this.#abort?.abort();
     this.#stopWatching();
     this.#conversation?.close?.();
@@ -253,7 +249,7 @@ export class SessionRunner {
       for (const { id, problem } of missing) this.#use(`Read the skill ${id}`, {}).failed(problem);
       outs.state.set("working");
       const request = async (about: PersonRequest) => {
-        const given = await this.#request(about, signal);
+        const given = await this.#people.ask(about, signal);
         // The model server may have stopped while nobody answered.
         await prepareModel(this.hub, definition.model, signal);
         return given;
@@ -284,7 +280,7 @@ export class SessionRunner {
         isRetry,
         access: { ...access, tools },
         answer,
-        allow: this.#allowWith(request),
+        allow: this.#people.allowWith(request),
         request,
         signal,
       };
@@ -340,34 +336,6 @@ export class SessionRunner {
     }
   }
 
-  #request(
-    { title, text = "", options = [], suggestion = "", needsSystem = false }: PersonRequest,
-    signal: AbortSignal,
-  ): Promise<string> {
-    const { outs } = this.node;
-    const id = `r${++this.#requestCount}`;
-    const answered = new Promise<string>((answer) => this.#requests.set(id, { needsSystem, options, answer }));
-    outs.requests.patch({ [id]: { title, text, options, suggestion, needsSystem, time: this.hub.now() } });
-    outs.state.set("waiting");
-    return unlessStopped(answered, signal).finally(() => {
-      this.#requests.delete(id);
-      if (this.#isClosed) return;
-      outs.requests.patch({ [id]: null });
-      if (outs.state.value === "waiting" && this.#requests.size === 0) outs.state.set("working");
-    });
-  }
-
-  #allowWith(request: (about: PersonRequest) => Promise<string>): Allow {
-    return async ({ title, text, kind, needsSystem }) => {
-      if (this.#allowed.has(kind)) return;
-      const answer = await request({ title, text, needsSystem, options: [YES, ALWAYS, NO] });
-      if (answer === ALWAYS) this.#allowed.add(kind);
-      if (answer !== YES && answer !== ALWAYS) {
-        throw new Error("A person said no to this. Do not try it in another way; tell them what you wanted to do");
-      }
-    };
-  }
-
   // --- Messages ---
 
   /** Adds a message, and forgets the oldest ones if there are too many. Returns its name. */
@@ -404,4 +372,4 @@ export class SessionRunner {
   }
 }
 
-const shorten = (text: string) => (text.length > LONGEST_DETAIL ? `${text.slice(0, LONGEST_DETAIL)}…` : text);
+export const shorten = (text: string) => (text.length > LONGEST_DETAIL ? `${text.slice(0, LONGEST_DETAIL)}…` : text);

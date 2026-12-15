@@ -121,16 +121,7 @@ Rules for MiXion's objects, the harness's own tools, requests and the permission
 
 ### An MCP server for any agent
 
-Decided on 2026-12-14: MiXion gets an MCP server that any agent can connect to, such as your usual Claude Code or Pi, also from outside MiXion. It offers the same four tools as our own agents have, from the same code (`packages/agent`). It is the next step since 2026-12-15. This is the proposal for how:
-
-- **A plugin, `mcp`,** is the server. It is approved like any other, and asks for `read` and `control` of everything, like Pi, since the rules decide the rest.
-- **Each program that connects is an object,** such as "Claude Code on the laptop", with the same in `tools` as an agent: which objects it may read, change, or must ask about. It is made in the chat app, with rules that only read from the start.
-- **Making one gives an address and a token,** which is shown once, with the text to paste into the program. The plugin saves only a hash of it. The token stops working when the object is removed.
-- **Over HTTP** ("streamable HTTP"), which Claude Code, Pi and most others can use. At first it can only be reached from the same machine. From others it needs the certificates of DESIGN 12.6.
-- **Someone must agree to what has `ask`.** The request is shown in the chat app, as for our own agents, and the tool waits. Programs that can ask their own user, which MCP calls elicitation, can do that later.
-- **What was done is shown** on the object: the latest uses, with the time and the result, so that a person can see what an outside agent has changed.
-- **Files and commands are not offered.** The programs have their own.
-- **Instructions and skills** could be offered too, since MCP has prompts and resources. This waits until somebody needs it.
+Built on 2026-12-15, and described in DESIGN 14.10. Any agent can connect to it, such as your usual Claude Code or Pi, also from outside MiXion.
 
 Pi does not need the server, since it gets the tools directly, and can therefore never start without them.
 
@@ -169,7 +160,7 @@ Each harness is configured with its own normal files, in a folder that belongs t
    5. a chat app (built)
    6. LM Studio, Ollama, OpenRouter and others with the same format, in one plugin, "Model servers", with a list of servers
 2. **Pi,** with tools and requests, and instructions and skills as files with objects (built).
-3. **An MCP server** that any agent can connect to (section 7).
+3. **An MCP server** that any agent can connect to (built).
 
 Later: GitHub Copilot, and then Claude.
 
@@ -195,12 +186,10 @@ Answered on 2026-12-15:
 10. Skills that Pi makes for itself are objects too, so that other agents can use them.
 11. The MCP server comes before GitHub Copilot and Claude, which come later.
 
-**About the MCP server, not answered yet:**
-
-12. May a new program only read, until you give it more? *Suggestion: yes.*
-13. Is a token for each program, pasted into its settings, good enough? MCP also has a login through the browser (OAuth), which is more work, and is only needed by programs on the internet. *Suggestion: yes, tokens.*
-14. Only from the same machine at first? *Suggestion: yes, until there are certificates.*
-15. When something needs a yes: is the chat app enough at first? *Suggestion: yes. It can also send the event `needsPerson`, for a message to a phone.*
+12. A new program outside MiXion may only read, until it is given more.
+13. Each program has a token, which is pasted into its settings. There is no login through the browser.
+14. Only programs on the same machine can connect, until there are certificates.
+15. When a program needs a yes, it is asked for in the chat app, and the event `needsPerson` is sent.
 
 ## 11. Sources
 

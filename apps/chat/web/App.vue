@@ -10,9 +10,11 @@ import FileForm from "./FileForm.vue";
 import FilesView from "./FilesView.vue";
 import { addressOf, describeAge, groupSessions, parseAddress } from "./logic";
 import NewView from "./NewView.vue";
+import OutsideItem from "./OutsideItem.vue";
+import OutsideView from "./OutsideView.vue";
 import { useChat } from "./store";
 
-const { manager, isOnline, agents } = useChat();
+const { manager, isOnline, agents, outsideAgents } = useChat();
 const status = useStatus();
 const { value: sessions } = useValue(() => manager.value?.outs.sessions);
 
@@ -87,6 +89,19 @@ const BUSY = ["loading", "working"];
           <a :href="addressOf('agent')" class="item" :class="{ selected: isChosen('agent') }">New agent</a>
         </section>
         <section>
+          <h2>Outside agents</h2>
+          <a
+            v-for="{ id, descriptor, object } in outsideAgents"
+            :key="id"
+            :href="addressOf('outside', id)"
+            class="item"
+            :class="{ selected: isChosen('outside', id) }"
+          >
+            <OutsideItem :name="descriptor.name" :agent="object as never" />
+          </a>
+          <a :href="addressOf('outside')" class="item" :class="{ selected: isChosen('outside') }">New outside agent</a>
+        </section>
+        <section>
           <a :href="addressOf('files')" class="item" :class="{ selected: ['files', 'file'].includes(address.page) }">
             Instructions and skills
           </a>
@@ -97,6 +112,7 @@ const BUSY = ["loading", "working"];
       <main>
         <ConversationView v-if="address.page === 'session'" :id="address.id" :key="address.id" />
         <AgentForm v-else-if="address.page === 'agent'" :id="address.id" :key="`agent ${address.id}`" />
+        <OutsideView v-else-if="address.page === 'outside'" :id="address.id" :key="`outside ${address.id}`" />
         <FilesView v-else-if="address.page === 'files'" />
         <FileForm v-else-if="address.page === 'file'" :id="address.id" :key="`file ${address.id}`" />
         <CleanUpView v-else-if="address.page === 'clean'" />

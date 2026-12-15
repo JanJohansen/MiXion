@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Something that an agent did with a tool, so that nobody has to trust what it says about it.
-import type { Message, Use } from "./logic";
+import type { Use } from "./logic";
 
-defineProps<{ message: Message; use?: Use | undefined }>();
+defineProps<{ text?: string | undefined; use?: Omit<Use, "title"> | undefined }>();
 const STATES = { running: "…", done: "✓", failed: "✗" };
 const TEXTS = { running: "Not finished", done: "Done", failed: "Failed" };
 </script>
@@ -11,7 +11,7 @@ const TEXTS = { running: "Not finished", done: "Done", failed: "Failed" };
   <details class="tool" :class="use?.state">
     <summary>
       <span v-if="use" :title="TEXTS[use.state]" :aria-label="TEXTS[use.state]">{{ STATES[use.state] }}</span>
-      {{ message.text }}
+      {{ text }}
     </summary>
     <template v-if="use">
       <pre v-if="use.input">{{ use.input }}</pre>

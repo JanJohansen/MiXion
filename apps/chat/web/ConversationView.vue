@@ -161,7 +161,7 @@ function remove() {
     <div ref="scroller" class="messages" @scroll="onScroll">
       <div class="inner">
         <template v-for="(message, key) in messages" :key="key">
-          <ToolView v-if="message.role === 'tool'" :message :use="uses?.[key]" />
+          <ToolView v-if="message.role === 'tool'" :text="message.text" :use="uses?.[key]" />
           <MessageView v-else :message :is-writing="isAnswering && key === latest" />
         </template>
         <template v-if="isOnline">

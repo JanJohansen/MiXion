@@ -9,7 +9,9 @@ import type { HarnessProgram } from "./program";
 import { SessionRunner } from "./runner";
 
 export { type FilesOptions, requireCode, SharedFiles, shareFiles, skillText } from "./files";
-export { accessTo, fitValue, House, type Rules } from "./house";
+export { People } from "./people";
+export { shorten } from "./runner";
+export { ABOUT_TOOLS, accessTo, fitValue, House, type Rules } from "./house";
 export type * from "./program";
 
 export interface HarnessOptions {
@@ -27,6 +29,7 @@ export interface HarnessOptions {
 export async function offerSessions(hub: Hub, { name, type, program, usesTools = false, saveMs = 1000 }: HarnessOptions): Promise<void> {
   const agents = new Agents(hub);
   const house = usesTools ? new House(hub) : null;
+  await house?.ready();
   const id = await hub.defineType({
     name: type,
     version: 1,

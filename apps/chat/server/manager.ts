@@ -9,6 +9,7 @@ const HOUR = 60 * 60 * 1000;
 const TOGETHER_MS = 100;
 
 type Session = RemoteObject<DefinitionOf<"Session@1">>;
+type Asking = Session | RemoteObject<DefinitionOf<"OutsideAgent@1">>;
 
 export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise<{ stop(): void }> {
   const { ins, outs, calls, events } = await hub.share("SessionManager@1", {
@@ -28,6 +29,27 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
       outs.sessions.set(list());
     }, TOGETHER_MS);
   };
+
+  /** Tells others about each new request. What an earlier connection told is not new. */
+  const watchRequests = ({ id: session, outs }: Asking) => {
+    let asked = new Set<string>();
+    return outs.requests.subscribe((requests, { stale }) => {
+      for (const [id, { title }] of Object.entries(requests ?? {})) {
+        if (!asked.has(id) && !stale) events.needsPerson.emit({ session, title });
+      }
+      asked = new Set(Object.keys(requests ?? {}));
+    });
+  };
+
+  // Programs outside MiXion have no conversation here, but ask people too.
+  const outside = new Map<string, () => void>();
+  hub
+    .discover("OutsideAgent@1", { internal: true })
+    .on("added", (agent) => outside.set(agent.id, watchRequests(agent)))
+    .on("removed", ({ id }) => {
+      outside.get(id)?.();
+      outside.delete(id);
+    });
 
   hub
     .discover("Session@1", { internal: true })
@@ -51,18 +73,11 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
         show();
       };
       const { ins, outs, events: theirs } = session;
-      /** Requests that others have been told about. */
-      let asked = new Set<string>();
       const stops = [
         ins.agent.subscribe((agent) => change({ agent: agent ?? "" })),
         ins.keep.subscribe((keep) => change({ keep: isNode || (keep ?? false) })),
         ins.startedBy.subscribe((startedBy) => change({ node: isNode ? session.id : (startedBy?.node ?? "") })),
-        outs.requests.subscribe((requests, { stale }) => {
-          for (const [id, { title }] of Object.entries(requests ?? {})) {
-            if (!asked.has(id) && !stale) events.needsPerson.emit({ session: session.id, title });
-          }
-          asked = new Set(Object.keys(requests ?? {}));
-        }),
+        watchRequests(session),
         outs.state.subscribe((state, { stale }) => change({ state: stale ? "" : (state ?? "") })),
         outs.lastUsed.subscribe((time) => change({ lastUsed: time ?? 0 })),
         outs.definition.subscribe((definition) =>

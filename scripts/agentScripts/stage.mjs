@@ -130,7 +130,7 @@ export async function play(test) {
     await page?.screenshot({ path: `${here}/failed.png` });
   } finally {
     console.log("page errors:", errors);
-    console.log("told by MiXion:", mixion?.text.split("\n").filter((line) => /\[(pi|chat)\]/.test(line)).join(" / ") || "nothing");
+    console.log("told by MiXion:", mixion?.text.split("\n").filter((line) => /\[(pi|chat|mcp)\]/.test(line)).join(" / ") || "nothing");
     await page?.context().browser()?.close();
     if (mixion) kill(mixion);
     if (lamp) kill(lamp);

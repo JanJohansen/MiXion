@@ -16,7 +16,7 @@ Last updated 2026-12-15. This file tells where the work stopped, and what is nex
 
 1. **Restart MiXion,** with "New version: restart", if it was started before instructions and skills were added.
 2. **Approve Pi again** in Administration. It now also asks to share skills. Until then, agents that use it do not answer.
-3. **Answer the questions 12 to 15** in [AI.md](AI.md), section 10, about the MCP server.
+3. **Approve "Outside agents (MCP)"** in Administration, if programs such as Claude Code should use the things in MiXion. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
 
 ## Where we are
 
@@ -25,6 +25,7 @@ Steps 0 to 8 of [PLAN.md](PLAN.md) are built. Step 9A, AI chat, has begun. Its p
 - **There is a chat app.** It has conversations, agents and cleaning up, and is described in DESIGN 14.7. It was tested with `basic`, the harness without tools, in a browser with Seppia: two windows in the same conversation, stopping, a restart in the middle of an answer, and Seppia turned off.
 - **Pi is a plugin** (DESIGN 14.9). Its agents can find, read and change things in MiXion, and use files and commands after a person has said yes. It is configured with Pi's normal files and can extend itself. It was tested in a browser with a pretend model server: a lamp, a command, a tool that it wrote itself, a restart in the middle, and an agent that does not ask. It was also tried with Qwen on Seppia: it used the tools as it should, said so when a lamp was not there, accepted a no, and made itself a tool and a skill that worked.
 - **Instructions and skills are files that objects show** (DESIGN 14.7). They are made and changed in Chat, under "Instructions and skills", or in an editor, and are chosen on each agent. Skills that Pi makes itself are there too. It was tested in a browser with the real model.
+- **Programs outside MiXion can use it with MCP** (DESIGN 14.10). Each has a token and rules, only reads from the start, and what it has done is shown in Chat. It was tested in a browser with Pi as the program outside, and a pretend model: refusing, asking for more than a minute, giving up, a restart, a new token and removing. It has not been tried with Claude Code or a real model.
 - **Agents have rules** for what they may do, and ask people in the chat (DESIGN 14.7). The new permission `system` is needed to let them use files and commands.
 - **Nodes have controls** (DESIGN 11.7): a Text box, Show, buttons and a countdown. A type only marks its ports, so plugins can use it too. **A plugin can also show its nodes in its own way** (DESIGN 11.8), which Graph does with D3: sensor → Collect → Graph. It was tested in a browser, also with a faulty control.
 - **Agents and conversations work in flows** (DESIGN 14.7): Text box → Conversation with Basic → Show, with an Agent linked to the conversation. It was tested in a browser with a pretend model server, also after a restart, but not yet with the real Seppia.
@@ -33,7 +34,7 @@ Steps 0 to 8 of [PLAN.md](PLAN.md) are built. Step 9A, AI chat, has begun. Its p
 - **Models are found automatically.** After a plugin has been approved, its `detect` file looks for values for its settings (DESIGN 14.2). For Seppia it finds the program and the models. It was tested in a browser with the real model.
 - **GitHub Copilot and Claude were tried out** with small scripts, which are in [scripts/trials/](../scripts/trials/). Nothing is built for them yet.
 - **Data from the version before Pi still works.** Old agents and conversations were opened with the new version in a browser.
-- Everything is committed on `main`, and the full check passes with 615 tests.
+- Everything is committed on `main`, and the full check passes with 623 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -59,13 +60,14 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 3. **Old conversations are removed** after 30 days, but the time can be changed. A session manager, which is also a node, takes care of it.
 4. **Recurring conversations are grouped by what started them,** and rules can clean up by that, by agent or by model (DESIGN 14.7).
 5. **Pi has a fixed version in its plugin,** is configured with its own normal files, and can extend itself. Each agent has a folder of its own, unless another one is chosen.
-6. **An MCP server that any agent can connect to,** also from outside MiXion, comes later.
-7. **Local models first.** OpenRouter may be used for tests. GitHub Copilot and Claude come later, after the MCP server.
+6. **A program outside MiXion may only read,** until it is given more. It has a token and no login, must run on the same machine, and asks for a yes in the chat app.
+7. **Local models first.** OpenRouter may be used for tests. GitHub Copilot and Claude come later.
 8. **Removed instructions and skills go to a trash folder.** Files in folders that somebody adds can only be read, unless that is allowed for the folder.
 
 ## Next tasks, in this order
 
-1. **An MCP server that any agent can connect to** (AI.md, section 7), when its questions have been answered.
+1. **Try the MCP server with Claude Code** and with a real model: `node outside.mjs` in [scripts/agentScripts](../scripts/agentScripts/README.md) with `MODEL_URL`, when a model server runs.
+2. **Choose what is next:** the rest of step 9A below, or streams, which are step 9B in PLAN.
 
 GitHub Copilot and Claude come later. What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node. A node for flows that starts a new conversation for each question, and `maxRunning`, are also still to come (AI.md, section 6).
 

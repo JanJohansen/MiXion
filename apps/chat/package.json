@@ -38,7 +38,8 @@
       "read": [
         "Harness",
         "Agent",
-        "Session"
+        "Session",
+        "OutsideAgent"
       ],
       "control": [
         "Session"

@@ -192,6 +192,13 @@ test("an agent that uses things gets a harness with tools, and others hear that 
   await user.object(session, "Session@1").calls.reply({ request: "r1", answer: "yes" });
   await waitFor(user.object(session, "Session@1").outs.answer, "yes");
   expect(needed).toEqual(["Open the door?"]);
+  const request = { title: "Turn it off?", time: 1 };
+  const outside = await connect("mcp").share("OutsideAgent@1", { key: "laptop", outs: { requests: { r1: request } } });
+  await until(() => needed.length > 1);
+  outside.outs.requests.set({});
+  outside.outs.requests.set({ r2: { ...request, title: "Turn it on?" } });
+  await until(() => needed.length > 2);
+  expect(needed.slice(1)).toEqual(["Turn it off?", "Turn it on?"]);
 
   // Only some may trust it, and it is trusted only as it was.
   const child = connect("child");

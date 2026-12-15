@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7 and 8 are built. Step 9A has begun: there is a chat app, and agents can use the things in MiXion with Pi. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7 and 8 are built. Step 9A has begun: there is a chat app, agents can use the things in MiXion with Pi, and so can programs outside MiXion with MCP. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
 
 ## Approach
 
@@ -187,7 +187,8 @@ Models, agents and conversations as objects, run by programs that others have ma
    - [x] files and commands, with the permission `system`
    - [x] its normal configuration, which it can change itself
    - [x] instructions and skills as files that objects show, also those that Pi makes itself
-3. An MCP server that any agent can connect to, also from outside MiXion (AI.md, section 7).
+3. Agents outside MiXion:
+   - [x] an MCP server that any agent can connect to, with a token and rules for each of them (DESIGN 14.10)
 
 Local models are used first. GitHub Copilot and Claude as harnesses, and logging in with a subscription, come later.
 

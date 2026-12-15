@@ -173,7 +173,7 @@ Any approved device can register a type. Sharing *objects* of that type is what 
 - **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
 - **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
 - **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.
-- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Functions`, `Recorder`, `ModelProvider`, `Harness`, `Agent`, `Session`, `SessionManager`, `Instructions`, `Skill` and `AgentFiles`.
+- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Functions`, `Recorder`, `ModelProvider`, `Harness`, `Agent`, `Session`, `SessionManager`, `Instructions`, `Skill`, `AgentFiles` and `OutsideAgent`.
 - **During development,** `hub --dev` allows an incompatible replacement if no other client is sharing objects of that type.
 
 Types other than the standard ones normally live in the hub's memory only. Clients register them again when they reconnect.
@@ -1338,7 +1338,7 @@ Two ins of the agent decide this, a third where it works with files, and a fourt
 - **Only those with the permission `system` can say yes.** Others can use the agent, but a command waits for somebody who may allow it.
 - **An agent can be trusted** with the call `trust`, which also needs `system`. It then does not ask, and can only be used by those with `system`. This is an out, `isTrusted`, and not a setting, so that it does not come along when a flow is copied. If the agent is changed, the trust ends.
 
-**Asking people.** A request in `requests` has a title, a text, and the possible answers, or none if any text will do. While it waits, the state is `waiting`, for as long as it takes. The chat app shows it in the conversation and in the list. The manager has the event `needsPerson`, such as for a message to a phone. In a flow nobody may be there, so an agent for flows should use rules without `ask`.
+**Asking people.** A request in `requests` has a title, a text, and the possible answers, or none if any text will do. While it waits, the state is `waiting`, for as long as it takes. The chat app shows it in the conversation and in the list. The manager has the event `needsPerson`, such as for a message to a phone, also for agents outside MiXion (14.10). In a flow nobody may be there, so an agent for flows should use rules without `ask`.
 
 **Instructions and skills that agents share**
 
@@ -1426,6 +1426,26 @@ The connector `pi` runs conversations with [Pi](https://pi.dev), a harness made 
 - **An extension runs in the connector, with everything that the machine's user may do.** To say yes to one is to trust it completely, in the same way as a plugin.
 - **Questions from extensions** are shown in the chat as requests. What only makes sense in a terminal, such as colours and keys, is left out.
 - **A folder that an agent works in can have files for Pi** in `.pi`. These are not used, since opening a folder is not the same as trusting the programs in it. `AGENTS.md` is read.
+
+### 14.10 Agents outside MiXion
+
+The connector `mcp` lets programs with an agent of their own, such as Claude Code or a Pi in a terminal, use the objects in MiXion. They connect with [MCP](https://modelcontextprotocol.io), and get the same four tools as our own agents, from the same code: find, read, set and call. The connector is approved like any other plugin, and asks for `read` and `control` of everything, since the rules of each program decide the rest.
+
+**Each program is an object** of the type `OutsideAgent@1`. It is made in the chat app, under "Outside agents".
+
+- **Its in `tools` has rules like those of an agent** (14.7). A new one may only read. A change is used from the next thing that the program does, without connecting again.
+- **It can never use** agents, conversations, flows, the administration, or itself, like our own agents.
+- **It has a token,** which the call `newToken` makes. It is shown once, with the text to paste into the program. Only a hash of it is saved. A new token replaces the one before and ends what was begun with it, and a removed object's token stops working.
+- **It asks people** through its `requests`, where the rules say `ask`. The chat app shows them, and the manager tells about them with `needsPerson`. "Always" counts until MiXion restarts. Most programs give up after a minute without an answer, so they are told every 15 seconds that a person has not answered yet. If a program still gives up, nobody is asked any more, and nothing is done.
+- **What it has done is in `uses`,** the latest 100, with the time and the result. Nobody has to trust what the program says about it. What was only read is forgotten before what was changed.
+
+**Only programs on the same machine can connect,** at `http://127.0.0.1:7440/mcp`. A setting changes the port. The connector looks at the host and the origin of each request, so that a web page cannot use it, also if its name leads to this machine. From other machines it needs the certificates in 12.6.
+
+**The connector remembers nothing between two requests,** except the tokens and what is shown on the objects. So a program goes on after a restart of MiXion, and both the older versions of MCP and the one from 2026-07-28 can be used.
+
+All four tools are always listed, also to a program that may only read, since many programs ask for the list only once. The answer then says what it may not do, and where a person can allow it.
+
+**Later:** asking the program's own user, which MCP calls elicitation, instructions and skills as its prompts and resources, and login through the browser. Files and commands are not offered, since the programs have their own.
 
 ## 15. Decisions
 

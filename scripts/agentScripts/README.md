@@ -9,7 +9,7 @@ node copy.mjs            copies the repository, with what is not committed
 node pi.mjs              a test
 ```
 
-**They work in a copy,** in `mixion-agent-scripts` in the temporary folder, with data of their own and the ports 7497 to 7499. MiXion can therefore be in use meanwhile. Run `copy.mjs` again after each change. `AGENT_SCRIPTS_PLACE` chooses another folder. Pictures are saved there too.
+**They work in a copy,** in `mixion-agent-scripts` in the temporary folder, with data of their own and the ports 7496 to 7499. MiXion can therefore be in use meanwhile. Run `copy.mjs` again after each change. `AGENT_SCRIPTS_PLACE` chooses another folder. Pictures are saved there too.
 
 | Script | What it tries | Model |
 |---|---|---|
@@ -18,6 +18,7 @@ node pi.mjs              a test
 | `models.mjs` | the plugin Model servers, with a key | pretended |
 | `graph.mjs` | nodes with a look of their own, also with mistakes | none |
 | `agentflow.mjs` | an agent and a conversation in a flow | pretended |
+| `outside.mjs` | a program outside MiXion that uses MCP: Pi, started by itself | pretended, or real with `MODEL_URL` |
 | `real-pi.mjs` | how a real model uses the tools, takes a no, and extends itself | real |
 | `skills.mjs` | instructions and skills that agents share | real |
 

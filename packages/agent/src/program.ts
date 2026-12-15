@@ -36,6 +36,8 @@ export interface AgentTool {
   description: string;
   /** JSON Schema. */
   parameters: { type: "object"; properties: Record<string, object>; required: string[] };
+  /** It can change something, and not only read. */
+  isChange?: boolean;
   /** What a use of it does, for people. It is also shown if it is not done. */
   describe(args: Record<string, unknown>): string;
   /** Returns a text for the model, also when it fails. */

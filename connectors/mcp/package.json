@@ -1,0 +1,38 @@
+{
+  "name": "@mixion/connector-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lets AI agents outside MiXion, such as Claude Code, use the things in it, within rules for each of them",
+  "type": "module",
+  "homepage": "https://modelcontextprotocol.io",
+  "dependencies": {
+    "@mixion/agent": "workspace:*",
+    "@mixion/sdk": "workspace:*",
+    "@modelcontextprotocol/server": "2.5.0"
+  },
+  "devDependencies": {
+    "@mixion/core": "workspace:*",
+    "@modelcontextprotocol/client": "2.5.0"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Outside agents (MCP)",
+    "icon": "./icon.svg",
+    "server": "./index.ts",
+    "permissions": {
+      "share": ["OutsideAgent"],
+      "read": ["*"],
+      "control": ["*"]
+    },
+    "settings": {
+      "port": {
+        "type": "integer",
+        "min": 1,
+        "max": 65535,
+        "default": 7440,
+        "label": "Port",
+        "description": "Where programs on this machine connect. If it is changed, they need the new address"
+      }
+    }
+  }
+}

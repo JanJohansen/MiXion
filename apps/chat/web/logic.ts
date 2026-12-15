@@ -141,3 +141,13 @@ export function describeAge(time: number, now: number): string {
   const days = Math.floor(minutes / 60 / 24);
   return days === 1 ? "1 day" : `${days} days`;
 }
+
+/** What to paste into a program, so that it can connect as an outside agent. */
+export const connectTexts = (url: string, token: string) => ({
+  command: `claude mcp add --transport http mixion ${url} --header "Authorization: Bearer ${token}"`,
+  json: JSON.stringify(
+    { mcpServers: { mixion: { type: "http", url, headers: { Authorization: `Bearer ${token}` } } } },
+    null,
+    2,
+  ),
+});

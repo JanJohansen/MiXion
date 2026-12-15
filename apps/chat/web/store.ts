@@ -2,10 +2,10 @@
 
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { useLists } from "@mixion/ui/lists";
-import { computed } from "vue";
+import { computed, shallowRef } from "vue";
 
 export function useChat() {
-  const { objects, types, links, isA } = useLists();
+  const { objects, types, links, offers, isA } = useLists();
   const ofType = (type: string) =>
     computed(() =>
       [...objects.value.values()]
@@ -30,10 +30,16 @@ export function useChat() {
     providers: ofType("ModelProvider@1"),
     instructions: ofType("Instructions@1"),
     skills: ofType("Skill@1"),
+    outsideAgents: ofType("OutsideAgent@1"),
+    /** The plugin for them runs. */
+    hasOutside: computed(() => [...offers.value.values()].some(({ type }) => type === "OutsideAgent@1")),
     /** Makes new ones. */
     files: computed(() => files.value[0]?.object as RemoteObject<DefinitionOf<"AgentFiles@1">> | undefined),
   };
 }
+
+/** The token of an outside agent that was just made. It is told only once, so it is shown until the page is left. */
+export const madeToken = shallowRef<{ agent: string; token: string } | null>(null);
 
 const LATEST = "mixion-chat-agent";
 /** The agent that was used last in this browser. */

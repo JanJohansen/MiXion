@@ -15,6 +15,7 @@ import {
   thingsOf,
 } from "./logic";
 import { latestAgent, useChat } from "./store";
+import ThingsSelect from "./ThingsSelect.vue";
 
 const { id } = defineProps<{ id: string; isFirst?: boolean }>();
 const { harnesses, providers, objects, links, instructions: shared, skills } = useChat();
@@ -262,13 +263,7 @@ function remove() {
       <legend><b>What it may do</b></legend>
       <label>
         Things in MiXion
-        <select v-model="things">
-          <option value="none">Nothing</option>
-          <option value="read">Read</option>
-          <option value="ask">Read, and ask before it changes something</option>
-          <option value="use">Read and change</option>
-          <option v-if="things === 'rules' || thingsOf(rules) === 'rules'" value="rules">As its own rules say</option>
-        </select>
+        <ThingsSelect v-model="things" :has-rules="things === 'rules' || thingsOf(rules) === 'rules'" />
         <small class="dim">Such as lamps and sensors. It can never use agents, conversations, flows or the administration.</small>
       </label>
       <label>

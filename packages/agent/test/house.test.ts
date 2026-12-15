@@ -180,7 +180,7 @@ test("uses of tools are shown among the messages", async () => {
   expect(await told(session)).toEqual([
     "user Light, please",
     "assistant I will turn it on.",
-    "tool Set ha/desk: on = true (done: Done. Desk lamp was told: on = true)",
+    "tool Set Desk lamp: on = true (done: Done. Desk lamp was told: on = true)",
     "tool bash (failed: not found)",
     "tool slow (failed: It was stopped)",
     "assistant It is on.",
