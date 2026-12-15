@@ -10,11 +10,13 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 > Read docs/STARTFROMHERE.md and continue with the next task.
 
-Last updated 2026-12-15. This file tells where the work stopped, and what is next.
+Last updated 2026-12-15, in the evening. This file tells where the work stopped, and what is next.
+
+**In short:** step 10, audio and voice, is built and committed, but nobody has used it with a real microphone or a real language model. The commits from that evening are not on GitHub yet. The next task is to make the tests faster while working. Some questions wait for an answer, see below.
 
 ## First, when you are back
 
-1. **Run `bun install`, and restart MiXion.** The core, the SDK and the hub have been changed for streams and sound, and there are new packages.
+1. **Run `bun install`, and restart MiXion.** The one that ran when the work stopped was started before step 10 was committed, so it has no Audio yet. The core, the SDK and the hub have been changed for streams and sound, and there are new packages.
 2. **Approve "Speech on the processor" and "OmniVoice"** in Administration. Then open **Audio**, choose "Models", and press Install on each: about 660 MB, 200 MB and 9 GB. If there is a Python with OmniVoice already, give its whole path in the setting "Python" of OmniVoice instead.
 3. **Try it** in Audio, under "Try it", then make a voice under "Voices", and talk in Chat with the new button beside the field for messages.
 4. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The app Audio must be open in the browser, and has the button. Stop the flow after trying it.
@@ -22,12 +24,23 @@ Last updated 2026-12-15. This file tells where the work stopped, and what is nex
 6. **Approve Pi again** in Administration. It now also asks to share skills. Until then, agents that use it do not answer.
 7. **Approve "Outside agents (MCP)"** in Administration, if programs such as Claude Code should use the things in MiXion. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
 
+## Questions to be answered
+
+Answer by number. Each has a suggestion.
+
+1. **Push to GitHub?** Step 10 and this file are only on this machine. `git log origin/main..main` shows what would be pushed. Suggestion: yes.
+2. **Which tests should run when?** Suggestion: while working, only those that a change can affect. Before each commit on `main`, the full check, since `bun run dev` uses each commit in the house at once. Browser tests only for the parts that were changed, and all of them when a step is finished.
+3. **Should pressing the button to talk also stop the agent's answer?** Today only the voice stops, and the new question waits until the rest has been written. Suggestion: stop the answer too, in Chat and in the demo flow, since somebody who interrupts seldom wants the rest.
+4. **How does it sound and feel at home?** Such as the voices, the time until the answer, and whether Pocket is good enough while OmniVoice starts. This decides if the priorities and the 12 steps of OmniVoice should be changed.
+5. **Should the microphone work on a phone or another machine soon?** Browsers allow it only on `localhost` or with a certificate (DESIGN 12.6), which has not been tried with a phone. Suggestion: do it before step 11 if voice will be used away from this machine.
+6. **What should come first in step 11:** cameras, or films from Plex? Which cameras are there, and what do they send? Suggestion: one camera first, since it needs no library.
+7. **May the MCP server be tried with Claude Code,** which uses the Claude login, and may Seppia be started for it? Until there is a yes, neither is done.
+
 ## Where we are
 
 Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, [AI.md](AI.md), is for later. Step 11, video and direct streams, is next.
 
 - **MiXion can hear and speak** (DESIGN 14.11 to 14.13): the app Audio, the nodes "Speech to text" and "Text to speech", a button in Chat, voices, and models with priorities. It was tested in a browser with the real models for speech, but the person was a computer voice and the language model was pretended. The first sound came 1.3 seconds after the button was released. Nobody has used it with a real microphone yet.
-
 - **Streams work** (DESIGN 10 and 13.3): text, records, sound and video through the hub, while somebody receives them, and nothing is kept. They can be linked in the Explorer and in flows, and the Recorder keeps `records`. There is no camera yet. `bun examples/streams.ts` shows how it works, and `bun scripts/load-test.ts` measures it.
 - **A flow can ask an agent, and an agent can use a flow** (DESIGN 14.7): the nodes "Ask an agent" and "Tool for agents". It was tested in a browser with Pi and a pretend model, without the internet and after a restart, but not with a real model.
 - **There is a chat app.** It has conversations, agents and cleaning up, and is described in DESIGN 14.7. It was tested with `basic`, the harness without tools, in a browser with Seppia: two windows in the same conversation, stopping, a restart in the middle of an answer, and Seppia turned off.
@@ -79,16 +92,23 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 
 ## Next tasks, in this order
 
-1. **Try the MCP server with Claude Code** and with a real model: `node outside.mjs` in [scripts/agentScripts](../scripts/agentScripts/README.md) with `MODEL_URL`, when a model server runs.
-2. **Use step 10 at home,** with a real microphone and a real language model, and correct what is not good enough.
-3. **Step 11, video and direct streams.** Agree on the details first.
+1. **Make the tests follow the changes,** since they take more and more time. Question 2 decides when each kind runs.
+   - **Measured on 2026-12-15:** the full check takes 16 seconds: 732 tests in 12 processes take all of it, Vue 7 to 11, and types 1 to 2. One folder at a time, the slowest are the hub (16 s), Seppia (14), the Host (12), Home Assistant (7), the SDK (6) and agents (5). All others take less than 3 seconds each.
+   - **Find out if `bun test --changed` can be trusted.** After the commit of step 10, which changes `standard.ts` in `core`, `bun test --changed=HEAD~1` ran only 262 of the 732 tests. Nearly everything uses `core`, so it probably does not follow the packages of the workspace. If so, choose the tests from the dependencies in each `package.json`.
+   - **Add a check for what was changed,** such as `bun run check --changed`: the tests of the changed packages and of those that use them, and Vue and types only when they can be affected. Say which tests were left out.
+   - **Make the slowest tests faster.** Many of them wait for real time, such as the one for a slow receiver in `packages/hub/test/streams.test.ts` (3.8 s), the one for stopping when not used in `connectors/seppia/test/auto.test.ts` (3.6 s, twice), and the one with random changes in `packages/sdk/test/changes.test.ts` (3.4 s).
+   - **Divide the browser tests into parts,** such as `node voice.mjs chat`. They take minutes, and today a mistake at the end means that everything before it runs again. Tell in the [README](../scripts/agentScripts/README.md) which script belongs to which folder.
+   - **Done when** a change in one app is checked in a few seconds, a change in `core` still runs everything that uses it, and CLAUDE.md tells what to run when.
+2. **Try the MCP server with Claude Code** and with a real model: `node outside.mjs` in [scripts/agentScripts](../scripts/agentScripts/README.md) with `MODEL_URL`, when a model server runs.
+3. **Use step 10 at home,** with a real microphone and a real language model, and correct what is not good enough.
+4. **Step 11, video and direct streams.** Agree on the details first.
 
 GitHub Copilot and Claude come later. What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node.
 
 ## Good to know
 
 - **`bun run dev` starts MiXion and uses each new commit while it runs** (DESIGN 14.2). So commit only what has been tested: it is used in a real house at once. After a change to `core`, the SDK, the hub or the Host, "New version: restart" is shown instead.
-- **The full check takes about 12 seconds,** but uses the whole processor. `bun test <folder>` is enough while working.
+- **The full check takes about 16 seconds,** but uses the whole processor. `bun test <folder>` is enough while working.
 - **Tests must not disturb the MiXion that is in use** on ports 7400 and 7420, or the folder `data/`. Use ports 7495 to 7499, `--data` with an empty folder, and the variable `MIXION_KEYS`.
 - **No real device is controlled** in tests without asking first, and no login or key is used.
 - **`bun install` is needed** after Pi was added, and it is 154 MB. An update of Pi is a change of its version in [package.json](../connectors/pi/package.json), and its tests use the real Pi.
@@ -98,6 +118,7 @@ GitHub Copilot and Claude come later. What is left for controls and graphs is in
 - **A browser test must run in a copy of the repository** (`git clone`, and `bun install`) while MiXion is in use. Otherwise it builds the web apps that the other one is showing.
 - **A browser test must choose its pretend model server by name.** LM Studio is found by itself, and a question to it loads a real model.
 - **The browser tests are in [scripts/agentScripts](../scripts/agentScripts/README.md).** They work in a copy of the repository, also with what is not committed.
+- **`voice.mjs` needs models for speech.** Without `SPEECH_MODELS` it installs them, about 860 MB. Those that were used on 2026-12-15 were in a temporary folder, which may be gone. OmniVoice is only tried if `OMNIVOICE` tells where a Python that has it is.
 - **An agent in a flow waits until somebody answers it,** so give it rules that do not ask.
 - **LM Studio** answers on port 1234, also when no model is loaded. `/api/v0/models` has more details than `/v1/models`. Ollama is installed, but was not running.
 - **Ask before a model is loaded,** in Seppia, LM Studio or Ollama. The graphics card may be used for something else, such as a game.
