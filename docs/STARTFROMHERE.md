@@ -71,7 +71,7 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 ## Next tasks, in this order
 
 1. **Try the MCP server with Claude Code** and with a real model: `node outside.mjs` in [scripts/agentScripts](../scripts/agentScripts/README.md) with `MODEL_URL`, when a model server runs.
-2. **Step 10, audio and voice.** Agree on the questions about it first: the formats of sound, where the microphone and the speaker are, and which programs turn speech into text and text into speech.
+2. **Step 10, audio and voice.** Most of it is agreed, and is in PLAN. Agree on the models for speech-to-text and text-to-speech before building.
 
 GitHub Copilot and Claude come later. What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node.
 

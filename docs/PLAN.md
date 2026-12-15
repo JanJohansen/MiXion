@@ -222,7 +222,18 @@ This is built, and described in DESIGN 10 and 13. Decided on 2026-12-15:
 - [x] the load test below has been run once
 
 ### 10. Audio and voice
-Browser microphone and speaker. PCM first, at about 0.8 Mbps for 48 kHz mono, then Opus. Then speech-to-text and text-to-speech as nodes.
+Browser microphone and speaker, then speech-to-text and text-to-speech as nodes. First the whole way through a flow, then a microphone button in Chat that uses the same parts.
+
+Decided on 2026-12-15:
+- **A web app of its own, Audio,** from the same Host as the others. Each browser that has it open is an object with a microphone and a speaker, which flows can use.
+- **16-bit PCM first,** about 0.8 Mbps for 48 kHz mono. The source tells its sample rate and channels, and the receiver converts. Opus, which is compressed, comes when a network needs it.
+- **Several channels are possible from the start:** at least 8, for 7.1 surround, and the format must not set a limit there.
+- **Push to talk:** hold the button to speak, and release it to end. Pressing it while MiXion speaks stops the speech.
+- **English first.**
+- **Everything must work on a processor alone.** A graphics card can be used when it is free, such as when the language model is online.
+- **Sound is not kept.**
+
+Still to be agreed: which models turn speech into text and text into speech.
 
 **Done when** microphone → speech-to-text → agent → text-to-speech → speaker runs as a flow with measured delay, and the microphone is released when nobody is listening.
 
@@ -265,6 +276,8 @@ Still to come:
 - [ ] The same controls on dashboards
 
 ### Later
+- Nodes for a microphone and a speaker that are connected to a machine, without a browser
+- A node that records sound
 - GitHub Copilot and Claude as harnesses (AI.md, sections 2, 3 and 8)
 - More detailed rules for agents: a way to choose them by type or room in the chat app, and rules that several agents share. Today there is one choice for everything, and others are written in the Explorer
 - A limit on how many conversations work at the same time, for each model server
