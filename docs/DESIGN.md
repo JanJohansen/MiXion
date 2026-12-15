@@ -173,7 +173,7 @@ Any approved device can register a type. Sharing *objects* of that type is what 
 - **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
 - **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
 - **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.
-- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Functions`, `Recorder`, `ModelProvider`, `Harness`, `Agent`, `Session`, `SessionManager`, `Instructions`, `Skill`, `AgentFiles` and `OutsideAgent`.
+- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Functions`, `Recorder`, `ModelProvider`, `Harness`, `Agent`, `Session`, `AskAgent`, `Tool`, `SessionManager`, `Instructions`, `Skill`, `AgentFiles` and `OutsideAgent`.
 - **During development,** `hub --dev` allows an incompatible replacement if no other client is sharing objects of that type.
 
 Types other than the standard ones normally live in the hub's memory only. Clients register them again when they reconnect.
