@@ -396,6 +396,8 @@ export class Engine {
   async #firstValue(ref: string): Promise<void> {
     const [object = "", port = ""] = ref.split("#");
     if (!port.startsWith("outs.")) return;
+    const about = this.world.type(this.world.typeOfObject(object) ?? "")?.outs[port.slice("outs.".length)];
+    if (about && isStream(about)) return; // It has no value.
     let stop = (): void => {};
     let timer: ReturnType<typeof setTimeout> | undefined;
     await new Promise<void>((resolve) => {
