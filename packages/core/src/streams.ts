@@ -55,6 +55,8 @@ export class StreamOutlet {
   constructor(readonly sink: StreamSink) {}
 
   send(data: Uint8Array | HubMessage): void {
+    // What was sent before has left, and must not seem to wait when something else does.
+    if (this.sink.waiting() === 0) this.#pending = [];
     this.sink.send(data);
     if (!(data instanceof Uint8Array)) return;
     this.#total += data.length;
