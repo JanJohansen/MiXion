@@ -22,7 +22,7 @@ const Storyteller = await hub.defineType({
       items: { type: "struct", fields: { watts: { type: "number", unit: "W" }, volts: { type: "number", unit: "V" } } },
       description: "Can be recorded",
     },
-    tone: { type: "audio", description: "Pretended sound" },
+    tone: { type: "audio", description: "A tone of 440 Hz" },
   },
 });
 const Listener = await hub.defineType({
@@ -57,7 +57,12 @@ whileReceived("The story", story, 200, () => {
   story.write(text, info);
 });
 whileReceived("Power", power, 1000, () => power.write({ watts: 40 + Math.round(Math.random() * 20), volts: 230 }));
-whileReceived("The tone", tone, 20, () => tone.write(new Uint8Array(1920)));
+let moment = 0;
+whileReceived("The tone", tone, 20, () => {
+  // A quiet tone of 440 Hz, which a speaker can be linked to.
+  const samples = Int16Array.from({ length: 480 }, () => Math.sin((2 * Math.PI * 440 * moment++) / 24_000) * 3000);
+  tone.write({ sampleRate: 24_000, channels: 1, samples });
+});
 
 const listener = await hub.share(Listener, { key: "listener", name: "Listener" });
 let sentence = "";

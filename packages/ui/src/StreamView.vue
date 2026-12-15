@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Receives a stream when somebody asks for it, since what makes it only works while somebody does.
-import type { Json, PortType, StreamType } from "@mixion/core";
+import type { Json, PortType, Sound, StreamType } from "@mixion/core";
 import type { RemoteObject } from "@mixion/sdk";
 import { onScopeDispose, ref, shallowRef } from "vue";
-import { describeRate, formatTime } from "./text";
+import { describeRate, formatNumber, formatTime } from "./text";
 import ValueView from "./ValueView.vue";
 
 const props = defineProps<{ object: RemoteObject; port: `ins.${string}` | `outs.${string}`; type: StreamType }>();
@@ -20,6 +20,8 @@ const problem = ref("");
 const text = ref("");
 const records = shallowRef<{ key: number; time: number; value: Json }[]>([]);
 const rate = ref("");
+/** Of sound. */
+const format = ref("");
 let [frames, bytes, count] = [0, 0, 0];
 let stopListening = () => {};
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -30,12 +32,15 @@ function onData(data: unknown, { time, start }: { time: number; start: boolean }
     records.value = [{ key: count++, time, value: data as Json }, ...records.value].slice(0, MOST_RECORDS);
   } else {
     frames++;
-    bytes += (data as Uint8Array).length;
+    if (props.type.type !== "audio") return void (bytes += (data as Uint8Array).length);
+    const { sampleRate, channels, samples } = data as Sound;
+    bytes += samples.byteLength;
+    format.value = `${formatNumber(sampleRate / 1000)} kHz, ${channels === 1 ? "one channel" : `${channels} channels`}`;
   }
 }
 function start() {
   isReceiving.value = true;
-  problem.value = text.value = rate.value = "";
+  problem.value = text.value = rate.value = format.value = "";
   records.value = [];
   stopListening = props.object.port(props.port as `outs.${string}`).listen(onData, {
     onOpen: () => (isOpen.value = true),
@@ -67,7 +72,9 @@ onScopeDispose(stop);
         {{ isReceiving ? "Stop" : "Receive" }}
       </button>
       <span v-if="isReceiving && !isOpen" class="dim" role="status">Nobody sends it now</span>
-      <span v-else-if="isReceiving && type.type !== 'text' && type.type !== 'records'" class="dim">{{ rate }}</span>
+      <span v-else-if="isReceiving && type.type !== 'text' && type.type !== 'records'" class="dim">
+        {{ rate }}<template v-if="format">, {{ format }}</template>
+      </span>
       <span v-if="problem" class="problem" role="alert">{{ problem }}</span>
     </div>
     <p v-if="text" class="text">{{ text }}</p>

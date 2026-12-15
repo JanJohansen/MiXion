@@ -93,7 +93,7 @@ test("a receiver that is too slow loses sound, and keeps its connection", async 
   client(url, "fast").object("source/a", type).outs.sound.listen(() => fast++);
   await until(() => device.outs.sound.isActive);
   await Bun.sleep(700);
-  const piece = new Uint8Array(200_000);
+  const piece = { sampleRate: 48_000, channels: 2, samples: new Int16Array(100_000) };
   let sent = 0;
   for (const end = Date.now() + 2500; Date.now() < end; sent++) {
     device.outs.sound.write(piece);

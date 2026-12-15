@@ -18,6 +18,7 @@ export { applyPatch, copyJson, diff, type Update, updateFor } from "./patch";
 export * from "./permissions";
 export * from "./protocol";
 export { type DefineResult, TypeRegistry } from "./registry";
+export { readSound, type Sound, writeSound } from "./sound";
 export { STANDARD_TYPES } from "./standard";
 export { isRealtime, LATENCY_MS, MOST_WAITING, StreamOutlet, type StreamSink } from "./streams";
 export * from "./types";

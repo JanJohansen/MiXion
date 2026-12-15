@@ -1,7 +1,7 @@
 // Streams (DESIGN 10), in one process.
 
 import { expect, test } from "bun:test";
-import { type Broker, EVERYTHING, type Gate, NOTHING, type Permissions, type Session } from "@mixion/core";
+import { type Broker, EVERYTHING, type Gate, NOTHING, type Permissions, type Session, type Sound } from "@mixion/core";
 import { connect, createBroker, errorCode, settle, until, warnings } from "./helpers";
 
 const DEVICE = {
@@ -10,6 +10,8 @@ const DEVICE = {
   ins: { heard: "audio", read: "text", on: "boolean" },
   outs: { sound: "audio", text: "text", log: { type: "records", items: { type: "struct", fields: { line: "string" } } }, level: "number" },
 } as const;
+
+const soundOf = (...samples: number[]): Sound => ({ sampleRate: 24_000, channels: 1, samples: Int16Array.from(samples) });
 
 async function setUp(broker: Broker = createBroker({ removeAfterMs: 5 })) {
   const source = connect(broker, "source");
@@ -62,17 +64,17 @@ test("records are checked, and bytes arrive as they were", async () => {
   remote.outs.log.listen((record, { seq }) => lines.push([record.line, seq]));
   const sound: number[] = [];
   // The same stream in two places of one program.
-  remote.outs.sound.listen((data) => sound.push(...data));
-  user.object("source/a").port("outs.sound").listen((data: Uint8Array) => sound.push(...data));
+  remote.outs.sound.listen(({ sampleRate, samples }) => sound.push(sampleRate, ...samples));
+  user.object("source/a").port("outs.sound").listen(({ samples }: Sound) => sound.push(...samples));
   await until(() => device.outs.log.isActive && device.outs.sound.isActive);
   await settle();
   device.outs.log.write({ line: "a" });
   device.outs.log.write({ line: 5 as never });
   device.outs.log.write({ line: "b" });
-  device.outs.sound.write(new Uint8Array(new Int16Array([1, 2]).buffer));
-  await until(() => lines.length === 2 && sound.length === 8);
+  device.outs.sound.write(soundOf(1, -2));
+  await until(() => lines.length === 2 && sound.length === 5);
   expect(lines).toEqual([["a", 1], ["b", 3]]);
-  expect(sound).toEqual([1, 0, 2, 0, 1, 0, 2, 0]);
+  expect(sound.sort((a, b) => a - b)).toEqual([-2, -2, 1, 1, 24_000]);
   expect(warnings.splice(0).join()).toContain("source/a#outs.log sent a record that does not fit");
   expect(() => device.outs.text.write(5 as never)).not.toThrow(); // Nobody receives it.
   expect(source.status).toBe("online");
@@ -87,19 +89,19 @@ test("an in gives what it is linked to, and the source runs only while it is rec
   expect(demand).toEqual([]); // A link is not enough.
 
   const heard: string[] = [];
-  const stop = speaker.ins.heard.listen((data) => heard.push(String(data[0])), {
+  const stop = speaker.ins.heard.listen(({ samples }) => heard.push(String(samples[0])), {
     onOpen: () => heard.push("open"),
     onClose: (code) => heard.push(code),
   });
   await until(() => heard.length === 1);
-  device.outs.sound.write(new Uint8Array([7]));
+  device.outs.sound.write(soundOf(7));
   await until(() => heard.length === 2);
   await link.remove();
   await until(() => demand.length === 2);
   await user.link(second.outs.sound, speaker.ins.heard);
   await until(() => second.outs.sound.isActive);
   await settle();
-  second.outs.sound.write(new Uint8Array([8]));
+  second.outs.sound.write(soundOf(8));
   await until(() => heard.length === 5);
   expect(heard).toEqual(["open", "7", "offline", "open", "8"]);
   stop();

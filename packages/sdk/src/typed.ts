@@ -12,6 +12,7 @@ import type {
   Identity,
   OpenOptions,
   ResolvedType,
+  Sound,
   STANDARD_TYPES,
 } from "@mixion/core";
 
@@ -63,7 +64,8 @@ type Fields<F> = Simplify<
 type StreamData<T> =
   T extends "text" | { type: "text" } ? string
   : T extends { type: "records"; items: infer I } ? ValueOf<I>
-  : T extends "audio" | "video" | "bytes" | { type: "audio" | "video" | "bytes" } ? Uint8Array
+  : T extends "audio" | { type: "audio" } ? Sound
+  : T extends "video" | "bytes" | { type: "video" | "bytes" } ? Uint8Array
   : never;
 
 type FieldsIn<P, K extends string> = P extends { [key in K]: infer F } ? Fields<F> : {};

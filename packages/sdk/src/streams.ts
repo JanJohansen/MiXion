@@ -9,9 +9,11 @@ import {
   MOST_WAITING,
   type OpenOptions,
   readFrame,
+  readSound,
   StreamOutlet,
   type StreamType,
   writeFrame,
+  writeSound,
 } from "@mixion/core";
 import type { Client } from "./client";
 import type { StreamWire } from "./transport";
@@ -265,9 +267,11 @@ export class StreamSource {
     const { type } = this.type;
     if (type === "text" && typeof data === "string") return new TextEncoder().encode(data);
     if (type === "records") return new TextEncoder().encode(JSON.stringify(data));
-    if (type !== "text" && data instanceof Uint8Array) return data;
-    if (type !== "text" && ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
-    throw new MixionError("invalid_value", `${this.ref} needs ${type === "text" ? "a text" : "bytes"}`);
+    if (type === "audio" && data?.samples instanceof Int16Array) return writeSound(data);
+    const isBytes = type === "video" || type === "bytes";
+    if (isBytes && ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    const needed = isBytes ? "bytes" : type === "audio" ? "sound, with sampleRate, channels and samples" : "a text";
+    throw new MixionError("invalid_value", `${this.ref} needs ${needed}`);
   }
 
   #tell(active: boolean): void {
@@ -280,5 +284,6 @@ export class StreamSource {
 function decoderOf(type: StreamType["type"]): (data: Uint8Array) => unknown {
   const text = (data: Uint8Array) => new TextDecoder().decode(data);
   if (type === "text") return text;
+  if (type === "audio") return readSound;
   return type === "records" ? (data) => JSON.parse(text(data)) : (data) => data;
 }

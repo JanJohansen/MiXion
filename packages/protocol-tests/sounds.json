@@ -1,0 +1,12 @@
+[
+  {"name":"13.3 a piece of a voice","sampleRate":24000,"channels":1,"samples":[0,1,-1,32767,-32768],"data":"01010000c05d000000000100ffffff7f0080"},
+  {"name":"13.3 stereo","sampleRate":48000,"channels":2,"samples":[100,-100,200,-200],"data":"0102000080bb000064009cffc80038ff"},
+  {"name":"13.3 eight channels, as in 7.1","sampleRate":48000,"channels":8,"samples":[1,2,3,4,5,6,7,8],"data":"0108000080bb000001000200030004000500060007000800"},
+  {"name":"13.3 no samples, where a sentence ends","sampleRate":16000,"channels":1,"samples":[],"data":"01010000803e0000"},
+  {"name":"13.3 too short","data":"010100","error":"invalid_value"},
+  {"name":"13.3 a format that is not known","data":"02010000c05d00000000","error":"not_implemented"},
+  {"name":"13.3 no channels","data":"01000000c05d0000","error":"invalid_value"},
+  {"name":"13.3 half a sample","data":"01010000c05d000001","error":"invalid_value"},
+  {"name":"13.3 a channel is missing","data":"01020000c05d00000100","error":"invalid_value"},
+  {"name":"13.3 no sample rate","data":"0101000000000000","error":"invalid_value"}
+]
