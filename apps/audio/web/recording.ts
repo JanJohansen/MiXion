@@ -2,17 +2,18 @@
 
 import type { Sound } from "@mixion/core";
 import { apart, openMicrophone } from "@mixion/ui/sound";
-import { evenOut, isSpeech, levelsOf, NOISE_RATE, removeNoise } from "./clean";
+import { type Cleaning, type Denoised, evenOut, isSpeech, levelsOf, mix, NOISE_RATE, removeNoise } from "./clean";
 
 /** What the models use, so more would only take space. */
 const RATE = 24_000;
 export const SHORTEST = 3;
 export const LONGEST = 12;
 
-/** The same, as it was and without noise. Both have the same level of speech. */
+/** A sample before it is cleaned, which can be done in different ways. */
 export interface Sample {
-  original: Sound;
-  cleaned: Sound;
+  /** With the rate of RNNoise. */
+  original: Float32Array;
+  denoised: Denoised;
 }
 
 export interface Recording {
@@ -59,17 +60,18 @@ export async function readFile(file: File): Promise<Sample> {
   return convert(buffer);
 }
 
-/** One channel, with the rate that the models use, as it was and without noise. */
 async function convert(buffer: AudioBuffer): Promise<Sample> {
-  const high = await render(buffer, NOISE_RATE);
-  const cleaned = await removeNoise(high);
-  const toSound = async (samples: Float32Array): Promise<Sound> => {
-    const made = new AudioBuffer({ length: Math.max(1, samples.length), numberOfChannels: 1, sampleRate: NOISE_RATE });
-    made.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
-    const data = await render(made, RATE);
-    return evenOut({ sampleRate: RATE, channels: 1, samples: Int16Array.from(data, (sample) => Math.round(Math.max(-1, Math.min(1, sample)) * 32_767)) });
-  };
-  return { original: await toSound(high), cleaned: await toSound(cleaned) };
+  const original = await render(buffer, NOISE_RATE);
+  return { original, denoised: await removeNoise(original) };
+}
+
+/** One channel, with the rate that the models use, the level of speech evened out. */
+export async function clean({ original, denoised }: Sample, cleaning: Cleaning): Promise<Sound> {
+  const samples = mix(original, denoised, cleaning);
+  const made = new AudioBuffer({ length: Math.max(1, samples.length), numberOfChannels: 1, sampleRate: NOISE_RATE });
+  made.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+  const data = await render(made, RATE);
+  return evenOut({ sampleRate: RATE, channels: 1, samples: Int16Array.from(data, (sample) => Math.round(Math.max(-1, Math.min(1, sample)) * 32_767)) });
 }
 
 async function render(buffer: AudioBuffer, rate: number): Promise<Float32Array> {

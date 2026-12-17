@@ -4,8 +4,8 @@ import type { Sound } from "@mixion/core";
 import { useHub } from "@mixion/sdk/vue";
 import { secondsOf, writeWav } from "@mixion/speech/wav";
 import { transcribe } from "@mixion/ui/voice-line";
-import { computed, onScopeDispose, ref, shallowRef } from "vue";
-import { adviceOn, cut, LONGEST, type Recording, readFile, record, type Sample, SHORTEST, toBase64, trim } from "./recording";
+import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
+import { adviceOn, clean, cut, LONGEST, type Recording, readFile, record, type Sample, SHORTEST, toBase64, trim } from "./recording";
 import { addressOf, station, useAudio } from "./store";
 
 const hub = useHub();
@@ -16,8 +16,19 @@ const LONGEST_TO_WRITE = 60;
 const name = ref("");
 const text = ref("");
 const sample = shallowRef<Sample | null>(null);
-const isCleaned = ref(true);
-const sound = computed<Sound | null>(() => sample.value && (isCleaned.value ? sample.value.cleaned : sample.value.original));
+/** In percent, as the sliders show it. */
+const strength = ref(100);
+const pauses = ref(0);
+const sound = shallowRef<Sound | null>(null);
+/** The newest wish wins, if somebody moves a slider while it works. */
+let cleaning = 0;
+async function cleanAgain(): Promise<void> {
+  if (!sample.value) return;
+  const mine = ++cleaning;
+  const made = await clean(sample.value, { strength: strength.value / 100, pauses: pauses.value / 100 });
+  if (mine === cleaning) sound.value = made;
+}
+watch([strength, pauses], () => void cleanAgain().catch((error) => (problem.value = error.message)));
 const from = ref(0);
 const to = ref(0);
 const isAllowed = ref(false);
@@ -71,7 +82,8 @@ const choose = (event: Event) => {
 };
 async function use(made: Sample) {
   sample.value = made;
-  ({ from: from.value, to: to.value } = trim(made.cleaned));
+  await cleanAgain();
+  ({ from: from.value, to: to.value } = trim(sound.value!));
   text.value = "";
   if (seconds.value <= LONGEST_TO_WRITE) await write();
 }
@@ -119,13 +131,27 @@ onScopeDispose(() => void recording?.stop().catch(() => {}));
           <input type="file" accept="audio/*,video/*" :disabled="isBusy" @change="choose" />
         </label>
       </div>
-      <p v-if="sound" class="dim">The level of speech is evened out, so that all voices are equally loud.</p>
+      <div v-if="sound" class="row">
+        <label class="row">
+          Remove noise
+          <input v-model.number="strength" type="range" min="0" max="100" step="5" />
+          <output>{{ strength }} %</output>
+        </label>
+        <label class="row" title="Where nobody speaks, such as between words. A sound there can come into everything that the voice says">
+          Quieter pauses
+          <input v-model.number="pauses" type="range" min="0" max="100" step="5" />
+          <output>{{ pauses }} %</output>
+        </label>
+      </div>
+      <p v-if="sound" class="dim">
+        Listen to hear what changes. A sound between words comes into everything that the voice says, and quieter pauses
+        can take it away. The level of speech is evened out, so that all voices are equally loud.
+      </p>
       <div v-if="sound" class="row">
         <label class="row">From <input v-model.number="from" type="number" min="0" :max="to" step="0.1" /></label>
         <label class="row">
           to <input v-model.number="to" type="number" :min="from" :max="total.toFixed(1)" step="0.1" /> seconds
         </label>
-        <label class="row"><input v-model="isCleaned" type="checkbox" /> Remove noise</label>
         <button type="button" :disabled="!station" @click="listen">Listen</button>
         <button type="button" :disabled="isBusy || seconds > LONGEST_TO_WRITE" @click="attempt('writing', write)">
           Write the text again
@@ -167,5 +193,9 @@ blockquote {
 }
 input[type="number"] {
   width: 5.5rem;
+}
+output {
+  min-width: 3.2rem;
+  font-variant-numeric: tabular-nums;
 }
 </style>

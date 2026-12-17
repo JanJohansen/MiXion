@@ -205,7 +205,9 @@ try {
     await page.locator('input[type="file"]').setInputFiles(VOICE_SAMPLE);
     await page.waitForFunction(() => document.querySelector("textarea").value.length > 5, null, { timeout: 60_000 });
     ok("the sample says:", await page.locator("textarea").inputValue());
-    check("noise is removed, unless that is turned off", await page.getByLabel("Remove noise").isChecked());
+    check("noise is removed, unless that is turned down", (await page.getByLabel("Remove noise").inputValue()) === "100");
+    await page.getByLabel("Quieter pauses").fill("80");
+    await sleep(500);
     // Only OmniVoice uses the text, and can do without it.
     await page.locator("textarea").fill("");
     await page.getByLabel("Name").fill("Reader");

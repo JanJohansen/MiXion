@@ -11,26 +11,67 @@ const LOUDEST = 0.89 * 32_767;
 /** More would only make noise louder. */
 const MOST_GAIN = 20;
 
+/** What RNNoise made of a sound, before it is mixed with the original. */
+export interface Denoised {
+  cleaned: Float32Array;
+  /** For each piece of 10 ms, from 0 to 1: how likely it is that somebody speaks. */
+  speech: Float32Array;
+  /** The number of samples in a piece. */
+  size: number;
+}
+
+/** How much of it is used. Both are from 0 to 1. */
+export interface Cleaning {
+  /** 1 is all that RNNoise has made, and 0 is the original. Less can sound more natural. */
+  strength: number;
+  /** How much quieter it becomes where nobody speaks, such as between words. */
+  pauses: number;
+}
+
 /** Of samples from -1 to 1, with the rate of RNNoise. The library is only loaded when it is needed. */
-export async function removeNoise(samples: Float32Array): Promise<Float32Array> {
+export async function removeNoise(samples: Float32Array): Promise<Denoised> {
   const { Rnnoise } = await import("@shiguredo/rnnoise-wasm");
   const rnnoise = await Rnnoise.load();
   const state = rnnoise.createDenoiseState();
   const size = rnnoise.frameSize;
   const cleaned = new Float32Array(samples.length);
+  const speech = new Float32Array(Math.ceil(samples.length / size));
   const frame = new Float32Array(size);
   try {
     for (let at = 0; at < samples.length; at += size) {
       frame.fill(0);
       // It expects the numbers of 16 bits.
       for (let index = 0; index < size && at + index < samples.length; index++) frame[index] = samples[at + index]! * 32_768;
-      state.processFrame(frame);
+      speech[at / size] = state.processFrame(frame);
       for (let index = 0; index < size && at + index < samples.length; index++) cleaned[at + index] = frame[index]! / 32_768;
     }
   } finally {
     state.destroy();
   }
-  return cleaned;
+  return { cleaned, speech, size };
+}
+
+/** Speech is held for this many pieces on each side, so that the ends of words are kept. */
+const HOLD = 10;
+/** Below this, nobody is believed to speak. */
+const SPEECH_FROM = 0.5;
+
+export function mix(original: Float32Array, { cleaned, speech, size }: Denoised, { strength, pauses }: Cleaning): Float32Array {
+  // 1 where somebody speaks, also a little before and after.
+  const spoken = Float32Array.from(speech, (_, at) => {
+    let most = 0;
+    for (let near = Math.max(0, at - HOLD); near <= Math.min(speech.length - 1, at + HOLD); near++) most = Math.max(most, speech[near]!);
+    return Math.min(1, most / SPEECH_FROM);
+  });
+  const gainOf = (piece: number) => 1 - pauses * (1 - (spoken[Math.min(piece, spoken.length - 1)] ?? 1));
+  return Float32Array.from(original, (sample, at) => {
+    // From one piece to the next without a step, which would be heard as a click.
+    const place = at / size - 0.5;
+    const piece = Math.max(0, Math.floor(place));
+    const part = Math.max(0, Math.min(1, place - piece));
+    const gain = gainOf(piece) * (1 - part) + gainOf(piece + 1) * part;
+    return (strength * cleaned[at]! + (1 - strength) * sample) * gain;
+  });
 }
 
 /** The loudness of each 20 ms of a sound with one channel. */

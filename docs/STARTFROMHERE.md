@@ -58,7 +58,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Data from the version before Pi still works.** Old agents and conversations were opened with the new version in a browser.
 - **The tests follow the changes** since 2026-12-17: `bun run check --changed`. The slowest tests were made faster, and the long browser tests have parts. `skills.mjs` and `real-pi.mjs` have not been divided, since they need a real model to be tried.
 - **The Recorder could show a gap after the first event or record that followed it.** This was found by a test that sometimes failed, and is corrected. What was recorded before is not changed.
-- Everything is committed on `main`, and the full check passes with 773 tests.
+- Everything is committed on `main`, and the full check passes with 775 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -97,7 +97,7 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 16. **Everything with Claude or GitHub Copilot is for later,** also trying the MCP server with Claude Code (2026-12-17).
 17. **The first camera is the Reolink doorbell,** through Home Assistant and with JPEG pictures first. It has power from a cable, so it may be watched for as long as somebody wants (2026-12-17).
 18. **A voice may be without its text,** since only OmniVoice uses it (2026-12-17).
-19. **Samples are cleaned when a voice is made:** noise is removed with RNNoise, and the level of speech is evened out. What the models say is not changed, since that would have to wait for all of it. Better models for noise may come later.
+19. **Samples are cleaned when a voice is made:** noise is removed with RNNoise, pauses can be made quieter, and the level of speech is evened out. What the models say is not changed, since that would have to wait for all of it. Better models for noise may come later.
 
 ## Next tasks, in this order
 
