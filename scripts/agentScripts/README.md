@@ -24,7 +24,7 @@ node pi.mjs              a test
 | `camera.mjs` | a camera from a pretended Home Assistant, in the Explorer and in the flow from `examples/flows` | `explorer`, `flow` | `connectors/homeassistant`, `operators/video`, video in `packages/core` and `packages/sdk` | none |
 | `flowtools.mjs` | a flow as a tool for Pi, a flow that asks an agent, no internet, and where keys are | `tool`, `ask`, `restart` | `operators/ai`, `apps/flow`, `packages/agent`, `connectors/pi` | pretended |
 | `outside.mjs` | a program outside MiXion that uses MCP: Pi, started by itself | `asking`, `token` | `connectors/mcp`, `packages/agent` | pretended, or real with `MODEL_URL` |
-| `voice.mjs` | the app Audio, voices, talking in Chat and in the flow from `examples/flows`. The models for speech are real, see the top of the file | `audio`, `voices`, `chat`, `flow` | `apps/audio`, `packages/speech`, `connectors/sherpa`, `connectors/omnivoice`, sound in `packages/ui` | pretended |
+| `voice.mjs` | the app Audio, voices, talking in Chat and in the flow from `examples/flows`. The models for speech are real, see the top of the file | `audio`, `voices`, `chat`, `flow` | `apps/audio`, `packages/speech`, `connectors/sherpa`, `connectors/omnivoice`, `connectors/kyutai`, sound in `packages/ui` | pretended |
 | `real-pi.mjs` | how a real model uses the tools, takes a no, and extends itself | | `connectors/pi`, what models are told | real |
 | `skills.mjs` | instructions and skills that agents share | | files in `packages/agent` and `apps/chat` | real |
 

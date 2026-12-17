@@ -18,7 +18,7 @@ test("a change in an app affects only that app", () => {
 
 test("a change in a package affects everything that uses it, also through others", () => {
   expect(testsFor("packages/core/src/standard.ts")).toEqual(all.filter((folder) => !["packages/protocol-tests", "scripts"].includes(folder)));
-  expect(testsFor("packages/speech/src/wav.ts")).toEqual(["apps/audio", "connectors/omnivoice", "connectors/sherpa", "packages/speech"]);
+  expect(testsFor("packages/speech/src/wav.ts")).toEqual(["apps/audio", "connectors/kyutai", "connectors/omnivoice", "connectors/sherpa", "packages/speech"]);
   expect(testsFor("packages/ui/src/text.ts")).toEqual(["apps/audio", "apps/chat", "apps/explorer", "apps/flow", "apps/home", "apps/recorder", "packages/ui"]);
 });
 

@@ -3,8 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { download, type Files, isComplete, sizeOf } from "../download";
-import { PARAKEET, POCKET } from "../models";
+import { download, type Files, isComplete, NotAllowed } from "../src/download";
 
 const cleanUps: (() => unknown)[] = [];
 afterEach(async () => {
@@ -14,7 +13,7 @@ afterEach(async () => {
 const CONTENT: Record<string, string> = { "big.onnx": "x".repeat(300_000), "sub/small.txt": "hello" };
 
 function setUp(change: (path: string) => Response | undefined = () => undefined) {
-  const root = mkdtempSync(join(tmpdir(), "mixion-sherpa-"));
+  const root = mkdtempSync(join(tmpdir(), "mixion-download-"));
   cleanUps.push(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const asked: string[] = [];
   const server = Bun.serve({
@@ -83,14 +82,42 @@ test("a file that was cut off is not enough", async () => {
   expect(isComplete(root, files)).toBe(false);
 });
 
-test("the real models come from one version that cannot change", () => {
-  for (const { from, files } of [PARAKEET, POCKET]) {
-    expect(from).toMatch(/^https:\/\/huggingface\.co\/.+\/resolve\/[0-9a-f]{40}$/);
-    for (const { sha256, size } of files) {
-      expect(sha256).toMatch(/^[0-9a-f]{64}$/);
-      expect(size).toBeGreaterThan(0);
-    }
-  }
-  expect(sizeOf(PARAKEET)).toBe("661 MB");
-  expect(sizeOf(POCKET)).toBe("200 MB");
+test("a token is sent to the one who asks for it, and not to the place where the file is", async () => {
+  const seen: [string, string | null][] = [];
+  const serve = (name: string, answer: (path: string) => Response) => {
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch(request) {
+        seen.push([name, request.headers.get("authorization")]);
+        return answer(new URL(request.url).pathname);
+      },
+    });
+    cleanUps.push(() => server.stop(true));
+    return `http://127.0.0.1:${server.port}`;
+  };
+  const store = serve("store", () => new Response(CONTENT["sub/small.txt"]));
+  const owner = serve("owner", (path) => Response.redirect(path === "/old/small.txt" ? "/new/small.txt" : `${store}/x`, 302));
+  const { root } = setUp();
+  const sha256 = createHash("sha256").update(CONTENT["sub/small.txt"]!).digest("hex");
+  const files: Files = { folder: "model", from: `${owner}/old`, token: "secret", files: [{ path: "small.txt", size: 5, sha256 }] };
+  await go(root, files);
+  expect(isComplete(root, files)).toBe(true);
+  expect(seen).toEqual([["owner", "Bearer secret"], ["owner", "Bearer secret"], ["store", null]]);
+});
+
+test("a refused token is told in a way of its own", async () => {
+  const { root, files } = setUp(() => new Response("", { status: 403 }));
+  await expect(go(root, { ...files, token: "secret" })).rejects.toBeInstanceOf(NotAllowed);
+});
+
+test("a file can be checked with the id that Git has for it", async () => {
+  // What Git says about a file that Hugging Face shows openly: its id, its checksum and its size.
+  const pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\nsize 5\n";
+  const gitId = createHash("sha1").update(`blob ${pointer.length}\0${pointer}`).digest("hex");
+  const { root, files } = setUp();
+  const only = (id: string): Files => ({ ...files, files: [{ path: "sub/small.txt", size: 5, gitId: id }] });
+  await expect(go(root, only(gitId.replace(/./, "x")))).rejects.toThrow("not the file that was expected");
+  await go(root, only(gitId));
+  expect(isComplete(root, only(gitId))).toBe(true);
 });

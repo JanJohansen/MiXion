@@ -5,17 +5,19 @@
 //   SPEECH_MODELS   a folder where the plugin "Speech on the processor" has put its models. Without
 //                   it they are installed, which takes minutes
 //   OMNIVOICE       a Python that has OmniVoice. Without it, that plugin is not used
+//   KYUTAI          a folder where the plugin "Pocket by Kyutai" has put its files, without a token.
+//                   Without it, that plugin is not used
 //   VOICE_SAMPLE    a WAV file with 3 to 12 seconds of somebody who speaks whole sentences. Without
 //                   it, the part "voices" does nothing
 import { execFileSync, execSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { divide } from "./parts.mjs";
 import { here, root } from "./place.mjs";
 
-const { SPEECH_MODELS = "", OMNIVOICE = "", VOICE_SAMPLE = "", MODEL_URL = "" } = process.env;
+const { SPEECH_MODELS = "", OMNIVOICE = "", KYUTAI = "", VOICE_SAMPLE = "", MODEL_URL = "" } = process.env;
 const HOST = "http://localhost:7498";
 const data = mkdtempSync(`${here}/data-`);
 const errors = [];
@@ -147,6 +149,10 @@ try {
   await approve("seppia", { Model: "x.gguf", Port: new URL(MODEL_URL || "http://127.0.0.1:7497").port });
   await approve("sherpa", SPEECH_MODELS ? { "Folder for the models": SPEECH_MODELS } : {});
   if (OMNIVOICE) await approve("omnivoice", { Python: OMNIVOICE });
+  if (KYUTAI) {
+    cpSync(KYUTAI, `${data}/plugins/kyutai`, { recursive: true });
+    await approve("kyutai");
+  }
 
   // The models, which all parts need.
 
@@ -207,6 +213,12 @@ try {
     const speakers = await page.locator("select").last().locator("option").allInnerTexts();
     for (const name of speakers.slice(1)) {
       await page.locator("select").last().selectOption({ label: name });
+      if (/^Pocket \d/.test(name)) {
+        await page.getByRole("button", { name: "Read aloud" }).click();
+        await page.getByText(/without a token from Hugging Face/).first().waitFor();
+        ok(`${name} tells that it cannot copy voices`);
+        continue;
+      }
       for (const time of ["first", "second"]) {
         await page.getByRole("button", { name: "Read aloud" }).click();
         await page.getByRole("button", { name: "Stop" }).waitFor({ timeout: 120_000 });
@@ -291,12 +303,13 @@ try {
     await page.getByText("Playing.").waitFor({ timeout: 60_000 });
     ok("the flow answers with sound", Date.now() - released, "ms after the button was released");
     await picture("flow-station");
+    await sleep(1000); // A fast voice begins before all of this answer has been written.
     const before = stopped;
     wordMs = 300;
     await talk(question);
     await sleep(2500);
     await talk(wake);
-    check("in the flow, the answer stops too", stopped === before + 1);
+    check("in the flow, the answer stops too", stopped === before + 1, `${stopped - before} stopped`);
     await sleep(2500);
     check("and the next question is asked at once", /something else/.test(asked.at(-1)), asked.at(-1));
     await sleep(1000);

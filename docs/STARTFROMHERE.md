@@ -12,29 +12,30 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 Last updated 2026-12-17. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, is built, and has been used at home. It is quite good, and should answer sooner. The tests now follow the changes, so a change in one app is checked in about 5 seconds. The first camera is built, through Home Assistant, and waits for somebody to try the real doorbell. A program that begins to speak much sooner has been measured, and is next.
+**In short:** step 10, audio and voice, is built, and has been used at home. It is quite good, and should answer sooner. The tests now follow the changes, so a change in one app is checked in about 5 seconds. The first camera is built, through Home Assistant, and the doorbell can be seen. A new model for speech begins to speak after about 0.8 seconds instead of 1.8, and waits for somebody to copy a voice with it and listen.
 
 ## First, when you are back
 
 1. **Run `bun install`, and restart MiXion.** The core and the SDK have been changed for video, and there is a new package.
 2. **Turn cameras on:** Administration, Home Assistant, "Include cameras", and save. It needs no new approval. Open the camera in the Explorer and press Receive: it tells how many pictures come each second. Of a Reolink camera, Home Assistant only has "Fluent" from the start, which is enough.
 3. **Import the flow for the doorbell** in Flows, from [examples/flows/somebody-at-the-door.json](../examples/flows/somebody-at-the-door.json). Choose the "Visitor" sensor, the camera and this browser instead of those in the file, then deploy. When somebody rings, the picture is shown for a minute, and "Somebody is at the door" is said. The app Audio must be open in the browser that speaks.
+4. **Let it speak sooner:** approve "Pocket by Kyutai" in Administration. To copy voices, accept the terms at https://huggingface.co/kyutai/pocket-tts, make a token that may read at https://huggingface.co/settings/tokens, and write it in the settings of the plugin. Then press Install on "Pocket 100M" and "Pocket 18M" in Audio, under "Models". They are about 220 and 110 MB. Compare them with the others on the page of a voice.
 
 If these have not been done already:
 
-4. **Approve "Speech on the processor" and "OmniVoice"** in Administration. Then open **Audio**, choose "Models", and press Install on each: about 660 MB, 200 MB and 9 GB. If there is a Python with OmniVoice already, give its whole path in the setting "Python" of OmniVoice instead.
-5. **Try it** in Audio, under "Try it", then make a voice under "Voices", and talk in Chat with the new button beside the field for messages.
-6. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The app Audio must be open in the browser, and has the button. Stop the flow after trying it.
-7. **Browsers that are known already** ask for a new permission, to share their microphone and speaker. If Audio or the button in Chat says that it is denied, approve the browser again in Administration.
-8. **Approve Pi again** in Administration. It now also asks to share skills. Until then, agents that use it do not answer.
-9. **Approve "Outside agents (MCP)"** in Administration, if programs outside MiXion should use the things in it. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
+5. **Approve "Speech on the processor" and "OmniVoice"** in Administration. Then open **Audio**, choose "Models", and press Install on each: about 660 MB, 200 MB and 9 GB. If there is a Python with OmniVoice already, give its whole path in the setting "Python" of OmniVoice instead.
+6. **Try it** in Audio, under "Try it", then make a voice under "Voices", and talk in Chat with the new button beside the field for messages.
+7. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The app Audio must be open in the browser, and has the button. Stop the flow after trying it.
+8. **Browsers that are known already** ask for a new permission, to share their microphone and speaker. If Audio or the button in Chat says that it is denied, approve the browser again in Administration.
+9. **Approve Pi again** in Administration. It now also asks to share skills. Until then, agents that use it do not answer.
+10. **Approve "Outside agents (MCP)"** in Administration, if programs outside MiXion should use the things in it. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
 
 ## Questions to be answered
 
 Answer by number. Each has a suggestion.
 
-1. **How many pictures does the doorbell give each second?** The Explorer shows it. This decides how soon H.264 is worth the work.
-2. **Is there a Hugging Face account** that can accept the terms at https://huggingface.co/kyutai/pocket-tts? Without it, the new model for speech only has the voices that come with it. The token goes in the settings of the plugin, and not in a chat.
+1. **How many pictures does the doorbell give each second?** The Explorer shows it beside the button, after Receive has been pressed. A node in a flow does not. This decides how soon H.264 is worth the work.
+2. **Which model sounds best with a copied voice:** Pocket 100M, Pocket 18M, the older Pocket or OmniVoice? This decides the priorities, and whether the older Pocket can go.
 
 ## Where we are
 
@@ -58,7 +59,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Data from the version before Pi still works.** Old agents and conversations were opened with the new version in a browser.
 - **The tests follow the changes** since 2026-12-17: `bun run check --changed`. The slowest tests were made faster, and the long browser tests have parts. `skills.mjs` and `real-pi.mjs` have not been divided, since they need a real model to be tried.
 - **The Recorder could show a gap after the first event or record that followed it.** This was found by a test that sometimes failed, and is corrected. What was recorded before is not changed.
-- Everything is committed on `main`, and the full check passes with 761 tests.
+- Everything is committed on `main`, and the full check passes with 770 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -99,8 +100,8 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 
 ## Next tasks, in this order
 
-1. **Begin to speak sooner:** Kyutai's own program as a third model for speech. It was tried on 2026-12-17, and gives the first sound after 0.03 to 0.1 seconds instead of 0.7 to 1.6 (PLAN, step 10).
-2. **Try the real doorbell,** then H.264 straight from it.
+1. **Copy a voice with Pocket 100M,** and compare how the models sound. Then set their priorities.
+2. **A smooth picture from the doorbell,** with H.264 straight from it.
 3. **The rest of step 11,** video and direct streams. Agree on the details first.
 
 What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node.
@@ -120,7 +121,7 @@ What is left for controls and graphs is in PLAN, "Own controls on nodes", such a
 - **A browser test must run in a copy of the repository** (`git clone`, and `bun install`) while MiXion is in use. Otherwise it builds the web apps that the other one is showing.
 - **A browser test must choose its pretend model server by name.** LM Studio is found by itself, and a question to it loads a real model.
 - **The browser tests are in [scripts/agentScripts](../scripts/agentScripts/README.md).** They work in a copy of the repository, also with what is not committed. The long ones have parts, such as `node voice.mjs chat`.
-- **`voice.mjs` needs models for speech.** Without `SPEECH_MODELS` it installs them, about 860 MB. Those that were used on 2026-12-17 were in a temporary folder, which may be gone. Its part `voices` needs `VOICE_SAMPLE`, of at most 12 seconds. OmniVoice is only tried if `OMNIVOICE` tells where a Python that has it is.
+- **`voice.mjs` needs models for speech.** Without `SPEECH_MODELS` it installs them, about 860 MB. Those that were used on 2026-12-17 were in a temporary folder, which may be gone. Its part `voices` needs `VOICE_SAMPLE`, of at most 12 seconds. Pocket by Kyutai is only tried if `KYUTAI` tells where its files are, and OmniVoice if `OMNIVOICE` tells where a Python that has it is.
 - **An agent in a flow waits until somebody answers it,** so give it rules that do not ask.
 - **LM Studio** answers on port 1234, also when no model is loaded. `/api/v0/models` has more details than `/v1/models`. Ollama is installed, but was not running.
 - **Ask before a model is loaded,** in Seppia, LM Studio or Ollama. The graphics card may be used for something else, such as a game.

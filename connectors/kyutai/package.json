@@ -1,0 +1,30 @@
+{
+  "name": "@mixion/connector-kyutai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Turns text into speech on the processor with Kyutai's own program for Pocket, which begins to speak at once",
+  "type": "module",
+  "homepage": "https://github.com/kyutai-labs/pocket-tts",
+  "dependencies": {
+    "@mixion/sdk": "workspace:*",
+    "@mixion/speech": "workspace:*"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Pocket by Kyutai",
+    "icon": "./icon.svg",
+    "server": "./index.ts",
+    "permissions": {
+      "share": ["TextToSpeechModel"]
+    },
+    "settings": {
+      "token": {
+        "type": "string",
+        "default": "",
+        "secret": true,
+        "label": "Token from Hugging Face",
+        "description": "Needed to copy voices. First accept the terms at huggingface.co/kyutai/pocket-tts, and then make a token that may read at huggingface.co/settings/tokens. Install the models in the app Audio afterwards, also if they have been installed before"
+      }
+    }
+  }
+}

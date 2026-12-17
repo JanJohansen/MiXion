@@ -26,7 +26,7 @@ export function serveWork(work: Work): void {
     if (op === "speak" && work.speak) {
       const onSound = (samples: Float32Array, rate: number) => {
         if (stopped.has(id!)) return;
-        const whole = Int16Array.from(samples, (sample) => Math.max(-1, Math.min(1, sample)) * 32_767);
+        const whole = Int16Array.from(samples, (sample) => Math.round(Math.max(-1, Math.min(1, sample)) * 32_767));
         send({ op: "sound", id: id!, sampleRate: rate }, new Uint8Array(whole.buffer));
       };
       await work.speak(text as string, known, onSound, () => stopped.has(id!));

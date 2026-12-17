@@ -1564,11 +1564,11 @@ The app Audio has the microphones, the speakers, and what turns speech into text
 | `PUT /samples/<id>` | the sample of a voice as a WAV file, after `/speak` has answered 409 because it does not have it |
 | `POST /learn` | the voice, so that it is ready before it is used |
 
-`packages/speech` has all of this, also for models in Python: the model runs in a process of its own, which gets its work through standard input. When it crashes or is stopped, the plugin goes on.
+`packages/speech` has all of this, also how files are fetched and checked, and for models in Python: the model runs in a process of its own, which gets its work through standard input. When it crashes or is stopped, the plugin goes on.
 
 **Nothing that is said is kept.** The sound is forgotten when the text has been written. The text is kept only where it is sent, such as in a conversation.
 
-**Measured** on one machine, with a short question, a model that answers at once, and OmniVoice: the first sound came 1.3 seconds after the button was released. Writing the text took 0.25 seconds, and the first sentence about 0.65.
+**Measured** on one machine, with a short question, a model that answers at once, and OmniVoice: the first sound came 1.3 seconds after the button was released. Writing the text took 0.25 seconds, and the first sentence about 0.65. With a model on the processor, it was 0.8 seconds with Pocket 100M (14.14), and 1.8 with the older Pocket (14.12).
 
 **Not yet:** other languages than English, microphones and speakers without a browser, a word that wakes it, and knowing who speaks.
 
@@ -1589,6 +1589,23 @@ The connector `omnivoice` turns text into speech on an Nvidia graphics card, wit
 - **It starts by itself only if the card has room:** 6 GB free, and at most 60% busy. Otherwise Pocket speaks, and `problem` tells why. With the mode `on` it always starts. It uses about 5 GB, and is ready after 12 seconds.
 - **The time depends on the steps,** and hardly on how long the sentence is: 0.4 seconds with 8 steps and 0.7 with 16, on an RTX 4090. Each voice has its own number of steps, and 12 is used if nothing is chosen.
 - **What it has learned from each voice is kept** beside the sample, so a voice is ready after a few milliseconds.
+
+### 14.14 Pocket by Kyutai
+
+The connector `kyutai` turns text into speech with [Kyutai's own program](https://github.com/kyutai-labs/pocket-tts) for Pocket, on the processor. It begins to speak much sooner than Pocket in 14.12, since it gives sound while it makes it, and its models are newer.
+
+| Model | Priority | Size | First sound | Faster than it is heard |
+|---|---|---|---|---|
+| Pocket 100M | 50 | 219 MB | 0.1 seconds | 3 to 4 times |
+| Pocket 18M | 45 | 112 MB | 0.04 seconds | 12 to 15 times |
+
+- **They are two objects,** so somebody can compare them in Audio, turn one off, and install only one.
+- **To copy a voice, Kyutai asks for an account** at Hugging Face that has accepted [the terms](https://huggingface.co/kyutai/pocket-tts). A token from it is a secret setting of the plugin. Then the models are installed again in Audio, if they were installed without it.
+- **Without a token,** it only has the voice Alba. It then refuses to speak with one of our voices, instead of using another one, so the next model does it.
+- **The connector gets all files itself,** and the program never sees the token or the internet. The token is only sent to `huggingface.co`. The files have fixed versions and are checked. Hugging Face does not tell the checksum of the files with terms, but the id that Git has for them depends on it, and that is checked instead.
+- **A voice is worked out once,** when it is made or changed, which takes 1 to 2 seconds. The result is a file of about 5 MB beside the sample.
+- **The program has an address of its own** on the same machine, at a port that the system chooses, and without a token. Only the connector uses it, but others on the machine could let it speak too. It stops with the connector.
+- The program has the licence MIT, and the models CC-BY-4.0. A voice may only be copied if its owner has said yes.
 
 ## 15. Decisions
 

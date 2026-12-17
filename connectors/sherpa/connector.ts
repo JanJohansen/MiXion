@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import type { Hub } from "@mixion/sdk";
 import { type ModelOptions, serveModel } from "@mixion/speech";
-import { download, type Files, isComplete, sizeOf } from "./download";
+import { download, type Files, isComplete, sizeOf } from "@mixion/speech/download";
 import { PARAKEET, POCKET } from "./models";
 
 export interface Options {

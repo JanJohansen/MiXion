@@ -132,6 +132,14 @@
         "@mixion/sdk": "workspace:*",
       },
     },
+    "connectors/kyutai": {
+      "name": "@mixion/connector-kyutai",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/sdk": "workspace:*",
+        "@mixion/speech": "workspace:*",
+      },
+    },
     "connectors/mcp": {
       "name": "@mixion/connector-mcp",
       "version": "0.1.0",
@@ -435,6 +443,8 @@
     "@mixion/connector-energinet": ["@mixion/connector-energinet@workspace:connectors/energinet"],
 
     "@mixion/connector-homeassistant": ["@mixion/connector-homeassistant@workspace:connectors/homeassistant"],
+
+    "@mixion/connector-kyutai": ["@mixion/connector-kyutai@workspace:connectors/kyutai"],
 
     "@mixion/connector-mcp": ["@mixion/connector-mcp@workspace:connectors/mcp"],
 

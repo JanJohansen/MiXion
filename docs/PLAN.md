@@ -261,9 +261,11 @@ It is described in DESIGN 14.11 to 14.13.
 | `english_18m_2026-10` | 36 to 42 ms | 12 to 15 times |
 | `english_7m_2026-10` | 28 to 38 ms | 13 to 16 times |
 
-So an answer can begin 0.6 to 1.5 seconds sooner. Nobody has compared how they sound, and copying a voice has not been tried: those models need a Hugging Face account that has accepted the terms.
+**It is built** as the connector `kyutai` (DESIGN 14.14), with `english` and `english_18m_2026-10`. In a flow, the first sound came 0.8 seconds after the button was released, instead of 1.8 with the older Pocket. Turn OmniVoice off in Audio while a large language model runs on the same card.
 
-**Next:** a connector with this program as a third model for speech. The token for Hugging Face is a secret setting, and without it the model has the voices that come with it. Until then, turn OmniVoice off in Audio while a large language model runs on the same card.
+Still to do:
+- [ ] Copy a voice with it. This needs a token from an account that has accepted the terms, so it was only tried with a pretended program, and with the real one without those models
+- [ ] Compare how the models sound, and choose which ones to keep. The older Pocket can go if the new ones are better
 
 ### 11. Video and direct streams
 The direct route with temporary URLs, a video library, then Plex. Live JPEG from cameras, then H.264 in a low and a high quality. Long lists through `Collection`.

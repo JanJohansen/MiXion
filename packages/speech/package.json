@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./download": "./src/download.ts",
     "./wav": "./src/wav.ts",
     "./worker": "./src/worker-side.ts"
   },

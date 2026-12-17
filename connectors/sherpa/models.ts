@@ -1,6 +1,6 @@
 // The files of the models, from Hugging Face. Both models have the licence CC-BY-4.0.
 
-import type { Files } from "./download";
+import type { Files } from "@mixion/speech/download";
 
 /** Speech to text, for English, by NVIDIA. */
 export const PARAKEET: Files = {
