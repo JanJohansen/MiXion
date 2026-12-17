@@ -13,6 +13,7 @@
     "@mixion/sdk": "workspace:*",
     "@mixion/speech": "workspace:*",
     "@mixion/ui": "workspace:*",
+    "@shiguredo/rnnoise-wasm": "2025.1.5",
     "vue": "^3.5.47"
   },
   "devDependencies": {

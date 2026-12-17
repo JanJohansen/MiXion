@@ -89,7 +89,8 @@ class OmniVoice:
     def prompt_of(self, voice):
         if not voice:
             return self.voices[""]
-        make = lambda: self.model.create_voice_clone_prompt(voice["sample"], ref_text=voice["text"])
+        # An empty text, and not None: without one it would load another model to write it.
+        make = lambda: self.model.create_voice_clone_prompt(voice["sample"], ref_text=voice["text"] or "")
         return self.remember(voice["id"], voice["keep"] + ".omnivoice.1.pt", make)
 
     def generate(self, text, prompt, settings):

@@ -143,7 +143,6 @@ function checkName(name: string): string {
 }
 function checkText(text: string): string {
   const said = text.trim().replace(/\s+/g, " ");
-  if (!said) throw invalid("The text must be exactly what is said in the sample");
   if (said.length > LONGEST_TEXT) throw invalid("The text is too long");
   return said;
 }

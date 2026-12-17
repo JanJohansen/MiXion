@@ -218,7 +218,6 @@ test("voices are made, changed, learned by the models, and kept", async () => {
   const create = (name: string, text: string, wav: string) => maker.calls.create({ name, text, wav }).then(({ object }) => object);
   for (const [name, text, wav, problem] of [
     ["", "Hello.", sampleOf(3), "needs a name"],
-    ["Ann", " ", sampleOf(3), "exactly what is said"],
     ["Ann", "Hello.", sampleOf(1), "2 to 15 seconds, and this has 1.0"],
     ["Ann", "Hello.", sampleOf(16), "2 to 15 seconds"],
     ["Ann", "Hello.", "bm8=", "not a WAV file"],
@@ -267,6 +266,14 @@ test("voices are made, changed, learned by the models, and kept", async () => {
   expect(readdirSync(join(data, "audio/trash"))).toHaveLength(1);
   expect(existsSync(join(data, "audio/trash", readdirSync(join(data, "audio/trash"))[0]!, "sample.wav"))).toBe(true);
   await until(() => readdirSync(join(data, "audio/voices")).length === 1);
+});
+
+test("a voice can be without its text, which only OmniVoice uses", async () => {
+  const { user } = await setUp([]);
+  const { object } = await user.object("plugin-audio/voices", "Voices@1").calls.create({ name: "Ann", text: "  ", wav: sampleOf(3) });
+  const voice = user.object(object, "Voice@1");
+  expect(await voice.outs.text.get()).toBe("");
+  await voice.calls.save({ text: "", settings: {} });
 });
 
 test("without a model, the nodes say what to do", async () => {

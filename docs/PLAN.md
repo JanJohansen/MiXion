@@ -265,7 +265,9 @@ It is described in DESIGN 14.11 to 14.13.
 
 Still to do:
 - [ ] Copy a voice with it. This needs a token from an account that has accepted the terms, so it was only tried with a pretended program, and with the real one without those models
-- [ ] Compare how the models sound, and choose which ones to keep. The older Pocket can go if the new ones are better
+- [ ] Compare how the models sound. All of them stay, so that they can be compared (2026-12-17)
+
+**Decided on 2026-12-17:** a voice may be without its text, since only OmniVoice uses it. A sample is cleaned when a voice is made, with RNNoise and an even level of speech. Speech that a model makes is not changed.
 
 ### 11. Video and direct streams
 The direct route with temporary URLs, a video library, then Plex. Live JPEG from cameras, then H.264 in a low and a high quality. Long lists through `Collection`.
@@ -278,8 +280,7 @@ The direct route with temporary URLs, a video library, then Plex. Live JPEG from
 5. **A flow that shows it:** somebody rings, the picture is shown, and "Somebody is at the door" is said with the voice from step 10.
 6. **Then H.264,** straight from the camera, for a smooth picture. Talking through the doorbell comes after that.
 
-1 to 5 are built (DESIGN 11.8, 13.3 and 14.5), and were tried in a browser with a pretended Home Assistant. Still to do:
-- [ ] Watch the real doorbell, and note how many pictures come each second. The Explorer shows it
+1 to 5 are built (DESIGN 11.8, 13.3 and 14.5), and were tried in a browser with a pretended Home Assistant. The real doorbell gives 3 pictures each second, so H.264 is next. Still to do:
 - [ ] H.264, which needs a name and a password for the camera itself
 - [ ] A choice of routes, formats and quality, when there is more than one
 

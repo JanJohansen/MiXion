@@ -1547,12 +1547,14 @@ The app Audio has the microphones, the speakers, and what turns speech into text
 - **`priority` and `mode` are ins,** so a flow can change them, such as turning off a model on the graphics card while a game runs. People set them in Audio, under "Models".
 - **`install`** gets what the model needs from the internet. This can be several GB, so a person starts it, and `needs` tells first what it gets and from where. It needs the permission `system`.
 
-**Voices are objects too.** A `Voice@1` is a sample of 3 to 12 seconds, the text that is said in it, and settings for each model. The same voice therefore works with all models, also with one that is added later. They are made in Audio, from the microphone or a file, and the text is written by "Speech to text".
+**Voices are objects too.** A `Voice@1` is a sample of 3 to 12 seconds, the text that is said in it, which may be empty, and settings for each model. The same voice therefore works with all models, also with one that is added later. They are made in Audio, from the microphone or a file, and the text is written by "Speech to text".
 
 - **They belong to the app and not to a node,** since Chat and several flows use the same ones. Each node can choose a voice, and `voice` of the object `Voices@1` is the usual one.
 - **Each model tells what can be set for it,** in its out `settings`. The app shows fields for that, and knows no model.
 - **A model can keep what it has learned from a sample,** so that it begins to speak earlier. It does so when a voice is made or changed, and when it starts.
 - **A sample must have whole sentences.** If it stops in the middle of one, its last word can come into everything that is said. The app warns about it.
+- **The text may be empty.** Only OmniVoice uses it, and it then works from the sound alone, such as for a sample in a language that Parakeet cannot write. Without a text, OmniVoice would load Whisper to write it, so it is given an empty one instead. How well this works has not been measured.
+- **A sample is cleaned when a voice is made:** noise is removed with RNNoise, in the page, and the level of speech is evened out to -20 dBFS, with at most -1 dBFS for the loudest part. Pauses are not counted, and it is raised at most 20 times. Removing noise can be turned off, and the result can be heard first. Speech that a model makes is not changed, since that would have to wait for all of it.
 - **They are files,** in `plugins/audio/voices` in the data folder. A voice that is removed goes to a trash folder beside it.
 
 **Between the nodes and a model,** requests go directly by HTTP, only on the same machine, and with a token from the call `token`:

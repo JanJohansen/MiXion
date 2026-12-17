@@ -5,7 +5,7 @@ import { useHub } from "@mixion/sdk/vue";
 import { secondsOf, writeWav } from "@mixion/speech/wav";
 import { transcribe } from "@mixion/ui/voice-line";
 import { computed, onScopeDispose, ref, shallowRef } from "vue";
-import { adviceOn, cut, LONGEST, type Recording, readFile, record, SHORTEST, toBase64, trim } from "./recording";
+import { adviceOn, cut, LONGEST, type Recording, readFile, record, type Sample, SHORTEST, toBase64, trim } from "./recording";
 import { addressOf, station, useAudio } from "./store";
 
 const hub = useHub();
@@ -15,7 +15,9 @@ const { maker } = useAudio();
 const LONGEST_TO_WRITE = 60;
 const name = ref("");
 const text = ref("");
-const sound = shallowRef<Sound | null>(null);
+const sample = shallowRef<Sample | null>(null);
+const isCleaned = ref(true);
+const sound = computed<Sound | null>(() => sample.value && (isCleaned.value ? sample.value.cleaned : sample.value.original));
 const from = ref(0);
 const to = ref(0);
 const isAllowed = ref(false);
@@ -32,7 +34,6 @@ const isBusy = computed(() => doing.value !== "");
 const canSave = computed(
   () =>
     !!name.value.trim() &&
-    !!text.value.trim() &&
     isAllowed.value &&
     seconds.value >= SHORTEST &&
     seconds.value <= LONGEST,
@@ -68,9 +69,9 @@ const choose = (event: Event) => {
   const file = (event.target as HTMLInputElement).files?.[0];
   if (file) void attempt("writing", async () => use(await readFile(file)));
 };
-async function use(made: Sound) {
-  sound.value = made;
-  ({ from: from.value, to: to.value } = trim(made));
+async function use(made: Sample) {
+  sample.value = made;
+  ({ from: from.value, to: to.value } = trim(made.cleaned));
   text.value = "";
   if (seconds.value <= LONGEST_TO_WRITE) await write();
 }
@@ -118,11 +119,13 @@ onScopeDispose(() => void recording?.stop().catch(() => {}));
           <input type="file" accept="audio/*,video/*" :disabled="isBusy" @change="choose" />
         </label>
       </div>
+      <p v-if="sound" class="dim">The level of speech is evened out, so that all voices are equally loud.</p>
       <div v-if="sound" class="row">
         <label class="row">From <input v-model.number="from" type="number" min="0" :max="to" step="0.1" /></label>
         <label class="row">
           to <input v-model.number="to" type="number" :min="from" :max="total.toFixed(1)" step="0.1" /> seconds
         </label>
+        <label class="row"><input v-model="isCleaned" type="checkbox" /> Remove noise</label>
         <button type="button" :disabled="!station" @click="listen">Listen</button>
         <button type="button" :disabled="isBusy || seconds > LONGEST_TO_WRITE" @click="attempt('writing', write)">
           Write the text again
@@ -132,7 +135,10 @@ onScopeDispose(() => void recording?.stop().catch(() => {}));
     </section>
     <section class="panel">
       <h2>2. What is said in it</h2>
-      <p class="dim">It must be exactly what is said, so correct it if that is needed.</p>
+      <p class="dim">
+        Only OmniVoice uses it. It must be exactly what is said, so correct it if that is needed. Leave it empty if
+        it cannot be written, such as in a language that is not known here. OmniVoice then works without it.
+      </p>
       <textarea v-model="text" rows="3" aria-label="What is said in the sample" :disabled="!sound" />
       <p v-if="advice" class="warn">{{ advice }}</p>
     </section>

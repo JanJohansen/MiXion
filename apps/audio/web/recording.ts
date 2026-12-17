@@ -2,14 +2,21 @@
 
 import type { Sound } from "@mixion/core";
 import { apart, openMicrophone } from "@mixion/ui/sound";
+import { evenOut, isSpeech, levelsOf, NOISE_RATE, removeNoise } from "./clean";
 
 /** What the models use, so more would only take space. */
 const RATE = 24_000;
 export const SHORTEST = 3;
 export const LONGEST = 12;
 
+/** The same, as it was and without noise. Both have the same level of speech. */
+export interface Sample {
+  original: Sound;
+  cleaned: Sound;
+}
+
 export interface Recording {
-  stop(): Promise<Sound>;
+  stop(): Promise<Sample>;
 }
 
 export async function record(onSeconds: (seconds: number) => void, onLost: () => void): Promise<Recording> {
@@ -41,7 +48,7 @@ export async function record(onSeconds: (seconds: number) => void, onLost: () =>
 }
 
 /** Any kind of file that the browser can play. */
-export async function readFile(file: File): Promise<Sound> {
+export async function readFile(file: File): Promise<Sample> {
   const context = new OfflineAudioContext(1, 1, RATE);
   let buffer: AudioBuffer;
   try {
@@ -52,14 +59,25 @@ export async function readFile(file: File): Promise<Sound> {
   return convert(buffer);
 }
 
-/** One channel, with the rate that the models use. */
-async function convert(buffer: AudioBuffer): Promise<Sound> {
-  const context = new OfflineAudioContext(1, Math.max(1, Math.ceil(buffer.duration * RATE)), RATE);
+/** One channel, with the rate that the models use, as it was and without noise. */
+async function convert(buffer: AudioBuffer): Promise<Sample> {
+  const high = await render(buffer, NOISE_RATE);
+  const cleaned = await removeNoise(high);
+  const toSound = async (samples: Float32Array): Promise<Sound> => {
+    const made = new AudioBuffer({ length: Math.max(1, samples.length), numberOfChannels: 1, sampleRate: NOISE_RATE });
+    made.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+    const data = await render(made, RATE);
+    return evenOut({ sampleRate: RATE, channels: 1, samples: Int16Array.from(data, (sample) => Math.round(Math.max(-1, Math.min(1, sample)) * 32_767)) });
+  };
+  return { original: await toSound(high), cleaned: await toSound(cleaned) };
+}
+
+async function render(buffer: AudioBuffer, rate: number): Promise<Float32Array> {
+  const context = new OfflineAudioContext(1, Math.max(1, Math.ceil(buffer.duration * rate)), rate);
   const source = new AudioBufferSourceNode(context, { buffer });
   source.connect(context.destination);
   source.start();
-  const data = (await context.startRendering()).getChannelData(0);
-  return { sampleRate: RATE, channels: 1, samples: Int16Array.from(data, (sample) => Math.max(-1, Math.min(1, sample)) * 32_767) };
+  return (await context.startRendering()).getChannelData(0);
 }
 
 /** From and to are in seconds. */
@@ -69,25 +87,18 @@ export function cut({ sampleRate, channels, samples }: Sound, from: number, to: 
 }
 
 /** Where somebody speaks in a sound with one channel, with a little around it. */
-export function trim({ sampleRate, samples }: Sound): { from: number; to: number } {
-  const size = Math.round(sampleRate / 50);
-  const levels: number[] = [];
-  let most = 0;
-  for (let at = 0; at + size <= samples.length; at += size) {
-    let sum = 0;
-    for (let index = at; index < at + size; index++) sum += samples[index]! ** 2;
-    const level = Math.sqrt(sum / size);
-    levels.push(level);
-    most = Math.max(most, level);
-  }
-  const isSpeech = (level: number) => level > most / 20;
+export function trim(sound: Sound): { from: number; to: number } {
+  const { sampleRate, samples } = sound;
+  const levels = levelsOf(sound);
+  const most = Math.max(0, ...levels);
+  const spoken = (level: number) => isSpeech(level, most);
   const all = Math.floor((samples.length / sampleRate) * 10) / 10;
-  const first = levels.findIndex(isSpeech);
+  const first = levels.findIndex(spoken);
   if (first < 0) return { from: 0, to: all };
   const round = (seconds: number) => Math.round(seconds * 10) / 10;
   return {
     from: round(Math.max(0, first / 50 - 0.15)),
-    to: Math.min(all, round((levels.findLastIndex(isSpeech) + 1) / 50 + 0.25)),
+    to: Math.min(all, round((levels.findLastIndex(spoken) + 1) / 50 + 0.25)),
   };
 }
 
