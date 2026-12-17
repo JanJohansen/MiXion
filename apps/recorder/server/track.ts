@@ -26,6 +26,8 @@ export class Track {
   #retry: ReturnType<typeof setTimeout> | undefined;
   #latest: ReturnType<HistoryStore["latest"]>;
   #period: ReturnType<HistoryStore["latestPeriod"]>;
+  /** When the latest gap ended, if there has been one since this program started. */
+  #startedAt = 0;
 
   constructor(
     readonly hub: Hub,
@@ -127,14 +129,19 @@ export class Track {
     this.store.add(this.row, { run, seq, time, value });
   }
 
-  /** Entries are in the order in which they came, also if somebody changes a clock. */
+  /**
+   * Entries are in the order in which they came, also if somebody changes a clock. The first one can
+   * have been made a moment before this program knew that it receives, and still comes after the gap.
+   */
   #timeOf({ time }: { time: number }): number {
-    return Math.max(Math.min(Math.round(time), this.store.now() + MAX_AHEAD_MS), this.#latest?.time ?? 0);
+    const earliest = Math.max(this.#latest?.time ?? 0, this.#startedAt);
+    return Math.max(Math.min(Math.round(time), this.store.now() + MAX_AHEAD_MS), earliest);
   }
 
   #start(time: number): void {
     if (this.#period?.end && time <= this.#period.end) return this.#resume();
     this.#period = { end: null, wasLost: false };
+    this.#startedAt = time;
     this.store.startPeriod(this.row, time);
   }
 

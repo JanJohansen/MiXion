@@ -363,7 +363,8 @@ test("records of a stream are recorded, and other streams are not", async () => 
   plug.outs.power.write({ watts: 4 });
   const second = await record();
   await until(() => plug.outs.power.isActive);
-  plug.outs.power.write({ watts: 5 });
+  // It was made a moment before the Recorder knew that it receives, and still belongs after the gap.
+  plug.outs.power.write({ watts: 5 }, { time: sensors.now() - 10 });
   await until(async () => (await history()).includes(5));
   expect(await history()).toEqual([1, 2, 3, "gap", 5]);
 
