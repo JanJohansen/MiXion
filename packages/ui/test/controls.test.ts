@@ -94,3 +94,41 @@ test("a control uses its own ports, its mistakes are shown, and everything ends 
   await Bun.sleep(1);
   expect(problems.slice(-2)).toEqual(["not today", "later"]);
 });
+
+test("a control can receive a stream, until it stops or its area goes away", () => {
+  const open = new Map<string, { onData: (data: unknown, info: object) => void; onOpen(): void; options: object }>();
+  const object = {
+    id: "x/y",
+    descriptor: { name: "Y" },
+    port: (name: string) => ({
+      listen: (onData: never, { onOpen, onClose: _, ...options }: any) => {
+        open.set(name, { onData, onOpen, options });
+        return () => open.delete(name);
+      },
+    }),
+  };
+  const problems: string[] = [];
+  const seen: unknown[] = [];
+  let stop = () => {};
+  const body: Body = {
+    height: 100,
+    show({ node }) {
+      stop = node.listen("ins.video", (data) => seen.push(data), { maxLatencyMs: 100, onOpen: () => seen.push("open") });
+      node.listen("outs.sound", () => {
+        throw new Error("too loud");
+      });
+      node.listen("calls.video", () => {});
+    },
+  };
+  const end = showBody(body, area(), object as never, (text) => problems.push(text));
+  expect(problems.splice(0).join()).toContain("must be a port");
+  open.get("ins.video")!.onOpen();
+  open.get("ins.video")!.onData("a", {});
+  open.get("outs.sound")!.onData("b", {});
+  expect([seen, problems]).toEqual([["open", "a"], ["too loud"]]);
+  expect(open.get("ins.video")!.options).toEqual({ maxLatencyMs: 100 });
+  stop();
+  expect([...open.keys()]).toEqual(["outs.sound"]);
+  end();
+  expect(open.size).toBe(0);
+});

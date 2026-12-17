@@ -25,6 +25,8 @@ export interface Kind {
   /** What to do when ins have been set. `isOn` is what it will be when earlier commands are done. */
   plan?(wanted: Values, state: EntityState, isOn: boolean): { commands: Command[]; later?: string[] };
   calls?: Record<string, (state: EntityState) => Command>;
+  /** It has the outs `video` and `problem`, which get the pictures of a camera. */
+  hasPictures?: boolean;
   /** For entities whose state is the time when something last happened: which events that was. */
   events?(state: EntityState): { event: string; data?: Values }[];
   /** It is on its way, so what it is now is not what it will be. */
@@ -34,6 +36,7 @@ export interface Kind {
 export interface Choices {
   locks?: boolean;
   alarms?: boolean;
+  cameras?: boolean;
 }
 
 export const isAvailable = ({ state }: EntityState) => state !== "unavailable";
@@ -64,6 +67,8 @@ export function kindOf(id: string, entity: EntityState, choices: Choices = {}, u
       return choices.locks ? LOCK : undefined;
     case "alarm_control_panel":
       return choices.alarms ? ALARM : undefined;
+    case "camera":
+      return choices.cameras ? CAMERA : undefined;
   }
 }
 
@@ -379,6 +384,8 @@ function climateKind(systemUnit: string): Kind {
 const fromCelsius = (value: number, unit: unknown) => round(unit === "°F" ? (value * 9) / 5 + 32 : value, 1);
 
 const LOCK_STATES = optionsOf("homeassistant.Lock", "state");
+const CAMERA: Kind = { type: "homeassistant.Camera@1", hasPictures: true, read: () => ({}) };
+
 const LOCK: Kind = {
   type: "homeassistant.Lock@1",
   read: ({ state }) => {

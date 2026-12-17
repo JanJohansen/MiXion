@@ -132,6 +132,11 @@ export function showBody(
     id: object.id,
     name: object.descriptor.name,
     watch: (name, onValue) => void ends.push(part(name, "ins", "outs").subscribe(told(onValue))),
+    listen(name, onData, { onOpen = () => {}, onClose = () => {}, ...options } = {}) {
+      const end = part(name, "ins", "outs").listen(told(onData), { ...options, onOpen: told(onOpen), onClose: told(onClose) });
+      ends.push(end);
+      return end;
+    },
     on: (name, onEvent) => void ends.push(part(name, "events").subscribe(told(onEvent))),
     set: (name, value) => tell(async () => (await part(name, "ins").set(value), true), false),
     call: (name, args: Record<string, Json> = {}) => tell(async () => (await part(name, "calls")(args)) ?? null, null),

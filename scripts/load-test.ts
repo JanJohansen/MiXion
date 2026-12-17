@@ -9,6 +9,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import type { Picture } from "../packages/core/src";
 import { startRecorder } from "../apps/recorder/server/recorder";
 import { startHub } from "../packages/hub/src";
 import { createHub, type Hub, memoryKey } from "../packages/sdk/src";
@@ -71,11 +72,10 @@ if (options.role === "hub") {
   for (const uid of sources) {
     const hub = connect(uid);
     const camera = await hub.share(await hub.defineType(type), { key: "camera" });
-    let count = 0;
     setInterval(() => {
       const data = new Uint8Array(frameBytes);
       new DataView(data.buffer).setFloat64(0, exactTime());
-      camera.outs.video.write(data, { start: count++ % FRAMES_PER_SECOND === 0 });
+      camera.outs.video.write({ format: "jpeg", data });
     }, 1000 / FRAMES_PER_SECOND);
   }
 } else if (options.role === "viewers") {
@@ -86,7 +86,7 @@ if (options.role === "hub") {
   viewers.forEach((uid, index) => {
     if (index % VIEW_PROCESSES !== part) return;
     let latest = 0;
-    const listener = (data: Uint8Array, { seq }: { seq: number }) => {
+    const listener = ({ data }: Picture, { seq }: { seq: number }) => {
       if (latest > 0) lost += seq - latest - 1;
       latest = seq;
       frames++;

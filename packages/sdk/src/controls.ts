@@ -14,6 +14,10 @@
 // It runs in the page, so it can use any library, or none.
 
 import type { Json } from "@mixion/core";
+import type { StreamListener, StreamOptions } from "./typed";
+
+export type { Picture, Sound } from "@mixion/core";
+export { showVideo, type VideoView } from "./video";
 
 /** The object that is shown. Everything that a control does goes through its ports. */
 export interface ControlNode {
@@ -21,6 +25,11 @@ export interface ControlNode {
   readonly name: string;
   /** Called with the value of an in or out, such as "ins.level", now and each time it changes. */
   watch<T extends Json = any>(port: string, onValue: (value: T | null) => void): void;
+  /**
+   * Receives a stream, such as "ins.video", until the result is called or the area goes away. What
+   * sends it runs meanwhile, so it should only be used while the area can be seen.
+   */
+  listen<T = any>(port: string, onData: StreamListener<T>, options?: StreamOptions): () => void;
   /** Called each time an event is sent, such as "events.pressed". */
   on<T extends Json = any>(event: string, onEvent: (data: T) => void): void;
   /** Sets an in. If that fails, the reason is shown, and the answer is false. */

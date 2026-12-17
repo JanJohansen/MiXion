@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 
 const root = join(import.meta.dir, "..");
-const files = ["updates.json", "history.json", "frames.json", "sounds.json", ...new Bun.Glob("types/*.json").scanSync(root)];
+const files = ["updates.json", "history.json", "frames.json", "sounds.json", "pictures.json", ...new Bun.Glob("types/*.json").scanSync(root)];
 
 test("there are test files", () => expect(files.length).toBeGreaterThan(1));
 

@@ -104,6 +104,16 @@ export const TYPES = [
     outs: { locked: "boolean", state: { type: "enum", options: LOCK_STATES } },
   },
   {
+    name: "homeassistant.Camera",
+    version: 1,
+    description: "A camera. It gives single pictures, and only while somebody watches",
+    tags: ["camera", "video"],
+    outs: {
+      video: { type: "video", formats: ["jpeg"] },
+      problem: { type: "string", default: "", persist: false, description: "Why there are no pictures" },
+    },
+  },
+  {
     name: "homeassistant.Alarm",
     version: 1,
     description: "Shows the state of an alarm",

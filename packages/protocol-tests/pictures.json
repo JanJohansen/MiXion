@@ -1,0 +1,7 @@
+[
+  {"name":"13.3 a JPEG picture","format":"jpeg","picture":"ffd8ffd9","data":"01000000ffd8ffd9"},
+  {"name":"13.3 reserved bytes are not read","isOnlyRead":true,"format":"jpeg","picture":"ffd8ffd9","data":"01070809ffd8ffd9"},
+  {"name":"13.3 no picture","data":"01000000","error":"invalid_value"},
+  {"name":"13.3 too short","data":"01","error":"invalid_value"},
+  {"name":"13.3 a format that is not known","data":"0200000000000001","error":"not_implemented"}
+]

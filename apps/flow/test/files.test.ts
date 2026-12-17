@@ -3,8 +3,11 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { TYPES as HOME } from "@mixion/connector-homeassistant/types";
 import { TypeRegistry } from "@mixion/core";
 import logic from "@mixion/operators-logic";
+import time from "@mixion/operators-time";
+import video from "@mixion/operators-video";
 import { checkFlow, type FlowContent, type Surroundings } from "../shared/flow";
 import {
   codeTypesIn,
@@ -155,7 +158,8 @@ test("a device is replaced by one that fits the links", () => {
 test("the flows in examples can be imported and have no problems", () => {
   const folder = join(import.meta.dir, "../../../examples/flows");
   const standard = new TypeRegistry();
-  for (const { type } of logic) standard.define(type);
+  for (const { type } of [...logic, ...time, ...video]) standard.define(type);
+  for (const type of HOME) standard.define(type);
   standard.define({ name: "basic.Session", version: 1, extends: "Session@1" });
   const names = readdirSync(folder);
   expect(names.length).toBeGreaterThan(0);

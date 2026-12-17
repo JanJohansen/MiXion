@@ -78,9 +78,11 @@
         "vue": "^3.5.47",
       },
       "devDependencies": {
+        "@mixion/connector-homeassistant": "workspace:*",
         "@mixion/operators-logic": "workspace:*",
         "@mixion/operators-math": "workspace:*",
         "@mixion/operators-time": "workspace:*",
+        "@mixion/operators-video": "workspace:*",
         "@vitejs/plugin-vue": "^6.1.1",
         "vite": "^8.4.2",
       },
@@ -237,6 +239,13 @@
     },
     "operators/time": {
       "name": "@mixion/operators-time",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/sdk": "workspace:*",
+      },
+    },
+    "operators/video": {
+      "name": "@mixion/operators-video",
       "version": "0.1.0",
       "dependencies": {
         "@mixion/sdk": "workspace:*",
@@ -462,6 +471,8 @@
     "@mixion/operators-math": ["@mixion/operators-math@workspace:operators/math"],
 
     "@mixion/operators-time": ["@mixion/operators-time@workspace:operators/time"],
+
+    "@mixion/operators-video": ["@mixion/operators-video@workspace:operators/video"],
 
     "@mixion/protocol-tests": ["@mixion/protocol-tests@workspace:packages/protocol-tests"],
 

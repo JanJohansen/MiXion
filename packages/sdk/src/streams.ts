@@ -9,10 +9,12 @@ import {
   MOST_WAITING,
   type OpenOptions,
   readFrame,
+  readPicture,
   readSound,
   StreamOutlet,
   type StreamType,
   writeFrame,
+  writePicture,
   writeSound,
 } from "@mixion/core";
 import type { Client } from "./client";
@@ -20,6 +22,13 @@ import type { StreamWire } from "./transport";
 import type { StreamFrame, StreamListener, StreamOptions } from "./typed";
 
 const RETRY_MS = 1000;
+const NEEDS: Record<StreamType["type"], string> = {
+  text: "a text",
+  records: "a record",
+  audio: "sound, with sampleRate, channels and samples",
+  video: "a picture, with format and data",
+  bytes: "bytes",
+};
 
 interface Receiver {
   onFrame(frame: ReturnType<typeof readFrame>): void;
@@ -248,6 +257,7 @@ export class StreamSource {
   /** Is left out if nobody receives it. It still gets a number, so that the Recorder knows. */
   write(data: any, { time = this.client.now(), start = false, end = false }: { time?: number; start?: boolean; end?: boolean } = {}): void {
     this.#seq = (this.#seq + 1) >>> 0;
+    if (this.type.type === "video" && data?.format === "jpeg") start = true;
     const { outlet } = this.client.streams;
     if (!this.#active || !outlet) return;
     if (isRealtime(this.type)) {
@@ -268,10 +278,9 @@ export class StreamSource {
     if (type === "text" && typeof data === "string") return new TextEncoder().encode(data);
     if (type === "records") return new TextEncoder().encode(JSON.stringify(data));
     if (type === "audio" && data?.samples instanceof Int16Array) return writeSound(data);
-    const isBytes = type === "video" || type === "bytes";
-    if (isBytes && ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
-    const needed = isBytes ? "bytes" : type === "audio" ? "sound, with sampleRate, channels and samples" : "a text";
-    throw new MixionError("invalid_value", `${this.ref} needs ${needed}`);
+    if (type === "video" && data?.data instanceof Uint8Array) return writePicture(data);
+    if (type === "bytes" && ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    throw new MixionError("invalid_value", `${this.ref} needs ${NEEDS[type]}`);
   }
 
   #tell(active: boolean): void {
@@ -285,5 +294,6 @@ function decoderOf(type: StreamType["type"]): (data: Uint8Array) => unknown {
   const text = (data: Uint8Array) => new TextDecoder().decode(data);
   if (type === "text") return text;
   if (type === "audio") return readSound;
+  if (type === "video") return readPicture;
   return type === "records" ? (data) => JSON.parse(text(data)) : (data) => data;
 }

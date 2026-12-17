@@ -60,7 +60,7 @@ test("a source can send at once when the first receiver comes", async () => {
   await until(() => !device.outs.text.isActive);
 });
 
-test("records are checked, and bytes arrive as they were", async () => {
+test("records are checked, and sound arrives as it was", async () => {
   const { device, remote, user, source } = await setUp();
   const lines: unknown[] = [];
   remote.outs.log.listen((record, { seq }) => lines.push([record.line, seq]));
@@ -147,6 +147,25 @@ test("streams have no value, and values are no streams", async () => {
   unknown.outs.sound!.subscribe(() => {});
   await until(() => warnings.length > 0);
   expect(warnings.splice(0).join()).toContain("outs.sound is a stream, which has no value");
+});
+
+test("pictures tell their format, and bytes arrive as they were", async () => {
+  const broker = createBroker();
+  const source = connect(broker, "source");
+  const type = await source.defineType({ name: "acme.Door", version: 1, outs: { video: "video", file: "bytes" } });
+  const { outs } = await source.share(type, { key: "a" });
+  const remote = connect(broker, "user").object("source/a", type);
+  const seen: unknown[] = [];
+  remote.outs.video.listen(({ format, data }, { start }) => seen.push([format, [...data], start]));
+  remote.outs.file.listen((data) => seen.push([...data]));
+  await until(() => outs.video.isActive && outs.file.isActive);
+  await settle();
+  // A JPEG does not need the ones before, and nobody has to remember to say so.
+  outs.video.write({ format: "jpeg", data: Uint8Array.of(255, 216) });
+  outs.file.write(Uint8Array.of(1, 2));
+  await until(() => seen.length === 2);
+  expect(seen).toEqual([["jpeg", [255, 216], true], [1, 2]]);
+  expect(() => outs.video.write(Uint8Array.of(1) as never)).toThrow("needs a picture");
 });
 
 test("only those who may read receive a stream, and only its owner can send it", async () => {

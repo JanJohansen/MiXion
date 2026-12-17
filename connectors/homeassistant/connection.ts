@@ -44,6 +44,9 @@ export function apiAddress(text: string): string {
   return `${isSecure ? "wss" : "ws"}://${url.hostname}${port && `:${port}`}${path}/api/websocket`;
 }
 
+/** Where pictures are, which do not come through the connection. */
+export const httpAddress = (text: string) => apiAddress(text).replace(/^ws/, "http").replace(/\/websocket$/, "");
+
 export class Connection {
   readonly version: string;
   /** Resolves with the reason when the connection is gone. */

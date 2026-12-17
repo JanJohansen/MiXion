@@ -40,6 +40,12 @@
         "default": false,
         "label": "Include alarms",
         "description": "Only their state. They cannot be controlled"
+      },
+      "cameras": {
+        "type": "boolean",
+        "default": false,
+        "label": "Include cameras",
+        "description": "Everybody who may read homeassistant.Camera can then watch them"
       }
     }
   }

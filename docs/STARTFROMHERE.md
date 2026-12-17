@@ -12,32 +12,37 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 Last updated 2026-12-17. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, is built, and has been used at home. It is quite good, and should answer sooner. The tests now follow the changes, so a change in one app is checked in about 5 seconds. Next, the details of the first camera are agreed on. Some questions wait for an answer, see below.
+**In short:** step 10, audio and voice, is built, and has been used at home. It is quite good, and should answer sooner. The tests now follow the changes, so a change in one app is checked in about 5 seconds. The first camera is built, through Home Assistant, and waits for somebody to try the real doorbell. A program that begins to speak much sooner has been measured, and is next.
 
 ## First, when you are back
 
-1. **Run `bun install`, and restart MiXion.** The one that ran when the work stopped was started before step 10 was committed, so it has no Audio yet. The core, the SDK and the hub have been changed for streams and sound, and there are new packages.
-2. **Approve "Speech on the processor" and "OmniVoice"** in Administration. Then open **Audio**, choose "Models", and press Install on each: about 660 MB, 200 MB and 9 GB. If there is a Python with OmniVoice already, give its whole path in the setting "Python" of OmniVoice instead.
-3. **Try it** in Audio, under "Try it", then make a voice under "Voices", and talk in Chat with the new button beside the field for messages.
-4. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The app Audio must be open in the browser, and has the button. Stop the flow after trying it.
-5. **Browsers that are known already** ask for a new permission, to share their microphone and speaker. If Audio or the button in Chat says that it is denied, approve the browser again in Administration.
-6. **Approve Pi again** in Administration. It now also asks to share skills. Until then, agents that use it do not answer.
-7. **Approve "Outside agents (MCP)"** in Administration, if programs outside MiXion should use the things in it. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
+1. **Run `bun install`, and restart MiXion.** The core and the SDK have been changed for video, and there is a new package.
+2. **Turn cameras on:** Administration, Home Assistant, "Include cameras", and save. It needs no new approval. Open the camera in the Explorer and press Receive: it tells how many pictures come each second. Of a Reolink camera, Home Assistant only has "Fluent" from the start, which is enough.
+3. **Import the flow for the doorbell** in Flows, from [examples/flows/somebody-at-the-door.json](../examples/flows/somebody-at-the-door.json). Choose the "Visitor" sensor, the camera and this browser instead of those in the file, then deploy. When somebody rings, the picture is shown for a minute, and "Somebody is at the door" is said. The app Audio must be open in the browser that speaks.
+
+If these have not been done already:
+
+4. **Approve "Speech on the processor" and "OmniVoice"** in Administration. Then open **Audio**, choose "Models", and press Install on each: about 660 MB, 200 MB and 9 GB. If there is a Python with OmniVoice already, give its whole path in the setting "Python" of OmniVoice instead.
+5. **Try it** in Audio, under "Try it", then make a voice under "Voices", and talk in Chat with the new button beside the field for messages.
+6. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The app Audio must be open in the browser, and has the button. Stop the flow after trying it.
+7. **Browsers that are known already** ask for a new permission, to share their microphone and speaker. If Audio or the button in Chat says that it is denied, approve the browser again in Administration.
+8. **Approve Pi again** in Administration. It now also asks to share skills. Until then, agents that use it do not answer.
+9. **Approve "Outside agents (MCP)"** in Administration, if programs outside MiXion should use the things in it. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
 
 ## Questions to be answered
 
 Answer by number. Each has a suggestion.
 
-1. **May Kyutai's own program for Pocket be tried,** to begin speaking sooner? It is downloaded from their page on GitHub. To copy voices, it needs a Hugging Face account that has accepted the terms. The measurements are in PLAN, step 10. Suggestion: yes.
-2. **Is the plan for the first camera right?** It is in PLAN, step 11: the Reolink doorbell, through Home Assistant, with JPEG first. Suggestion: yes.
-3. **Does the doorbell have a battery or a cable?** Watching one with a battery empties it, so pictures must then stop by themselves.
+1. **How many pictures does the doorbell give each second?** The Explorer shows it. This decides how soon H.264 is worth the work.
+2. **Is there a Hugging Face account** that can accept the terms at https://huggingface.co/kyutai/pocket-tts? Without it, the new model for speech only has the voices that come with it. The token goes in the settings of the plugin, and not in a chat.
 
 ## Where we are
 
 Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, [AI.md](AI.md), is for later. Step 11, video and direct streams, is next.
 
 - **MiXion can hear and speak** (DESIGN 14.11 to 14.13): the app Audio, the nodes "Speech to text" and "Text to speech", a button in Chat, voices, and models with priorities. It was tested in a browser with the real models for speech, but the person was a computer voice and the language model was pretended. The first sound came 1.3 seconds after the button was released. It has been used at home since, with a real microphone and Qwen on Seppia.
-- **Streams work** (DESIGN 10 and 13.3): text, records, sound and video through the hub, while somebody receives them, and nothing is kept. They can be linked in the Explorer and in flows, and the Recorder keeps `records`. There is no camera yet. `bun examples/streams.ts` shows how it works, and `bun scripts/load-test.ts` measures it.
+- **Streams work** (DESIGN 10 and 13.3): text, records, sound and video through the hub, while somebody receives them, and nothing is kept. They can be linked in the Explorer and in flows, and the Recorder keeps `records`. `bun examples/streams.ts` shows how it works, and `bun scripts/load-test.ts` measures it.
+- **Cameras in Home Assistant can be watched** (DESIGN 14.5), in the Explorer and on the new node Screen, once they are turned on in the settings. A camera only works while somebody sees it. It was tested in a browser with a pretended Home Assistant, but not with a real camera.
 - **A flow can ask an agent, and an agent can use a flow** (DESIGN 14.7): the nodes "Ask an agent" and "Tool for agents". It was tested in a browser with Pi and a pretend model, without the internet and after a restart, but not with a real model.
 - **There is a chat app.** It has conversations, agents and cleaning up, and is described in DESIGN 14.7. It was tested with `basic`, the harness without tools, in a browser with Seppia: two windows in the same conversation, stopping, a restart in the middle of an answer, and Seppia turned off.
 - **Pi is a plugin** (DESIGN 14.9). Its agents can find, read and change things in MiXion, and use files and commands after a person has said yes. It is configured with Pi's normal files and can extend itself. It was tested in a browser with a pretend model server: a lamp, a command, a tool that it wrote itself, a restart in the middle, and an agent that does not ask. It was also tried with Qwen on Seppia: it used the tools as it should, said so when a lamp was not there, accepted a no, and made itself a tool and a skill that worked.
@@ -53,7 +58,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Data from the version before Pi still works.** Old agents and conversations were opened with the new version in a browser.
 - **The tests follow the changes** since 2026-12-17: `bun run check --changed`. The slowest tests were made faster, and the long browser tests have parts. `skills.mjs` and `real-pi.mjs` have not been divided, since they need a real model to be tried.
 - **The Recorder could show a gap after the first event or record that followed it.** This was found by a test that sometimes failed, and is corrected. What was recorded before is not changed.
-- Everything is committed on `main`, and the full check passes with 745 tests.
+- Everything is committed on `main`, and the full check passes with 761 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -90,11 +95,12 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 14. **Only what a change can affect is tested while working,** everything before each commit, and browser tests for the folders that were changed. [CLAUDE.md](../CLAUDE.md) has the details.
 15. **Voice on an Android phone and watch is wanted,** but waits (2026-12-17).
 16. **Everything with Claude or GitHub Copilot is for later,** also trying the MCP server with Claude Code (2026-12-17).
+17. **The first camera is the Reolink doorbell,** through Home Assistant and with JPEG pictures first. It has power from a cable, so it may be watched for as long as somebody wants (2026-12-17).
 
 ## Next tasks, in this order
 
-1. **One camera** from step 11, when questions 2 and 3 are answered.
-2. **Begin to speak sooner,** when question 1 is answered.
+1. **Begin to speak sooner:** Kyutai's own program as a third model for speech. It was tried on 2026-12-17, and gives the first sound after 0.03 to 0.1 seconds instead of 0.7 to 1.6 (PLAN, step 10).
+2. **Try the real doorbell,** then H.264 straight from it.
 3. **The rest of step 11,** video and direct streams. Agree on the details first.
 
 What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node.

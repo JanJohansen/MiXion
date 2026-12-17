@@ -585,7 +585,7 @@ for await (const { data } of mic.outs.audio.open({ maxLatencyMs: 200 })) play(da
 speaker.ins.audio.listen(play);                            // what the in is linked to
 ```
 
-`text` gives strings, `records` gives values of their type, and `audio` gives samples as an `Int16Array` with their rate and channels. `video` and `bytes` give bytes. An object whose type is not known has its streams in `object.port("outs.audio")`.
+`text` gives strings, `records` gives values of their type, and `audio` gives samples as an `Int16Array` with their rate and channels. `video` gives pictures as `{ format, data }`, and `bytes` gives bytes. An object whose type is not known has its streams in `object.port("outs.audio")`.
 
 **Lists and history:** see 6.3 and 6.4.
 
@@ -644,7 +644,7 @@ With the direct route, the consumer can pause, seek and buffer. URLs must be tem
 
 **Start and end:** a piece can tell that something begins or is complete, such as an answer or a sentence. The stream itself goes on.
 
-Today only the relay route exists. Routes, formats and quality are not asked for yet. Sound has one format (13.3), which the source chooses the rate and the channels of, and whoever receives it converts it. The direct route comes with step 11 of the plan. `follow`, which joins history and new entries, does not work for streams yet.
+Today only the relay route exists. Routes, formats and quality are not asked for yet. Sound has one format (13.3), which the source chooses the rate and the channels of, and whoever receives it converts it. Video is JPEG pictures so far. The direct route comes with step 11 of the plan. `follow`, which joins history and new entries, does not work for streams yet.
 
 **Measured** with `bun scripts/load-test.ts` on one machine: 300 clients, 30 streams with 200 views, and 100 recorded ports. No frames were lost. At 0.4 Mbps per view, 99% of the frames arrived within 2 ms and the hub used 17% of one processor core. At 8 Mbps, it was 3 ms and 29%. The hub used about 70 MB of memory. A real network was not a part of this.
 
@@ -840,7 +840,8 @@ export default defineControls({
 
 - **`body` is an area below the ports and the standard controls.** The plugin gets an empty element, and can fill it with any library, or none. Standard controls stay, so a port that the area has a control for is not marked with `control`.
 - **The size is known before anything is drawn,** since the editor places nodes and links by it. The `height` is fixed, and `width` is the least width of the node.
-- **`node` has only the ports of its own object:** `watch` for ins and outs, `on` for events, `set` for ins, and `call`. Watching ends when the area goes away. As in 11.7, nothing that a flow depends on is kept in the page.
+- **`node` has only the ports of its own object:** `watch` for ins and outs, `on` for events, `set` for ins, `call`, and `listen` for streams. Watching and listening end when the area goes away.
+- **A stream runs while somebody listens,** so a control should only do so while it can be seen. `showVideo` draws the pictures of a `video` stream in an element. As in 11.7, nothing that a flow depends on is kept in the page.
 - **The ports come from the type, and never from the page.** Links and flows also work when no browser is open.
 - **The same code is used in the Explorer,** where the area is wider, and later on dashboards.
 - **A mistake is shown in the area.** The rest of the node and the editor go on. Code that never ends can still stop the page.
@@ -848,6 +849,8 @@ export default defineControls({
 - The Host makes it into one file with everything that it uses, so a plugin needs no build. An editor that is open uses a new version within 10 seconds.
 
 The node **Graph** is made in this way, with D3. It draws its in `points`, such as those from Collect, or `values` without times. It remembers nothing, so everything that has a list can be shown.
+
+The node **Screen** shows the `video` that is linked to it, with the time of the picture. It receives only while its in `on` is true and the node can be seen in a page, so a camera rests otherwise. A flow can turn it on, such as when somebody rings at the door.
 
 Later, a plugin may change more of a node than the `body`, with a template for the whole node. The editor will still draw the ends of links.
 
@@ -1081,7 +1084,16 @@ Each stream quality has one channel number across the whole hub, so the same byt
 
 The samples follow, one for each channel and then the next for each, in the order of WAV files: left, right, centre, low, left and right behind, left and right at the side. A piece may have no samples, such as one that only tells where speech ends. 20 ms in each piece is usual.
 
-The cases in `packages/protocol-tests/frames.json` and `sounds.json` show how frames and sound are written.
+**Each piece of `video` tells its format too.** The data begins with 4 bytes, and the picture follows:
+
+| Bytes | Content |
+|---|---|
+| 1 | format: 1 is a whole JPEG picture. Others, such as H.264, get other numbers |
+| 3 | reserved |
+
+The size is in the picture itself. A JPEG does not need the ones before, so its frame always has `start`, which the SDK sets.
+
+The cases in `packages/protocol-tests/frames.json`, `sounds.json` and `pictures.json` show how frames, sound and pictures are written.
 
 ### 13.4 Error codes
 
@@ -1227,7 +1239,7 @@ The connector `energinet` shares public data about electricity in Denmark from [
 
 The connector `homeassistant` makes the devices in [Home Assistant](https://www.home-assistant.io) available as ordinary MiXion objects, and lets flows and apps control them.
 
-**Settings:** the address, such as `http://192.168.1.10:8123`, and a long-lived access token, which is made in Home Assistant under the user's profile. The connector can do what that user can, so a user without administrator rights is enough. Two more settings include locks and alarms.
+**Settings:** the address, such as `http://192.168.1.10:8123`, and a long-lived access token, which is made in Home Assistant under the user's profile. The connector can do what that user can, so a user without administrator rights is enough. Three more settings include locks, alarms and cameras.
 
 **Each entity is one object**, with the entity's id as its key, such as `plugin-homeassistant/light.kitchen`. It has the name from Home Assistant, the area of the entity, or else of its device, as the label `room`, and the name of its device as the label `device`. If one of these is changed in Home Assistant, the object follows at once and keeps its links.
 
@@ -1245,6 +1257,7 @@ The connector `homeassistant` makes the devices in [Home Assistant](https://www.
 | covers | `homeassistant.Cover`, or `homeassistant.PositionCover` if the position can be set |
 | thermostats | `homeassistant.Thermostat`, which extends `TemperatureSensor` |
 | locks and alarms, if chosen | `homeassistant.Lock` and `homeassistant.Alarm`. They only show the state |
+| cameras, if chosen | `homeassistant.Camera`, with the out `video` |
 
 - **Left out:** entities that are hidden, or that Home Assistant marks as configuration or diagnostics, and other kinds of entities.
 - **Each press is one event,** whatever the maker of the button calls it. The event `happened` has the original name, for everything else that a button can tell. Presses from a time without a connection are not told later.
@@ -1256,6 +1269,8 @@ The connector `homeassistant` makes the devices in [Home Assistant](https://www.
 - **A link sends only what is new.** Home Assistant gets a command when the wanted value differs from the actual one, and only the newest if several wait.
 - **New and removed entities** are noticed while it runs. An object is removed when its entity has been gone for 10 minutes, so that links survive a restart of Home Assistant. If the id of an entity is changed, that is a new object.
 - **Without a connection,** or if a device is unavailable, the values are stale and calls fail. The connector tries again by itself, but not if the token is refused, because Home Assistant can block addresses with many failed attempts.
+- **Cameras give single JPEG pictures,** which are asked for one at a time, and only while somebody watches. There are at most 5 each second, and fewer if the camera needs longer. If one fails, the out `problem` tells why, and it is tried again after 1 second, then 2, 4 and so on, up to 30. If Home Assistant refuses the token for a picture, it is not tried again until somebody else begins to watch, since it can block the address. Only the picture is shared, and not its address or the token.
+- **A camera needs no new approval,** only the setting. Its type has no standard type above it, since the connector would then need another permission, and the lamps would stop until somebody had given it. Links only need the out `video` to fit.
 - `homeassistant.Connection@1` shows whether it works, and why not. It also counts the entities that are left out, by kind.
 
 ### 14.6 Seppia
@@ -1607,6 +1622,7 @@ The connector `omnivoice` turns text into speech on an Nvidia graphics card, wit
 | Language | Bun and TypeScript |
 | Media transport | WebSocket or direct URL |
 | Sound | samples of 16 bits with any rate and number of channels; each piece tells its format |
+| Video | each picture tells its format; JPEG first, then H.264 |
 | Models for speech | objects from any plugin; the one with the highest priority that is ready is used |
 | Voices | a sample, its text and settings for each model, which belong to the app Audio |
 | Finding the hub | mDNS, or a fixed address |

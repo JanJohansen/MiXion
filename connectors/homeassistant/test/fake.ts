@@ -2,6 +2,7 @@
 // the connector without a real one: bun connectors/homeassistant/test/fake.ts [port] [more]
 
 import type { ServerWebSocket } from "bun";
+import { PICTURES } from "./pictures";
 
 export interface FakeState {
   state: string;
@@ -108,6 +109,11 @@ export class FakeHome {
   /** What a service takes before it answers. */
   delayMs = 0;
   isSilent = false;
+  /** How a camera answers, if not with a picture, and how often it was asked. */
+  pictureStatus = 200;
+  pictures = 0;
+  /** What a camera takes for a picture. */
+  pictureMs = 0;
   readonly #server;
   readonly #clients = new Set<ServerWebSocket<Client>>();
 
@@ -116,7 +122,9 @@ export class FakeHome {
     this.#server = Bun.serve<Client, never>({
       port,
       hostname: "127.0.0.1",
-      fetch: (request, server) => {
+      fetch: async (request, server) => {
+        if (new URL(request.url).pathname.startsWith("/api/camera_proxy/")) return home.#picture(request);
+        if (new URL(request.url).pathname === "/pictures") return new Response(String(home.pictures));
         const data = { isKnown: false, events: new Map() };
         if (new URL(request.url).pathname === "/api/websocket" && server.upgrade(request, { data })) return;
         return new Response("Not found", { status: 404 });
@@ -134,6 +142,16 @@ export class FakeHome {
 
   get url(): string {
     return `http://127.0.0.1:${this.#server.port}`;
+  }
+
+  async #picture(request: Request): Promise<Response> {
+    const entity = new URL(request.url).pathname.split("/").at(-1)!;
+    const isKnown = request.headers.get("Authorization") === `Bearer ${this.token}`;
+    this.pictures++;
+    if (this.pictureMs) await Bun.sleep(this.pictureMs);
+    const status = isKnown ? (this.states.has(entity) ? this.pictureStatus : 404) : 401;
+    const body = this.pictures % 2 === 0 ? PICTURES.red : PICTURES.blue;
+    return status === 200 ? new Response(body, { headers: { "Content-Type": "image/jpeg" } }) : new Response("", { status });
   }
 
   /** Like somebody who uses a switch on the wall, or a sensor. */
@@ -309,6 +327,13 @@ if (import.meta.main) {
     const attributes = { friendly_name: `Sensor ${index}`, device_class: "temperature", unit_of_measurement: "°C" };
     home.set(`sensor.more_${index}`, String(index % 40), attributes);
   }
+  // Somebody rings every 20 seconds.
+  home.set("camera.doorbell_fluent", "idle", { friendly_name: "Doorbell fluent" });
+  home.set("binary_sensor.doorbell_visitor", "off", { friendly_name: "Doorbell visitor" });
+  setInterval(() => {
+    home.set("binary_sensor.doorbell_visitor", "on");
+    setTimeout(() => home.set("binary_sensor.doorbell_visitor", "off"), 2000);
+  }, 20_000);
   setInterval(() => home.press("event.remote", "short_release"), 7000);
   let degrees = 50;
   setInterval(() => home.set("sensor.outside", String(++degrees)), 5000);

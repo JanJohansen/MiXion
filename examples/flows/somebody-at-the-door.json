@@ -1,0 +1,43 @@
+{
+  "mixion": "flow",
+  "version": 1,
+  "name": "Somebody at the door",
+  "draft": {
+    "nodes": {
+      "bell": { "object": "plugin-homeassistant/binary_sensor.doorbell_visitor" },
+      "camera": { "object": "plugin-homeassistant/camera.doorbell_fluent" },
+      "aMinute": { "create": "time.OffDelay@1", "ins": { "seconds": 60 } },
+      "screen": { "create": "video.Screen@1", "ins": { "on": false } },
+      "rings": { "create": "logic.OnChange@1" },
+      "words": { "create": "logic.Text@1", "ins": { "text": "Somebody is at the door." } },
+      "mouth": { "create": "TextToSpeech@1" },
+      "station": { "object": "browser/station" }
+    },
+    "links": {
+      "rung": { "from": "bell.on", "to": "aMinute.input" },
+      "show": { "from": "aMinute.output", "to": "screen.on" },
+      "picture": { "from": "camera.video", "to": "screen.video" },
+      "change": { "from": "bell.on", "to": "rings.input" },
+      "tell": { "from": "rings.turnedOn", "to": "words.send" },
+      "say": { "from": "words.sent", "to": "mouth.say" },
+      "speaker": { "from": "mouth.audio", "to": "station.audio" }
+    },
+    "layout": {
+      "bell": [0, 0],
+      "camera": [0, 300],
+      "aMinute": [320, 0],
+      "screen": [640, 0],
+      "rings": [320, 460],
+      "words": [640, 460],
+      "mouth": [960, 460],
+      "station": [1280, 460]
+    }
+  },
+  "devices": {
+    "plugin-homeassistant/binary_sensor.doorbell_visitor": { "name": "Somebody rings at the door", "type": "homeassistant.BinarySensor@1" },
+    "plugin-homeassistant/camera.doorbell_fluent": { "name": "The camera at the door", "type": "homeassistant.Camera@1" },
+    "browser/station": { "name": "A browser with the Audio app", "type": "AudioStation@1" }
+  },
+  "plugins": [],
+  "code": {}
+}

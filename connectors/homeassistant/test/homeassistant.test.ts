@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
-import { Broker } from "@mixion/core";
+import { Broker, type Picture } from "@mixion/core";
 import { createHub, type Hub } from "@mixion/sdk";
-import { apiAddress } from "../connection";
+import { apiAddress, httpAddress } from "../connection";
 import { type ConnectorOptions, startConnector } from "../connector";
 import { isSame, kindOf } from "../kinds";
 import { FakeHome, TOKEN } from "./fake";
@@ -487,4 +487,75 @@ test.concurrent("values that only differ by rounding are the same", () => {
   expect(isSame("color", "#804040", "#ff8080")).toBeTrue();
   expect(isSame("color", "#ff0000", "#00ff00")).toBeFalse();
   expect(isSame("on", true, undefined)).toBeFalse();
+});
+
+/** With a camera, which is only an object if somebody has chosen that. */
+async function withCamera(): Promise<Trial> {
+  const home = new FakeHome();
+  home.set("camera.door", "idle", { friendly_name: "Door" });
+  return await connected({ include: { cameras: true } }, home);
+}
+
+test.concurrent("a camera is only asked for pictures while somebody watches", async () => {
+  const { home, user, at } = await withCamera();
+  await until(() => at("camera.door outs.problem") === "");
+  await Bun.sleep(50);
+  expect(home.pictures).toBe(0);
+  const seen: Picture[] = [];
+  const started = Date.now();
+  const stop = user.object("plugin-homeassistant/camera.door").port("outs.video").listen((picture: Picture) => seen.push(picture));
+  await until(() => seen.length === 3);
+  // Not faster than 5 each second, also if the camera is.
+  expect(Date.now() - started).toBeGreaterThanOrEqual(380);
+  expect(seen.map(({ format, data }) => [format, data.length])).toEqual([["jpeg", 678], ["jpeg", 678], ["jpeg", 678]]);
+  expect(seen[0]!.data).not.toEqual(seen[1]!.data);
+  stop();
+  await Bun.sleep(50);
+  const before = home.pictures;
+  await Bun.sleep(450);
+  expect(home.pictures).toBe(before);
+});
+
+test.concurrent("it tells why there are no pictures, and goes on when there are", async () => {
+  const { home, user, at } = await withCamera();
+  home.pictureStatus = 500;
+  let count = 0;
+  user.object("plugin-homeassistant/camera.door").port("outs.video").listen(() => count++);
+  await until(() => at("camera.door outs.problem")?.includes("500"));
+  home.pictureStatus = 200;
+  await until(() => count > 0 && at("camera.door outs.problem") === "");
+  home.set("camera.door", "unavailable");
+  await until(() => at("camera.door outs.problem")?.includes("cannot reach"));
+  await Bun.sleep(50);
+  const before = home.pictures;
+  await Bun.sleep(300);
+  expect(home.pictures).toBe(before);
+  home.set("camera.door", "idle");
+  await until(() => home.pictures > before && at("camera.door outs.problem") === "");
+});
+
+test.concurrent("a refused token is not tried again for pictures", async () => {
+  const { home, user, at } = await withCamera();
+  home.token = "another";
+  const camera = user.object("plugin-homeassistant/camera.door").port("outs.video");
+  const stop = camera.listen(() => {});
+  await until(() => at("camera.door outs.problem")?.includes("does not allow"));
+  await Bun.sleep(1200);
+  expect(home.pictures).toBe(1);
+  stop();
+  await Bun.sleep(50);
+  camera.listen(() => {});
+  await until(() => home.pictures === 2);
+});
+
+test.concurrent("cameras are left out until somebody chooses them", async () => {
+  const home = new FakeHome();
+  home.set("camera.door", "idle", { friendly_name: "Door" });
+  const { at } = await connected({}, home);
+  await until(() => at("connection outs.leftOut")?.camera === 1);
+});
+
+test("pictures are at the same address as the connection", () => {
+  expect(httpAddress("192.168.1.10")).toBe("http://192.168.1.10:8123/api");
+  expect(httpAddress("https://home.example.com/")).toBe("https://home.example.com/api");
 });

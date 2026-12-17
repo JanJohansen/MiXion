@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Receives a stream when somebody asks for it, since what makes it only works while somebody does.
-import type { Json, PortType, Sound, StreamType } from "@mixion/core";
+import type { Json, Picture, PortType, Sound, StreamType } from "@mixion/core";
 import type { RemoteObject } from "@mixion/sdk";
+import { showVideo, type VideoView } from "@mixion/sdk/controls";
 import { onScopeDispose, ref, shallowRef } from "vue";
 import { describeRate, formatNumber, formatTime } from "./text";
 import ValueView from "./ValueView.vue";
@@ -20,8 +21,10 @@ const problem = ref("");
 const text = ref("");
 const records = shallowRef<{ key: number; time: number; value: Json }[]>([]);
 const rate = ref("");
-/** Of sound. */
+/** Of sound and video. */
 const format = ref("");
+const screen = ref<HTMLElement>();
+let view: VideoView | null = null;
 let [frames, bytes, count] = [0, 0, 0];
 let stopListening = () => {};
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -32,7 +35,15 @@ function onData(data: unknown, { time, start }: { time: number; start: boolean }
     records.value = [{ key: count++, time, value: data as Json }, ...records.value].slice(0, MOST_RECORDS);
   } else {
     frames++;
-    if (props.type.type !== "audio") return void (bytes += (data as Uint8Array).length);
+    if (props.type.type === "bytes") return void (bytes += (data as Uint8Array).length);
+    if (props.type.type === "video") {
+      const picture = data as Picture;
+      bytes += picture.data.length;
+      view ??= showVideo(screen.value!, `Picture from ${props.object.descriptor.name}`, (width, height) => {
+        format.value = `${picture.format.toUpperCase()}, ${width} × ${height}`;
+      });
+      return view.show(picture);
+    }
     const { sampleRate, channels, samples } = data as Sound;
     bytes += samples.byteLength;
     format.value = `${formatNumber(sampleRate / 1000)} kHz, ${channels === 1 ? "one channel" : `${channels} channels`}`;
@@ -61,6 +72,8 @@ function stop() {
   isReceiving.value = isOpen.value = false;
   clearInterval(timer);
   stopListening();
+  view?.stop();
+  view = null;
 }
 onScopeDispose(stop);
 </script>
@@ -77,6 +90,7 @@ onScopeDispose(stop);
       </span>
       <span v-if="problem" class="problem" role="alert">{{ problem }}</span>
     </div>
+    <div v-if="type.type === 'video'" v-show="isReceiving && format" ref="screen" class="screen" />
     <p v-if="text" class="text">{{ text }}</p>
     <ol v-if="type.type === 'records' && records.length > 0">
       <li v-for="{ key, time, value } in records" :key>
@@ -98,6 +112,9 @@ onScopeDispose(stop);
   flex-wrap: wrap;
   gap: 0.75rem;
   align-items: center;
+}
+.screen {
+  height: min(24rem, 60vh);
 }
 .text {
   max-height: 12rem;

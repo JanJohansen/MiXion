@@ -1,6 +1,7 @@
 // Shares the entities of Home Assistant in MiXion, for as long as it can be reached (DESIGN 14.5).
 
 import type { Hub } from "@mixion/sdk";
+import { takePicture } from "./camera";
 import { Connection, Refused } from "./connection";
 import { Entity } from "./entity";
 import { type Choices, type Command, isAvailable, type Kind, kindOf, POSITION } from "./kinds";
@@ -90,7 +91,8 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
     if (!kind) return;
     doAlone(id, async () => {
       const send_ = (command: Command) => send(command, id);
-      const shared = { hub, id, kind, labels: labelsOf(id, kind), send: send_, log, ...(confirmMs && { confirmMs }) };
+      const take = (signal: AbortSignal) => takePicture(options, id, signal);
+      const shared = { hub, id, kind, labels: labelsOf(id, kind), send: send_, take, log, ...(confirmMs && { confirmMs }) };
       entities.set(id, await Entity.share(shared, state));
     });
   }

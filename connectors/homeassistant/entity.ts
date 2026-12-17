@@ -2,6 +2,7 @@
 
 import { isEqual, type Json, MixionError } from "@mixion/core";
 import type { Hub, OwnedObject } from "@mixion/sdk";
+import { Pictures, type TakePicture } from "./camera";
 import { type Command, isAvailable, isSame, type Kind, type Values } from "./kinds";
 import type { EntityState } from "./states";
 
@@ -13,6 +14,8 @@ export interface EntityOptions {
   labels: Record<string, string>;
   /** Asks Home Assistant to do something, and resolves when it has been done. */
   send(command: Command): Promise<void>;
+  /** Gets one picture, if it is a camera. */
+  take: TakePicture;
   log(text: string): void;
   /** How long a device may take to tell that it did what it was asked to. */
   confirmMs?: number;
@@ -28,6 +31,7 @@ export class Entity {
   #kind: Kind;
   readonly #options: EntityOptions;
   #object: OwnedObject | null = null;
+  #pictures: Pictures | null = null;
   /** The ins that the type has, with their defaults. */
   readonly #ins = new Map<string, Json>();
   #state: EntityState;
@@ -73,6 +77,7 @@ export class Entity {
     const wasLive = this.#isLive;
     if (state) this.#state = state;
     this.#isLive = state !== null && isAvailable(state);
+    this.#pictures?.setLive(this.#isLive);
     if (this.#isLive) this.#actual = this.#read(state!);
     else {
       // Nothing is done later, when nobody expects it any more.
@@ -98,6 +103,7 @@ export class Entity {
   async remove(): Promise<void> {
     clearTimeout(this.#settleTimer);
     this.#isLive = false;
+    this.#pictures?.stop();
     await this.#object?.remove();
   }
 
@@ -111,6 +117,10 @@ export class Entity {
     const name = String(this.#state.attributes.friendly_name ?? id);
     const object = (await hub.share(kind.type, { key: id, name, labels, ins, outs: actual })) as OwnedObject;
     this.#object = object;
+    if (kind.hasPictures) {
+      this.#pictures = new Pictures(object.outs.video, (problem) => object.outs.problem!.set(problem), this.#options.take);
+      this.#pictures.setLive(this.#isLive);
+    }
     for (const port of this.#ins.keys()) {
       object.ins[port]!.onChange((value, { by, source }) => {
         const isOurs = by.device === hub.uid && !source && isEqual(this.#reflecting.get(port), value);
