@@ -1,6 +1,6 @@
 // Step 3 of docs/PLAN.md: the hub and the network.
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { connect as connectTcp } from "node:net";
 import { tmpdir } from "node:os";
@@ -9,7 +9,8 @@ import { createHub, type Entry, type Hub, type HubOptions } from "@mixion/sdk";
 import { type HubServer, type HubServerOptions, startHub } from "../src";
 
 const cleanUps: (() => unknown)[] = [];
-afterEach(async () => {
+// Not after each test, since they run at the same time.
+afterAll(async () => {
   for (const cleanUp of cleanUps.splice(0).reverse()) await cleanUp();
 });
 
@@ -39,7 +40,7 @@ async function until(condition: () => unknown, ms = 8000): Promise<void> {
   }
 }
 
-test("objects, values and calls work over the network", async () => {
+test.concurrent("objects, values and calls work over the network", async () => {
   const { url } = start();
   const lamp = await client(url, "owner").share("Lamp@1", { key: "lamp" });
   lamp.ins.on.onChange((on) => lamp.outs.on.set(on));
@@ -54,7 +55,7 @@ test("objects, values and calls work over the network", async () => {
   expect(await client(url, "x").object("owner/lamp", "Lamp@1").calls.identify()).toEqual({});
 });
 
-test(
+test.concurrent(
   "restarting the hub restores objects, subscriptions and links",
   async () => {
     const file = temporaryFile();
@@ -156,7 +157,7 @@ describe("slow clients", () => {
     return owner.share(type, { key: "data" });
   }
 
-  test(
+  test.concurrent(
     "a slow client gets the newest value, and does not delay the others",
     async () => {
       const { url, port } = start();
@@ -183,7 +184,7 @@ describe("slow clients", () => {
     30_000,
   );
 
-  test(
+  test.concurrent(
     "a client that falls too far behind with events is disconnected",
     async () => {
       const { url, port } = start();
@@ -205,7 +206,7 @@ describe("slow clients", () => {
   );
 });
 
-test(
+test.concurrent(
   "follow delivers everything once over the network, also after the hub and the owner restart",
   async () => {
     let server = start();
@@ -265,7 +266,7 @@ describe("protection", () => {
       socket.onerror = () => resolve(false);
     });
 
-  test("only pages from this machine can connect", async () => {
+  test.concurrent("only pages from this machine can connect", async () => {
     const { url } = start();
     expect(await open(url, {})).toBeTrue();
     expect(await open(url, { origin: "http://localhost:7400" })).toBeTrue();
@@ -275,7 +276,7 @@ describe("protection", () => {
     expect(await open(url, { host: "evil.example" })).toBeFalse();
   });
 
-  test("too large values and malformed messages are refused", async () => {
+  test.concurrent("too large values and malformed messages are refused", async () => {
     const { url } = start({ maxValueBytes: 10_000 });
     const owner = client(url, "owner");
     const type = await owner.defineType({ name: "x.A", version: 1, ins: { a: "string" } });
@@ -318,7 +319,7 @@ describe("protection", () => {
     ]);
   });
 
-  test("nobody else can be the hub", async () => {
+  test.concurrent("nobody else can be the hub", async () => {
     const { url } = start();
     const hub = client(url, "hub");
     await Bun.sleep(100);
@@ -326,7 +327,7 @@ describe("protection", () => {
   });
 });
 
-test("persistent objects are in the hub's file", async () => {
+test.concurrent("persistent objects are in the hub's file", async () => {
   const file = temporaryFile();
   let server = start({ file });
   let owner = client(server.url, "owner");
@@ -367,7 +368,7 @@ test("persistent objects are in the hub's file", async () => {
   expect(found.objects).toEqual([]);
 });
 
-test("the hub shares itself", async () => {
+test.concurrent("the hub shares itself", async () => {
   const { url } = start();
   const user = client(url, "user", { name: "Some user" });
   const { outs } = user.object("hub/hub", "Hub@1");

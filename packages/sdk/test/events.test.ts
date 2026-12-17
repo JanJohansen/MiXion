@@ -1,7 +1,9 @@
 // Events that set an in, and the call `toggle` (DESIGN 9).
 
-import { expect, test } from "bun:test";
-import { connect, createBroker, errorCode, settle, until } from "./helpers";
+import { afterEach, expect, test } from "bun:test";
+import { cleanUp, connect, createBroker, errorCode, settle, until } from "./helpers";
+
+afterEach(cleanUp);
 
 async function setUp() {
   const broker = createBroker({ removeAfterMs: 5 });

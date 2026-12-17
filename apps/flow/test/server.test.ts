@@ -1,10 +1,12 @@
 // Step 6 of docs/PLAN.md: flows that run without an editor.
 
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { defineOperator } from "@mixion/sdk/operator";
 import { waitFor } from "@mixion/sdk/testing";
 import type { FlowContent } from "../shared/flow";
-import { type Flow, Setup, until } from "./helpers";
+import { cleanUp, type Flow, Setup, until } from "./helpers";
+
+afterEach(cleanUp);
 
 const status = (flow: Flow, expected: string) => waitFor(flow.outs.status, expected);
 
@@ -95,12 +97,12 @@ test("changing one node does not reset a timer in another", async () => {
   const setup = await Setup.start();
   const { sensor } = await setup.sensor("hall", true);
   const lamp = await setup.lamp("ceiling");
-  const flow = await setup.newFlow("hall", motionLight(0.4));
+  const flow = await setup.newFlow("hall", motionLight(1));
   await flow.calls.deploy();
   await until(() => lamp.told.at(-1) === true);
   const startedAt = Date.now();
   sensor.outs.on.set(false);
-  await Bun.sleep(150);
+  await Bun.sleep(700);
   const before = setup.broker.stats.objects;
   await flow.ins.draft.patch({
     nodes: { other: { create: "logic.Constant@1", ins: { value: 5 } } },
@@ -111,8 +113,8 @@ test("changing one node does not reset a timer in another", async () => {
   expect(lamp.told).toEqual([true]);
   await until(() => lamp.told.at(-1) === false);
   const took = Date.now() - startedAt;
-  expect(took).toBeGreaterThanOrEqual(390);
-  expect(took).toBeLessThan(540); // 150 ms more if it had started over
+  expect(took).toBeGreaterThanOrEqual(990);
+  expect(took).toBeLessThan(1690); // At least 1700 if it had started over
 });
 
 test("a lamp in a flow can be switched by hand, until the flow sends a new value", async () => {

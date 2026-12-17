@@ -1,10 +1,11 @@
 // Starting and stopping by itself (DESIGN 14.6).
 
-import { afterEach, expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import { waitFor } from "@mixion/sdk/testing";
 import { cleanUp, freePort, isGone, LONG, start, startOutside } from "./setup";
 
-afterEach(cleanUp);
+// Not after each test, since they run at the same time.
+afterAll(cleanUp);
 
 /** How many times something has been started. */
 function countStarts(server: any): () => number {
@@ -13,7 +14,7 @@ function countStarts(server: any): () => number {
   return () => starts;
 }
 
-test.each(["--idle", "--idle --stats"])("starts when somebody asks a question, and stops when it has not been used: %s", async (options) => {
+test.concurrent.each(["--idle", "--idle --stats"])("starts when somebody asks a question, and stops when it has not been used: %s", async (options) => {
   const { server, port } = await start({ options, minuteMs: 600 });
   const prepare = server.port("calls.prepare");
   const starts = countStarts(server);
@@ -46,7 +47,7 @@ test.each(["--idle", "--idle --stats"])("starts when somebody asks a question, a
   await waitFor(server.port("outs.status"), "running");
 }, 20_000);
 
-test("does not stop while it is answering, or when it should always run", async () => {
+test.concurrent("does not stop while it is answering, or when it should always run", async () => {
   const { server } = await start({ minuteMs: 200 }); // This one is always answering.
   await server.port("ins.stopAfter").set(1);
   await server.port("calls.prepare")();
@@ -68,7 +69,7 @@ test("does not stop while it is answering, or when it should always run", async 
   expect(starts()).toBe(1);
 }, 20_000);
 
-test("a question does not start it when it has been turned off", async () => {
+test.concurrent("a question does not start it when it has been turned off", async () => {
   const { server, port } = await start({ options: "--slow" });
   const prepare = server.port("calls.prepare");
   await server.port("ins.mode").set("off");
@@ -84,7 +85,7 @@ test("a question does not start it when it has been turned off", async () => {
   expect(await isGone(port)).toBe(true);
 });
 
-test("tells when it is not ready yet, and why it cannot be", async () => {
+test.concurrent("tells when it is not ready yet, and why it cannot be", async () => {
   const { server } = await start({ options: "--slow", prepareMs: 100 });
   const prepare = server.port("calls.prepare");
   expect(await prepare()).toEqual({ isReady: false });
@@ -103,7 +104,7 @@ test("tells when it is not ready yet, and why it cannot be", async () => {
   }
 }, 20_000);
 
-test("with auto, it does not replace one that somebody else has stopped", async () => {
+test.concurrent("with auto, it does not replace one that somebody else has stopped", async () => {
   const port = freePort();
   const other = await startOutside(port);
   const { server, ask } = await start({ port });

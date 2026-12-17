@@ -3,8 +3,10 @@
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { divide } from "./parts.mjs";
 import { here, root } from "./place.mjs";
 
+const part = divide(["asking", "token"], (name) => stage.page.screenshot({ path: `${here}/failed-${name}.png` }));
 const isReal = Boolean(process.env.MODEL_URL);
 const PRETENDED = 7497;
 const MCP_PORT = "7496"; // Not the usual one, which may be in use.
@@ -97,50 +99,57 @@ await play(async () => {
   const [command, json] = await page.locator("pre").allInnerTexts();
   ok("to paste:", command.replace(/mixion_\S+"/, "<token>"));
   await picture("token");
-  const here1 = page.url();
+  const program = page.url();
   ok("pi mcp list:", await connect(json));
 
-  // It may only read.
-  ok("reading only:", await startPi(QUESTION).done, "| lamp:", lamp());
-  await things.selectOption("ask");
-  await sleep(500);
-  const asking = startPi(QUESTION);
-  const request = page.locator(".request");
-  await request.waitFor({ timeout: 120_000 });
-  ok("asks:", (await request.innerText()).replace(/\s+/g, " "), "| in the list:", (await page.locator(".side section").nth(1).innerText()).replace(/\s+/g, " "));
-  await picture("asks");
-  await sleep(70_000); // Programs give up after a minute, unless they hear something.
-  await request.getByRole("button", { name: "Yes", exact: true }).click();
-  ok("after a yes:", await asking.done, "| lamp:", lamp());
+  // --- It may only read, until somebody says yes ---
+  await part("asking", async () => {
+    ok("reading only:", await startPi(QUESTION).done, "| lamp:", lamp());
+    await things.selectOption("ask");
+    await sleep(500);
+    const asking = startPi(QUESTION);
+    const request = page.locator(".request");
+    await request.waitFor({ timeout: 120_000 });
+    ok("asks:", (await request.innerText()).replace(/\s+/g, " "), "| in the list:", (await page.locator(".side section").nth(1).innerText()).replace(/\s+/g, " "));
+    await picture("asks");
+    await sleep(70_000); // Programs give up after a minute, unless they hear something.
+    await request.getByRole("button", { name: "Yes", exact: true }).click();
+    ok("after a yes:", await asking.done, "| lamp:", lamp());
 
-  const leaving = startPi(QUESTION);
-  await request.waitFor({ timeout: 120_000 });
-  leaving.child.kill();
-  await request.waitFor({ state: "detached" });
-  ok("when the program ends, nobody is asked any more");
+    const leaving = startPi(QUESTION);
+    await request.waitFor({ timeout: 120_000 });
+    leaving.child.kill();
+    await request.waitFor({ state: "detached" });
+    ok("when the program ends, nobody is asked any more");
 
-  await open("new");
-  await page.goto(here1);
-  await sleep(700);
-  ok("the token is shown again:", await page.getByRole("heading", { name: "Connect the program" }).count());
-  await page.locator(".tool").first().locator("summary").click();
-  ok("what it has done:", (await page.locator(".tool summary").allInnerTexts()).join(" | "));
-  await picture("uses");
-  await page.setViewportSize({ width: 390, height: 800 });
-  await picture("small");
-  await page.setViewportSize({ width: 1200, height: 1000 });
+    await open("new");
+    await page.goto(program);
+    await sleep(700);
+    ok("the token is shown again:", await page.getByRole("heading", { name: "Connect the program" }).count());
+    await page.locator(".tool").first().locator("summary").click();
+    ok("what it has done:", (await page.locator(".tool summary").allInnerTexts()).join(" | "));
+    await picture("uses");
+    await page.setViewportSize({ width: 390, height: 800 });
+    await picture("small");
+    await page.setViewportSize({ width: 1200, height: 1000 });
+  });
 
-  await things.selectOption("use");
-  await sleep(2500); // Until the hub has saved it.
-  await restart();
-  ok("after a restart:", await startPi(QUESTION).done, "| things:", await things.inputValue());
-  await page.getByRole("button", { name: "New token" }).click();
-  await page.getByRole("heading", { name: "Connect the program" }).waitFor();
-  const list = () => spawnSync("node", [pi, "mcp", "list"], { cwd: home, env, encoding: "utf8" }).stdout.replace(/\s+/g, " ").slice(0, 300);
-  ok("with the old token:", list());
-  await connect((await page.locator("pre").allInnerTexts())[1]);
-  ok("with the new token:", list());
-  await page.getByRole("button", { name: "Remove" }).click();
-  await sleep(1000);
-  ok("after it is removed:", list(), "| in the list:", (await page.locator(".side section").nth(1).innerText()).replace(/\s+/g, " "));
+  // --- A restart, and another token ---
+  await part("token", async () => {
+    await page.goto(program);
+    await sleep(700);
+    await things.selectOption("use");
+    await sleep(2500); // Until the hub has saved it.
+    await restart();
+    ok("after a restart:", await startPi(QUESTION).done, "| things:", await things.inputValue());
+    await page.getByRole("button", { name: "New token" }).click();
+    await page.getByRole("heading", { name: "Connect the program" }).waitFor();
+    const list = () => spawnSync("node", [pi, "mcp", "list"], { cwd: home, env, encoding: "utf8" }).stdout.replace(/\s+/g, " ").slice(0, 300);
+    ok("with the old token:", list());
+    await connect((await page.locator("pre").allInnerTexts())[1]);
+    ok("with the new token:", list());
+    await page.getByRole("button", { name: "Remove" }).click();
+    await sleep(1000);
+    ok("after it is removed:", list(), "| in the list:", (await page.locator(".side section").nth(1).innerText()).replace(/\s+/g, " "));
+  });
 });

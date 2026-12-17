@@ -1,8 +1,10 @@
 // Persistent objects (DESIGN 7.3).
 
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import type { Broker, Definition } from "@mixion/core";
-import { connect, createBroker, errorCode, settle, type TestHub, until, warnings } from "./helpers";
+import { cleanUp, connect, createBroker, errorCode, settle, type TestHub, until, warnings } from "./helpers";
+
+afterEach(cleanUp);
 
 const NOTE = {
   name: "acme.Note",

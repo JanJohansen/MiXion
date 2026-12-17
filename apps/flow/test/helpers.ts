@@ -1,4 +1,3 @@
-import { afterEach } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,9 +12,10 @@ import { type FlowServer, startFlowServer } from "../server/server";
 import type { FlowContent } from "../shared/flow";
 
 const cleanUps: (() => void)[] = [];
-afterEach(() => {
-  for (const cleanUp of cleanUps.splice(0).reverse()) cleanUp();
-});
+/** For afterEach in each file. Here it would only work in the first file that uses this one. */
+export function cleanUp(): void {
+  for (const action of cleanUps.splice(0).reverse()) action();
+}
 
 /** A hub in this process, a flow server and an editor. Any of them can be restarted. */
 export class Setup {

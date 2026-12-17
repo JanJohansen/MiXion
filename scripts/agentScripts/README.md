@@ -11,19 +11,23 @@ node pi.mjs              a test
 
 **They work in a copy,** in `mixion-agent-scripts` in the temporary folder, with data of their own and the ports 7496 to 7499. MiXion can therefore be in use meanwhile. Run `copy.mjs` again after each change. `AGENT_SCRIPTS_PLACE` chooses another folder. Pictures are saved there too.
 
-| Script | What it tries | Model |
-|---|---|---|
-| `pi.mjs` | Pi: a lamp, a command, a tool that it makes itself, a restart | pretended |
-| `upgrade.mjs` | data from an earlier version. First `node copy.mjs <version> old` | pretended |
-| `models.mjs` | the plugin Model servers, with a key | pretended |
-| `graph.mjs` | nodes with a look of their own, also with mistakes | none |
-| `agentflow.mjs` | an agent and a conversation in a flow | pretended |
-| `streams.mjs` | streams in the Explorer, the Recorder and a flow | none |
-| `flowtools.mjs` | a flow as a tool for Pi, a flow that asks an agent, no internet, and where keys are | pretended |
-| `outside.mjs` | a program outside MiXion that uses MCP: Pi, started by itself | pretended, or real with `MODEL_URL` |
-| `voice.mjs` | the app Audio, voices, talking in Chat and in the flow from `examples/flows`. The models for speech are real, see the top of the file | pretended |
-| `real-pi.mjs` | how a real model uses the tools, takes a no, and extends itself | real |
-| `skills.mjs` | instructions and skills that agents share | real |
+**Some are divided into parts.** `node streams.mjs recorder flow` only runs those two, after the same start. Without names, all parts run, and one that fails does not stop the next. A wrong name shows which there are.
+
+| Script | What it tries | Parts | Run it after a change in | Model |
+|---|---|---|---|---|
+| `pi.mjs` | Pi: a lamp, a command, a tool that it makes itself, a restart | `tools`, `extend`, `restart`, `trust` | `connectors/pi`, `packages/agent`, `apps/chat` | pretended |
+| `upgrade.mjs` | data from an earlier version. First `node copy.mjs <version> old` | | what is stored by `packages/hub`, `packages/agent` or `apps/chat` | pretended |
+| `models.mjs` | the plugin Model servers, with a key | | `connectors/models`, settings in `packages/host` | pretended |
+| `graph.mjs` | nodes with a look of their own, also with mistakes | | `operators/graph`, controls in `apps/flow` and `packages/sdk` | none |
+| `agentflow.mjs` | an agent and a conversation in a flow | | `apps/flow`, `apps/basic`, `packages/agent` | pretended |
+| `streams.mjs` | streams in the Explorer, the Recorder and a flow | `explorer`, `recorder`, `flow` | streams in `packages/core`, `packages/hub` and `packages/sdk`, `apps/explorer`, `apps/recorder` | none |
+| `flowtools.mjs` | a flow as a tool for Pi, a flow that asks an agent, no internet, and where keys are | `tool`, `ask`, `restart` | `operators/ai`, `apps/flow`, `packages/agent`, `connectors/pi` | pretended |
+| `outside.mjs` | a program outside MiXion that uses MCP: Pi, started by itself | `asking`, `token` | `connectors/mcp`, `packages/agent` | pretended, or real with `MODEL_URL` |
+| `voice.mjs` | the app Audio, voices, talking in Chat and in the flow from `examples/flows`. The models for speech are real, see the top of the file | `audio`, `voices`, `chat`, `flow` | `apps/audio`, `packages/speech`, `connectors/sherpa`, `connectors/omnivoice`, sound in `packages/ui` | pretended |
+| `real-pi.mjs` | how a real model uses the tools, takes a no, and extends itself | | `connectors/pi`, what models are told | real |
+| `skills.mjs` | instructions and skills that agents share | | files in `packages/agent` and `apps/chat` | real |
+
+A change in `packages/core`, `packages/sdk`, `packages/hub`, `packages/host` or `packages/ui` can affect all of them. `streams.mjs` and `flowtools.mjs` use the most of MiXion, and are a good start.
 
 **Those with a real model** use a server that runs already, at `MODEL_URL`, which is Seppia on port 8003 if it is not given. They never load or stop a model. What the model answers is printed, and must be read by somebody.
 

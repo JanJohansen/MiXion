@@ -13,9 +13,11 @@ agree on a change to the document first. Do not quietly build something else.
 ## Commands
 
 - `bun install`
-- `bun run check`: everything below; run it before saying that work is done
-- `bun test`: tests only, one file at a time. `bun run check:tests` runs the files side by side, and
-  `bun test --changed` only those that use something that is not committed
+- `bun run check`: everything below, in about 11 seconds
+- `bun run check --changed`: only what can be affected by what is not committed, and it tells what it left
+  out. With `--changed=<commit>`, everything after that commit
+- `bun test <folder>`: the tests of one folder. `bun run check:tests` runs all files side by side. Do not use
+  `bun test --changed`, since it does not follow imports between packages
 - `bun run check:types`: TypeScript
 - `bun run check:vue`: TypeScript in Vue components
 - `bun run check:boundaries`: which folders may depend on which
@@ -33,6 +35,17 @@ agree on a change to the document first. Do not quietly build something else.
 - `bun examples/new-type.ts`, `bun examples/lamp.ts <name>`, `bun examples/motion.ts <name>`,
   `bun examples/buttons.ts <name>` and `bun examples/streams.ts`: objects to look at in the Explorer, or to use in a flow
 - `examples/flows/`: flows to import in Flows, such as one that talks with an agent
+
+## What to run when
+
+- **While working:** `bun run check --changed`. A change in an app takes about 5 seconds, and one in `core`
+  runs nearly everything.
+- **Before each commit on `main`:** `bun run check`. `bun run dev` uses each commit in a real house at once.
+- **Browser tests:** those for the folders that were changed, see the table in
+  [scripts/agentScripts/README.md](scripts/agentScripts/README.md), and all of them when a step of the plan
+  is finished.
+- A test that reads files in another folder, which its package.json does not tell about, must be added to
+  `ALSO_READ` in `scripts/affected.ts`.
 
 ## Main rules
 

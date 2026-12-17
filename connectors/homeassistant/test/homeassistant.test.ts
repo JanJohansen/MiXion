@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import { Broker } from "@mixion/core";
 import { createHub, type Hub } from "@mixion/sdk";
 import { apiAddress } from "../connection";
@@ -7,7 +7,8 @@ import { isSame, kindOf } from "../kinds";
 import { FakeHome, TOKEN } from "./fake";
 
 const cleanUps: (() => void)[] = [];
-afterEach(() => {
+// Not after each test, since they run at the same time.
+afterAll(() => {
   for (const cleanUp of cleanUps.splice(0).reverse()) cleanUp();
 });
 
@@ -68,7 +69,7 @@ async function connected(options: Partial<ConnectorOptions> = {}, home?: FakeHom
 
 const lamp = (user: Hub, id: string) => user.object(`plugin-homeassistant/${id}`);
 
-test("the entities become objects with a fitting type, a name and a room", async () => {
+test.concurrent("the entities become objects with a fitting type, a name and a room", async () => {
   const { user, at } = await connected();
   const all = user.discover("*");
   await until(() => all.objects.length >= 19);
@@ -106,7 +107,7 @@ test("the entities become objects with a fitting type, a name and a room", async
   await until(() => lamps.objects.length === 2);
 });
 
-test("values are read and converted, and follow what happens", async () => {
+test.concurrent("values are read and converted, and follow what happens", async () => {
   const { home, at } = await connected({ include: { locks: true, alarms: true } });
   await until(() => at("sensor.outside outs.temperature") === 10);
   await until(() => at("sensor.washer outs.power") === 1234.5);
@@ -126,7 +127,7 @@ test("values are read and converted, and follow what happens", async () => {
   await until(() => at("light.kitchen outs.brightness") === null);
 });
 
-test("nothing is changed when it starts", async () => {
+test.concurrent("nothing is changed when it starts", async () => {
   const home = new FakeHome();
   home.set("light.hall", "on", { color_mode: "brightness", brightness: 77 });
   const { at } = await connected({}, home);
@@ -136,7 +137,7 @@ test("nothing is changed when it starts", async () => {
   expect(home.calls).toEqual([]);
 });
 
-test("lamps are controlled with few commands", async () => {
+test.concurrent("lamps are controlled with few commands", async () => {
   const { home, user, at } = await connected();
   const { ins, calls } = lamp(user, "light.hall");
   // It waits until the lamp is turned on.
@@ -165,7 +166,7 @@ test("lamps are controlled with few commands", async () => {
   expect(home.calls).toEqual([]);
 });
 
-test("a lamp is white or has a colour, and the last wish counts", async () => {
+test.concurrent("a lamp is white or has a colour, and the last wish counts", async () => {
   const { home, user, at } = await connected();
   const { ins } = lamp(user, "light.kitchen");
   await ins.color!.set("#ff0000");
@@ -182,7 +183,7 @@ test("a lamp is white or has a colour, and the last wish counts", async () => {
   expect(home.calls).toMatchObject([{ data: { rgb_color: [255, 0, 0] } }]);
 });
 
-test("the ins follow what is changed at the wall", async () => {
+test.concurrent("the ins follow what is changed at the wall", async () => {
   const { home, user, at } = await connected();
   const { ins, calls } = lamp(user, "light.hall");
   await ins.on!.set(true);
@@ -211,7 +212,7 @@ test("the ins follow what is changed at the wall", async () => {
   expect(home.calls).toHaveLength(1);
 });
 
-test("a switch can be linked to a lamp, and a sensor to a lamp in another system", async () => {
+test.concurrent("a switch can be linked to a lamp, and a sensor to a lamp in another system", async () => {
   const { home, hub, user, at } = await connected();
   void hub;
   const own = await user.share("Switchable@1", { key: "own" });
@@ -225,7 +226,7 @@ test("a switch can be linked to a lamp, and a sensor to a lamp in another system
   expect(home.calls.map(({ service }) => service)).toEqual(["turn_on", "turn_off"]);
 });
 
-test("a button switches a lamp once for each press", async () => {
+test.concurrent("a button switches a lamp once for each press", async () => {
   const { home, user, at } = await connected();
   const events: string[] = [];
   const remote = lamp(user, "event.remote");
@@ -264,7 +265,7 @@ test("a button switches a lamp once for each press", async () => {
   expect(home.calls.map(({ service }) => service)).toEqual(["turn_on", "turn_off"]);
 });
 
-test("a button gets its new name at once, and keeps its links", async () => {
+test.concurrent("a button gets its new name at once, and keeps its links", async () => {
   const { home, user, at } = await connected();
   await user.link("plugin-homeassistant/event.desk_1#events.single", "plugin-homeassistant/light.hall#calls.toggle");
   const all = user.discover("homeassistant.ButtonSensor");
@@ -280,7 +281,7 @@ test("a button gets its new name at once, and keeps its links", async () => {
   await until(() => at("light.hall outs.on") === true);
 });
 
-test("a Matter button also tells whether it is down", async () => {
+test.concurrent("a Matter button also tells whether it is down", async () => {
   const { home, user, at } = await connected();
   const events: string[] = [];
   lamp(user, "event.desk_1").events.happened!.subscribe(({ type }) => events.push(type));
@@ -296,7 +297,7 @@ test("a Matter button also tells whether it is down", async () => {
   expect(events).toEqual(["long_press"]);
 });
 
-test("a button in Home Assistant can be pressed from both sides", async () => {
+test.concurrent("a button in Home Assistant can be pressed from both sides", async () => {
   const { home, user, at } = await connected();
   let count = 0;
   const party = lamp(user, "input_button.party");
@@ -309,7 +310,7 @@ test("a button in Home Assistant can be pressed from both sides", async () => {
   await until(() => count === 2);
 });
 
-test("buttons of different makes are understood in the same way", () => {
+test.concurrent("buttons of different makes are understood in the same way", () => {
   const read = (event_types: string[], events: [string, number?][], device_class: string | undefined = "button") => {
     const kind = kindOf("event.x", { state: "unknown", attributes: { event_types, device_class } })!;
     const told = events.flatMap(([event_type, multi_press_count]) =>
@@ -330,7 +331,7 @@ test("buttons of different makes are understood in the same way", () => {
   expect([motion.type, motion.label]).toEqual(["homeassistant.EventSensor@1", "motion"]);
 });
 
-test("covers and thermostats are controlled, and problems are told", async () => {
+test.concurrent("covers and thermostats are controlled, and problems are told", async () => {
   const { home, user, at, log } = await connected();
   const blind = lamp(user, "cover.blind");
   await blind.ins.position!.set(40);
@@ -359,7 +360,7 @@ test("covers and thermostats are controlled, and problems are told", async () =>
   await until(() => at("climate.living outs.mode") === "off");
 });
 
-test("without a connection, values are stale and calls fail, until it is back", async () => {
+test.concurrent("without a connection, values are stale and calls fail, until it is back", async () => {
   const { home, user, at, isStale, log } = await connected();
   const { ins, calls } = lamp(user, "light.hall");
   await until(() => at("light.hall outs.on") === false && at("sensor.washer outs.power"));
@@ -382,7 +383,7 @@ test("without a connection, values are stale and calls fail, until it is back", 
   expect(log.join()).not.toContain(TOKEN);
 });
 
-test("it connects again by itself, and shows what has changed since", async () => {
+test.concurrent("it connects again by itself, and shows what has changed since", async () => {
   const { home, at, user, isStale } = await connected();
   await until(() => at("light.hall outs.on") === false);
   home.states.get("light.hall")!.state = "on";
@@ -395,7 +396,7 @@ test("it connects again by itself, and shows what has changed since", async () =
   await until(() => at("light.hall outs.on") === false);
 });
 
-test("a connection that is dead without telling is noticed", async () => {
+test.concurrent("a connection that is dead without telling is noticed", async () => {
   const { home, at } = await connected({ pingMs: 60 });
   home.isSilent = true;
   await until(() => at("connection outs.status") === "connecting");
@@ -404,7 +405,7 @@ test("a connection that is dead without telling is noticed", async () => {
   await until(() => at("connection outs.status") === "connected");
 });
 
-test("entities are added and removed while it runs", async () => {
+test.concurrent("entities are added and removed while it runs", async () => {
   const { home, user, isStale, at } = await connected({ goneMs: 300 });
   const all = user.discover("*");
   const has = (id: string) => all.objects.some((object) => object.id === `plugin-homeassistant/${id}`);
@@ -436,7 +437,7 @@ test("entities are added and removed while it runs", async () => {
   await until(() => !has("light.hall"));
 });
 
-test("a home with many devices is shared quickly", async () => {
+test.concurrent("a home with many devices is shared quickly", async () => {
   const home = new FakeHome();
   for (let index = 0; index < 2000; index++) {
     home.set(`sensor.many_${index}`, String(index), { device_class: "temperature", unit_of_measurement: "°C" });
@@ -448,7 +449,7 @@ test("a home with many devices is shared quickly", async () => {
   await until(() => at("sensor.many_1999 outs.temperature") === 1999);
 });
 
-test("addresses can be written in several ways", () => {
+test.concurrent("addresses can be written in several ways", () => {
   for (const [text, address] of [
     ["192.168.1.10", "ws://192.168.1.10:8123/api/websocket"],
     [" http://192.168.1.10/ ", "ws://192.168.1.10:8123/api/websocket"],
@@ -463,7 +464,7 @@ test("addresses can be written in several ways", () => {
   expect(() => apiAddress("")).toThrow("not an address");
 });
 
-test("units are converted, and unusual ones are shown as they are", () => {
+test.concurrent("units are converted, and unusual ones are shown as they are", () => {
   const read = (state: string, device_class: string, unit_of_measurement: string) => {
     const entity = { state, attributes: { device_class, unit_of_measurement } };
     const kind = kindOf("sensor.x", entity)!;
@@ -479,7 +480,7 @@ test("units are converted, and unusual ones are shown as they are", () => {
   expect(thermostat.plan!({ target: 21.11 }, entity, true).commands[0]!.data).toEqual({ temperature: 70 });
 });
 
-test("values that only differ by rounding are the same", () => {
+test.concurrent("values that only differ by rounding are the same", () => {
   expect(isSame("brightness", 33.3, 33)).toBeTrue();
   expect(isSame("brightness", 33, 35)).toBeFalse();
   expect(isSame("colorTemperature", 2700, 2702)).toBeTrue();

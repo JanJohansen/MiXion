@@ -1,8 +1,10 @@
 // Step 2 of docs/PLAN.md: objects in one process.
 
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { createHub, type TypeDef } from "../src";
-import { connect, createBroker, errorCode, settle, until, warnings } from "./helpers";
+import { cleanUp, connect, createBroker, errorCode, settle, until, warnings } from "./helpers";
+
+afterEach(cleanUp);
 
 const valueOps = ["value", "patch", "event"];
 

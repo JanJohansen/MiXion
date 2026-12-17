@@ -1,12 +1,13 @@
 // Streams over the network, where they have a connection of their own (DESIGN 13.1).
 
-import { afterEach, expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import { writeFrame } from "@mixion/core";
 import { createHub, type Hub } from "@mixion/sdk";
 import { startHub } from "../src";
 
 const cleanUps: (() => unknown)[] = [];
-afterEach(async () => {
+// Not after each test, since they run at the same time.
+afterAll(async () => {
   for (const cleanUp of cleanUps.splice(0).reverse()) await cleanUp();
 });
 
@@ -44,7 +45,7 @@ async function raw(url: string) {
   return { messages, frames, open };
 }
 
-test("streams arrive, with their moment and in order, also after the hub has restarted", async () => {
+test.concurrent("streams arrive, with their moment and in order, also after the hub has restarted", async () => {
   const { url, port, stop } = start();
   const source = client(url, "source");
   const type = await source.defineType(DEVICE);
@@ -70,7 +71,7 @@ test("streams arrive, with their moment and in order, also after the hub has res
   expect(heard[3]).toBe("d 1 true");
 });
 
-test("a receiver that is too slow loses sound, and keeps its connection", async () => {
+test.concurrent("a receiver that is too slow loses sound, and keeps its connection", async () => {
   const { url } = start();
   const source = client(url, "source");
   const type = await source.defineType(DEVICE);
@@ -111,7 +112,7 @@ test("a receiver that is too slow loses sound, and keeps its connection", async 
   expect(fast).toBe(sent + 1);
 }, 20_000);
 
-test("a receiver that is too slow for a text is told so, and everything else goes on", async () => {
+test.concurrent("a receiver that is too slow for a text is told so, and everything else goes on", async () => {
   const { url } = start();
   const source = client(url, "source");
   const type = await source.defineType(DEVICE);
@@ -135,7 +136,7 @@ test("a receiver that is too slow for a text is told so, and everything else goe
   await until(() => !device.outs.text.isActive);
 }, 20_000);
 
-test("the second connection needs a ticket, which can be used once", async () => {
+test.concurrent("the second connection needs a ticket, which can be used once", async () => {
   const { url } = start();
   const { open, messages } = await raw(url);
   const control = await open();
@@ -160,7 +161,7 @@ test("the second connection needs a ticket, which can be used once", async () =>
   await until(streams.isClosed);
 });
 
-test("frames of others, and those that are wrong, are refused", async () => {
+test.concurrent("frames of others, and those that are wrong, are refused", async () => {
   const { url } = start();
   const warnings: string[] = [];
   const source = client(url, "source", warnings);

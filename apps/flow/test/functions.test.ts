@@ -1,7 +1,9 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { waitFor } from "@mixion/sdk/testing";
-import { type Flow, Setup, until } from "./helpers";
+import { cleanUp, type Flow, Setup, until } from "./helpers";
+
+afterEach(cleanUp);
 
 type Functions = RemoteObject<DefinitionOf<"Functions@1">>;
 

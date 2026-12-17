@@ -5,12 +5,14 @@
 //   SPEECH_MODELS   a folder where the plugin "Speech on the processor" has put its models. Without
 //                   it they are installed, which takes minutes
 //   OMNIVOICE       a Python that has OmniVoice. Without it, that plugin is not used
-//   VOICE_SAMPLE    a WAV file with 3 to 12 seconds of somebody who speaks whole sentences
+//   VOICE_SAMPLE    a WAV file with 3 to 12 seconds of somebody who speaks whole sentences. Without
+//                   it, the part "voices" does nothing
 import { execFileSync, execSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { divide } from "./parts.mjs";
 import { here, root } from "./place.mjs";
 
 const { SPEECH_MODELS = "", OMNIVOICE = "", VOICE_SAMPLE = "", MODEL_URL = "" } = process.env;
@@ -20,6 +22,7 @@ const errors = [];
 let out = "";
 let browser;
 let page;
+const part = divide(["audio", "voices", "chat", "flow"], (name) => page?.screenshot({ path: `${here}/failed-${name}.png` }));
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const ok = (...parts) => console.log("ok  ", ...parts);
 const picture = (name) => page.screenshot({ path: `${here}/voice-${name}.png` });
@@ -135,7 +138,7 @@ try {
   await approve("sherpa", SPEECH_MODELS ? { "Folder for the models": SPEECH_MODELS } : {});
   if (OMNIVOICE) await approve("omnivoice", { Python: OMNIVOICE });
 
-  // --- The app Audio ---
+  // The models, which all parts need.
 
   await page.goto(`${HOST}/apps/audio/#models`);
   const model = (id) => page.locator(`[data-model="${id}"]`);
@@ -154,27 +157,33 @@ try {
   }
   ok("models:", (await page.locator("[data-model] header").allInnerTexts()).map((text) => text.replace(/\s+/g, " ")).join(" | "));
 
-  // With the real microphone of the browser, which plays the file again and again.
-  await page.getByRole("link", { name: "Try it" }).click();
-  const button = page.getByRole("button", { name: "Hold to talk" });
-  await button.hover();
-  await page.mouse.down();
-  await page.getByText("Speak now").waitFor();
-  await sleep(2600);
-  await page.mouse.up();
-  await page.locator(".heard").waitFor({ timeout: 60_000 });
-  ok("heard:", await textOf(page.locator(".heard")));
-  await page.getByText(/began to speak after/).waitFor({ timeout: 60_000 });
-  ok("times:", (await page.locator(".panel .dim").allInnerTexts()).join(" | "));
-  await sleep(300);
-  await picture("try");
+  // --- The app Audio ---
+  await part("audio", async () => {
+    // With the real microphone of the browser, which plays the file again and again.
+    await page.getByRole("link", { name: "Try it" }).click();
+    const button = page.getByRole("button", { name: "Hold to talk" });
+    await button.hover();
+    await page.mouse.down();
+    await page.getByText("Speak now").waitFor();
+    await sleep(2600);
+    await page.mouse.up();
+    await page.locator(".heard").waitFor({ timeout: 60_000 });
+    ok("heard:", await textOf(page.locator(".heard")));
+    await page.getByText(/began to speak after/).waitFor({ timeout: 60_000 });
+    ok("times:", (await page.locator(".panel .dim").allInnerTexts()).join(" | "));
+    await sleep(300);
+    await picture("try");
 
-  await page.getByRole("link", { name: "Microphone and speaker" }).click();
-  await page.getByRole("button", { name: "Play a sound" }).click();
-  await page.getByText("Playing.").waitFor();
-  await picture("station");
+    await page.getByRole("link", { name: "Microphone and speaker" }).click();
+    await page.getByRole("button", { name: "Play a sound" }).click();
+    await page.getByText("Playing.").waitFor();
+    await picture("station");
+  });
 
-  if (VOICE_SAMPLE) {
+  // --- Voices ---
+  await part("voices", async () => {
+    if (!VOICE_SAMPLE) return ok("not tried, since there is no VOICE_SAMPLE");
+    await page.goto(`${HOST}/apps/audio/`);
     await page.getByRole("link", { name: "Voices" }).click();
     await page.getByRole("link", { name: "New voice" }).click();
     await page.locator('input[type="file"]').setInputFiles(VOICE_SAMPLE);
@@ -201,78 +210,84 @@ try {
     await page.getByRole("link", { name: "Voices" }).click();
     ok("the usual voice:", await textOf(page.locator(".panel label:has(input:checked)")));
     await picture("voices");
-  }
+  });
 
-  // --- Chat, with a pretended microphone ---
-
+  // From here, the microphone is pretended.
   await context.addInitScript(pretendMicrophone);
   await page.close();
   page = watched(await context.newPage());
-  await page.goto(`${HOST}/apps/chat/`);
-  await page.getByLabel("Name").first().fill("House");
-  await page.getByRole("button", { name: "Create" }).click();
-  await page.getByRole("link", { name: "New conversation" }).click();
-  await picture("chat-new");
-  await talk(question);
-  await page.locator(".message.user").waitFor({ timeout: 30_000 });
-  ok("Chat sent:", await textOf(page.locator(".message.user")));
-  const silent = page.getByRole("button", { name: "Be silent" });
-  await silent.waitFor({ timeout: 60_000 });
-  await sleep(1500);
-  await picture("chat");
-  ok("Chat reads the answer:", await textOf(page.locator(".message.assistant").last()));
-  await talk(wake);
-  await page.locator(".message.user").nth(1).waitFor({ timeout: 30_000 });
-  ok("interrupted with:", await textOf(page.locator(".message.user").nth(1)));
-  await silent.waitFor({ timeout: 60_000 });
-  await silent.click();
-  await silent.waitFor({ state: "detached" });
-  ok("it is silent");
-  await page.getByLabel("Message").fill("And this is typed");
-  await page.keyboard.press("Enter");
-  await page.locator(".message.assistant").nth(2).waitFor();
-  await sleep(2500);
-  ok("a typed question is read aloud:", (await silent.count()) > 0, "| problems:", (await page.locator(".problem").allInnerTexts()).join(" | ") || "none");
-  ok("the microphone was turned on", await page.evaluate(() => window.opened), "times");
+
+  // --- Chat ---
+  await part("chat", async () => {
+    await page.goto(`${HOST}/apps/chat/`);
+    await page.getByLabel("Name").first().fill("House");
+    await page.getByRole("button", { name: "Create" }).click();
+    await page.getByRole("link", { name: "New conversation" }).click();
+    await picture("chat-new");
+    await talk(question);
+    await page.locator(".message.user").waitFor({ timeout: 30_000 });
+    ok("Chat sent:", await textOf(page.locator(".message.user")));
+    const silent = page.getByRole("button", { name: "Be silent" });
+    await silent.waitFor({ timeout: 60_000 });
+    await sleep(1500);
+    await picture("chat");
+    ok("Chat reads the answer:", await textOf(page.locator(".message.assistant").last()));
+    await talk(wake);
+    await page.locator(".message.user").nth(1).waitFor({ timeout: 30_000 });
+    ok("interrupted with:", await textOf(page.locator(".message.user").nth(1)));
+    await silent.waitFor({ timeout: 60_000 });
+    await silent.click();
+    await silent.waitFor({ state: "detached" });
+    ok("it is silent");
+    await page.getByLabel("Message").fill("And this is typed");
+    await page.keyboard.press("Enter");
+    await page.locator(".message.assistant").nth(2).waitFor();
+    await sleep(2500);
+    ok("a typed question is read aloud:", (await silent.count()) > 0, "| problems:", (await page.locator(".problem").allInnerTexts()).join(" | ") || "none");
+    ok("the microphone was turned on", await page.evaluate(() => window.opened), "times");
+  });
 
   // --- The flow from examples ---
+  await part("flow", async () => {
+    const station = page;
+    await station.goto(`${HOST}/apps/audio/`);
+    await station.getByRole("button", { name: "Hold to talk" }).waitFor();
+    page = watched(await context.newPage());
+    await page.goto(`${HOST}/apps/flow/`);
+    await page.locator('input[type="file"]').setInputFiles(join(root, "examples/flows/talk-with-an-agent.json"));
+    const choice = page.getByLabel("Instead of A browser with the Audio app");
+    await choice.selectOption({ index: 1 });
+    await picture("import");
+    await page.getByRole("button", { name: "Import", exact: true }).last().click();
+    await page.locator("section.node").first().waitFor();
+    await sleep(500);
+    await page.getByRole("button", { name: "Show all" }).click();
+    await page.locator('[data-node="agent"] header').click();
+    await page.getByLabel("Selected").getByLabel(/model, provider/).selectOption({ index: 1 });
+    await sleep(300);
+    await page.getByRole("button", { name: "Deploy" }).click();
+    await sleep(2500);
+    await picture("flow");
+    ok("flow problems:", (await page.locator(".problem").allInnerTexts()).join(" | ") || "none");
+    const flow = page;
+    page = station;
+    await page.bringToFront();
+    ok("the station:", await textOf(page.getByRole("status").last()), "|", (await page.locator(".panel p").allInnerTexts()).join(" "));
+    await talk(question);
+    const released = Date.now();
+    await page.getByText("Playing.").waitFor({ timeout: 60_000 });
+    ok("the flow answers with sound", Date.now() - released, "ms after the button was released");
+    await picture("flow-station");
+    await sleep(1000);
+    page = flow;
+    await page.bringToFront();
+    await picture("flow-running");
+  });
 
-  const station = page;
-  await station.goto(`${HOST}/apps/audio/`);
-  await station.getByRole("button", { name: "Hold to talk" }).waitFor();
-  page = watched(await context.newPage());
-  await page.goto(`${HOST}/apps/flow/`);
-  await page.locator('input[type="file"]').setInputFiles(join(root, "examples/flows/talk-with-an-agent.json"));
-  const choice = page.getByLabel("Instead of A browser with the Audio app");
-  await choice.selectOption({ index: 1 });
-  await picture("import");
-  await page.getByRole("button", { name: "Import", exact: true }).last().click();
-  await page.locator("section.node").first().waitFor();
-  await sleep(500);
-  await page.getByRole("button", { name: "Show all" }).click();
-  await page.locator('[data-node="agent"] header').click();
-  await page.getByLabel("Selected").getByLabel(/model, provider/).selectOption({ index: 1 });
-  await sleep(300);
-  await page.getByRole("button", { name: "Deploy" }).click();
-  await sleep(2500);
-  await picture("flow");
-  ok("flow problems:", (await page.locator(".problem").allInnerTexts()).join(" | ") || "none");
-  const flow = page;
-  page = station;
-  await page.bringToFront();
-  ok("the station:", await textOf(page.getByRole("status").last()), "|", (await page.locator(".panel p").allInnerTexts()).join(" "));
-  await talk(question);
-  const released = Date.now();
-  await page.getByText("Playing.").waitFor({ timeout: 60_000 });
-  ok("the flow answers with sound", Date.now() - released, "ms after the button was released");
-  await picture("flow-station");
-  await sleep(1000);
-  page = flow;
-  await page.bringToFront();
-  await picture("flow-running");
   console.log("     the model was asked:", JSON.stringify(asked));
   ok("MiXion warned about:", out.split("\n").filter((line) => /warn|fail|error/i.test(line)).join("\n") || "nothing");
 } catch (error) {
+  process.exitCode = 1;
   console.log("FAILED", error.message, "\n", out.slice(-1500));
   await page?.screenshot({ path: `${here}/failed.png` });
 } finally {

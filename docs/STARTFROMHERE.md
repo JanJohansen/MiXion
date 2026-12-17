@@ -10,9 +10,9 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 > Read docs/STARTFROMHERE.md and continue with the next task.
 
-Last updated 2026-12-15, in the evening. This file tells where the work stopped, and what is next.
+Last updated 2026-12-17. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, is built and committed, but nobody has used it with a real microphone or a real language model. The commits from that evening are not on GitHub yet. The next task is to make the tests faster while working. Some questions wait for an answer, see below.
+**In short:** step 10, audio and voice, is built and committed, but nobody has used it with a real microphone or a real language model. The tests now follow the changes, so a change in one app is checked in about 5 seconds. The commits since 2026-12-15 are not on GitHub yet. The next task needs a yes first: trying the MCP server with Claude Code. Some questions wait for an answer, see below.
 
 ## First, when you are back
 
@@ -28,8 +28,8 @@ Last updated 2026-12-15, in the evening. This file tells where the work stopped,
 
 Answer by number. Each has a suggestion.
 
-1. **Push to GitHub?** Step 10 and this file are only on this machine. `git log origin/main..main` shows what would be pushed. Suggestion: yes.
-2. **Which tests should run when?** Suggestion: while working, only those that a change can affect. Before each commit on `main`, the full check, since `bun run dev` uses each commit in the house at once. Browser tests only for the parts that were changed, and all of them when a step is finished.
+1. **Push to GitHub?** Step 10, the faster tests and this file are only on this machine. `git log origin/main..main` shows what would be pushed. Suggestion: yes.
+2. **Is this right about which tests run when?** It was suggested on 2026-12-15 and is in [CLAUDE.md](../CLAUDE.md) until you say something else: while working, only what a change can affect. Before each commit on `main`, the full check, since `bun run dev` uses each commit in the house at once. Browser tests only for the folders that were changed, and all of them when a step is finished.
 3. **Should pressing the button to talk also stop the agent's answer?** Today only the voice stops, and the new question waits until the rest has been written. Suggestion: stop the answer too, in Chat and in the demo flow, since somebody who interrupts seldom wants the rest.
 4. **How does it sound and feel at home?** Such as the voices, the time until the answer, and whether Pocket is good enough while OmniVoice starts. This decides if the priorities and the 12 steps of OmniVoice should be changed.
 5. **Should the microphone work on a phone or another machine soon?** Browsers allow it only on `localhost` or with a certificate (DESIGN 12.6), which has not been tried with a phone. Suggestion: do it before step 11 if voice will be used away from this machine.
@@ -55,7 +55,9 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Models are found automatically.** After a plugin has been approved, its `detect` file looks for values for its settings (DESIGN 14.2). For Seppia it finds the program and the models. It was tested in a browser with the real model.
 - **GitHub Copilot and Claude were tried out** with small scripts, which are in [scripts/trials/](../scripts/trials/). Nothing is built for them yet.
 - **Data from the version before Pi still works.** Old agents and conversations were opened with the new version in a browser.
-- Everything is committed on `main`, and the full check passes with 732 tests.
+- **The tests follow the changes** since 2026-12-17: `bun run check --changed`. The slowest tests were made faster, and the long browser tests have parts. `skills.mjs` and `real-pi.mjs` have not been divided, since they need a real model to be tried.
+- **The Recorder could show a gap after the first event or record that followed it.** This was found by a test that sometimes failed, and is corrected. What was recorded before is not changed.
+- Everything is committed on `main`, and the full check passes with 745 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -92,23 +94,18 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 
 ## Next tasks, in this order
 
-1. **Make the tests follow the changes,** since they take more and more time. Question 2 decides when each kind runs.
-   - **Measured on 2026-12-15:** the full check takes 16 seconds: 732 tests in 12 processes take all of it, Vue 7 to 11, and types 1 to 2. One folder at a time, the slowest are the hub (16 s), Seppia (14), the Host (12), Home Assistant (7), the SDK (6) and agents (5). All others take less than 3 seconds each.
-   - **Find out if `bun test --changed` can be trusted.** After the commit of step 10, which changes `standard.ts` in `core`, `bun test --changed=HEAD~1` ran only 262 of the 732 tests. Nearly everything uses `core`, so it probably does not follow the packages of the workspace. If so, choose the tests from the dependencies in each `package.json`.
-   - **Add a check for what was changed,** such as `bun run check --changed`: the tests of the changed packages and of those that use them, and Vue and types only when they can be affected. Say which tests were left out.
-   - **Make the slowest tests faster.** Many of them wait for real time, such as the one for a slow receiver in `packages/hub/test/streams.test.ts` (3.8 s), the one for stopping when not used in `connectors/seppia/test/auto.test.ts` (3.6 s, twice), and the one with random changes in `packages/sdk/test/changes.test.ts` (3.4 s).
-   - **Divide the browser tests into parts,** such as `node voice.mjs chat`. They take minutes, and today a mistake at the end means that everything before it runs again. Tell in the [README](../scripts/agentScripts/README.md) which script belongs to which folder.
-   - **Done when** a change in one app is checked in a few seconds, a change in `core` still runs everything that uses it, and CLAUDE.md tells what to run when.
-2. **Try the MCP server with Claude Code** and with a real model: `node outside.mjs` in [scripts/agentScripts](../scripts/agentScripts/README.md) with `MODEL_URL`, when a model server runs.
-3. **Use step 10 at home,** with a real microphone and a real language model, and correct what is not good enough.
-4. **Step 11, video and direct streams.** Agree on the details first.
+1. **Try the MCP server with Claude Code** and with a real model: `node outside.mjs` in [scripts/agentScripts](../scripts/agentScripts/README.md) with `MODEL_URL`, when a model server runs. Question 7 must be answered first.
+2. **Use step 10 at home,** with a real microphone and a real language model, and correct what is not good enough.
+3. **Step 11, video and direct streams.** Agree on the details first.
 
 GitHub Copilot and Claude come later. What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node.
 
 ## Good to know
 
 - **`bun run dev` starts MiXion and uses each new commit while it runs** (DESIGN 14.2). So commit only what has been tested: it is used in a real house at once. After a change to `core`, the SDK, the hub or the Host, "New version: restart" is shown instead.
-- **The full check takes about 16 seconds,** but uses the whole processor. `bun test <folder>` is enough while working.
+- **The full check takes about 11 seconds,** but uses the whole processor. `bun run check --changed` is enough while working, and tells what it left out. [CLAUDE.md](../CLAUDE.md) tells what to run when.
+- **`bun test --changed` must not be used.** It does not follow imports from one package to another: after a change in `core` it ran 9 of 71 files. `scripts/affected.ts` uses the package.json files instead, and a test makes sure that they tell everything.
+- **Hooks in a file that tests share only work in the first file that uses it,** when `bun test` runs without `--parallel`. So `afterEach(cleanUp)` is written in each test file.
 - **Tests must not disturb the MiXion that is in use** on ports 7400 and 7420, or the folder `data/`. Use ports 7495 to 7499, `--data` with an empty folder, and the variable `MIXION_KEYS`.
 - **No real device is controlled** in tests without asking first, and no login or key is used.
 - **`bun install` is needed** after Pi was added, and it is 154 MB. An update of Pi is a change of its version in [package.json](../connectors/pi/package.json), and its tests use the real Pi.
@@ -117,8 +114,8 @@ GitHub Copilot and Claude come later. What is left for controls and graphs is in
 - **`timeout` in Git Bash does not stop Seppia.** Stop it by its process id after a test, or it keeps the graphics card full.
 - **A browser test must run in a copy of the repository** (`git clone`, and `bun install`) while MiXion is in use. Otherwise it builds the web apps that the other one is showing.
 - **A browser test must choose its pretend model server by name.** LM Studio is found by itself, and a question to it loads a real model.
-- **The browser tests are in [scripts/agentScripts](../scripts/agentScripts/README.md).** They work in a copy of the repository, also with what is not committed.
-- **`voice.mjs` needs models for speech.** Without `SPEECH_MODELS` it installs them, about 860 MB. Those that were used on 2026-12-15 were in a temporary folder, which may be gone. OmniVoice is only tried if `OMNIVOICE` tells where a Python that has it is.
+- **The browser tests are in [scripts/agentScripts](../scripts/agentScripts/README.md).** They work in a copy of the repository, also with what is not committed. The long ones have parts, such as `node voice.mjs chat`.
+- **`voice.mjs` needs models for speech.** Without `SPEECH_MODELS` it installs them, about 860 MB. Those that were used on 2026-12-17 were in a temporary folder, which may be gone. Its part `voices` needs `VOICE_SAMPLE`, of at most 12 seconds. OmniVoice is only tried if `OMNIVOICE` tells where a Python that has it is.
 - **An agent in a flow waits until somebody answers it,** so give it rules that do not ask.
 - **LM Studio** answers on port 1234, also when no model is loaded. `/api/v0/models` has more details than `/v1/models`. Ollama is installed, but was not running.
 - **Ask before a model is loaded,** in Seppia, LM Studio or Ollama. The graphics card may be used for something else, such as a game.

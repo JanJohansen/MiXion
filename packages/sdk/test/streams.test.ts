@@ -1,8 +1,10 @@
 // Streams (DESIGN 10), in one process.
 
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { type Broker, EVERYTHING, type Gate, NOTHING, type Permissions, type Session, type Sound } from "@mixion/core";
-import { connect, createBroker, errorCode, settle, until, warnings } from "./helpers";
+import { cleanUp, connect, createBroker, errorCode, settle, until, warnings } from "./helpers";
+
+afterEach(cleanUp);
 
 const DEVICE = {
   name: "acme.Device",

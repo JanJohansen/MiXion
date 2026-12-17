@@ -1,9 +1,11 @@
 // Events in flows, and values at startup (DESIGN 9 and 11.4).
 
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { waitFor } from "@mixion/sdk/testing";
 import type { FlowContent } from "../shared/flow";
-import { Setup, until } from "./helpers";
+import { cleanUp, Setup, until } from "./helpers";
+
+afterEach(cleanUp);
 
 const problemsOf = async (flow: any) => flow.outs.problems.get();
 

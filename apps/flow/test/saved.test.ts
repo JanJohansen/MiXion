@@ -1,10 +1,12 @@
 // Flows are saved by the hub, and were files before.
 
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { waitFor } from "@mixion/sdk/testing";
-import { Setup, until } from "./helpers";
+import { cleanUp, Setup, until } from "./helpers";
+
+afterEach(cleanUp);
 
 const DOUBLE = { ins: { a: "number" }, outs: { output: "number" }, code: "return { output: ins.a * 2 }" };
 const CONTENT = {

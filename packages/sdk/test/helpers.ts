@@ -1,19 +1,17 @@
-import { afterEach } from "bun:test";
 import { Broker, type BrokerOptions, type Message, randomId } from "@mixion/core";
 import { Hub, memoryKey } from "../src";
 import { localTransport, type Transport } from "../src/transport";
 
 const cleanUps: (() => void)[] = [];
-afterEach(() => {
-  for (const cleanUp of cleanUps.splice(0)) cleanUp();
-});
-
 /** Unexpected warnings fail the test that caused them, unless it clears the list. */
 export const warnings: string[] = [];
-afterEach(() => {
+
+/** For afterEach in each file. Here it would only work in the first file that uses this one. */
+export function cleanUp(): void {
+  for (const action of cleanUps.splice(0)) action();
   const found = warnings.splice(0);
   if (found.length > 0) throw new Error(`Warnings: ${found.join("\n")}`);
-});
+}
 
 export function createBroker(options: BrokerOptions = {}): Broker {
   const broker = new Broker({ onWarning: (text) => warnings.push(text), ...options });

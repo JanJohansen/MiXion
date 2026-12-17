@@ -126,6 +126,7 @@ export async function play(test) {
     await begin();
     await test();
   } catch (error) {
+    process.exitCode = 1;
     console.log("FAILED", error.message, mixion?.text.slice(-1800));
     await page?.screenshot({ path: `${here}/failed.png` });
   } finally {

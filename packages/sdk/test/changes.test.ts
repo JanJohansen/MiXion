@@ -1,9 +1,11 @@
 // The parts of step 2 that must hold for any sequence of changes.
 
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { type Broker, type Entry, type HubMessage, type Json, Broker as RealBroker } from "@mixion/core";
 import type { Gap } from "../src";
-import { connect, createBroker, settle, until } from "./helpers";
+import { cleanUp, connect, createBroker, settle, until } from "./helpers";
+
+afterEach(cleanUp);
 
 let seed = 7;
 function random(max: number): number {

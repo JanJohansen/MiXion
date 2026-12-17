@@ -4,6 +4,7 @@ import { execSync, spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { chromium } from "playwright-core";
+import { divide } from "./parts.mjs";
 import { here, root } from "./place.mjs";
 
 const HOME = "http://localhost:7498";
@@ -27,6 +28,7 @@ const asked = [];
 const elsewhere = new Set();
 let log = "";
 let page, mixion;
+const part = divide(["tool", "ask", "restart"], (name) => page?.screenshot({ path: `${here}/failed-${name}.png` }));
 const check = (name, isTrue, detail = "") => {
   console.log(isTrue ? "ok    " : "WRONG ", name, detail);
   if (!isTrue) process.exitCode = 1;
@@ -170,50 +172,58 @@ try {
   await page.screenshot({ path: `${here}/flowtools-flow.png` });
 
   // --- An agent asks the flow ---
-  await page.goto(chat);
-  await sleep(1000);
-  await page.getByLabel("Message").fill("How is the weather?");
-  await page.keyboard.press("Enter");
-  await page.getByText("The tool said: It will rain").waitFor();
-  const given = asked.at(-1).tools.find(({ name }) => name === "flow_weather");
-  check("the model reads what the tool is for", given?.description === "The weather in a town. Write its name", JSON.stringify(given));
-  check("Chat shows what was done", (await page.locator(".tool summary").allInnerTexts()).join().includes('Use Weather: "Aarhus"'), (await page.locator(".tool summary").allInnerTexts()).join());
-  await page.screenshot({ path: `${here}/flowtools-chat.png` });
+  await part("tool", async () => {
+    await page.goto(chat);
+    await sleep(1000);
+    await page.getByLabel("Message").fill("How is the weather?");
+    await page.keyboard.press("Enter");
+    await page.getByText("The tool said: It will rain").waitFor();
+    const given = asked.at(-1).tools.find(({ name }) => name === "flow_weather");
+    check("the model reads what the tool is for", given?.description === "The weather in a town. Write its name", JSON.stringify(given));
+    check("Chat shows what was done", (await page.locator(".tool summary").allInnerTexts()).join().includes('Use Weather: "Aarhus"'), (await page.locator(".tool summary").allInnerTexts()).join());
+    await page.screenshot({ path: `${here}/flowtools-chat.png` });
+  });
 
   // --- The flow asks the agent ---
-  await page.goto(`${HOME}/apps/flow/`);
-  await nodes.first().waitFor();
-  await sleep(1000);
-  await choose(ask);
-  const before = asked.length;
-  const field = side.locator("h4", { hasText: "ask" }).locator("..");
-  for (const question of ["one", "two", "three"]) {
-    await field.getByRole("textbox").first().fill(question);
-    await field.getByRole("button", { name: "Call" }).click();
-    await sleep(60);
-  }
-  await page.locator(`[data-node="${show}"]`).getByText("Answer to three").first().waitFor();
-  check("the questions are answered in order", asked.slice(before).map(({ question }) => question).join() === "one,two,three", asked.slice(before).map(({ question }) => question).join());
-  await page.screenshot({ path: `${here}/flowtools-ask.png` });
-  await page.goto(`${HOME}/apps/chat/`);
-  await sleep(1500);
-  const list = (await page.locator(".list").innerText()).replace(/\s+/g, " ");
-  check("their conversations are one group", /\(3\)/.test(list), list);
-  await page.screenshot({ path: `${here}/flowtools-group.png` });
+  await part("ask", async () => {
+    await page.goto(`${HOME}/apps/flow/`);
+    await nodes.first().waitFor();
+    await sleep(1000);
+    await choose(ask);
+    const before = asked.length;
+    const field = side.locator("h4", { hasText: "ask" }).locator("..");
+    for (const question of ["one", "two", "three"]) {
+      await field.getByRole("textbox").first().fill(question);
+      await field.getByRole("button", { name: "Call" }).click();
+      await sleep(60);
+    }
+    await page.locator(`[data-node="${show}"]`).getByText("Answer to three").first().waitFor();
+    check("the questions are answered in order", asked.slice(before).map(({ question }) => question).join() === "one,two,three", asked.slice(before).map(({ question }) => question).join());
+    await page.screenshot({ path: `${here}/flowtools-ask.png` });
+    await page.goto(`${HOME}/apps/chat/`);
+    await sleep(1500);
+    const list = (await page.locator(".list").innerText()).replace(/\s+/g, " ");
+    check("their conversations are one group", /\(3\)/.test(list), list);
+    await page.screenshot({ path: `${here}/flowtools-group.png` });
+  });
 
   // --- After a restart ---
-  await sleep(2500);
-  kill();
-  await sleep(1500);
-  await start();
-  await sleep(8000);
-  await page.goto(chat);
-  await page.reload();
-  await sleep(1500);
-  await page.getByLabel("Message").fill("And the weather now?");
-  await page.keyboard.press("Enter");
-  await page.getByText("The tool said: It will rain").waitFor();
-  check("after a restart, the tool is there", true);
+  await part("restart", async () => {
+    await sleep(2500);
+    kill();
+    await sleep(1500);
+    await start();
+    await sleep(8000);
+    await page.goto(chat);
+    await page.reload();
+    await sleep(1500);
+    const answers = page.getByText("The tool said: It will rain");
+    const before = await answers.count();
+    await page.getByLabel("Message").fill("And the weather now?");
+    await page.keyboard.press("Enter");
+    await answers.nth(before).waitFor();
+    check("after a restart, the tool is there", true);
+  });
 
   // --- Keys, and the internet ---
   const files = readdirSync(data, { recursive: true, withFileTypes: true })
