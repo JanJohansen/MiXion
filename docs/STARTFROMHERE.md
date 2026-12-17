@@ -12,7 +12,7 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 Last updated 2026-12-17. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, is built, and has been used at home. It is quite good, and should answer sooner. The tests now follow the changes, so a change in one app is checked in about 5 seconds. The first camera is built, through Home Assistant, and the doorbell can be seen. A new model for speech begins to speak after about 0.8 seconds instead of 1.8, and waits for somebody to copy a voice with it and listen.
+**In short:** step 10, audio and voice, is built, and has been used at home. A new model for speech begins to speak after about 0.8 seconds instead of 1.8. The doorbell can be seen through Home Assistant, with 3 pictures each second, and the new plugin Cameras gets H.264 and sound straight from a camera. It has only been tried with a pretended camera, and the real doorbell is tried next. Removing noise from voice samples with RNNoise does not take away a small sound between words, so other models for that are looked into.
 
 ## First, when you are back
 
@@ -35,9 +35,7 @@ If these have not been done already:
 
 Answer by number. Each has a suggestion.
 
-1. **Does OmniVoice work with a voice without text?** Make a voice from a sample in another language, leave the text empty, and listen. If it does not, the text must be needed again for OmniVoice.
-2. **Does "Quieter pauses" remove the small sound between words** in a copied voice? Try 50 to 80 % on the page of a new voice, and listen before it is made.
-3. **How does the doorbell's H.264 look,** and how many pictures come each second? The Explorer tells it. If it shows a problem, it tells what is wrong, such as H.265 or a refused password. Suggestion: if it works, the large stream comes next, as a higher quality.
+1. **How does the doorbell's H.264 look,** and how many pictures come each second? It is tried on 2026-12-18. The Explorer tells it. If it shows a problem, it tells what is wrong, such as H.265 or a refused password. Suggestion: if it works, the large stream comes next, as a higher quality.
 
 ## Where we are
 
@@ -102,13 +100,16 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 17. **The first camera is the Reolink doorbell,** through Home Assistant and with JPEG pictures first. It has power from a cable, so it may be watched for as long as somebody wants (2026-12-17).
 18. **A voice may be without its text,** since only OmniVoice uses it (2026-12-17).
 19. **Samples are cleaned when a voice is made:** noise is removed with RNNoise, pauses can be made quieter, and the level of speech is evened out. What the models say is not changed, since that would have to wait for all of it. Better models for noise may come later.
-20. **H.264 comes straight from the cameras,** with a new connector Cameras that reads RTSP itself (DESIGN 14.15). The camera in Home Assistant stays. The small stream comes first, with its sound. Sound is decoded with FAAD2, which has the licence GPL-2.0 (2026-12-17).
+20. **OmniVoice works with a voice without text,** which was tried with a sample in another language (2026-12-17).
+21. **RNNoise is not good enough for voice samples:** "Quieter pauses" did not remove the small sound between words. Other models are looked into (2026-12-17).
+22. **H.264 comes straight from the cameras,** with a new connector Cameras that reads RTSP itself (DESIGN 14.15). The camera in Home Assistant stays. The small stream comes first, with its sound. Sound is decoded with FAAD2, which has the licence GPL-2.0 (2026-12-17).
 
 ## Next tasks, in this order
 
-1. **Try the doorbell with the plugin Cameras,** see "First, when you are back", and then the large stream as a higher quality.
-2. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
-3. **The rest of step 11,** video and direct streams. Agree on the details first.
+1. **Try the doorbell with the plugin Cameras** together, see "First, when you are back", and then the large stream as a higher quality.
+2. **Look into other models for removing noise** from voice samples. RNNoise, also with "Quieter pauses", leaves a small sound between words, which copied voices repeat. Candidates to compare, such as DeepFilterNet, which runs on the processor: what they remove, how large they are, their licences, and whether they can run in the browser or in a plugin. Agree on one before building.
+3. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
+4. **The rest of step 11,** video and direct streams. Agree on the details first.
 
 What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node.
 
