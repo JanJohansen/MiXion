@@ -12,7 +12,7 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 Last updated 2026-12-17. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, is built and committed, but nobody has used it with a real microphone or a real language model. The tests now follow the changes, so a change in one app is checked in about 5 seconds. Everything is on GitHub. Next, step 10 is used at home, and the details of step 11 are agreed on. Some questions wait for an answer, see below.
+**In short:** step 10, audio and voice, is built, and has been used at home. It is quite good, and should answer sooner. The tests now follow the changes, so a change in one app is checked in about 5 seconds. Next, the details of the first camera are agreed on. Some questions wait for an answer, see below.
 
 ## First, when you are back
 
@@ -28,15 +28,15 @@ Last updated 2026-12-17. This file tells where the work stopped, and what is nex
 
 Answer by number. Each has a suggestion.
 
-2. **How does it sound and feel at home?** Such as the voices, the time until the answer, and whether Pocket is good enough while OmniVoice starts. This decides if the priorities and the 12 steps of OmniVoice should be changed.
-3. **Should the microphone work on a phone or another machine soon?** Browsers allow it only on `localhost` or with a certificate (DESIGN 12.6), which has not been tried with a phone. Suggestion: do it before step 11 if voice will be used away from this machine.
-4. **What should come first in step 11:** cameras, or films from Plex? Which cameras are there, and what do they send? Suggestion: one camera first, since it needs no library.
+1. **May Kyutai's own program for Pocket be tried,** to begin speaking sooner? It is downloaded from their page on GitHub. To copy voices, it needs a Hugging Face account that has accepted the terms. The measurements are in PLAN, step 10. Suggestion: yes.
+2. **Is the plan for the first camera right?** It is in PLAN, step 11: the Reolink doorbell, through Home Assistant, with JPEG first. Suggestion: yes.
+3. **Does the doorbell have a battery or a cable?** Watching one with a battery empties it, so pictures must then stop by themselves.
 
 ## Where we are
 
 Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, [AI.md](AI.md), is for later. Step 11, video and direct streams, is next.
 
-- **MiXion can hear and speak** (DESIGN 14.11 to 14.13): the app Audio, the nodes "Speech to text" and "Text to speech", a button in Chat, voices, and models with priorities. It was tested in a browser with the real models for speech, but the person was a computer voice and the language model was pretended. The first sound came 1.3 seconds after the button was released. Nobody has used it with a real microphone yet.
+- **MiXion can hear and speak** (DESIGN 14.11 to 14.13): the app Audio, the nodes "Speech to text" and "Text to speech", a button in Chat, voices, and models with priorities. It was tested in a browser with the real models for speech, but the person was a computer voice and the language model was pretended. The first sound came 1.3 seconds after the button was released. It has been used at home since, with a real microphone and Qwen on Seppia.
 - **Streams work** (DESIGN 10 and 13.3): text, records, sound and video through the hub, while somebody receives them, and nothing is kept. They can be linked in the Explorer and in flows, and the Recorder keeps `records`. There is no camera yet. `bun examples/streams.ts` shows how it works, and `bun scripts/load-test.ts` measures it.
 - **A flow can ask an agent, and an agent can use a flow** (DESIGN 14.7): the nodes "Ask an agent" and "Tool for agents". It was tested in a browser with Pi and a pretend model, without the internet and after a restart, but not with a real model.
 - **There is a chat app.** It has conversations, agents and cleaning up, and is described in DESIGN 14.7. It was tested with `basic`, the harness without tools, in a browser with Seppia: two windows in the same conversation, stopping, a restart in the middle of an answer, and Seppia turned off.
@@ -80,7 +80,7 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 4. **Recurring conversations are grouped by what started them,** and rules can clean up by that, by agent or by model (DESIGN 14.7).
 5. **Pi has a fixed version in its plugin,** is configured with its own normal files, and can extend itself. Each agent has a folder of its own, unless another one is chosen.
 6. **A program outside MiXion may only read,** until it is given more. It has a token and no login, must run on the same machine, and asks for a yes in the chat app.
-7. **Local models first.** OpenRouter may be used for tests. GitHub Copilot and Claude come later, see 15.
+7. **Local models first.** OpenRouter may be used for tests. GitHub Copilot and Claude come later, see 16.
 8. **Streams are not kept by the hub.** Sound and video skip ahead when somebody is slow. Text and records end for that one only.
 9. **Questions from one node wait for each other,** each with a conversation of its own. More detailed rules for agents, shared rules and a limit for each model server come later.
 10. **The model for speech with the highest priority that is ready is used.** Parakeet and Pocket run on the processor, and OmniVoice on the graphics card when it has room. OmniVoice may not be used commercially.
@@ -88,12 +88,14 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 12. **Pressing the button to talk also stops the agent's answer** (2026-12-17). "Be silent" only stops the voice. A flow that was imported before this needs a link from `began` of "Speech to text" to `stop` of the conversation.
 13. **Removed instructions and skills go to a trash folder.** Files in folders that somebody adds can only be read, unless that is allowed for the folder.
 14. **Only what a change can affect is tested while working,** everything before each commit, and browser tests for the folders that were changed. [CLAUDE.md](../CLAUDE.md) has the details.
-15. **Everything with Claude or GitHub Copilot is for later,** also trying the MCP server with Claude Code (2026-12-17).
+15. **Voice on an Android phone and watch is wanted,** but waits (2026-12-17).
+16. **Everything with Claude or GitHub Copilot is for later,** also trying the MCP server with Claude Code (2026-12-17).
 
 ## Next tasks, in this order
 
-1. **Use step 10 at home,** with a real microphone and a real language model, and correct what is not good enough.
-2. **Step 11, video and direct streams.** Agree on the details first.
+1. **One camera** from step 11, when questions 2 and 3 are answered.
+2. **Begin to speak sooner,** when question 1 is answered.
+3. **The rest of step 11,** video and direct streams. Agree on the details first.
 
 What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node.
 

@@ -245,10 +245,24 @@ It is described in DESIGN 14.11 to 14.13.
 - [x] the microphone is released when nobody is listening
 - [x] a button in Chat does the same without a flow
 - [x] a voice can be made from a recording or a file, with settings for each model
-- [ ] somebody has used it at home, with a real microphone and a real language model
+- [x] somebody has used it at home, with a real microphone and a real language model
+
+**Tried at home on 2026-12-17:** it is quite good, and should answer sooner. OmniVoice and Qwen 35B on the same graphics card work together, but very slowly.
+
+**Where the time goes,** measured on an i9-10900K: Pocket, which also copies voices and only needs the processor, gives its first sound when nearly the whole sentence is made. That took 0.7 seconds for a short sentence and 1.6 for a long one, and more than two threads helped little. MiXion has the model from January 2026, with the library sherpa-onnx. Kyutai has made newer and much smaller ones since, and a program of its own for Windows and Linux, which is said to begin after about 0.2 seconds.
+
+**Suggested, not agreed:** try Kyutai's program as a third model for speech. Its models that copy voices need a Hugging Face account that has accepted the terms. Until then, turn OmniVoice off in Audio while a large language model runs on the same card.
 
 ### 11. Video and direct streams
 The direct route with temporary URLs, a video library, then Plex. Live JPEG from cameras, then H.264 in a low and a high quality. Long lists through `Collection`.
+
+**Suggested on 2026-12-17, not agreed:** begin with one camera, the Reolink doorbell at home, in this order:
+1. **Through Home Assistant,** which has it already. The connector shares each camera as an object with the out `video`, and asks for pictures only while somebody watches. This works for all cameras in Home Assistant, without another password. It gives single JPEG pictures, so perhaps a few each second, which must be measured.
+2. **Each frame tells its format,** as sound does (DESIGN 13.3), so that H.264 can be added without changing the type. A JPEG always has `start`.
+3. **The picture is shown** in the Explorer, and by a node in flows.
+4. **Cameras are off until they are turned on** in the settings of the connector, as locks and alarms are.
+5. **A flow that shows it:** somebody rings, the picture is shown, and "Somebody is at the door" is said with the voice from step 10.
+6. **Then H.264,** straight from the camera, for a smooth picture. Talking through the doorbell comes after that.
 
 **Done when**
 - a film can be paused and searched through, and two viewers do not affect each other
@@ -290,6 +304,7 @@ Still to come:
 - A node that records sound
 - GitHub Copilot and Claude as harnesses (AI.md, sections 2, 3 and 8)
 - Trying the MCP server with Claude Code
+- Talking with MiXion from an Android phone, and from an Android watch. A phone needs a certificate that it trusts (DESIGN 12.6)
 - More detailed rules for agents: a way to choose them by type or room in the chat app, and rules that several agents share. Today there is one choice for everything, and others are written in the Explorer
 - A limit on how many conversations work at the same time, for each model server
 - `follow` for `records`, and a choice of formats and quality for streams (DESIGN 10)
