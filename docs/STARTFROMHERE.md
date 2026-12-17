@@ -28,7 +28,6 @@ Last updated 2026-12-17. This file tells where the work stopped, and what is nex
 
 Answer by number. Each has a suggestion.
 
-1. **Should pressing the button to talk also stop the agent's answer?** Today only the voice stops, and the new question waits until the rest has been written. Suggestion: stop the answer too, in Chat and in the demo flow, since somebody who interrupts seldom wants the rest.
 2. **How does it sound and feel at home?** Such as the voices, the time until the answer, and whether Pocket is good enough while OmniVoice starts. This decides if the priorities and the 12 steps of OmniVoice should be changed.
 3. **Should the microphone work on a phone or another machine soon?** Browsers allow it only on `localhost` or with a certificate (DESIGN 12.6), which has not been tried with a phone. Suggestion: do it before step 11 if voice will be used away from this machine.
 4. **What should come first in step 11:** cameras, or films from Plex? Which cameras are there, and what do they send? Suggestion: one camera first, since it needs no library.
@@ -86,7 +85,7 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 9. **Questions from one node wait for each other,** each with a conversation of its own. More detailed rules for agents, shared rules and a limit for each model server come later.
 10. **The model for speech with the highest priority that is ready is used.** Parakeet and Pocket run on the processor, and OmniVoice on the graphics card when it has room. OmniVoice may not be used commercially.
 11. **Voices belong to the app Audio,** with settings for each model, and nodes choose one of them.
-12. **Pressing the button to talk stops the voice only.** The agent still writes the rest of its answer.
+12. **Pressing the button to talk also stops the agent's answer** (2026-12-17). "Be silent" only stops the voice. A flow that was imported before this needs a link from `began` of "Speech to text" to `stop` of the conversation.
 13. **Removed instructions and skills go to a trash folder.** Files in folders that somebody adds can only be read, unless that is allowed for the folder.
 14. **Only what a change can affect is tested while working,** everything before each commit, and browser tests for the folders that were changed. [CLAUDE.md](../CLAUDE.md) has the details.
 15. **Everything with Claude or GitHub Copilot is for later,** also trying the MCP server with Claude Code (2026-12-17).

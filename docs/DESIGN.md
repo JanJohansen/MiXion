@@ -1514,7 +1514,7 @@ The app Audio has the microphones, the speakers, and what turns speech into text
 
 - **Push to talk:** sound is sent only while somebody holds the button. The first piece has `start` and the last has `end`, so nobody has to guess when a sentence is over.
 - **The microphone is on only when it is used.** It is turned on by the first press, and off 30 seconds after the last one, or at once when nobody receives the sound. Browsers allow it only on `localhost` or with a certificate (12.6).
-- **Pressing the button interrupts.** The speaker is silent at once, and the event `began` of "Speech to text" can be linked to `stop` of "Text to speech". Only the voice stops: the agent writes the rest of its answer, and a new question waits for it (14.7).
+- **Pressing the button interrupts.** The speaker is silent at once, and the event `began` of "Speech to text" can be linked to `stop` of "Text to speech", and to `stop` of the conversation. Then the agent also stops its answer, and forgets the questions that wait, so that it is ready for what is said now (14.7). Without the second link, it writes the rest of its answer first.
 
 **Two nodes** do the work, in flows and in Chat:
 
@@ -1523,7 +1523,7 @@ The app Audio has the microphones, the speakers, and what turns speech into text
 
 `examples/flows/talk-with-an-agent.json` is a flow with both, and can be imported in Flows. A model must then be chosen on its agent.
 
-**In Chat,** a button beside the field for messages does the same without a flow. The page makes the same two nodes for itself, which are removed when it is closed. What is said is sent as a message, and the answer is read aloud. The answer to a typed question is not.
+**In Chat,** a button beside the field for messages does the same without a flow. The page makes the same two nodes for itself, which are removed when it is closed. What is said is sent as a message, and the answer is read aloud. The answer to a typed question is not. Pressing the button also stops the answer in the conversation that is shown. "Be silent" only stops the voice, and the rest can be read.
 
 **Models are objects,** of the types `SpeechToTextModel@1` and `TextToSpeechModel@1`. Any plugin can share one, and both nodes use what is there.
 

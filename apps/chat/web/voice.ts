@@ -40,8 +40,10 @@ export function useVoice() {
     /** The Audio app runs, and this browser may use it. */
     isThere: computed(() => [...offers.value.values()].some(({ type }) => type === "SpeechToText@1")),
 
-    async press(how: Ask): Promise<void> {
+    /** `interrupt` stops what the agent is writing, so that it is ready for what is said now. */
+    async press(how: Ask, interrupt?: () => void): Promise<void> {
       ask = how;
+      interrupt?.();
       isHeld = true;
       problem.value = "";
       try {

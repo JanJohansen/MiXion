@@ -21,7 +21,8 @@
       "who": { "from": "agent.agent", "to": "conversation.agent" },
       "answer": { "from": "conversation.writing", "to": "mouth.text" },
       "speaker": { "from": "mouth.audio", "to": "station.audio" },
-      "interrupt": { "from": "ear.began", "to": "mouth.stop" }
+      "interrupt": { "from": "ear.began", "to": "mouth.stop" },
+      "interruptAnswer": { "from": "ear.began", "to": "conversation.stop" }
     },
     "layout": {
       "station": [0, 120],

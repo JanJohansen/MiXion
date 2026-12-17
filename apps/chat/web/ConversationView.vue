@@ -89,6 +89,11 @@ const ask: Ask = async (text, read) => {
   await session.value!.calls.send({ text });
 };
 
+/** Somebody who begins to speak seldom wants the rest of the answer. */
+const interrupt = () => {
+  if (isBusy.value) void attempt(({ calls }) => calls.stop());
+};
+
 const provider = computed(() => objects.value.get(definition.value?.model.provider ?? ""));
 const { value: warning } = useValue(
   () => (provider.value?.object as RemoteObject<DefinitionOf<"ModelProvider@1">> | undefined)?.outs.warning,
@@ -210,7 +215,7 @@ function remove() {
       <VoiceStatus />
       <Composer :send :disabled="!isOnline">
         <button v-if="isBusy" type="button" @click="attempt(({ calls }) => calls.stop())">Stop</button>
-        <VoiceButton :ask :disabled="!isOnline" />
+        <VoiceButton :ask :interrupt :disabled="!isOnline" />
       </Composer>
     </footer>
   </article>

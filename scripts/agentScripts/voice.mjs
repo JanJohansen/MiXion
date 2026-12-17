@@ -25,6 +25,10 @@ let page;
 const part = divide(["audio", "voices", "chat", "flow"], (name) => page?.screenshot({ path: `${here}/failed-${name}.png` }));
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const ok = (...parts) => console.log("ok  ", ...parts);
+const check = (name, isTrue, detail = "") => {
+  console.log(isTrue ? "ok  " : "WRONG", name, detail);
+  if (!isTrue) process.exitCode = 1;
+};
 const picture = (name) => page.screenshot({ path: `${here}/voice-${name}.png` });
 
 const mixion = spawn("bun", ["mixion", "start", "--port", "7498", "--hub-port", "7499", "--data", data], {
@@ -41,6 +45,9 @@ const kill = () => {
 // --- A pretend Seppia, which answers one word at a time ---
 
 const asked = [];
+/** How fast it writes, and how many answers were stopped before they were complete. */
+let wordMs = 25;
+let stopped = 0;
 const ANSWER = "The capital of France is **Paris**. About two million people live there, and many more around it. Would you like to know more?";
 createServer(async (request, reply) => {
   const json = (value) => reply.setHeader("content-type", "application/json").end(JSON.stringify(value));
@@ -50,9 +57,12 @@ createServer(async (request, reply) => {
   let body = "";
   for await (const piece of request) body += piece;
   asked.push(JSON.parse(body || "{}").messages?.at(-1)?.content);
+  const pause = wordMs;
+  reply.on("close", () => void (stopped += Number(!reply.writableFinished)));
   for (const word of ANSWER.match(/\S+\s*/g)) {
+    if (reply.destroyed) return;
     reply.write(`data: ${JSON.stringify({ choices: [{ delta: { content: word } }] })}\n\n`);
-    await sleep(25);
+    await sleep(pause);
   }
   reply.end("data: [DONE]\n\n");
 }).listen(7497, "127.0.0.1");
@@ -224,6 +234,7 @@ try {
     await page.getByRole("button", { name: "Create" }).click();
     await page.getByRole("link", { name: "New conversation" }).click();
     await picture("chat-new");
+    wordMs = 300;
     await talk(question);
     await page.locator(".message.user").waitFor({ timeout: 30_000 });
     ok("Chat sent:", await textOf(page.locator(".message.user")));
@@ -232,7 +243,9 @@ try {
     await sleep(1500);
     await picture("chat");
     ok("Chat reads the answer:", await textOf(page.locator(".message.assistant").last()));
+    wordMs = 25;
     await talk(wake);
+    check("the answer stops too", stopped === 1, await textOf(page.locator(".message.assistant").first()));
     await page.locator(".message.user").nth(1).waitFor({ timeout: 30_000 });
     ok("interrupted with:", await textOf(page.locator(".message.user").nth(1)));
     await silent.waitFor({ timeout: 60_000 });
@@ -278,6 +291,14 @@ try {
     await page.getByText("Playing.").waitFor({ timeout: 60_000 });
     ok("the flow answers with sound", Date.now() - released, "ms after the button was released");
     await picture("flow-station");
+    const before = stopped;
+    wordMs = 300;
+    await talk(question);
+    await sleep(2500);
+    await talk(wake);
+    check("in the flow, the answer stops too", stopped === before + 1);
+    await sleep(2500);
+    check("and the next question is asked at once", /something else/.test(asked.at(-1)), asked.at(-1));
     await sleep(1000);
     page = flow;
     await page.bringToFront();
