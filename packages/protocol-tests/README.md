@@ -55,4 +55,4 @@ The data of a piece of an `audio` stream, which comes after the header of the fr
 
 ## pictures.json
 
-The same for a piece of a `video` stream. `picture` is the bytes of the picture itself. Cases with `isOnlyRead` are not written, since the reserved bytes are written as 0.
+The same for a piece of a `video` stream. `picture` is the bytes of the picture itself. `isStart` tells whether the picture can be shown without the ones before, so that its frame has `start`: always for JPEG, and for H.264 if it has a part of the type IDR (5). Cases with `isOnlyRead` are not written, since the reserved bytes are written as 0.

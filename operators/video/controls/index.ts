@@ -24,11 +24,16 @@ export default defineControls({
         const text = add("div", "mx-screen-text");
         const time = add("div", "mx-screen-time");
         let taken = 0;
-        const view = showVideo(area, `Picture on ${node.name}`, () => {
-          text.textContent = "";
-          time.textContent = new Date(taken).toLocaleTimeString();
-          time.hidden = false;
-        });
+        const view = showVideo(
+          area,
+          `Picture on ${node.name}`,
+          () => {
+            text.textContent = "";
+            time.textContent = new Date(taken).toLocaleTimeString();
+            time.hidden = false;
+          },
+          (why) => (text.textContent = why),
+        );
         area.append(time);
 
         let [isOn, isSeen] = [false, false];

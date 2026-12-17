@@ -1,5 +1,6 @@
 // A camera from a pretended Home Assistant: in the Explorer, and in the flow from examples/flows.
-// Its pictures are red and blue in turn, and somebody rings at the door every 20 seconds.
+// Its pictures are red and blue in turn, and somebody rings at the door every 20 seconds. Then a
+// pretended camera with RTSP, H.264 and sound, in the plugin Cameras.
 import { execSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -15,7 +16,16 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const errors = [];
 const started = [];
 let page;
-const part = divide(["explorer", "flow"], (name) => page?.screenshot({ path: `${here}/failed-${name}.png` }));
+/** A browser with the app Audio, which the flows speak in. */
+let station;
+const openStation = async () => {
+  if (station) return;
+  station = await openPage(page.context());
+  await station.goto(`${HOST}/apps/audio/`);
+  await station.getByRole("button", { name: "Hold to talk" }).waitFor();
+  await page.bringToFront();
+};
+const part = divide(["explorer", "flow", "h264"], (name) => page?.screenshot({ path: `${here}/failed-${name}.png` }));
 
 const run = (...args) => {
   const child = spawn("bun", args, { cwd: root, env });
@@ -54,6 +64,7 @@ const openPage = async (context) => {
 
 try {
   const home = run("connectors/homeassistant/test/fake.ts", "7497");
+  const camera = run("connectors/cameras/test/fake.ts", "7496");
   while (!home.text.includes("The token is")) await sleep(100);
   const token = /The token is (\S+)/.exec(home.text)[1];
   const mixion = run("mixion", "start", "--port", "7498", "--hub-port", "7499", "--data", data);
@@ -96,10 +107,7 @@ try {
   });
 
   await part("flow", async () => {
-    const station = await openPage(context);
-    await station.goto(`${HOST}/apps/audio/`);
-    await station.getByRole("button", { name: "Hold to talk" }).waitFor();
-    await page.bringToFront();
+    await openStation();
     await page.goto(`${HOST}/apps/flow/`);
     await page.locator('input[type="file"]').setInputFiles(join(root, "examples/flows/somebody-at-the-door.json"));
     await page.getByLabel("Instead of A browser with the Audio app").selectOption({ index: 1 });
@@ -147,8 +155,83 @@ try {
     console.log("       the node that speaks, without a model for speech:", voice);
   });
 
+  await part("h264", async () => {
+    while (!camera.text.includes("A pretended camera")) await sleep(100);
+    const [, address, user, password] = /at (\S+), with the user (\S+) and the password (.+)/.exec(camera.text);
+    await page.goto(HOST);
+    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Administration" }).click();
+    const card = page.locator('[data-plugin="cameras"]');
+    await card.getByRole("button", { name: /Approve/ }).click();
+    await sleep(1500);
+    if (!(await card.locator("details").evaluate((element) => element.open))) await card.locator("summary").click();
+    await card.getByRole("button", { name: "Add another" }).click();
+    const box = card.locator('[data-entry="+1"]');
+    await box.getByLabel("New, Name").fill("Doorbell");
+    await box.getByLabel("Doorbell, Address").fill(address);
+    await box.getByLabel("Doorbell, User").fill(user);
+    await box.getByLabel("Doorbell, Password").fill(password.trim());
+    await card.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${here}/camera-h264-settings.png` });
+    await card.getByRole("button", { name: /^Save/ }).click();
+    await sleep(4000);
+
+    const sending = () => Number(/Sending: (\d+)/.exec(camera.text.split("\n").filter((line) => line.startsWith("Sending")).at(-1) ?? "")?.[1] ?? 0);
+    const stopped = () => Number(/Stopped: (\d+)/.exec(camera.text.split("\n").filter((line) => line.startsWith("Stopped")).at(-1) ?? "")?.[1] ?? 0);
+    await page.goto(`${HOST}/apps/explorer/#/object/plugin-cameras/doorbell`);
+    const row = page.locator('[data-port="outs.video"]');
+    await row.waitFor();
+    await sleep(1000);
+    check("the camera is not asked before somebody watches", sending() === 0);
+    await row.getByRole("button", { name: "Receive" }).click();
+    const canvas = row.getByRole("img");
+    await canvas.waitFor();
+    await sleep(1200);
+    const text = (await row.innerText()).replace(/\s+/g, " ");
+    check("it tells what it gets", /\d+ a second.*H\.264, 320 × 240/.test(text), text);
+    // The test picture of ffmpeg has a counter that changes.
+    const looks = new Set();
+    for (let count = 0; count < 10; count++) {
+      looks.add(await canvas.evaluate((element) => element.toDataURL().length));
+      await sleep(150);
+    }
+    check("the picture moves", looks.size >= 3, `${looks.size} different pictures`);
+    await page.screenshot({ path: `${here}/camera-h264-explorer.png` });
+    const sound = page.locator('[data-port="outs.audio"]');
+    await sound.getByRole("button", { name: "Receive" }).click();
+    await sleep(1500);
+    const heard = (await sound.innerText()).replace(/\s+/g, " ");
+    check("its sound comes too", /16 kHz, one channel/.test(heard), heard);
+    await sound.getByRole("button", { name: "Stop" }).click();
+    await row.getByRole("button", { name: "Stop" }).click();
+    await sleep(1000);
+    check("the camera rests again", stopped() === 1 && sending() === 1, `${sending()} sent, ${stopped()} stopped`);
+
+    await openStation();
+    await page.goto(`${HOST}/apps/flow/`);
+    await page.locator('input[type="file"]').setInputFiles(join(root, "examples/flows/somebody-at-the-door-video.json"));
+    await page.getByLabel("Instead of A browser with the Audio app").selectOption({ index: 1 });
+    await page.getByRole("button", { name: "Import", exact: true }).last().click();
+    await page.locator("section.node").first().waitFor();
+    await page.getByRole("button", { name: "Show all" }).click();
+    await page.getByRole("button", { name: "Deploy" }).click();
+    await sleep(2500);
+    // The speaker can only have one link to it, which the flow of the part before may have.
+    const problems = (await page.locator(".problem").allInnerTexts())
+      .filter((problem) => !/Runs with problems|station#ins.audio already has a link/.test(problem))
+      .join(" | ");
+    check("the flow with the camera itself has no problems", problems === "", problems);
+    const screen = page.locator('[data-node="screen"]');
+    await screen.getByRole("switch").or(screen.getByRole("checkbox")).first().click();
+    const picture = screen.getByRole("img", { name: /Picture/ });
+    await picture.waitFor();
+    await sleep(500);
+    check("the node shows H.264", await picture.isVisible());
+    await page.screenshot({ path: `${here}/camera-h264-flow.png` });
+  });
+
   check("no page errors", errors.length === 0, errors.join("\n"));
   check("the token is not in the log", !mixion.text.includes(token));
+  check("the password of the camera is not in the log", !mixion.text.includes("secret password"));
   console.log("told by MiXion:", mixion.text.split("\n").filter((line) => /error|warn|fail/i.test(line)).join(" / ") || "nothing");
 } catch (error) {
   console.log("FAILED", error.message, started.map(({ text }) => text.slice(-1200)).join("\n---\n"));

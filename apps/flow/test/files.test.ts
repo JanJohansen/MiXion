@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { CAMERA } from "@mixion/connector-cameras/types";
 import { TYPES as HOME } from "@mixion/connector-homeassistant/types";
 import { TypeRegistry } from "@mixion/core";
 import logic from "@mixion/operators-logic";
@@ -159,7 +160,7 @@ test("the flows in examples can be imported and have no problems", () => {
   const folder = join(import.meta.dir, "../../../examples/flows");
   const standard = new TypeRegistry();
   for (const { type } of [...logic, ...time, ...video]) standard.define(type);
-  for (const type of HOME) standard.define(type);
+  for (const type of [...HOME, CAMERA]) standard.define(type);
   standard.define({ name: "basic.Session", version: 1, extends: "Session@1" });
   const names = readdirSync(folder);
   expect(names.length).toBeGreaterThan(0);

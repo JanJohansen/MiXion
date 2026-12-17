@@ -9,6 +9,7 @@ import {
   MOST_WAITING,
   type OpenOptions,
   readFrame,
+  isWhole,
   readPicture,
   readSound,
   StreamOutlet,
@@ -257,7 +258,7 @@ export class StreamSource {
   /** Is left out if nobody receives it. It still gets a number, so that the Recorder knows. */
   write(data: any, { time = this.client.now(), start = false, end = false }: { time?: number; start?: boolean; end?: boolean } = {}): void {
     this.#seq = (this.#seq + 1) >>> 0;
-    if (this.type.type === "video" && data?.format === "jpeg") start = true;
+    if (this.type.type === "video" && data?.data instanceof Uint8Array && isWhole(data)) start = true;
     const { outlet } = this.client.streams;
     if (!this.#active || !outlet) return;
     if (isRealtime(this.type)) {

@@ -12,6 +12,7 @@ const props = defineProps<{ object: RemoteObject; port: `ins.${string}` | `outs.
 const MOST_TEXT = 10_000;
 const MOST_RECORDS = 10;
 const RATE_MS = 1000;
+const FORMATS: Record<Picture["format"], string> = { jpeg: "JPEG", h264: "H.264" };
 
 const isReceiving = ref(false);
 /** It is open. Without it, the owner or the connection is away, or an in has no link. */
@@ -25,6 +26,8 @@ const rate = ref("");
 const format = ref("");
 const screen = ref<HTMLElement>();
 let view: VideoView | null = null;
+/** Of the newest picture. */
+let kind = "";
 let [frames, bytes, count] = [0, 0, 0];
 let stopListening = () => {};
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -39,9 +42,13 @@ function onData(data: unknown, { time, start }: { time: number; start: boolean }
     if (props.type.type === "video") {
       const picture = data as Picture;
       bytes += picture.data.length;
-      view ??= showVideo(screen.value!, `Picture from ${props.object.descriptor.name}`, (width, height) => {
-        format.value = `${picture.format.toUpperCase()}, ${width} × ${height}`;
-      });
+      kind = FORMATS[picture.format] ?? picture.format;
+      view ??= showVideo(
+        screen.value!,
+        `Picture from ${props.object.descriptor.name}`,
+        (width, height) => (format.value = `${kind}, ${width} × ${height}`),
+        (why) => (problem.value = why),
+      );
       return view.show(picture);
     }
     const { sampleRate, channels, samples } = data as Sound;

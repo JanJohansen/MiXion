@@ -1,7 +1,10 @@
 [
-  {"name":"13.3 a JPEG picture","format":"jpeg","picture":"ffd8ffd9","data":"01000000ffd8ffd9"},
+  {"name":"13.3 a JPEG picture","format":"jpeg","picture":"ffd8ffd9","data":"01000000ffd8ffd9","isStart":true},
+  {"name":"13.3 H.264 that does not need the pictures before, with its SPS and PPS","format":"h264","picture":"00000001674d001f00000001684900000001658880","data":"0200000000000001674d001f00000001684900000001658880","isStart":true},
+  {"name":"13.3 H.264 that needs the pictures before","format":"h264","picture":"00000001419a20","data":"0200000000000001419a20","isStart":false},
+  {"name":"13.3 H.264 with short start codes","format":"h264","picture":"0000016588","data":"020000000000016588","isStart":true},
   {"name":"13.3 reserved bytes are not read","isOnlyRead":true,"format":"jpeg","picture":"ffd8ffd9","data":"01070809ffd8ffd9"},
   {"name":"13.3 no picture","data":"01000000","error":"invalid_value"},
   {"name":"13.3 too short","data":"01","error":"invalid_value"},
-  {"name":"13.3 a format that is not known","data":"0200000000000001","error":"not_implemented"}
+  {"name":"13.3 a format that is not known","data":"0300000000000001","error":"not_implemented"}
 ]

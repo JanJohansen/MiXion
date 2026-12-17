@@ -1,0 +1,41 @@
+{
+  "name": "@mixion/connector-cameras",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Video and sound straight from cameras on the network, with RTSP",
+  "type": "module",
+  "dependencies": {
+    "@audio/aac-decode": "1.0.2",
+    "@mixion/core": "workspace:*",
+    "@mixion/sdk": "workspace:*"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Cameras",
+    "icon": "./icon.svg",
+    "server": "./index.ts",
+    "permissions": {
+      "share": ["cameras.*"]
+    },
+    "settings": {
+      "cameras": {
+        "type": "map",
+        "label": "Cameras",
+        "description": "Each camera is only connected while somebody watches or listens. Reolink cameras need RTSP turned on in their app, under the settings for the network",
+        "items": {
+          "type": "struct",
+          "fields": {
+            "name": { "type": "string", "label": "Name", "description": "Such as Doorbell" },
+            "address": {
+              "type": "string",
+              "label": "Address",
+              "description": "Such as rtsp://192.168.1.20/h264Preview_01_sub for the small stream of a Reolink camera"
+            },
+            "user": { "type": "string", "default": "", "label": "User", "description": "A user in the camera, which only needs to watch" },
+            "password": { "type": "string", "secret": true, "default": "", "label": "Password" }
+          }
+        }
+      }
+    }
+  }
+}

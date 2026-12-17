@@ -15,6 +15,7 @@
     "vue": "^3.5.47"
   },
   "devDependencies": {
+    "@mixion/connector-cameras": "workspace:*",
     "@mixion/connector-homeassistant": "workspace:*",
     "@mixion/operators-logic": "workspace:*",
     "@mixion/operators-math": "workspace:*",

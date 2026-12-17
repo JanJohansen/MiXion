@@ -644,7 +644,7 @@ With the direct route, the consumer can pause, seek and buffer. URLs must be tem
 
 **Start and end:** a piece can tell that something begins or is complete, such as an answer or a sentence. The stream itself goes on.
 
-Today only the relay route exists. Routes, formats and quality are not asked for yet. Sound has one format (13.3), which the source chooses the rate and the channels of, and whoever receives it converts it. Video is JPEG pictures so far. The direct route comes with step 11 of the plan. `follow`, which joins history and new entries, does not work for streams yet.
+Today only the relay route exists. Routes, formats and quality are not asked for yet. Sound has one format (13.3), which the source chooses the rate and the channels of, and whoever receives it converts it. Video is JPEG pictures or H.264. The direct route comes with step 11 of the plan. `follow`, which joins history and new entries, does not work for streams yet.
 
 **Measured** with `bun scripts/load-test.ts` on one machine: 300 clients, 30 streams with 200 views, and 100 recorded ports. No frames were lost. At 0.4 Mbps per view, 99% of the frames arrived within 2 ms and the hub used 17% of one processor core. At 8 Mbps, it was 3 ms and 29%. The hub used about 70 MB of memory. A real network was not a part of this.
 
@@ -1088,10 +1088,12 @@ The samples follow, one for each channel and then the next for each, in the orde
 
 | Bytes | Content |
 |---|---|
-| 1 | format: 1 is a whole JPEG picture. Others, such as H.264, get other numbers |
+| 1 | format: 1 is a whole JPEG picture, and 2 is H.264. Others, such as H.265, get other numbers |
 | 3 | reserved |
 
 The size is in the picture itself. A JPEG does not need the ones before, so its frame always has `start`, which the SDK sets.
+
+**H.264 is one picture in each piece,** in the form with start codes (Annex B) and in the order it is decoded, without B-frames. A picture that does not need the ones before has its SPS and PPS just before it, and its frame has `start`, which the SDK also sets. Whoever comes later, or has missed pieces, begins at the next one, so a camera should send one at least every 2 seconds. A browser shows it with WebCodecs.
 
 The cases in `packages/protocol-tests/frames.json`, `sounds.json` and `pictures.json` show how frames, sound and pictures are written.
 
@@ -1608,6 +1610,20 @@ The connector `kyutai` turns text into speech with [Kyutai's own program](https:
 - **A voice is worked out once,** when it is made or changed, which takes 1 to 2 seconds. The result is a file of about 5 MB beside the sample.
 - **The program has an address of its own** on the same machine, at a port that the system chooses, and without a token. Only the connector uses it, but others on the machine could let it speak too. It stops with the connector.
 - The program has the licence MIT, and the models CC-BY-4.0. A voice may only be copied if its owner has said yes.
+
+### 14.15 Cameras
+
+The connector `cameras` gets video and sound straight from cameras on the network, with RTSP. The doorbell from Reolink was the first. Cameras can also be in Home Assistant (14.5), which gives single pictures but needs no password for each camera.
+
+**Settings:** a list of cameras, as with model servers. Each has a name, an address such as `rtsp://192.168.1.20/h264Preview_01_sub`, a user and a password. Each camera is shared as `cameras.Camera@1`, with the outs `video`, `audio` and `problem`.
+
+- **Only while somebody watches or listens,** it is connected to the camera. Pictures and sound come over the same TCP connection, which also passes through Wi-Fi without lost packets.
+- **H.264 only,** passed on as the camera sends it, so the hub and the connector do little work. A camera that sends H.265 has a `problem` that tells to choose H.264 in its settings, or another stream. The small stream of a camera comes first. The large one is another address, and becomes a choice of quality when routes and formats can be asked for (10).
+- **Sound becomes samples of 16 bits,** so that flows and speech models can use it. AAC is decoded with FAAD2, which has the licence GPL-2.0, and G.711 is also understood. Talking through a doorbell comes later.
+- **The password is only sent to the camera,** with Digest if the camera asks for it, else Basic. Only the pictures and the sound are shared. If the camera refuses the password, it is not tried again until somebody else begins to watch, since cameras can lock the user after a few failed attempts. Other problems are tried again after 1 second, then 2, 4 and so on, up to 30.
+- **Pieces that miss a part are left out,** and the video goes on at the next picture that does not need the ones before.
+- **Reolink:** RTSP must be turned on in its app, under the settings for the network. The small stream is `h264Preview_01_sub`, about 640 × 480, and the large one `h264Preview_01_main`.
+- The time of a piece is when it came, so sound and pictures can be a little apart.
 
 ## 15. Decisions
 

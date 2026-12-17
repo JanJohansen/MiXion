@@ -79,6 +79,7 @@
         "vue": "^3.5.47",
       },
       "devDependencies": {
+        "@mixion/connector-cameras": "workspace:*",
         "@mixion/connector-homeassistant": "workspace:*",
         "@mixion/operators-logic": "workspace:*",
         "@mixion/operators-math": "workspace:*",
@@ -116,6 +117,15 @@
         "@mixion/protocol-tests": "workspace:*",
         "@vitejs/plugin-vue": "^6.1.1",
         "vite": "^8.4.2",
+      },
+    },
+    "connectors/cameras": {
+      "name": "@mixion/connector-cameras",
+      "version": "0.1.0",
+      "dependencies": {
+        "@audio/aac-decode": "1.0.2",
+        "@mixion/core": "workspace:*",
+        "@mixion/sdk": "workspace:*",
       },
     },
     "connectors/energinet": {
@@ -361,6 +371,8 @@
   "packages": {
     "@anthropic-ai/sdk": ["@anthropic-ai/sdk@0.129.0", "", { "dependencies": { "json-schema-to-ts": "^3.1.1", "standardwebhooks": "^1.0.0" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["zod"], "bin": { "anthropic-ai-sdk": "bin/cli" } }, "sha512-MH7LB20kNpGLUpPTe2OG5XvL/KhX8HUO9XyBaFjgFk6TLS4Xjt0VPIuMKywe7POKKPslX+QxSlVok9e+8kG5Nw=="],
 
+    "@audio/aac-decode": ["@audio/aac-decode@1.0.2", "", {}, "sha512-uRt4BFvAv9KFKfR8HkBWOfw54CFGRJH8GCTCsYXRwG2WpELjyfovYdKuhTxCe7qxu4ideb8vOYTZgfn/mZm/4A=="],
+
     "@aws-sdk/client-bedrock-runtime": ["@aws-sdk/client-bedrock-runtime@3.1127.0", "", { "dependencies": { "@aws-sdk/core": "^3.977.9", "@aws-sdk/credential-provider-node": "^3.972.82", "@aws-sdk/eventstream-handler-node": "^3.972.34", "@aws-sdk/middleware-eventstream": "^3.972.29", "@aws-sdk/middleware-websocket": "^3.972.52", "@aws-sdk/token-providers": "3.1127.0", "@aws-sdk/types": "^3.974.5", "@smithy/core": "^3.33.3", "@smithy/fetch-http-handler": "^5.7.2", "@smithy/node-http-handler": "^4.11.3", "@smithy/types": "^4.17.2", "tslib": "^2.6.2" } }, "sha512-IDl/lrPb90aH+pZFHGNDmgH9nAUQj5PlZH1sJ3w7RikctyjHSnY3oNjZhrLoaBoQn/rNK0zsP6OHEqEhj2tdLA=="],
 
     "@aws-sdk/core": ["@aws-sdk/core@3.982.0", "", { "dependencies": { "@aws-sdk/types": "^3.975.2", "@aws-sdk/xml-builder": "^3.972.45", "@aws/lambda-invoke-store": "^0.3.0", "@smithy/core": "^3.42.0", "@smithy/signature-v4": "^5.7.6", "@smithy/types": "^4.21.0", "bowser": "^2.11.0", "tslib": "^2.6.2" } }, "sha512-Y6n7BaJCmWFsu/4iREXFi4mfoBWzSB2l0+pmRprY2zAaVggTFkBK8xAby96QEEetl8CKG5EJH0MaDd6Q8h+jAA=="],
@@ -440,6 +452,8 @@
     "@mixion/basic": ["@mixion/basic@workspace:apps/basic"],
 
     "@mixion/chat": ["@mixion/chat@workspace:apps/chat"],
+
+    "@mixion/connector-cameras": ["@mixion/connector-cameras@workspace:connectors/cameras"],
 
     "@mixion/connector-energinet": ["@mixion/connector-energinet@workspace:connectors/energinet"],
 

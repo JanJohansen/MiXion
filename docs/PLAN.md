@@ -280,8 +280,12 @@ The direct route with temporary URLs, a video library, then Plex. Live JPEG from
 5. **A flow that shows it:** somebody rings, the picture is shown, and "Somebody is at the door" is said with the voice from step 10.
 6. **Then H.264,** straight from the camera, for a smooth picture. Talking through the doorbell comes after that.
 
-1 to 5 are built (DESIGN 11.8, 13.3 and 14.5), and were tried in a browser with a pretended Home Assistant. The real doorbell gives 3 pictures each second, so H.264 is next. Still to do:
-- [ ] H.264, which needs a name and a password for the camera itself
+1 to 5 are built (DESIGN 11.8, 13.3 and 14.5), and were tried in a browser with a pretended Home Assistant. The real doorbell gives 3 pictures each second, so H.264 is next.
+
+**Agreed on 2026-12-17 for H.264:** a new connector, Cameras, with a list of cameras as in Model servers, which reads RTSP from each camera itself (DESIGN 14.15). The camera in Home Assistant stays, as an object of its own. The small stream comes first, and its sound comes with it. Still to do:
+- [x] H.264 from the connector Cameras, shown in the Explorer and by the node in flows. Tried in a browser with a pretended camera
+- [ ] The real doorbell
+- [ ] The large stream as a higher quality
 - [ ] A choice of routes, formats and quality, when there is more than one
 
 **Done when**
