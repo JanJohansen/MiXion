@@ -289,6 +289,7 @@ Still to come:
 - Nodes for a microphone and a speaker that are connected to a machine, without a browser
 - A node that records sound
 - GitHub Copilot and Claude as harnesses (AI.md, sections 2, 3 and 8)
+- Trying the MCP server with Claude Code
 - More detailed rules for agents: a way to choose them by type or room in the chat app, and rules that several agents share. Today there is one choice for everything, and others are written in the Explorer
 - A limit on how many conversations work at the same time, for each model server
 - `follow` for `records`, and a choice of formats and quality for streams (DESIGN 10)

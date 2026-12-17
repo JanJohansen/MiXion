@@ -12,7 +12,7 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 Last updated 2026-12-17. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, is built and committed, but nobody has used it with a real microphone or a real language model. The tests now follow the changes, so a change in one app is checked in about 5 seconds. The commits since 2026-12-15 are not on GitHub yet. The next task needs a yes first: trying the MCP server with Claude Code. Some questions wait for an answer, see below.
+**In short:** step 10, audio and voice, is built and committed, but nobody has used it with a real microphone or a real language model. The tests now follow the changes, so a change in one app is checked in about 5 seconds. Everything is on GitHub. Next, step 10 is used at home, and the details of step 11 are agreed on. Some questions wait for an answer, see below.
 
 ## First, when you are back
 
@@ -22,19 +22,16 @@ Last updated 2026-12-17. This file tells where the work stopped, and what is nex
 4. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The app Audio must be open in the browser, and has the button. Stop the flow after trying it.
 5. **Browsers that are known already** ask for a new permission, to share their microphone and speaker. If Audio or the button in Chat says that it is denied, approve the browser again in Administration.
 6. **Approve Pi again** in Administration. It now also asks to share skills. Until then, agents that use it do not answer.
-7. **Approve "Outside agents (MCP)"** in Administration, if programs such as Claude Code should use the things in MiXion. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
+7. **Approve "Outside agents (MCP)"** in Administration, if programs outside MiXion should use the things in it. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
 
 ## Questions to be answered
 
 Answer by number. Each has a suggestion.
 
-1. **Push to GitHub?** Step 10, the faster tests and this file are only on this machine. `git log origin/main..main` shows what would be pushed. Suggestion: yes.
-2. **Is this right about which tests run when?** It was suggested on 2026-12-15 and is in [CLAUDE.md](../CLAUDE.md) until you say something else: while working, only what a change can affect. Before each commit on `main`, the full check, since `bun run dev` uses each commit in the house at once. Browser tests only for the folders that were changed, and all of them when a step is finished.
-3. **Should pressing the button to talk also stop the agent's answer?** Today only the voice stops, and the new question waits until the rest has been written. Suggestion: stop the answer too, in Chat and in the demo flow, since somebody who interrupts seldom wants the rest.
-4. **How does it sound and feel at home?** Such as the voices, the time until the answer, and whether Pocket is good enough while OmniVoice starts. This decides if the priorities and the 12 steps of OmniVoice should be changed.
-5. **Should the microphone work on a phone or another machine soon?** Browsers allow it only on `localhost` or with a certificate (DESIGN 12.6), which has not been tried with a phone. Suggestion: do it before step 11 if voice will be used away from this machine.
-6. **What should come first in step 11:** cameras, or films from Plex? Which cameras are there, and what do they send? Suggestion: one camera first, since it needs no library.
-7. **May the MCP server be tried with Claude Code,** which uses the Claude login, and may Seppia be started for it? Until there is a yes, neither is done.
+1. **Should pressing the button to talk also stop the agent's answer?** Today only the voice stops, and the new question waits until the rest has been written. Suggestion: stop the answer too, in Chat and in the demo flow, since somebody who interrupts seldom wants the rest.
+2. **How does it sound and feel at home?** Such as the voices, the time until the answer, and whether Pocket is good enough while OmniVoice starts. This decides if the priorities and the 12 steps of OmniVoice should be changed.
+3. **Should the microphone work on a phone or another machine soon?** Browsers allow it only on `localhost` or with a certificate (DESIGN 12.6), which has not been tried with a phone. Suggestion: do it before step 11 if voice will be used away from this machine.
+4. **What should come first in step 11:** cameras, or films from Plex? Which cameras are there, and what do they send? Suggestion: one camera first, since it needs no library.
 
 ## Where we are
 
@@ -84,21 +81,22 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 4. **Recurring conversations are grouped by what started them,** and rules can clean up by that, by agent or by model (DESIGN 14.7).
 5. **Pi has a fixed version in its plugin,** is configured with its own normal files, and can extend itself. Each agent has a folder of its own, unless another one is chosen.
 6. **A program outside MiXion may only read,** until it is given more. It has a token and no login, must run on the same machine, and asks for a yes in the chat app.
-7. **Local models first.** OpenRouter may be used for tests. GitHub Copilot and Claude come later.
+7. **Local models first.** OpenRouter may be used for tests. GitHub Copilot and Claude come later, see 15.
 8. **Streams are not kept by the hub.** Sound and video skip ahead when somebody is slow. Text and records end for that one only.
 9. **Questions from one node wait for each other,** each with a conversation of its own. More detailed rules for agents, shared rules and a limit for each model server come later.
 10. **The model for speech with the highest priority that is ready is used.** Parakeet and Pocket run on the processor, and OmniVoice on the graphics card when it has room. OmniVoice may not be used commercially.
 11. **Voices belong to the app Audio,** with settings for each model, and nodes choose one of them.
 12. **Pressing the button to talk stops the voice only.** The agent still writes the rest of its answer.
 13. **Removed instructions and skills go to a trash folder.** Files in folders that somebody adds can only be read, unless that is allowed for the folder.
+14. **Only what a change can affect is tested while working,** everything before each commit, and browser tests for the folders that were changed. [CLAUDE.md](../CLAUDE.md) has the details.
+15. **Everything with Claude or GitHub Copilot is for later,** also trying the MCP server with Claude Code (2026-12-17).
 
 ## Next tasks, in this order
 
-1. **Try the MCP server with Claude Code** and with a real model: `node outside.mjs` in [scripts/agentScripts](../scripts/agentScripts/README.md) with `MODEL_URL`, when a model server runs. Question 7 must be answered first.
-2. **Use step 10 at home,** with a real microphone and a real language model, and correct what is not good enough.
-3. **Step 11, video and direct streams.** Agree on the details first.
+1. **Use step 10 at home,** with a real microphone and a real language model, and correct what is not good enough.
+2. **Step 11, video and direct streams.** Agree on the details first.
 
-GitHub Copilot and Claude come later. What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node.
+What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node.
 
 ## Good to know
 
@@ -119,8 +117,8 @@ GitHub Copilot and Claude come later. What is left for controls and graphs is in
 - **An agent in a flow waits until somebody answers it,** so give it rules that do not ask.
 - **LM Studio** answers on port 1234, also when no model is loaded. `/api/v0/models` has more details than `/v1/models`. Ollama is installed, but was not running.
 - **Ask before a model is loaded,** in Seppia, LM Studio or Ollama. The graphics card may be used for something else, such as a game.
-- Not tested yet: logins, OpenRouter with a key, chatting through Ollama, Claude with a real model, and Linux.
+- Not tested yet: logins, OpenRouter with a key, chatting through Ollama, the MCP server with a real model, and Linux.
 
 ## Waiting for later
 
-Trying a phone with a certificate, the review of the API from step 2, registering the names, and the list "Later" in [PLAN.md](PLAN.md).
+Everything with Claude or GitHub Copilot, trying a phone with a certificate, the review of the API from step 2, registering the names, and the list "Later" in [PLAN.md](PLAN.md).
