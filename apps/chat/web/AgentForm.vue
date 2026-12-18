@@ -33,6 +33,7 @@ const harness = ref<string | null>(null);
 const rules = shallowRef<Rules>({});
 const things = ref<Things>(id ? "none" : "use");
 const own = ref<"off" | "ask" | "on">("ask");
+const flows = ref<"off" | "read" | "draft">("off");
 const folder = ref("");
 const chosenSkills = ref<string[]>([]);
 const wasTrusted = ref(false);
@@ -59,9 +60,11 @@ const stopWaiting = watch(
     if (!agent || isLoaded.value) return;
     void attempt(async () => {
       const { ins, outs } = agent;
-      const [first, about] = await Promise.all([
+      const [first, about, mayFlows] = await Promise.all([
         Promise.all([ins.model.get(), ins.instructions.get(), ins.harness.get()]),
         Promise.all([ins.tools.get(), ins.ownTools.get(), ins.folder.get(), outs.isTrusted.get(), ins.skills.get()]),
+        // An agent from an earlier version does not have it before its server has been restarted.
+        agent.has("ins.flows") ? ins.flows.get() : null,
       ]);
       model.value = first[0];
       instructions.value = first[1] ?? "";
@@ -70,6 +73,7 @@ const stopWaiting = watch(
       things.value = thingsOf(rules.value);
       wasTrusted.value = about[3] ?? false;
       own.value = about[1] === "ask" && wasTrusted.value ? "on" : (about[1] ?? "ask");
+      flows.value = mayFlows ?? "off";
       folder.value = about[2] ?? "";
       chosenSkills.value = about[4] ?? [];
       name.value = agent.descriptor.name;
@@ -160,6 +164,7 @@ const save = () =>
     const may = {
       tools: things.value === "rules" ? rules.value : rulesFor(canUse.value ? things.value : "none"),
       ownTools: own.value === "off" ? ("off" as const) : ("ask" as const),
+      flows: canUse.value ? flows.value : ("off" as const),
       folder: folder.value.trim(),
       skills: canUse.value ? [...chosenSkills.value] : [],
     };
@@ -174,6 +179,7 @@ const save = () =>
         ins.harness.set(harness.value),
         ins.tools.set(may.tools),
         ins.ownTools.set(may.ownTools),
+        ins.flows.set(may.flows),
         ins.folder.set(may.folder),
         ins.skills.set(may.skills),
         title !== item.value?.descriptor.name && calls.rename({ name: title }),
@@ -264,7 +270,22 @@ function remove() {
       <label>
         Things in MiXion
         <ThingsSelect v-model="things" :has-rules="things === 'rules' || thingsOf(rules) === 'rules'" />
-        <small class="dim">Such as lamps and sensors. It can never use agents, conversations, flows or the administration.</small>
+        <small class="dim">Such as lamps and sensors. It can never use agents, conversations or the administration.</small>
+      </label>
+      <label>
+        Flows
+        <select v-model="flows">
+          <option value="off">Nothing</option>
+          <option value="read">See them</option>
+          <option value="draft">See them, and make drafts</option>
+        </select>
+        <small class="dim">
+          {{
+            flows === "draft"
+              ? "Such as: Help me make a flow that turns on the lamp when somebody walks by. A draft does nothing, and you are always asked before it is deployed. It can only use the things above."
+              : "With drafts, it can help you to make flows."
+          }}
+        </small>
       </label>
       <label>
         Files and commands

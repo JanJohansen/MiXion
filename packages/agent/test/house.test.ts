@@ -279,6 +279,36 @@ test("a person is asked, and only those who may can let it use the machine", asy
   expect(await session.outs.requests.get()).toEqual({});
 });
 
+test("some things are asked about each time, and only those who may write code can save it", async () => {
+  const results: unknown[] = [];
+  const code = { kind: "function" as const, name: "Double", ins: {}, outs: {}, events: {}, calls: {}, code: "return {};" };
+  const { session, child } = await setUp(async ({ text, answer, allow }) => {
+    const about = { title: `${text}?`, text, kind: "flow", needsSystem: false, isOnce: true, ...(text === "save" && { code }) };
+    results.push(await allow(about).catch((error) => error.message));
+    answer.text("ok");
+  });
+  const asked = async (text: string) => {
+    await session.calls.send({ text });
+    await waitFor(session.outs.state, "waiting");
+    return Object.entries((await session.outs.requests.get()) as Record<string, any>)[0]!;
+  };
+  for (let time = 1; time <= 2; time++) {
+    const [request, { options }] = await asked("deploy");
+    expect(options).toEqual(["Yes", "No"]);
+    await expect(child.calls.reply({ request, answer: "Always in this conversation" })).rejects.toThrow("must be one of");
+    await child.calls.reply({ request, answer: "Yes" });
+    await until(() => results.length === time);
+  }
+  const [request, about] = await asked("save");
+  expect(about).toMatchObject({ title: "save?", options: [], code });
+  await expect(child.calls.reply({ request, answer: "function.Double@1" })).rejects.toThrow("permission `code`");
+  await session.calls.reply({ request, answer: "function.Double@1" });
+  await until(() => results.length === 3);
+  await child.calls.reply({ request: (await asked("save"))[0], answer: "" });
+  await until(() => results.length === 4);
+  expect(results).toEqual(["Yes", "Yes", "function.Double@1", expect.stringContaining("A person said no")]);
+});
+
 test("an agent that does not ask is only for those who may let it", async () => {
   const seen: string[] = [];
   const { session, child, agent } = await setUp(async ({ answer, access }) => {

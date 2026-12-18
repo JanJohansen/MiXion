@@ -3,6 +3,8 @@
 
 import { checkValue, type Descriptor, isPlainObject, isStream, type Json, matchesPattern, own, type PortType, type ResolvedType } from "@mixion/core";
 import type { DefinitionOf, Discovery, Hub, RemoteObject, ValueOf } from "@mixion/sdk";
+import { FlowAuthor } from "./flow-author";
+import { Catalog } from "./flow-catalog";
 import { type FlowTool, FlowTools } from "./flow-tools";
 import type { AgentTool, Allow } from "./program";
 
@@ -17,7 +19,7 @@ export const ABOUT_TOOLS = `You are connected to a home through MiXion. Use mixi
 - If a tool says that you may not do something, tell the person, and do not try another way.`;
 
 /** An agent could otherwise answer its own requests, or give itself more. */
-const NEVER = ["ai", "system"];
+export const NEVER = ["ai", "system"];
 const ACCESSES: readonly Access[] = ["none", "read", "ask", "use"];
 const MOST_FOUND = 60;
 /** So few that the ports and values of each can be told at once. */
@@ -77,7 +79,7 @@ function* candidates(type: PortType, given: unknown): Generator<Json> {
 }
 
 /** A type as a model can read it, without what does not help. */
-function typeText(type: PortType): string {
+export function typeText(type: PortType): string {
   const leftOut = ["label", "default", "multi", "setting", "persist", "control", "detail"];
   const { type: name, ...options } = type as { type: string } & Record<string, unknown>;
   const known = Object.entries(options).filter(([key]) => !leftOut.includes(key));
@@ -93,12 +95,20 @@ const schema = (properties: Record<string, object>, required: string[] = []) => 
 const ANY = { description: "Of the type that mixion_read told" };
 
 export class House {
+  /** What flows can be made of, from when a conversation needs it. */
+  #catalog: Catalog | null = null;
   readonly #types = new Map<string, Promise<ResolvedType>>();
   readonly #flows: FlowTools;
   #found: Discovery | null = null;
 
   constructor(readonly hub: Hub) {
     this.#flows = new FlowTools(hub);
+  }
+
+  /** The tools for flows. Each conversation has its own, which remembers what that one has read. */
+  flowAuthor(): FlowAuthor {
+    this.#catalog ??= new Catalog(this);
+    return new FlowAuthor(this, this.#catalog);
   }
 
   /** The tools that an agent gets. None if the rules allow nothing. */
@@ -169,7 +179,7 @@ export class House {
   async #find(rules: Rules, { words = "", type = "" }: Record<string, unknown>): Promise<string> {
     const wanted = `${words} ${type}`.toLowerCase().split(/\s+/).filter(Boolean);
     const found: RemoteObject[] = [];
-    for (const object of await this.#objects()) {
+    for (const object of await this.all()) {
       const { id, name, lineage, labels } = object.descriptor;
       const about = [id, name, ...lineage, ...Object.values(labels)].join(" ").toLowerCase();
       if (!wanted.every((word) => about.includes(word))) continue;
@@ -185,7 +195,7 @@ export class House {
   async #set(rules: Rules, { object: id, name, value }: Record<string, unknown>, allow: Allow): Promise<string> {
     const object = await this.#get(rules, id);
     const port = String(name).replace(/^ins\./, "");
-    const { ins } = await this.#describe(object.type);
+    const { ins } = await this.describe(object.type);
     const type = own(ins, port);
     if (!type) throw new Error(`${object.name} has no "${port}" that can be set. It has: ${Object.keys(ins).join(", ") || "none"}`);
     const fitting = fitValue(type, value);
@@ -197,7 +207,7 @@ export class House {
   async #call(rules: Rules, { object: id, name, args }: Record<string, unknown>, allow: Allow): Promise<string> {
     const object = await this.#get(rules, id);
     const port = String(name).replace(/^calls\./, "");
-    const { calls } = await this.#describe(object.type);
+    const { calls } = await this.describe(object.type);
     const call = own(calls, port);
     if (!call) throw new Error(`${object.name} has no call "${port}". It has: ${Object.keys(calls).join(", ") || "none"}`);
     const fitting = fitValue({ type: "struct", fields: call.args }, args ?? {}) as Record<string, Json>;
@@ -215,20 +225,32 @@ export class House {
 
   /** What an agent may not see does not exist for it. */
   async #get(rules: Rules, id: unknown): Promise<RemoteObject> {
-    const object = (await this.#objects()).find((object) => object.id === id);
+    const object = (await this.all()).find((object) => object.id === id);
     if (!object || accessTo(object.descriptor, rules) === "none" || !(await this.#isFree(object.descriptor))) {
       throw new Error(`There is no object "${id}". Use mixion_find to get the ids`);
     }
     return object;
   }
 
+  /** The objects that an agent may know about, and whether it may change them, perhaps after asking. */
+  async seen(rules: Rules): Promise<{ object: RemoteObject; canChange: boolean }[]> {
+    const all = await Promise.all(
+      (await this.all()).map(async (object) => {
+        const access = accessTo(object.descriptor, rules);
+        const isSeen = access !== "none" && (await this.#isFree(object.descriptor));
+        return isSeen ? [{ object, canChange: access !== "read" }] : [];
+      }),
+    );
+    return all.flat();
+  }
+
   async #isFree({ type }: Descriptor): Promise<boolean> {
-    const { tags } = await this.#describe(type);
+    const { tags } = await this.describe(type);
     return !NEVER.some((tag) => tags.includes(tag));
   }
 
   async #tell(object: RemoteObject): Promise<object> {
-    const { ins, outs, calls, description } = await this.#describe(object.type);
+    const { ins, outs, calls, description } = await this.describe(object.type);
     const port = async (kind: "ins" | "outs", name: string, type: PortType) => {
       const value = object.has(`${kind}.${name}`) ? await soon((object[kind][name] as { get(): Promise<Json> }).get()) : null;
       return [name, { value, type: typeText(type) }] as const;
@@ -254,7 +276,7 @@ export class House {
     };
   }
 
-  #describe(type: string): Promise<ResolvedType> {
+  describe(type: string): Promise<ResolvedType> {
     let described = this.#types.get(type);
     if (!described) {
       described = this.hub.describe(type);
@@ -266,11 +288,11 @@ export class House {
 
   /** Looks for the objects now, so that their names and the flows are known when the first tool is used. */
   async ready(): Promise<void> {
-    await Promise.all([this.#objects(), this.#flows.ready()]);
+    await Promise.all([this.all(), this.#flows.ready()]);
   }
 
-  async #objects(): Promise<RemoteObject[]> {
-    // Those that belong to flows are not found.
+  /** Also those that an agent may not know about, but not those that belong to flows. */
+  async all(): Promise<RemoteObject[]> {
     this.#found ??= this.hub.discover("*");
     await this.#found.ready;
     return this.#found.objects as RemoteObject[];

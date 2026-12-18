@@ -33,6 +33,14 @@ export interface Surroundings {
   areaOf?(type: string): { height: number; width?: number } | undefined;
 }
 
+/** "Hall light" becomes "hall-light", which can be the key of a flow. */
+export function newKey(name: string, isTaken: (key: string) => boolean): string {
+  const plain = name.normalize("NFKD").replace(/[̀-ͯ]/g, "");
+  const key = (plain.toLowerCase().match(/[a-z0-9]+/g)?.join("-") ?? "flow").slice(0, 40);
+  if (!isTaken(key)) return key;
+  for (let number = 2; ; number++) if (!isTaken(`${key}-${number}`)) return `${key}-${number}`;
+}
+
 /** Splits "motion.active" into the node and the port. */
 export function splitEnd(end: string): { node: string; name: string } {
   const at = end.indexOf(".");

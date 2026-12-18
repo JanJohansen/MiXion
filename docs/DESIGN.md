@@ -173,7 +173,7 @@ Any approved device can register a type. Sharing *objects* of that type is what 
 - **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
 - **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
 - **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.
-- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Functions`, `SharedValues`, `Recorder`, `ModelProvider`, `Harness`, `Agent`, `Session`, `AskAgent`, `Tool`, `SessionManager`, `Instructions`, `Skill`, `AgentFiles`, `OutsideAgent`, `AudioSink`, `AudioStation`, `SpeechModel`, `SpeechToTextModel`, `TextToSpeechModel`, `Voice`, `Voices`, `SpeechToText` and `TextToSpeech`.
+- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Flows`, `Functions`, `SharedValues`, `Recorder`, `ModelProvider`, `Harness`, `Agent`, `Session`, `AskAgent`, `Tool`, `SessionManager`, `Instructions`, `Skill`, `AgentFiles`, `OutsideAgent`, `AudioSink`, `AudioStation`, `SpeechModel`, `SpeechToTextModel`, `TextToSpeechModel`, `Voice`, `Voices`, `SpeechToText` and `TextToSpeech`.
 - **During development,** `hub --dev` allows an incompatible replacement if no other client is sharing objects of that type.
 
 Types other than the standard ones normally live in the hub's memory only. Clients register them again when they reconnect.
@@ -908,6 +908,35 @@ A flow only knows its own nodes. A **shared value**, such as "Somebody is home",
 
 The flow server makes them, through an object with the standard type `SharedValues@1`. Its call `make` needs no permission besides the one to use that object, so an agent can be allowed to make them too.
 
+### 11.10 Flows that an agent makes
+
+Somebody writes "Help me make a flow that …" or "Help me make a function node that …" in Chat, and an agent makes it. The in `flows` of the agent (14.7) decides what it may do:
+
+| `flows` | Tools |
+|---|---|
+| `off`, which it is from the start | none |
+| `read` | `flow_nodes` finds devices and kinds of nodes by words, with their ports. `flow_read` lists the flows, or reads one |
+| `draft` | also `flow_draft`, which makes a flow or changes the draft of one, `flow_deploy` and `flow_code` |
+
+- **A draft does nothing.** To deploy is a tool of its own. It always asks a person, and shows which devices the flow can change, and what is new, changed and removed. Nobody can answer "always" to that.
+- **What somebody said yes to is what is deployed.** The call `deployDraft` of `Flow@1` is given the draft that was shown, and refuses if somebody has changed it since.
+- **People and agents change the same draft.** The call `changeDraft` is given what the agent has read, and refuses if it is not like that any more. The agent must then read it again. Moving a node does not count as a change.
+- **The rules of the agent count in flows too.** They are checked by our code, for everything that it adds: it can only use devices that it may read, and only link to those that it may change. A setting that chooses an object is checked in the same way. With `ask`, the question before the deploy is enough. What people have put into the flow stays, and an agent sees that there is a device which it may not use, but not which one.
+- **It cannot use nodes with the tags `ai` or `system`,** such as an agent or a flow, which could have more rights than itself. Those that work with sound are allowed.
+- **Our code places the nodes,** from left to right as the links go. Those that were there are not moved.
+
+**Functions and scripts.** When no kind of node fits, the agent can write one. It is the person who saves it, with their own permission `code`, and not the agent. A harness does not have that permission, since code can do everything that the flow server can.
+
+- The request has the code and the ports, and Chat shows them. "Save it" saves the function from that browser, and the answer to the agent is its type, such as `function.DewPoint@1`.
+- A function can be tried first, with values that the person chooses. The call `try` of `Functions@1` runs it once, without saving it. A script cannot be tried, since it goes on for as long as its node.
+- The agent gets mistakes in how the code is written at once, before anybody is asked.
+
+**What a model is told.** The tools explain themselves, a short text tells the order to use them in, and the skill `make-a-flow` has complete examples. It comes with `packages/agent`, and agents with `draft` always have it. The tests make the flows in the examples, so they always work.
+
+**The object `Flows@1`** of the flow server has the out `kinds`, which are the types that nodes can have, and the call `make` for a new flow. The hub only shows offers to those who may create objects, and a harness may not. It has the tag `system`, so agents cannot use it without the tools.
+
+Programs outside MiXion (14.10) do not have these tools yet.
+
 ## 12. Identity and permissions
 
 ### 12.1 UID and key
@@ -960,7 +989,7 @@ A type definition is only a description and needs no approval. But a type name i
 | `control` | set ins, make calls |
 | `create` | create objects from an offer |
 | `record` | answer history requests for other devices' ports |
-| `code` | see, change and import the code of functions and scripts (11.4), and change the skills of AI agents (14.7) |
+| `code` | see, change and import the code of functions and scripts (11.4), save those that an agent has written (11.10), and change the skills of AI agents (14.7) |
 | `system` | let an AI agent change files and run commands on the machine (14.7) |
 | `admin` | approve devices and plugins, change permissions; includes `code` and `system` |
 
@@ -1424,7 +1453,7 @@ The event `piece` is a part of an answer and where in the text it belongs, and `
 
 **What an agent may do**
 
-Two ins of the agent decide this, a third where it works with files, and a fourth which skills it has. They are not a part of the definition that a conversation keeps: a change counts in all of its conversations from the next question, so that something can be taken away. Without its agent, a conversation may do nothing.
+Some ins of the agent decide this, and also where it works with files and which skills it has. They are not a part of the definition that a conversation keeps: a change counts in all of its conversations from the next question, so that something can be taken away. Without its agent, a conversation may do nothing.
 
 | In | Meaning |
 |---|---|
@@ -1432,6 +1461,7 @@ Two ins of the agent decide this, a third where it works with files, and a fourt
 | `ownTools` | the harness's own tools, for files and commands: `off`, or `ask`, which it is from the start |
 | `folder` | where it works with files. Without one, each agent has a folder of its own in MiXion's data folder |
 | `skills` | the skills that have been chosen for it, see below |
+| `flows` | whether it can see flows and make drafts of them: `off`, `read` or `draft` (11.10) |
 
 **MiXion's objects.** An agent gets four tools: `mixion_find`, `mixion_read`, `mixion_set` (an in) and `mixion_call`. One tool for each call of each device would be hundreds in a house with Home Assistant. Rules say which objects they work on:
 
@@ -1448,7 +1478,7 @@ Two ins of the agent decide this, a third where it works with files, and a fourt
 - **The rule that says most about an object counts:** first one for the object itself, then one with a type, then the one with most labels. If two say as much, the strictest counts.
 - **The chat app shows one choice for everything,** which for a new agent is `use`. An agent made in another way may do nothing from the start. Other rules are written in the Explorer for now.
 - **The rules are checked by MiXion, not by the model.** A name or a text from a device could contain instructions that fool a model, but it still cannot do more than the rules allow.
-- **Never allowed:** objects whose types have the tag `ai` or `system`, such as agents, conversations, model servers, flows, the Host and the hub, and nodes in flows. An agent could otherwise answer its own requests. The only exception is a flow that has been made a tool, and it can only be used as that.
+- **Never allowed:** objects whose types have the tag `ai` or `system`, such as agents, conversations, model servers, flows, the Host and the hub, and nodes in flows. An agent could otherwise answer its own requests. There are two exceptions: a flow that has been made a tool, which can only be used as that, and the tools that make flows (11.10).
 - **Models send values of the wrong type,** such as `"True"`. What is clear is converted, and the rest is refused with an explanation that the model can use.
 - **An answer never begins without the tools that the agent should have.** A model that lacks a tool may pretend that it used it. The chat app therefore also shows what was done, and not only what the model says about it.
 

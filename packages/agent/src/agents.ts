@@ -3,6 +3,7 @@
 import { isEqual, MixionError } from "@mixion/core";
 import type { Discovery, Hub } from "@mixion/sdk";
 import type { DefinitionOf } from "@mixion/sdk";
+import type { FlowMode } from "./flow-author";
 import type { Rules } from "./house";
 import type { Access, Definition, SkillFolder } from "./program";
 
@@ -12,6 +13,7 @@ type Listener = (now: Definition) => void;
 /** What an agent may do now, before its rules have become tools. */
 export interface AgentAccess extends Omit<Access, "tools"> {
   rules: Rules;
+  flows: FlowMode;
   /** Chosen skills that cannot be used, with the reason. */
   missing: { id: string; problem: string }[];
 }
@@ -48,17 +50,19 @@ export class Agents {
   async readAccess(id: string | null): Promise<AgentAccess> {
     await this.#found.ready;
     const agent = this.#found.objects.find((object) => object.id === id);
-    if (!agent) return { ownTools: "off", folder: "", rules: {}, skills: [], missing: [] };
+    if (!agent) return { ownTools: "off", folder: "", rules: {}, flows: "off", skills: [], missing: [] };
     const { ins, outs } = agent;
-    const [rules, ownTools, folder, chosen, isTrusted] = await Promise.all([
+    const [rules, flows, ownTools, folder, chosen, isTrusted] = await Promise.all([
       ins.tools.get(),
+      // An agent that an earlier version shares does not have it.
+      agent.has("ins.flows") ? ins.flows.get() : ("off" as const),
       ins.ownTools.get(),
       ins.folder.get(),
       ins.skills.get(),
       outs.isTrusted.get(),
     ]);
     const own = ownTools === "ask" && isTrusted ? "on" : (ownTools ?? "off");
-    return { rules: rules ?? {}, ownTools: own, folder: folder ?? "", ...(await this.#readSkills(chosen ?? [])) };
+    return { rules: rules ?? {}, flows: flows ?? "off", ownTools: own, folder: folder ?? "", ...(await this.#readSkills(chosen ?? [])) };
   }
 
   async #readSkills(ids: readonly string[]): Promise<Pick<AgentAccess, "skills" | "missing">> {

@@ -1,13 +1,17 @@
 // Runs one conversation, for any harness.
 
+import { fileURLToPath } from "node:url";
 import { MixionError } from "@mixion/core";
 import type { Caller, DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import { type Agents, isSame } from "./agents";
+import type { FlowAuthor } from "./flow-author";
 import type { House } from "./house";
 import { People } from "./people";
 import { prepareModel, unlessStopped } from "./model";
 import type { Conversation, Definition, HarnessProgram, Message, PersonRequest, Question, ToolUse } from "./program";
 
+/** It has examples, for agents that make flows. */
+const FLOW_SKILL = { name: "make-a-flow", folder: fileURLToPath(new URL("../skills/make-a-flow", import.meta.url)) };
 const MOST_MESSAGES = 200;
 /** In characters. The hub refuses values above 1 MB. */
 const MOST_TEXT = 400_000;
@@ -23,6 +27,7 @@ export class SessionRunner {
   #isWorking = false;
   #isClosed = false;
   readonly #people: People;
+  readonly #flows: FlowAuthor | undefined;
   #stopWatching = (): void => {};
 
   constructor(
@@ -33,6 +38,7 @@ export class SessionRunner {
     readonly program: HarnessProgram,
     readonly saveMs: number,
   ) {
+    this.#flows = house?.flowAuthor();
     const { requests, state } = node.outs;
     this.#people = new People({
       patch: (change) => requests.patch(change),
@@ -246,13 +252,14 @@ export class SessionRunner {
       const definition = await this.#currentDefinition();
       const model = await prepareModel(this.hub, definition.model, signal);
       const agent = this.node.ins.agent.value;
-      const { rules, missing, ...access } = await this.agents.readAccess(agent);
+      const { rules, flows, missing, ...access } = await this.agents.readAccess(agent);
       // An agent that lacks its tools may pretend that it used them.
-      const uses = Object.keys(rules).length > 0 ? "things in MiXion" : access.skills.length > 0 ? "skills" : "";
+      const uses = Object.keys(rules).length > 0 || flows !== "off" ? "things in MiXion" : access.skills.length > 0 ? "skills" : "";
       if (!this.house && uses) {
         throw new Error(`${definition.name} may use ${uses}, but what runs this conversation cannot. Start a new conversation`);
       }
-      const tools = this.house?.tools(rules) ?? [];
+      const tools = [...(this.house?.tools(rules) ?? []), ...(this.#flows?.tools(rules, flows) ?? [])];
+      const skills = flows === "draft" ? [...access.skills, FLOW_SKILL] : access.skills;
       this.#conversation ??= await this.program.open({ key: this.#key, agent: agent ?? "", definition });
       signal.throwIfAborted();
       for (const { id, problem } of missing) this.#use(`Read the skill ${id}`, {}).failed(problem);
@@ -288,7 +295,7 @@ export class SessionRunner {
         messages,
         model,
         isRetry,
-        access: { ...access, tools },
+        access: { ...access, tools, skills },
         answer,
         allow: this.#people.allowWith(request),
         request,

@@ -1,9 +1,10 @@
 // Shares each flow as an object, and runs it when it is deployed (DESIGN 11). The hub saves the
 // flows, and asks for them again when this program has been away.
 
-import { type Identity, MixionError } from "@mixion/core";
+import { diff, type Identity, isEqual, type Json, MixionError } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
-import { checkFlow, EMPTY_FLOW, type FlowContent } from "../shared/flow";
+import { checkFlow, EMPTY_FLOW, type FlowContent, isShared, newKey } from "../shared/flow";
+import { withPlaces } from "../shared/layout";
 import type { Engine } from "./engine";
 import type { OldFiles } from "./old-files";
 import type { World } from "./world";
@@ -64,6 +65,33 @@ export class Flows {
       if (!this.#flows.has(key)) await this.hub.create("Flow@1", { key, name, ins: { draft, autostart } });
     }
     old.finish();
+    await this.#shareKinds();
+  }
+
+  /** For agents, who may not see what others offer, and may not make objects themselves. */
+  async #shareKinds(): Promise<void> {
+    const { outs, calls } = await this.hub.share("Flows@1", { key: "Flows", name: "What flows can be made of" });
+    const publish = () => {
+      // A shared value is made once, and is then an object.
+      const kinds = this.world.offers
+        .filter(({ type }) => type !== "Flow@1" && !isShared(type))
+        .map(({ type, label = "", category = "" }) => ({ type, label, category }))
+        .sort((a, b) => (a.type < b.type ? -1 : 1));
+      if (!isEqual(kinds, outs.kinds.value ?? null)) outs.kinds.set(kinds);
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    this.world.onChange(() => {
+      clearTimeout(timer);
+      timer = setTimeout(publish, CHECK_DELAY_MS);
+    });
+    publish();
+    calls.make.handle(async ({ name: given, draft }) => {
+      const name = given.trim() || "Flow";
+      const key = newKey(name, (key) => this.#flows.has(key));
+      const placed = withPlaces({ ...EMPTY_FLOW, ...draft }, this.world);
+      const { id } = await this.hub.create("Flow@1", { key, name, ins: { draft: placed } });
+      return { flow: id, problems: checkFlow(placed, this.world) };
+    });
   }
 
   /** False if the hub has saved a flow that could not be started again. */
@@ -96,6 +124,11 @@ class Flow {
     calls.deploy.handle((_, { by }) => this.deploy(by));
     calls.start.handle(() => this.start());
     calls.stop.handle(() => this.stop());
+    calls.changeDraft.handle(({ from, to }) => this.changeDraft(from, to));
+    calls.deployDraft.handle(({ draft }, { by }) => {
+      this.#requireSame(draft);
+      return this.deploy(by);
+    });
   }
 
   get draft(): FlowContent {
@@ -115,6 +148,37 @@ class Flow {
       void this.flows.engine.stop(this.key, this.active);
       this.publish();
     }
+  }
+
+  /** Where nodes are, and what they show, is for people, and makes no difference to what a flow does. */
+  #requireSame(seen: FlowContent): void {
+    const partsOf = ({ nodes = {}, links = {} }: FlowContent): Json => [
+      Object.fromEntries(
+        Object.entries(nodes).map(([id, { object = "", create = "", name = "", ins = {} }]) => [id, [object, create, name, ins as Json]]),
+      ),
+      Object.fromEntries(Object.entries(links).map(([id, { from, to, exclusive = false }]) => [id, [from, to, exclusive]])),
+    ];
+    if (isEqual(partsOf(seen), partsOf(this.draft))) return;
+    throw new MixionError("failed", "Somebody has changed the draft since it was read");
+  }
+
+  async changeDraft(from: FlowContent, to: FlowContent): Promise<{ problems: Record<string, string> }> {
+    this.#requireSame(from);
+    const { draft } = this;
+    const { world } = this.flows;
+    const isKept = ([id]: [string, unknown]) => Object.hasOwn(to.nodes ?? {}, id);
+    const layout = Object.fromEntries(Object.entries(draft.layout ?? {}).filter(isKept));
+    const nodes = Object.fromEntries(
+      Object.entries(to.nodes ?? {}).map(([id, node]) => {
+        const { shown } = draft.nodes?.[id] ?? {};
+        return [id, shown && !node.shown?.length ? { ...node, shown } : node];
+      }),
+    );
+    const next = withPlaces({ nodes, links: to.links ?? {}, layout }, world);
+    // As a patch, so that a node that somebody moves meanwhile stays where it was put.
+    const change = diff(draft as Json, next as Json);
+    if (change !== undefined) await this.object.ins.draft.patch(change as never);
+    return { problems: checkFlow(next, world) };
   }
 
   async deploy(by: Identity): Promise<void> {

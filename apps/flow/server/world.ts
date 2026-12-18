@@ -79,6 +79,10 @@ export class World implements Surroundings {
     return this.objects.get(id)?.type;
   }
 
+  get offers(): Offer[] {
+    return [...this.#offers.values()];
+  }
+
   isOffered(type: string): boolean {
     return [...this.#offers.values()].some((offer) => offer.type === type);
   }

@@ -159,7 +159,7 @@ class PiConversation implements Conversation {
         ...(hasOwnTools ? [createCodemodeExtension({ mode: "on" }), createToolSearchExtension(), createMcpExtension()] : []),
         guard({ cwd, config, skills, free: [...ours, CHECK], question: () => this.#question }),
       ],
-      ...promptFor({ definition, config, cwd, hasOwnTools, hasHouse: ours.length > 0 }),
+      ...promptFor({ definition, config, cwd, hasOwnTools, hasHouse: ours.some((name) => name.startsWith("mixion_")), makesFlows: ours.includes("flow_draft") }),
       // Those that another Pi on this machine uses are not for the house.
       // Without files, an agent has only those that were chosen for it.
       skillsOverride: ({ skills, diagnostics }) => {

@@ -15,6 +15,7 @@
     "vue": "^3.5.47"
   },
   "devDependencies": {
+    "@mixion/agent": "workspace:*",
     "@mixion/connector-cameras": "workspace:*",
     "@mixion/connector-energinet": "workspace:*",
     "@mixion/connector-homeassistant": "workspace:*",

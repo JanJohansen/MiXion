@@ -19,7 +19,7 @@ interface PeopleOptions {
 }
 
 export class People {
-  readonly #waiting = new Map<string, { needsSystem: boolean; options: string[]; answer(text: string): void }>();
+  readonly #waiting = new Map<string, { needsSystem: boolean; needsCode: boolean; options: string[]; answer(text: string): void }>();
   /** What somebody has said "always" to. */
   readonly #allowed = new Set<string>();
   #count = 0;
@@ -28,11 +28,11 @@ export class People {
   constructor(readonly options: PeopleOptions) {}
 
   /** Waits for as long as it takes. */
-  ask({ title, text = "", options = [], suggestion = "", needsSystem = false }: PersonRequest, signal: AbortSignal): Promise<string> {
+  ask({ title, text = "", options = [], suggestion = "", needsSystem = false, code }: PersonRequest, signal: AbortSignal): Promise<string> {
     const { patch, now, onChange } = this.options;
     const id = `r${++this.#count}`;
-    const answered = new Promise<string>((answer) => this.#waiting.set(id, { needsSystem, options, answer }));
-    patch({ [id]: { title, text, options, suggestion, needsSystem, time: now() } });
+    const answered = new Promise<string>((answer) => this.#waiting.set(id, { needsSystem, needsCode: code !== undefined, options, answer }));
+    patch({ [id]: { title, text, options, suggestion, needsSystem, ...(code && { code }), time: now() } });
     onChange?.(this.#waiting.size);
     return unlessStopped(answered, signal).finally(() => {
       this.#waiting.delete(id);
@@ -49,6 +49,10 @@ export class People {
     if (request.needsSystem && !may.includes("system")) {
       throw new MixionError("denied", "Only those with the permission `system` may answer this");
     }
+    // Anybody can say no.
+    if (request.needsCode && answer && !may.includes("code")) {
+      throw new MixionError("denied", "Only those with the permission `code` may save code");
+    }
     if (answer && request.options.length > 0 && !request.options.includes(answer)) {
       throw new MixionError("invalid_value", `The answer must be one of: ${request.options.join(", ")}`);
     }
@@ -58,13 +62,15 @@ export class People {
   /** Asks whether something may be done, unless somebody has said always. */
   allowWith(ask: (about: PersonRequest) => Promise<string>): Allow {
     const { always } = this.options;
-    return async ({ title, text, kind, needsSystem }) => {
-      if (this.#allowed.has(kind)) return;
-      const answer = await ask({ title, text, needsSystem, options: [YES, always, NO] });
-      if (answer === always) this.#allowed.add(kind);
-      if (answer !== YES && answer !== always) {
+    return async ({ title, text, kind, needsSystem, isOnce = false, code }) => {
+      if (!isOnce && this.#allowed.has(kind)) return YES;
+      const options = code ? [] : isOnce ? [YES, NO] : [YES, always, NO];
+      const answer = await ask({ title, text, needsSystem, options, ...(code && { code }) });
+      if (!isOnce && answer === always) this.#allowed.add(kind);
+      if (code ? !answer : answer !== YES && answer !== always) {
         throw new Error("A person said no to this. Do not try it in another way; tell them what you wanted to do");
       }
+      return answer;
     };
   }
 

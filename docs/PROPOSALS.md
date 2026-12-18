@@ -40,27 +40,12 @@ Built on 2026-12-18, and described in DESIGN 11.9. One thing is not as it was pr
 
 ## 3. Flows that an agent makes (11B)
 
-| Tool | What it does | Asks a person |
-|---|---|---|
-| `flow_nodes` | finds kinds of nodes by words, with their descriptions and ports | no |
-| `flow_read` | lists the flows, or reads one: its nodes, links, problems, and what is not deployed yet | no |
-| `flow_draft` | makes a new flow, or changes the draft of one. It answers with the problems that the draft has | no, since a draft does nothing |
-| `flow_code` | saves a function or a script | always, with the code. The answer needs the permission `code` |
-| `flow_deploy` | deploys the draft | always, with a list of what is different |
+Built on 2026-12-18, and described in DESIGN 11.10. Two things are not as they were proposed here:
 
-- **Each agent has a new in `flows`:** `off`, `read` or `draft`. It is `off` from the start, so that nothing changes for the agents that are there. With `draft`, it has all five tools.
-- **"Always in this conversation" is not offered** for deploying and code, as it is for other requests.
-- **Checked by our code, and not by the model:** the agent can only use devices that its rules let it read, and only link to those that they let it change. A flow could otherwise open a lock that the agent itself may not touch. What people have put into the flow stays as it is.
-- **What somebody says yes to is what is deployed.** If the draft has been changed since the question was asked, it fails, and the agent must ask again. This needs an addition to `Flow@1`: `deploy` can be given the version of the draft.
-- **People and agents change the same draft.** If somebody has changed it since the agent read it, the change fails, and the agent reads it again. The list of differences has everything, also what a person did.
-- **The agent does not place nodes.** Our code does, from left to right, as the links go.
-- **Before a function is saved, it can be tried** with some values, so that a person sees what it gives.
-- **Agents still cannot use the flow server as an object** (DESIGN 14.7). These tools are the only way.
-- They are for agents inside MiXion first. Programs outside it (14.10) come later.
+- **The person's browser saves the code,** and not the agent. Otherwise every harness would need the permission `code`, which is nearly as much as `admin`.
+- **To deploy, the agent gives the draft that was shown,** and not a version number. The flow server compares it with the draft that is there.
 
-**What the model is told:** small local models need good examples more than long rules. A skill, "Make a flow", has four or five complete ones.
-
-**It is measured.** About 20 sentences that begin with "Help me make a …", each with a check of what the result does in a pretended home. This tells which models are good enough, and if a change in the texts helps.
+**Left: measuring.** About 20 sentences that begin with "Help me make a …", each with a check of what the result does in a pretended home. This tells which models are good enough, and if a change in the texts helps.
 
 ## 4. The new look (11C)
 
@@ -136,7 +121,7 @@ This is the part that needs most care, since it decides who can open a door. It 
 ## 7. The order
 
 1. **Shared values.** Built
-2. **Flows that an agent makes** (11B): read, drafts, deploying, code, measuring
+2. **Flows that an agent makes** (11B). Built, except measuring
 3. **The look** (11C): the frame and the tree, icons and colours, the size of nodes, then the other apps
 4. **Dashboards** (11D): tiles for devices, the grid and free, the ports for flows, scenes, graph and camera, then the certificate and sound
 

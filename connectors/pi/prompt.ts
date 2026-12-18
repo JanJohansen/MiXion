@@ -1,7 +1,7 @@
 // What Pi tells the model before a conversation.
 
 import { getDocsPath, getExamplesPath } from "@earendil-works/pi-coding-agent";
-import { ABOUT_TOOLS, type Definition } from "@mixion/agent";
+import { ABOUT_FLOWS, ABOUT_TOOLS, type Definition } from "@mixion/agent";
 
 interface PromptOptions {
   definition: Definition;
@@ -9,6 +9,7 @@ interface PromptOptions {
   cwd: string;
   hasOwnTools: boolean;
   hasHouse: boolean;
+  makesFlows: boolean;
 }
 
 const ownTools = ({ config, cwd }: PromptOptions) => `You can also use files and commands on the machine that MiXion runs on. Your own folder is ${cwd}. A person may have to agree each time, so do only what is needed, and say why. To look at files in your own folder, your configuration and the documentation, use read and ls, which need no permission, and not commands. Do not use files or commands for what the mixion tools can do.
@@ -22,7 +23,7 @@ Read the documentation first: ${getDocsPath()} (extensions.md, skills.md, settin
 
 /** The agent's instructions replace Pi's own, which are for writing programs. Its files SYSTEM.md and APPEND_SYSTEM.md still count. */
 export function promptFor(options: PromptOptions) {
-  const { definition, hasOwnTools, hasHouse } = options;
+  const { definition, hasOwnTools, hasHouse, makesFlows } = options;
   const instructions = definition.instructions?.trim() || "You are a helpful assistant.";
   let hasSystemFile = false;
   return {
@@ -31,6 +32,6 @@ export function promptFor(options: PromptOptions) {
       return file ?? instructions;
     },
     appendSystemPromptOverride: (files: string[]) =>
-      [hasSystemFile ? instructions : "", hasHouse ? ABOUT_TOOLS : "", hasOwnTools ? ownTools(options) : "", ...files].filter(Boolean),
+      [hasSystemFile ? instructions : "", hasHouse ? ABOUT_TOOLS : "", makesFlows ? ABOUT_FLOWS : "", hasOwnTools ? ownTools(options) : "", ...files].filter(Boolean),
   };
 }

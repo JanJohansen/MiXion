@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Of step 11B, shared values are built. Steps 11B to 11D are next, and [PROPOSALS.md](PROPOSALS.md) has the details. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Step 11B is built, except that no real model has been measured. Steps 11C and 11D are next, and [PROPOSALS.md](PROPOSALS.md) has the details. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
 
 ## Approach
 
@@ -302,10 +302,10 @@ Agreed on 2026-12-18:
 - [x] All built-in nodes say what each port is for, which an agent chooses by, and people see on the nodes (2026-12-18)
 - [x] The node "Time of day" (2026-12-18). Sunrise and sunset come later
 - [x] Shared values, which all flows, agents and dashboards can use (2026-12-18, DESIGN 11.9)
-- [ ] The tools to find nodes and read flows (PROPOSALS, section 3, for this and what follows)
-- [ ] Drafts
-- [ ] Deploying, after a person has seen what is different
-- [ ] Functions and scripts, which can be tried before they are saved
+- [x] The tools to find nodes and read flows (2026-12-18, DESIGN 11.10, for this and what follows)
+- [x] Drafts
+- [x] Deploying, after a person has seen what is different
+- [x] Functions and scripts. A function can be tried before it is saved
 - [ ] Measuring how well models do it
 
 **Done when** "Help me make a flow that turns on the hall lamp for two minutes when somebody walks by at night" gives a draft that works, with a local model, and nothing happens in the house before somebody has said yes.

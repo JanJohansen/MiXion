@@ -11,6 +11,7 @@ import { SessionRunner } from "./runner";
 export { type FilesOptions, requireCode, SharedFiles, shareFiles, skillText } from "./files";
 export { People } from "./people";
 export { shorten } from "./runner";
+export { ABOUT_FLOWS, FlowAuthor, type FlowMode } from "./flow-author";
 export { ABOUT_TOOLS, accessTo, fitValue, House, type Rules } from "./house";
 export type * from "./program";
 

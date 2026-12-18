@@ -1,5 +1,6 @@
 // What a harness must be able to do.
 
+import type { Json } from "@mixion/core";
 import type { DefinitionOf, ValueOf } from "@mixion/sdk";
 
 type Outs = DefinitionOf<"Session@1">["outs"];
@@ -20,7 +21,19 @@ export interface ReadyModel {
   token: string;
 }
 
-/** Asks a person, and fails with a reason for the model if the answer is no. */
+/** A function or a script that an agent has written, for a person to read and save. */
+export interface WrittenCode {
+  kind: "function" | "script";
+  name: string;
+  /** The ports, as in a type. */
+  ins: Record<string, Json>;
+  outs: Record<string, Json>;
+  events: Record<string, Json>;
+  calls: Record<string, Json>;
+  code: string;
+}
+
+/** Asks a person, and fails with a reason for the model if the answer is no. Returns the answer. */
 export type Allow = (request: {
   title: string;
   text: string;
@@ -28,7 +41,11 @@ export type Allow = (request: {
   kind: string;
   /** Only somebody with the permission `system` may answer. */
   needsSystem: boolean;
-}) => Promise<void>;
+  /** It is asked about each time, and nobody can say "always". */
+  isOnce?: boolean;
+  /** Only somebody with the permission `code` can save it. The answer is its type. */
+  code?: WrittenCode;
+}) => Promise<string | void>;
 
 /** A tool of MiXion's own. A harness gives it to the model in its own way. */
 export interface AgentTool {
@@ -76,6 +93,7 @@ export interface PersonRequest {
   options?: string[];
   suggestion?: string;
   needsSystem?: boolean;
+  code?: WrittenCode;
 }
 
 /** Where a harness reports an answer while it is being written. */

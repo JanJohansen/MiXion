@@ -16,6 +16,7 @@ export function useChat() {
   const managers = ofType("SessionManager@1");
   const agents = ofType("Agent@1");
   const files = ofType("AgentFiles@1");
+  const functions = ofType("Functions@1");
   return {
     objects,
     types,
@@ -33,6 +34,11 @@ export function useChat() {
     outsideAgents: ofType("OutsideAgent@1"),
     /** The plugin for them runs. */
     hasOutside: computed(() => [...offers.value.values()].some(({ type }) => type === "OutsideAgent@1")),
+    /** Only somebody with the permission `code` can see it. */
+    functions: computed(
+      () =>
+        functions.value.find(({ descriptor }) => descriptor.online)?.object as RemoteObject<DefinitionOf<"Functions@1">> | undefined,
+    ),
     /** Makes new ones. */
     files: computed(() => files.value[0]?.object as RemoteObject<DefinitionOf<"AgentFiles@1">> | undefined),
   };

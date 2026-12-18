@@ -5,7 +5,7 @@
 // like. Both run in this process and can do everything that the flow server can, so using the
 // object that is shared here needs the permission `code`.
 
-import { checkValue, isEqual, isPlainObject, type Json, MixionError, type ResolvedType, type TypeDef } from "@mixion/core";
+import { checkValue, isEqual, isPlainObject, type Json, MixionError, parseDefinition, type ResolvedType, type TypeDef } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject, ValueOf } from "@mixion/sdk";
 import { computeOuts, NOT_SET } from "@mixion/sdk/operator";
 import { compile, failureText } from "./compile";
@@ -73,7 +73,7 @@ export class Functions {
         );
       }
     }
-    const { save, saveScript, remove } = this.#object.calls;
+    const { save, saveScript, remove, try: attempt } = this.#object.calls;
     save.handle(async ({ name, ...content }) => ({
       type: await this.#inTurn(() => this.#save(FUNCTION + name, content as Content)),
     }));
@@ -81,6 +81,7 @@ export class Functions {
       type: await this.#inTurn(() => this.#save(SCRIPT + name, content as Content)),
     }));
     remove.handle(({ name }) => this.#inTurn(() => this.#remove(name)));
+    attempt.handle(({ ins, outs, code, values }) => ({ outs: tryFunction({ ins, outs, code } as Content, values as Record<string, Json>) }));
   }
 
   /**
@@ -213,6 +214,25 @@ function checkOuts(result: unknown, outs: ResolvedType["outs"]): asserts result 
     if (!Object.hasOwn(outs, name)) throw new Error(`there is no out "${name}"`);
     const problem = checkValue(outs[name]!, value ?? null);
     if (problem) throw new Error(`${[name, problem.path].filter(Boolean).join(".")} ${problem.message}`);
+  }
+}
+
+/** Runs a function once. Nothing is saved, and no node is made. */
+function tryFunction({ ins, outs, code }: Content, values: Record<string, Json>): Record<string, Json> {
+  const types = parseDefinition({ name: "function.Trial", version: 1, ins, outs });
+  const given = Object.fromEntries(Object.entries(types.ins).map(([name, type]) => [name, values[name] ?? type.default ?? null]));
+  for (const [name, value] of Object.entries(given)) {
+    if (value === null) throw new MixionError("invalid_value", `${name} needs a value`);
+    const problem = checkValue(types.ins[name]!, value);
+    if (problem) throw new MixionError("invalid_value", `${[name, problem.path].filter(Boolean).join(".")} ${problem.message}`);
+  }
+  const run = compile(code, ["ins"]) as (ins: Record<string, unknown>) => unknown;
+  try {
+    const result = run(copyOf(given));
+    checkOuts(result, types.outs);
+    return result as Record<string, Json>;
+  } catch (error) {
+    throw new MixionError("failed", failureText(error));
   }
 }
 

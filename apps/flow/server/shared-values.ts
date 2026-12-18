@@ -10,7 +10,7 @@ type Wanted = Parameters<Parameters<Maker["calls"]["make"]["handle"]>[0]>[0];
 type Offered = Awaited<ReturnType<Hub["offer"]>>;
 
 /** The flow server has other objects with these keys. Flows have keys in lower case. */
-const TAKEN = ["Functions", "SharedValues"];
+const TAKEN = ["Flows", "Functions", "SharedValues"];
 /** How many flows and devices are remembered for each value. */
 const MOST_SOURCES = 50;
 

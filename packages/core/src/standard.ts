@@ -131,6 +131,13 @@ const REQUESTS = {
       options: { type: "list", items: "string", default: [], description: "Empty if any text can be the answer" },
       suggestion: { type: "string", default: "" },
       needsSystem: { type: "boolean", default: false, description: "Only for those with the permission `system`" },
+      code: {
+        type: "map",
+        items: "any",
+        default: {},
+        description:
+          "A function or a script that somebody with the permission `code` may save: `kind`, `name`, and what `save` of Functions needs. The answer is its type",
+      },
       time: "time",
     },
   },
@@ -436,6 +443,17 @@ export const STANDARD_TYPES = [
       deploy: { description: "Check the draft, and run it instead of the active flow" },
       start: {},
       stop: {},
+      changeDraft: {
+        detail: true,
+        description: "Give the draft other nodes and links, if it still has those in `from`. New nodes get a place. The result tells what prevents a deploy",
+        args: { from: FLOW, to: FLOW },
+        result: { problems: { type: "map", items: "string" } },
+      },
+      deployDraft: {
+        detail: true,
+        description: "Deploy, if the draft still is what somebody has seen and agreed to",
+        args: { draft: FLOW },
+      },
     },
   },
   {
@@ -737,6 +755,33 @@ export const STANDARD_TYPES = [
         result: { type: "string" },
       },
       remove: { description: "Remove a function or script that no flow has", args: { name: "string" } },
+      try: {
+        description: "Run the code of a function once with these values, without saving it",
+        args: { ...CODE, values: { type: "map", items: "any", default: {} } },
+        result: { outs: { type: "map", items: "any" } },
+      },
+    },
+  },
+  {
+    name: "Flows",
+    version: 1,
+    description: "What flows can be made of, for programs that make them",
+    tags: ["system"],
+    outs: {
+      kinds: {
+        type: "list",
+        default: [],
+        persist: false,
+        description: "The types that a node can create now, also older versions",
+        items: { type: "struct", fields: { type: "string", label: "string", category: "string" } },
+      },
+    },
+    calls: {
+      make: {
+        description: "Make a flow with this draft. Nodes without a place get one. The result tells what prevents a deploy",
+        args: { name: "string", draft: FLOW },
+        result: { flow: "string", problems: { type: "map", items: "string" } },
+      },
     },
   },
   {
@@ -784,6 +829,13 @@ export const STANDARD_TYPES = [
         default: "ask",
         setting: true,
         description: "Files and commands on the machine, if its harness can use them",
+      },
+      flows: {
+        type: "enum",
+        options: ["off", "read", "draft"],
+        default: "off",
+        setting: true,
+        description: "Whether it can see flows, and make drafts of them. A person is asked before one is deployed",
       },
       folder: { type: "string", default: "", setting: true, description: "Where it works with files. Without one, it gets its own" },
       skills: {
