@@ -100,4 +100,13 @@ await stage.play(async () => {
   await page.locator("section.node").nth(2).waitFor();
   check("the flow has its nodes", (await page.locator("section.node").count()) === 3);
   await page.screenshot({ path: `${here}/makeflow-flow.png` });
+
+  await page.getByRole("link", { name: "Help me change this flow" }).click();
+  const message = page.getByLabel("Message");
+  await message.waitFor();
+  await page.waitForFunction(() => document.querySelector("textarea")?.value.includes("Garden light"));
+  const begun = await message.inputValue();
+  check("Chat has begun the message", /^Help me change the flow "Garden light" \([\w-]+\/[\w-]+\): $/.test(begun), begun);
+  check("nothing has been sent", (await page.locator(".request").count()) === 0 && page.url().includes("/apps/chat/#/flow/"), page.url());
+  check("the agent may change flows", (await page.getByText("may not change flows").count()) === 0);
 });

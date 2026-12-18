@@ -16,7 +16,7 @@ import { compileScript, runScript } from "./script";
 import type { World } from "./world";
 
 /** A function block has no events and calls. */
-type Content = Pick<TypeDef, "events" | "calls"> & Required<Pick<TypeDef, "ins" | "outs">> & { code: string };
+type Content = Pick<TypeDef, "events" | "calls"> & Required<Pick<TypeDef, "ins" | "outs">> & { code: string; icon?: string };
 
 /**
  * Each change makes a new version, also when only the code is different. Nodes keep the version
@@ -110,7 +110,7 @@ export class Functions {
     return result;
   }
 
-  async #save(key: string, content: Content): Promise<string> {
+  async #save(key: string, { icon: given, ...written }: Content): Promise<string> {
     const name = labelOf(key);
     if (!NAME.test(name) && !this.#functions.has(key)) {
       throw new MixionError("invalid_value", "The name must start with A-Z, and have only letters and digits");
@@ -119,10 +119,12 @@ export class Functions {
     const isSame = (used: string) => labelOf(used).toLowerCase() === name.toLowerCase();
     const other = [...this.#functions.keys()].find((used) => used !== key && isSame(used));
     if (other) throw new MixionError("invalid_value", `The name is too close to ${labelOf(other)}, which exists already`);
-    if (!isScript(key) && Object.keys(content.outs).length === 0) {
+    if (!isScript(key) && Object.keys(written.outs).length === 0) {
       throw new MixionError("invalid_value", "It needs at least one out");
     }
     const stored = this.#functions.get(key) ?? { version: 0, versions: {} };
+    const icon = given || stored.versions[stored.version]?.icon;
+    const content: Content = { ...written, ...(icon && { icon }) };
     if (isEqual(stored.versions[stored.version], content)) return `${key}@${stored.version}`;
     // The hub remembers the types of functions that were removed, and they cannot be changed.
     let version = stored.version + 1;
@@ -147,10 +149,10 @@ export class Functions {
     this.#publish();
   }
 
-  async #offer(key: string, version: number, { code, ...ports }: Content): Promise<string> {
+  async #offer(key: string, version: number, { code, icon = isScript(key) ? "code" : "function", ...ports }: Content): Promise<string> {
     const start = isScript(key) ? this.#scriptStarter(code) : this.#functionStarter(code);
     const description = isScript(key) ? "A script" : "A function block";
-    const type: string = await this.hub.defineType({ name: key, version, description, ...ports });
+    const type: string = await this.hub.defineType({ name: key, version, description, icon, ...ports });
     const { outs } = await this.hub.describe(type);
     const label = labelOf(key);
     const category = isScript(key) ? "Scripts" : "Functions";

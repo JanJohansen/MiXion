@@ -2,7 +2,7 @@
 
 import type { Hub } from "@mixion/sdk";
 import { createLists } from "@mixion/ui/lists";
-import { inject, type InjectionKey } from "vue";
+import { computed, inject, type InjectionKey } from "vue";
 import { routeTo } from "./route";
 
 export function createStore(hub: Hub) {
@@ -11,6 +11,8 @@ export function createStore(hub: Hub) {
     hub,
     lists,
     ...lists,
+    /** What somebody offers to make, by type. */
+    categories: computed(() => new Map([...lists.offers.value.values()].map(({ type, category }) => [type, category]))),
   };
 }
 

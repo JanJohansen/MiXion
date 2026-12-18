@@ -61,7 +61,7 @@ Each app still has a page of its own, and gets its side bar from `packages/ui`, 
 
 - **Icons from [Phosphor](https://phosphoricons.com),** about 1,500, with the licence MIT. Each has an outline and a filled version, so **an icon is an outline when something is off, and filled when it is on.** Material Design Icons has more icons, but not all of them in both versions, and looks like Home Assistant.
 - **Each kind of node has a colour:** devices, time, logic, AI, show, shared values and own code. It is the same in the list, in flows and on dashboards. The colour is never alone, since the icon and the name say the same.
-- **A type gets the field `icon`,** such as `"icon": "timer"`. Those that extend it have the same, unless they say something else. Without one, a node has the icon of its plugin. This is a small addition to DESIGN 4.1.
+- **A type gets the field `icon`,** such as `"icon": "timer"`. Those that extend it have the same, unless they say something else. Without one, a node has an icon for its kind. This is a small addition to DESIGN 4.1.
 - Functions and scripts choose theirs in the editor, with a search. The Host has the icons as files, so nothing is fetched from the internet.
 
 ### Flows

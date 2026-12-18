@@ -12,6 +12,7 @@ const Delay = defineOperator(
     name: "time.Delay",
     version: 1,
     description: "Passes on everything, but later",
+    icon: "hourglass",
     // Flows may contain a loop if it passes through an operator with this tag.
     tags: ["delay"],
     ins: { input: { type: "$T", description: "What to pass on" }, seconds: { ...SECONDS, min: 0.1, default: 1, description: "How much later" } },
@@ -40,6 +41,7 @@ const OffDelay = defineOperator(
     name: "time.OffDelay",
     version: 1,
     description: "Turns on at once, and off when the input has been off for a time",
+    icon: "hourglass-medium",
     ins: { input: { type: "boolean", description: "Such as a motion sensor" }, seconds: { ...SECONDS, min: 0, default: 60, description: "How long it stays on after the input has been turned off" } },
     outs: { output: { type: "boolean", description: "On together with the input, and for a while after it" } },
   },
@@ -71,6 +73,7 @@ const Timer = defineOperator(
     name: "time.Timer",
     version: 1,
     description: "Runs for a time after it has been started",
+    icon: "timer",
     ins: {
       seconds: { ...SECONDS, min: 0.1, default: 60, description: "How long it runs" },
       repeat: { type: "boolean", default: false, setting: true, description: "Start again each time it finishes" },
@@ -121,6 +124,7 @@ const TimeOfDay = defineOperator(
     name: "time.TimeOfDay",
     version: 1,
     description: "On between two times of the day, such as at night from 22:00 to 6:00",
+    icon: "clock-afternoon",
     ins: {
       from: { type: "string", maxLength: 5, default: "22:00", setting: true, label: "From", description: "When it turns on, such as 22:00" },
       to: { type: "string", maxLength: 5, default: "6:00", setting: true, label: "To", description: "When it turns off, such as 6:00. It may be on the next day" },

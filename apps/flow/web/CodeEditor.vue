@@ -4,6 +4,7 @@ import type { Json } from "@mixion/core";
 import { computed, ref } from "vue";
 import type { CodeKind } from "./files";
 import FormDialog from "./FormDialog.vue";
+import IconPicker from "@mixion/ui/IconPicker.vue";
 import {
   type GroupRow,
   groupRowsOf,
@@ -26,7 +27,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: []; saved: [saved: { type: string; name: string; isEverywhere: boolean }] }>();
 
-const { functions } = useStore();
+const { functions, hasIcons } = useStore();
 const isScript = props.kind === "script";
 const before = props.type ? codeOf(functions, props.type) : undefined;
 const name = ref(before?.name ?? "");
@@ -60,6 +61,8 @@ const outs = ref<PortRow[]>(rowsOf(first.outs));
 const calls = ref<GroupRow[]>(groupRowsOf(first.calls, "args"));
 const events = ref<GroupRow[]>(groupRowsOf(first.events, "data"));
 const code = ref(first.code);
+const PLAIN = isScript ? "code" : "function";
+const icon = ref(before?.icon ?? PLAIN);
 
 const sides = [
   { title: "Ins", one: "in", add: "Add an in", rows: ins },
@@ -71,7 +74,7 @@ const groups = [
 ];
 const newRow = (): PortRow => ({ name: "", kind: "number" });
 
-const contents = () => JSON.stringify([name.value, ins.value, outs.value, events.value, calls.value, code.value]);
+const contents = () => JSON.stringify([name.value, ins.value, outs.value, events.value, calls.value, code.value, icon.value]);
 const unchanged = contents();
 const isChanged = computed(() => contents() !== unchanged);
 const mayClose = () => !isChanged.value || confirm("Close without saving?");
@@ -87,6 +90,7 @@ async function save() {
     ins: valid(portsOfRows(ins.value)),
     outs: valid(portsOfRows(outs.value)),
     code: code.value,
+    ...(hasIcons.value && (before?.icon || icon.value !== PLAIN) && { icon: icon.value }),
   };
   const others = () => ({
     events: valid(portsOfGroups(events.value, "data")),
@@ -119,6 +123,10 @@ async function remove() {
       <input v-model="name" type="text" required pattern="[A-Z][A-Za-z0-9]*" placeholder="Average" autofocus />
       <small class="dim">It starts with a capital letter, and has only letters and digits.</small>
     </label>
+    <div v-if="hasIcons" class="name">
+      Icon
+      <IconPicker v-model="icon" />
+    </div>
     <div class="ports">
       <fieldset v-for="{ title, one, add, rows } in sides" :key="title">
         <legend>{{ title }}</legend>

@@ -14,6 +14,7 @@ import {
   writeFlowFile,
 } from "./files";
 import FlowEditor from "./FlowEditor.vue";
+import FlowTree from "./FlowTree.vue";
 import ImportDialog from "./ImportDialog.vue";
 import { newKey } from "./logic";
 import type { FlowContent } from "../shared/flow";
@@ -128,19 +129,7 @@ const removeFlow = () =>
         </div>
         <input ref="fileField" type="file" accept=".json" hidden aria-label="File with a flow" @change="importFlow" />
         <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-        <div class="flows">
-          <a
-            v-for="{ descriptor } in flows"
-            :key="descriptor.id"
-            :href="`#/${descriptor.id}`"
-            class="item"
-            :class="{ selected: descriptor.id === current?.descriptor.id }"
-            :aria-current="descriptor.id === current?.descriptor.id ? 'page' : undefined"
-          >
-            <Icon name="flow-arrow" />
-            <span>{{ descriptor.name }}</span>
-          </a>
-        </div>
+        <FlowTree :current="current?.descriptor.id" @problem="problem = $event" />
         <!-- The editor of the flow puts its nodes here. -->
         <div id="palette" class="palette" />
       </template>
@@ -181,28 +170,6 @@ form,
 form input {
   flex: 1;
   min-width: 0;
-}
-.flows {
-  flex: none;
-  max-height: 35%;
-  overflow-y: auto;
-}
-.item {
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.5rem;
-  align-items: center;
-}
-.item .icon {
-  color: var(--dim);
-}
-.item span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.selected,
-.selected .icon {
-  color: var(--accent);
 }
 .palette {
   flex: 1;

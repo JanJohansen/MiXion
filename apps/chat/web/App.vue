@@ -115,7 +115,7 @@ const BUSY = ["loading", "working"];
       <FilesView v-else-if="address.page === 'files'" />
       <FileForm v-else-if="address.page === 'file'" :id="address.id" :key="`file ${address.id}`" />
       <CleanUpView v-else-if="address.page === 'clean'" />
-      <NewView v-else />
+      <NewView v-else :key="address.id" :flow="address.page === 'flow' ? address.id : ''" />
     </Workbench>
   </ApprovalGate>
 </template>

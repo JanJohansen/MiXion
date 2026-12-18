@@ -10,6 +10,7 @@ const Graph = defineOperator(
     name: "graph.Graph",
     version: 1,
     description: "Draws a line for each number that is linked to it, with what it was earlier if somebody knows. It can also draw a list",
+    icon: "chart-line",
     ins: {
       numbers: {
         type: "number",

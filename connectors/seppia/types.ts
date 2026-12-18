@@ -5,6 +5,7 @@ export const SERVER = {
   version: 2,
   extends: "ModelProvider@1",
   description: "The Seppia model server. While it runs, it fills most of the graphics card",
+  icon: "hard-drives",
   tags: ["system"],
   ins: {
     mode: {

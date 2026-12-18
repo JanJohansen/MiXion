@@ -8,6 +8,7 @@ export const PRICE_AREA = {
   name: "energinet.PriceArea",
   version: 1,
   description: "Electricity in Denmark west (DK1) or east (DK2) of the Great Belt. Source: Energinet",
+  icon: "currency-circle-dollar",
   tags: ["sensor"],
   outs: {
     price: { ...PRICE, description: "The spot price now, without tariffs, taxes and VAT" },
@@ -29,6 +30,7 @@ export const POWER_SYSTEM = {
   name: "energinet.PowerSystem",
   version: 1,
   description: "How Denmark gets its electricity at the moment. Source: Energinet",
+  icon: "windmill",
   tags: ["sensor"],
   outs: {
     solar: MW,

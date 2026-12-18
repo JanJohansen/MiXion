@@ -10,6 +10,7 @@ import LinksView from "./views/LinksView.vue";
 import ObjectView from "./views/ObjectView.vue";
 import OfferView from "./views/OfferView.vue";
 import TypeView from "./views/TypeView.vue";
+import TypeIcon from "@mixion/ui/TypeIcon.vue";
 import Workbench from "@mixion/ui/Workbench.vue";
 
 const store = useStore();
@@ -119,8 +120,8 @@ const isSelected = (section: Section, id: string) =>
                 :href="routeTo('object', descriptor.id)"
                 :class="{ selected: isSelected('object', descriptor.id), offline: !descriptor.online }"
               >
-                <span class="dot" :title="descriptor.online ? 'online' : 'offline'" />
-                <span class="name">{{ descriptor.name }}</span>
+                <TypeIcon :type="store.types.value.get(descriptor.type)" :category="store.categories.value.get(descriptor.type)" />
+                <span class="name">{{ descriptor.name }}<small v-if="!descriptor.online"> offline</small></span>
                 <small v-if="order === 'byType'" :title="descriptor.id">{{ descriptor.id.split("/", 1)[0] }}</small>
                 <small v-else :title="descriptor.type">{{ descriptor.type }}</small>
               </a>
@@ -140,6 +141,7 @@ const isSelected = (section: Section, id: string) =>
               :href="routeTo('type', type.id)"
               :class="{ selected: isSelected('type', type.id) }"
             >
+              <TypeIcon :type :category="store.categories.value.get(type.id)" />
               <span class="name">{{ type.name }}</span> <small>version {{ type.version }}</small>
             </a>
           </template>
@@ -151,6 +153,7 @@ const isSelected = (section: Section, id: string) =>
               :href="routeTo('offer', offer.id)"
               :class="{ selected: isSelected('offer', offer.id) }"
             >
+              <TypeIcon :type="store.types.value.get(offer.type)" :category="offer.category" />
               <span class="name">{{ offer.label }}</span> <small>{{ offer.category }}</small>
             </a>
             <p v-if="offers.length === 0" class="dim empty">Nobody offers to create objects.</p>
@@ -201,9 +204,9 @@ small {
 }
 .list a {
   display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding: 0.35rem 0.5rem;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.25rem 0.5rem;
   border-radius: 0.45rem;
   color: inherit;
   text-decoration: none;
@@ -226,16 +229,9 @@ small {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--good);
-  align-self: center;
-}
-.offline .dot {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--dim);
+.offline .type-icon {
+  filter: grayscale(1);
+  opacity: 0.6;
 }
 .offline .name {
   color: var(--dim);

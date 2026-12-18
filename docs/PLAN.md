@@ -315,11 +315,11 @@ Agreed on 2026-12-18:
 Wanted since 2026-12-18. It comes after 11B, so that the agent gets its place in the flow editor and the screen is not made twice. There is a [mockup](mockups/workbench.html), and the details are in [PROPOSALS.md](PROPOSALS.md), section 4.
 
 - [x] The frame, which has been agreed on: icons to the far left, a side bar that can be hidden and made wider, administration and settings at the bottom. All apps have the same side bar, and Settings has light and dark (2026-12-18, DESIGN 14.2)
-- [ ] A tree of flows, with folders
-- [ ] Icons from Phosphor on nodes and functions, a colour for each kind of node, and a look of our own. Agreed on 2026-12-18
-- [ ] The size of nodes in a flow can be changed
+- [x] A tree of flows, with folders, and other names for flows (2026-12-18, DESIGN 11.2)
+- [x] Icons from Phosphor on nodes and functions, and a colour for each kind of node (2026-12-18, DESIGN 4.1 and 14.2)
+- [x] The size of nodes in a flow can be changed (2026-12-18, DESIGN 11.2)
 - [ ] The other apps. Settings and phones are built (2026-12-18), but flows are still hard to draw on a phone
-- [ ] "Help me change this flow" in the flow editor
+- [x] "Help me change this flow" in the flow editor, which opens Chat (2026-12-18, DESIGN 11.10)
 
 ### 11D. Dashboards
 Wanted since 2026-12-18. A dashboard is a page in MiXion, with an editor where tiles are dragged and made larger. It must fit tablets of several sizes, and phones. The details are in [PROPOSALS.md](PROPOSALS.md), section 5.

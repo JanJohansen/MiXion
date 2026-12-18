@@ -21,11 +21,13 @@ export function resolve(
 ): { type: ResolvedType; problems: Problem[] } {
   const problems: Problem[] = [];
   const id = typeId(def);
+  const icon = def.icon ?? parents.find((parent) => parent.icon)?.icon;
   const type: ResolvedType = {
     id,
     name: def.name,
     version: def.version,
     ...(def.description !== undefined && { description: def.description }),
+    ...(icon !== undefined && { icon }),
     lineage: lineageOf(id, parents),
     tags: mergeTags(def.tags, ...parents.map((parent) => parent.tags)),
     ins: {},

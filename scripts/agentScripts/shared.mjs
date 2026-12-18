@@ -43,7 +43,7 @@ try {
   await newFlow("First");
 
   await page.getByRole("button", { name: "New shared value" }).click();
-  await page.getByLabel("Name", { exact: true }).fill("Somebody is home");
+  await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill("Somebody is home");
   await page.getByLabel("What it is for").fill("On while one of us is at home");
   await page.screenshot({ path: `${here}/shared-dialog.png` });
   await page.getByRole("button", { name: "Make it" }).click();
@@ -51,7 +51,7 @@ try {
   ok("the new value is in the flow");
 
   await page.getByRole("button", { name: "New shared value" }).click();
-  await page.getByLabel("Name", { exact: true }).fill("Mode");
+  await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill("Mode");
   await page.getByRole("dialog").getByRole("combobox").selectOption("choice");
   await page.getByLabel("The choices, one on each line").fill("Home\nAway\nNight");
   await page.getByRole("button", { name: "Make it" }).click();
@@ -72,7 +72,7 @@ try {
 
   await palette().getByRole("button", { name: "Edit Somebody is home" }).click();
   await page.getByText("It is used in: First").waitFor();
-  await page.getByLabel("Name", { exact: true }).fill("Anybody home");
+  await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill("Anybody home");
   await page.getByRole("button", { name: "Save" }).click();
   await palette().getByRole("button", { name: "Edit Anybody home" }).waitFor();
   await node("Anybody home").waitFor();

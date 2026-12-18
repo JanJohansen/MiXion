@@ -1,13 +1,16 @@
 <script setup lang="ts">
 // One node in the diagram. The sizes must be the same as in logic.ts.
-import type { Json } from "@mixion/core";
+import type { Json, ResolvedType } from "@mixion/core";
+import { useValue } from "@mixion/sdk/vue";
 import type { Body } from "@mixion/sdk/controls";
+import { kindOf } from "@mixion/ui/kinds";
 import type { ObjectItem } from "@mixion/ui/lists";
 import PluginArea from "@mixion/ui/PluginArea.vue";
 import { shortText } from "@mixion/ui/text";
+import TypeIcon from "@mixion/ui/TypeIcon.vue";
 import type { FlowNode } from "../shared/flow";
 import { computed } from "vue";
-import { type Controls, type Detail, HEADER_HEIGHT, heightOf, type NodePorts, portKey, type PortPlace, ROW_HEIGHT, type Side, type Size, splitType } from "./logic";
+import { type Controls, type Detail, HEADER_HEIGHT, heightOf, type Limits, type NodePorts, portKey, type PortPlace, ROW_HEIGHT, type Side, type Size, splitType } from "./logic";
 import NodeControls from "./NodeControls.vue";
 import PortValue from "./PortValue.vue";
 
@@ -16,12 +19,17 @@ const props = defineProps<{
   node: FlowNode;
   title: string;
   kind: string;
+  type: ResolvedType | undefined;
+  /** Of the offer to make one, if there is one. */
+  category: string | undefined;
   /** The newest version of its type, if it has an older one. */
   newer: string | undefined;
   ports: NodePorts;
   /** What a port is for, see `hintOf`. */
   hint: (port: string) => string;
   size: Size;
+  /** The least that it can have, which is also its height from the start. */
+  least: Limits;
   controls: Controls;
   /** What a plugin shows on nodes of this type. */
   body: Body | undefined;
@@ -37,18 +45,38 @@ const props = defineProps<{
   /** Where the link that is being drawn starts. */
   start: string | null;
 }>();
-defineEmits<{
+const emit = defineEmits<{
   grab: [event: PointerEvent];
   port: [side: Side, end: string, event: PointerEvent | KeyboardEvent];
   move: [x: number, y: number];
+  /** Its corner is being dragged. */
+  corner: [event: PointerEvent];
+  resize: [width: number, height: number];
+  reset: [];
   details: [ports: string[], isShown: boolean];
   message: [text: string];
 }>();
+
+/** Its icon is filled while it is on. */
+const { value: on } = useValue<Json>(() =>
+  props.item?.descriptor.online && props.type?.outs.on?.type === "boolean" ? (props.item.object.port("outs.on") as never) : undefined,
+);
 
 /** Those with a link are always there. */
 const optional = computed(() => props.details.filter(({ isLinked }) => !isLinked));
 const hidden = computed(() => optional.value.filter(({ isShown }) => !isShown));
 const hasControls = computed(() => props.controls.buttons.length + props.controls.others.length > 0);
+
+/** The height that somebody has given it, for what can use it. */
+const extra = computed(() => props.size.height - props.least.height);
+const ARROWS: Record<string, [x: number, y: number]> = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] };
+function onKey(event: KeyboardEvent) {
+  const by = ARROWS[event.key];
+  if (!by) return;
+  event.preventDefault();
+  if (event.shiftKey) emit("resize", ...by);
+  else emit("move", ...by);
+}
 
 /** The node can be moved by what is shown there, but not by what can be used. */
 function onArea(event: PointerEvent) {
@@ -68,18 +96,16 @@ function setting({ name, type }: PortPlace): Json | undefined {
 <template>
   <section
     class="node"
-    :class="{ selected: isSelected, wrong: problem, device: node.object, offline: node.object && !item?.descriptor.online }"
+    :class="[`kind-${kindOf(type, category)}`, { selected: isSelected, wrong: problem, offline: node.object && !item?.descriptor.online }]"
     :style="{ width: `${size.width}px`, height: `${size.height}px` }"
     :aria-label="title"
     :data-node="id"
     tabindex="0"
     @pointerdown="$emit('grab', $event)"
-    @keydown.left.self.prevent="$emit('move', -10, 0)"
-    @keydown.right.self.prevent="$emit('move', 10, 0)"
-    @keydown.up.self.prevent="$emit('move', 0, -10)"
-    @keydown.down.self.prevent="$emit('move', 0, 10)"
+    @keydown.self="onKey"
   >
     <header :style="{ height: `${HEADER_HEIGHT}px` }">
+      <TypeIcon class="type" :type :category :filled="on === true" />
       <strong>{{ title }}</strong>
       <small>
         {{ kind }}
@@ -129,12 +155,19 @@ function setting({ name, type }: PortPlace): Json | undefined {
       >
         {{ hidden.length > 0 ? `${hidden.length} more` : "fewer" }}
       </button>
-      <NodeControls v-if="hasControls" :controls :item @message="$emit('message', $event)" />
+      <NodeControls v-if="hasControls" :controls :item :extra="body ? 0 : extra" @message="$emit('message', $event)" />
       <div v-if="body" class="own" @pointerdown="onArea">
-        <PluginArea v-if="item?.descriptor.online" :body :object="item.object" />
-        <p v-else class="dim" :style="{ height: `${body.height}px` }">It is shown when the flow has been deployed and runs.</p>
+        <PluginArea v-if="item?.descriptor.online" :body :object="item.object" :extra />
+        <p v-else class="dim" :style="{ height: `${body.height + extra}px` }">It is shown when the flow has been deployed and runs.</p>
       </div>
     </div>
+    <span
+      class="corner"
+      :class="{ sideways: !least.canGrow }"
+      title="Drag to change the size, or press Shift and an arrow. Double-click for the normal size"
+      @pointerdown.stop="$emit('corner', $event)"
+      @dblclick.stop="$emit('reset')"
+    />
   </section>
 </template>
 
@@ -175,13 +208,22 @@ function setting({ name, type }: PortPlace): Json | undefined {
 }
 header {
   position: relative;
-  padding: 7px 26px 0 12px;
+  padding: 7px 26px 0 44px;
   border-radius: 0.6rem 0.6rem 0 0;
   overflow: hidden;
   white-space: nowrap;
 }
-.device header {
-  background: var(--accent-back);
+header {
+  background: color-mix(in srgb, var(--kind) 8%, transparent);
+}
+.type {
+  --type-icon: 27px;
+  position: absolute;
+  top: 8px;
+  left: 9px;
+}
+.offline .type {
+  filter: grayscale(1);
 }
 header strong,
 header small {
@@ -195,6 +237,26 @@ header small {
 }
 .newer {
   color: var(--warn);
+}
+.corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 0 0 0.6rem 0;
+  background: linear-gradient(135deg, transparent 55%, var(--dim) 55% 62%, transparent 62% 74%, var(--dim) 74% 81%, transparent 81%);
+  opacity: 0;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.corner.sideways {
+  cursor: ew-resize;
+}
+.node:hover > .corner,
+.node:focus > .corner,
+.selected > .corner {
+  opacity: 0.8;
 }
 .offline header strong {
   color: var(--dim);

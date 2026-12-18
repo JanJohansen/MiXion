@@ -18,6 +18,7 @@ const type = await hub.defineType({
   name: "acme.MotionSensor",
   version: 1,
   description: "Tells if something moves",
+  icon: "person-simple-walk",
   tags: ["sensor"],
   outs: { active: "boolean", battery: { type: "number", unit: "%" } },
 });

@@ -54,6 +54,7 @@ const HOST_TYPE = {
   name: "mixion.Host",
   version: 2,
   description: "Runs plugins and serves their web apps",
+  icon: "hard-drives",
   tags: ["system"],
   outs: {
     address: "string",

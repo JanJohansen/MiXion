@@ -120,6 +120,9 @@ test("code is compared with what the hub has", () => {
   expect(plan(known({ 1: "return 1" }))).toEqual([["taken", "Sum2", true, undefined]]);
   // The same code, whatever its version is, or the name that it got in an earlier import.
   expect(plan(known({ 1: "return 1", 7: "return 2" }))).toEqual([["same", "Sum2", true, "function.Sum@7"]]);
+  const [sum] = known({ 7: "return 2" });
+  const other = { ...sum!, versions: { "7": { ...code("return 2"), icon: "plus" } } };
+  expect(plan([other])).toEqual([["same", "Sum2", true, "function.Sum@7"]]); // also with another icon
   expect(plan([...known({ 1: "return 1" }), ...known({ 3: "return 2" }, "Sum2")])).toEqual([
     ["same", "Sum3", true, "function.Sum2@3"],
   ]);

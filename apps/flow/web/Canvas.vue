@@ -13,6 +13,7 @@ import {
   hintOf,
   isSameNode,
   newerType,
+  limitsOf,
   NODE_WIDTH,
   type NodePorts,
   obstacle,
@@ -22,9 +23,11 @@ import {
   positionOf,
   showDetails,
   type Side,
+  type Size,
   sizeOf,
   toGrid,
   versionText,
+  withPosition,
 } from "./logic";
 import LinkPath from "./LinkPath.vue";
 import NodeCard from "./NodeCard.vue";
@@ -58,6 +61,8 @@ const { around, lists } = store;
 
 /** Where nodes are while they are being moved. The draft changes when they are put down. */
 const moved = shallowRef<Record<string, Point>>({});
+/** The node whose corner is being dragged. */
+const resized = shallowRef<{ id: string; entry: number[] } | null>(null);
 const placeOf = (id: string) => moved.value[id] ?? positionOf(props.draft, id);
 
 const linked = computed(
@@ -71,7 +76,7 @@ function problemAt(place: string): string | undefined {
   return props.problems[`draft.${place}`] ?? props.problems[place];
 }
 
-function kindOf({ object, create = "" }: FlowNode, type = object): string {
+function kindTextOf({ object, create = "" }: FlowNode, type = object): string {
   if (!object) return versionText(create);
   return isShared(type!) ? "Shared value" : type!;
 }
@@ -83,7 +88,8 @@ const nodes = computed(() =>
     const type = typeOfNode(node, around);
     return {
       id,
-      size: sizeOf(id, props.draft, around),
+      size: sizeOf(id, resized.value?.id === id ? { ...props.draft, layout: { [id]: resized.value.entry } } : props.draft, around),
+      least: limitsOf(id, props.draft, around),
       hint: (port: string) => hintOf(type, port),
       controls: controlsOf(type),
       body: type && store.controls.bodies.value.get(type.id),
@@ -91,7 +97,9 @@ const nodes = computed(() =>
       node,
       item,
       title: titleOf(store, node, item) ?? id,
-      kind: kindOf(node, item?.descriptor.type),
+      kind: kindTextOf(node, item?.descriptor.type),
+      type,
+      category: offers.value.find((offer) => offer.type === type?.id)?.category,
       newer: node.create && newerType(node.create, offers.value),
       ports: portsOf(id, props.draft, around),
       problem: problemAt(`nodes.${id}`),
@@ -249,14 +257,54 @@ function grabNode(id: string, event: PointerEvent) {
   );
 }
 function putDown() {
-  const layout = Object.fromEntries(Object.entries(moved.value).map(([id, { x, y }]) => [id, [x, y] as Json]));
+  const layout = Object.fromEntries(Object.entries(moved.value).map(([id, place]) => [id, withPosition(props.draft, id, place) as Json]));
   if (Object.keys(layout).length > 0) emit("change", { layout });
   moved.value = {};
 }
 function moveSelected(id: string, x: number, y: number) {
   const ids = props.selection.nodes.includes(id) ? props.selection.nodes : [id];
-  const place = (id: string) => add(placeOf(id), { x, y });
-  emit("change", { layout: Object.fromEntries(ids.map((id) => [id, [place(id).x, place(id).y]])) });
+  emit("change", { layout: Object.fromEntries(ids.map((id) => [id, withPosition(props.draft, id, add(placeOf(id), { x, y }))])) });
+}
+
+// --- The size of a node ---
+
+const entryOf = (id: string, { width, height }: Size): number[] => {
+  const { x, y } = placeOf(id);
+  return [x, y, toGrid(width), toGrid(height)];
+};
+function grabCorner(id: string, event: PointerEvent) {
+  if (event.button !== 0) return;
+  const start = toFlow(event);
+  const { size } = byId.value.get(id)!;
+  drag(
+    event,
+    (event) => {
+      const { x, y } = toFlow(event);
+      resized.value = { id, entry: entryOf(id, { width: size.width + x - start.x, height: size.height + y - start.y }) };
+    },
+    () => {
+      if (resized.value) saveSize(id);
+      resized.value = null;
+    },
+  );
+}
+/** What was possible is saved, and not where the pointer ended. */
+function saveSize(id: string) {
+  const { x, y } = placeOf(id);
+  const { width, height } = byId.value.get(id)!.size;
+  emit("change", { layout: { [id]: [x, y, width, height] } });
+}
+/** With the keyboard. */
+function changeSize(id: string, width: number, height: number) {
+  const { size } = byId.value.get(id)!;
+  resized.value = { id, entry: entryOf(id, { width: size.width + width, height: size.height + height }) };
+  saveSize(id);
+  resized.value = null;
+}
+/** As it was from the start. */
+function resetSize(id: string) {
+  const { x, y } = placeOf(id);
+  emit("change", { layout: { [id]: [x, y] } });
 }
 
 // --- Drawing a link: drag from one port to another, or choose one and then the other ---
@@ -378,6 +426,9 @@ function drop(event: DragEvent) {
         @grab="grabNode(node.id, $event)"
         @port="usePort"
         @move="(x, y) => moveSelected(node.id, x, y)"
+        @corner="grabCorner(node.id, $event)"
+        @resize="(width, height) => changeSize(node.id, width, height)"
+        @reset="resetSize(node.id)"
         @details="(ports, isShown) => emit('change', showDetails(draft, node.id, ports, isShown))"
         @message="emit('message', $event)"
       />
@@ -402,6 +453,7 @@ function drop(event: DragEvent) {
   background-color: var(--back);
   background-image: radial-gradient(circle, var(--line) 1px, transparent 1px);
   touch-action: none;
+  user-select: none;
   cursor: default;
 }
 .layer {

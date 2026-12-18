@@ -64,6 +64,7 @@ const CODE = {
   ins: { type: "map", items: "any" },
   outs: { type: "map", items: "any" },
   code: "string",
+  icon: { type: "string", default: "", description: "The name of an icon. Without one, a new version has that of the version before" },
 } as const;
 const SCRIPT = {
   ...CODE,
@@ -201,6 +202,7 @@ export const STANDARD_TYPES = [
     name: "Switchable",
     version: 1,
     description: "Something that can be switched on and off",
+    icon: "power",
     ins: { on: "boolean" },
     outs: { on: "boolean" },
     calls: { toggle: { description: "Switch it on if it is off, and off if it is on" } },
@@ -210,6 +212,7 @@ export const STANDARD_TYPES = [
     version: 1,
     extends: "Switchable@1",
     description: "A light with adjustable brightness",
+    icon: "lightbulb",
     tags: ["light"],
     ins: { brightness: { type: "number", min: 0, max: 100, unit: "%", default: 100 } },
     outs: { brightness: { type: "number", min: 0, max: 100, unit: "%" } },
@@ -220,6 +223,7 @@ export const STANDARD_TYPES = [
     name: "TemperatureSensor",
     version: 1,
     description: "Measures a temperature",
+    icon: "thermometer",
     tags: ["sensor"],
     outs: { temperature: { type: "number", unit: "°C" } },
   },
@@ -227,6 +231,7 @@ export const STANDARD_TYPES = [
     name: "AudioSource",
     version: 1,
     description: "Something that produces sound, such as a microphone",
+    icon: "microphone",
     tags: ["audio"],
     outs: { audio: "audio" },
   },
@@ -234,6 +239,7 @@ export const STANDARD_TYPES = [
     name: "AudioSink",
     version: 1,
     description: "Something that plays sound, such as a speaker",
+    icon: "speaker-high",
     tags: ["audio"],
     ins: { audio: "audio" },
   },
@@ -242,6 +248,7 @@ export const STANDARD_TYPES = [
     version: 1,
     extends: ["AudioSource@1", "AudioSink@1"],
     description: "A microphone and a speaker, such as those of a browser. Sound comes only while somebody holds its button",
+    icon: "headset",
     ins: { volume: { type: "number", min: 0, max: 100, unit: "%", default: 100, setting: true } },
     outs: {
       isTalking: { type: "boolean", default: false, persist: false, description: "Somebody holds the button, and the microphone is on" },
@@ -252,6 +259,7 @@ export const STANDARD_TYPES = [
     name: "Collection",
     version: 1,
     description: "A long list that is read in pages",
+    icon: "list-bullets",
     outs: {
       count: "integer",
       revision: "integer",
@@ -274,6 +282,7 @@ export const STANDARD_TYPES = [
     name: "Hub",
     version: 1,
     description: "The hub itself",
+    icon: "circuitry",
     tags: ["system"],
     outs: {
       version: "string",
@@ -307,6 +316,7 @@ export const STANDARD_TYPES = [
     name: "Devices",
     version: 1,
     description: "The devices that may use the hub. Only administrators can see it",
+    icon: "devices",
     tags: ["system"],
     outs: {
       devices: {
@@ -356,6 +366,7 @@ export const STANDARD_TYPES = [
     name: "Plugins",
     version: 1,
     description: "Approves, starts and stops plugins. It needs the permission `admin`",
+    icon: "puzzle-piece",
     tags: ["system"],
     outs: {
       settings: {
@@ -422,11 +433,13 @@ export const STANDARD_TYPES = [
     name: "Flow",
     version: 1,
     description: "Nodes and links that together do a job",
+    icon: "flow-arrow",
     // An agent may not use one as an ordinary object, since a flow can do everything.
     tags: ["system"],
     ins: {
       draft: { ...FLOW, default: { nodes: {}, links: {}, layout: {} } },
       autostart: { type: "boolean", default: true },
+      folder: { type: "string", default: "", maxLength: 200, description: 'Where it is in the list of flows, such as "Light/Hall"' },
     },
     outs: {
       active: FLOW,
@@ -443,6 +456,7 @@ export const STANDARD_TYPES = [
       deploy: { description: "Check the draft, and run it instead of the active flow" },
       start: {},
       stop: {},
+      rename: { detail: true, args: { name: "string" } },
       changeDraft: {
         detail: true,
         description: "Give the draft other nodes and links, if it still has those in `from`. New nodes get a place. The result tells what prevents a deploy",
@@ -460,6 +474,7 @@ export const STANDARD_TYPES = [
     name: "Recorder",
     version: 1,
     description: "Stores the history of selected ports",
+    icon: "pulse",
     tags: ["system"],
     ins: {
       rules: {
@@ -520,6 +535,7 @@ export const STANDARD_TYPES = [
     name: "ModelProvider",
     version: 1,
     description: "Answers requests to AI models",
+    icon: "brain",
     tags: ["ai"],
     outs: {
       models: {
@@ -562,6 +578,7 @@ export const STANDARD_TYPES = [
     name: "SpeechModel",
     version: 1,
     description: "A model that works with speech, such as one that turns it into text. If there are several, the one with the highest priority that works is used",
+    icon: "waveform",
     tags: ["ai"],
     ins: {
       priority: { type: "integer", min: 0, max: 100, default: 50, description: "The highest is used first" },
@@ -602,18 +619,21 @@ export const STANDARD_TYPES = [
     version: 1,
     extends: "SpeechModel@1",
     description: "A model that turns speech into text",
+    icon: "ear",
   },
   {
     name: "SoundCleaner",
     version: 1,
     extends: "SpeechModel@1",
     description: "A model that removes noise from speech, such as from the sample of a voice",
+    icon: "broom",
   },
   {
     name: "TextToSpeechModel",
     version: 1,
     extends: "SpeechModel@1",
     description: "A model that turns text into speech, with a voice like that in a short sample",
+    icon: "chat-text",
     outs: {
       settings: {
         type: "map",
@@ -629,6 +649,7 @@ export const STANDARD_TYPES = [
     name: "Voice",
     version: 1,
     description: "How a voice sounds, for all models that turn text into speech. It is made from a short sample",
+    icon: "user-sound",
     tags: ["ai"],
     outs: {
       text: { type: "string", default: "", description: "What is said in the sample" },
@@ -656,6 +677,7 @@ export const STANDARD_TYPES = [
     name: "Voices",
     version: 1,
     description: "Makes voices, and knows which one is used if nothing else is chosen",
+    icon: "users-three",
     tags: ["ai", "system"],
     ins: {
       voice: { type: "ref", of: "Voice@1", description: "The usual voice. Without one, each model has its own" },
@@ -687,6 +709,7 @@ export const STANDARD_TYPES = [
     name: "SpeechToText",
     version: 1,
     description: "Writes what somebody says. The sound must tell where the speech starts and ends, as a button that is held does",
+    icon: "ear",
     tags: ["ai", "audio"],
     ins: {
       audio: "audio",
@@ -708,6 +731,7 @@ export const STANDARD_TYPES = [
     name: "TextToSpeech",
     version: 1,
     description: "Reads text aloud. It begins with the first sentence, while the rest is still being written",
+    icon: "chat-text",
     tags: ["ai", "audio"],
     ins: {
       text: { type: "text", description: "Such as `writing` of a conversation" },
@@ -738,6 +762,7 @@ export const STANDARD_TYPES = [
     name: "Functions",
     version: 1,
     description: "Function blocks and scripts, with their code. They need the permission `code`",
+    icon: "function",
     tags: ["system"],
     outs: {
       functions: versionsOf(CODE),
@@ -766,6 +791,7 @@ export const STANDARD_TYPES = [
     name: "Flows",
     version: 1,
     description: "What flows can be made of, for programs that make them",
+    icon: "flow-arrow",
     tags: ["system"],
     outs: {
       kinds: {
@@ -788,6 +814,7 @@ export const STANDARD_TYPES = [
     name: "SharedValues",
     version: 1,
     description: "Makes values that all flows can use, such as \"Somebody is home\"",
+    icon: "share-network",
     calls: {
       make: {
         description: "Make a shared value. Remove it as any other object",
@@ -807,6 +834,7 @@ export const STANDARD_TYPES = [
     name: "Harness",
     version: 1,
     description: "A program that runs conversations with AI models",
+    icon: "terminal-window",
     tags: ["ai"],
     outs: {
       sessionType: { type: "string", description: "The type of its conversations, which is created to start one" },
@@ -817,6 +845,7 @@ export const STANDARD_TYPES = [
     name: "Agent",
     version: 1,
     description: "How an AI model should behave, for any number of conversations. It does nothing by itself",
+    icon: "robot",
     tags: ["ai"],
     ins: {
       harness: { type: "ref", of: "Harness@1", setting: true, description: "Without one, the first that fits" },
@@ -868,6 +897,7 @@ export const STANDARD_TYPES = [
     name: "Instructions",
     version: 1,
     description: "A text that tells AI agents how to behave. It is a file, and any number of agents can be linked to it",
+    icon: "note-pencil",
     tags: ["ai"],
     outs: FILE_OUTS,
     calls: FILE_CALLS,
@@ -876,6 +906,7 @@ export const STANDARD_TYPES = [
     name: "Skill",
     version: 1,
     description: "Something that AI agents read when they need it. It is a folder with the file SKILL.md",
+    icon: "book-open",
     tags: ["ai"],
     outs: {
       description: { type: "string", default: "", description: "When an agent should use it" },
@@ -889,6 +920,7 @@ export const STANDARD_TYPES = [
     name: "AgentFiles",
     version: 1,
     description: "Makes instructions and skills that AI agents can share",
+    icon: "folder-open",
     tags: ["ai"],
     calls: {
       createInstructions: {
@@ -910,6 +942,7 @@ export const STANDARD_TYPES = [
     name: "OutsideAgent",
     version: 1,
     description: "A program outside MiXion with an AI agent that may use objects here, such as Claude Code",
+    icon: "plugs-connected",
     tags: ["ai"],
     ins: {
       tools: {
@@ -957,6 +990,7 @@ export const STANDARD_TYPES = [
     name: "Session",
     version: 1,
     description: "One conversation with an agent",
+    icon: "chat-circle",
     tags: ["ai"],
     ins: {
       agent: { type: "ref", of: "Agent@1" },
@@ -1056,6 +1090,7 @@ export const STANDARD_TYPES = [
     name: "AskAgent",
     version: 1,
     description: "Asks an agent, with a new conversation for each question. Questions wait for each other, so none is lost",
+    icon: "question",
     tags: ["ai"],
     ins: {
       agent: { type: "ref", of: "Agent@1" },
@@ -1093,6 +1128,7 @@ export const STANDARD_TYPES = [
     name: "Tool",
     version: 1,
     description: "Something that AI agents can do, with a name and a description of its own",
+    icon: "wrench",
     tags: ["ai"],
     ins: {
       name: { type: "string", default: "", maxLength: 50, setting: true, description: "Without one, its own name is used" },
@@ -1128,6 +1164,7 @@ export const STANDARD_TYPES = [
     name: "SessionManager",
     version: 1,
     description: "Starts conversations, lists them, and removes the old ones",
+    icon: "stack",
     tags: ["ai", "system"],
     ins: {
       keepDays: {

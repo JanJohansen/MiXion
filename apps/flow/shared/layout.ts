@@ -8,6 +8,9 @@ import { type FlowContent, type FlowNode, splitEnd, type Surroundings, typeOfNod
 export const NODE_WIDTH = 220;
 /** For a node that shows a text or a list. */
 const WIDE_NODE = 320;
+/** Somebody can make a node smaller or larger than it is from the start. */
+const NARROWEST = 160;
+const LARGEST = 2000;
 export const HEADER_HEIGHT = 46;
 export const ROW_HEIGHT = 26;
 const GRID = 10;
@@ -143,8 +146,15 @@ const MORE_HEIGHT = 24;
 /** Around what a plugin shows. */
 const AREA_SPACE = 12;
 
-/** The size of a node with its ports, the line that shows more ports, its controls, and its own area. */
-export function sizeOf(id: string, flow: FlowContent, around: Surroundings): Size {
+export interface Limits extends Size {
+  /** What it has when nobody has chosen a width. */
+  normalWidth: number;
+  /** It shows something that can use more height, such as a graph or a long text. */
+  canGrow: boolean;
+}
+
+/** The least size of a node with its ports, the line that shows more ports, its controls, and its own area. */
+export function limitsOf(id: string, flow: FlowContent, around: Surroundings): Limits {
   const node = flow.nodes?.[id];
   const type = node && typeOfNode(node, around);
   const { buttons, others } = controlsOf(type);
@@ -152,10 +162,22 @@ export function sizeOf(id: string, flow: FlowContent, around: Surroundings): Siz
   const controls = heights.length > 0 ? heights.reduce((sum, height) => sum + height, 8) : 0;
   const more = type && detailsOf(id, flow, type).some(({ isLinked }) => !isLinked) ? MORE_HEIGHT : 0;
   const area = type && around.areaOf?.(type.id);
-  const isWide = area || others.some(({ isLarge, kind }) => isLarge || kind === "form");
+  const isWide = !!area || others.some(({ isLarge, kind }) => isLarge || kind === "form");
   return {
-    width: Math.max(isWide ? WIDE_NODE : NODE_WIDTH, area?.width ?? 0),
+    width: Math.max(isWide ? NODE_WIDTH : NARROWEST, area?.width ?? 0),
+    normalWidth: Math.max(isWide ? WIDE_NODE : NODE_WIDTH, area?.width ?? 0),
     height: heightOf(portsOf(id, flow, around)) + controls + more + (area ? area.height + AREA_SPACE : 0),
+    canGrow: !!area || others.some(({ isLarge }) => isLarge),
+  };
+}
+
+/** The size that somebody has chosen, as far as it is possible. */
+export function sizeOf(id: string, flow: FlowContent, around: Surroundings): Size {
+  const [, , width, height = 0] = flow.layout?.[id] ?? [];
+  const least = limitsOf(id, flow, around);
+  return {
+    width: Math.min(LARGEST, Math.max(least.width, width ?? least.normalWidth)),
+    height: least.canGrow ? Math.min(LARGEST, Math.max(least.height, height)) : least.height,
   };
 }
 
@@ -176,6 +198,9 @@ export function positionOf(flow: FlowContent, id: string): Point {
   const [x = 0, y = 0] = flow.layout?.[id] ?? [];
   return { x, y };
 }
+
+/** The entry of a node in the layout with another place, and the size that it has. */
+export const withPosition = (flow: FlowContent, id: string, { x, y }: Point): number[] => [x, y, ...(flow.layout?.[id] ?? []).slice(2)];
 
 /** Moves a new node down until it does not cover another one. `flow` has both already. */
 export function freePlace(flow: FlowContent, newId: string, { x, y }: Point, around: Surroundings): Point {

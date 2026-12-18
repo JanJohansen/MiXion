@@ -11,9 +11,16 @@ import type { ControlPlace, Controls } from "./logic";
 import LogView from "./LogView.vue";
 import OutView from "./OutView.vue";
 
-const props = defineProps<{ controls: Controls; item: ObjectItem | undefined }>();
+const props = defineProps<{
+  controls: Controls;
+  item: ObjectItem | undefined;
+  /** Height for those that can use it, besides what they have. */
+  extra: number;
+}>();
 const emit = defineEmits<{ message: [text: string] }>();
 
+const heightOf = ({ height, isLarge }: ControlPlace) =>
+  isLarge ? height + props.extra / props.controls.others.filter(({ isLarge }) => isLarge).length : height;
 const isOnline = computed(() => props.item?.descriptor.online ?? false);
 const hint = computed(() => (isOnline.value ? undefined : "It can be used when the flow has been deployed and runs"));
 const argsOf = ({ type }: ControlPlace) => Object.entries((type as CallPort).args);
@@ -52,7 +59,7 @@ function submit(place: ControlPlace) {
 <template>
   <!-- What is pressed here must not move the node, and the wheel must not zoom. -->
   <div class="controls" :title="hint">
-    <div v-for="place in controls.others" :key="place.port" :style="{ height: `${place.height}px` }" class="control">
+    <div v-for="place in controls.others" :key="place.port" :style="{ height: `${heightOf(place)}px` }" class="control">
       <template v-if="place.kind === 'form'">
         <input
           v-if="isText(place)"

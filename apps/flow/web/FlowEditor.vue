@@ -10,10 +10,11 @@ import { addNode, type Change, isDeployed, type Point, removeItems, updateNodes,
 import Palette, { type PaletteItem } from "./Palette.vue";
 import SharedValueDialog from "./SharedValueDialog.vue";
 import { codeOf, type FlowObject, useDraft, useStore } from "./store";
+import { cleanFolder, foldersOf } from "./tree";
 
 const props = defineProps<{ flow: FlowObject; name: string; online: boolean }>();
 
-const { hub, around, flows, functions, sharedValues } = useStore();
+const { hub, around, flows, functions, sharedValues, folderOf, hasFolders, hasAgents } = useStore();
 const { draft, isLoaded, problem, change, undo, redo, canUndo, canRedo } = useDraft(props.flow);
 const { value: active } = useValue<FlowContent>(props.flow.outs.active);
 const { value: status } = useValue(props.flow.outs.status);
@@ -24,6 +25,27 @@ const isRunning = computed(() => status.value !== null && status.value !== "stop
 const isUpToDate = computed(() => isDeployed(draft.value, active.value));
 const isEmpty = computed(() => Object.keys(draft.value.nodes ?? {}).length === 0);
 const STATUS_TEXT = { stopped: "Stopped", starting: "Starting…", running: "Running", problem: "Runs with problems" };
+
+// --- What it is called, and where it is in the list ---
+
+const folders = computed(() => foldersOf(flows.value.map(({ descriptor: { id } }) => ({ folder: folderOf(id) }))));
+async function attempt(action: () => Promise<unknown>): Promise<void> {
+  message.value = "";
+  await action().catch((error: Error) => (message.value = error.message));
+}
+const rename = (event: Event) =>
+  attempt(async () => {
+    const field = event.target as HTMLInputElement;
+    const name = field.value.trim();
+    if (name) await props.flow.calls.rename({ name });
+    else field.value = props.name;
+  });
+const move = (event: Event) =>
+  attempt(async () => {
+    const field = event.target as HTMLInputElement;
+    field.value = cleanFolder(field.value);
+    await props.flow.ins.folder.set(field.value);
+  });
 
 const NOTHING: Selection = { nodes: [], links: [] };
 const selection = ref<Selection>(NOTHING);
@@ -206,6 +228,23 @@ function show(place: string) {
     />
     <Inspector class="inspector" :flow :draft :problems="problems ?? {}" :selection @change="edit" @remove="remove" @update="update">
       <h2>Flow</h2>
+      <label class="field">
+        Name
+        <input type="text" :value="name" :disabled="!online || !hasFolders" @change="rename" />
+      </label>
+      <label class="field">
+        Folder
+        <input
+          type="text"
+          :value="folderOf(flow.id)"
+          :disabled="!online || !hasFolders"
+          list="folders"
+          placeholder="Such as Light/Hall"
+          maxlength="200"
+          @change="move"
+        />
+        <datalist id="folders"><option v-for="folder in folders" :key="folder" :value="folder" /></datalist>
+      </label>
       <label>
         <input
           type="checkbox"
@@ -228,6 +267,9 @@ function show(place: string) {
         </ul>
       </section>
       <p v-else class="dim">Select a node or a link to see and change it.</p>
+      <p v-if="hasAgents">
+        <a :href="`../chat/#/flow/${encodeURI(flow.id)}`" title="Opens Chat, where you write what you want. Nothing is deployed before you have said yes">Help me change this flow</a>
+      </p>
       <template #code="{ type, object, id }">
         <button v-if="isSharedValue(object)" type="button" @click="editedValue = { id: object! }">Edit the shared value</button>
         <button v-else-if="type && hasCode(type)" type="button" @click="editCode(type, id)">
@@ -305,6 +347,13 @@ function show(place: string) {
 section {
   padding-top: 0.9rem;
   border-top: 1px solid var(--line);
+}
+.field {
+  display: grid;
+  gap: 0.2rem;
+}
+.field input {
+  width: 100%;
 }
 h3 {
   font-size: 0.95rem;

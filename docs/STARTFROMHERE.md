@@ -12,14 +12,14 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 Last updated 2026-12-18. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, and the camera in step 11 are built, and are used at home: the doorbell works with video and sound. A voice that was made again with DPDFNet is much better, also with the "k" before sentences. The node Graph can now draw several lines, which begin with what happened earlier, and two flows show it. Ports now say what they are for, and there is a node that knows the time of day. Films, Plex and talking through the doorbell wait. Flows can share values, such as "Somebody is home", and an agent can make flows and functions in Chat, which a person decides about. How well real models do that has not been measured. A new look comes next, and then dashboards. [PROPOSALS.md](PROPOSALS.md) has the details, which have been agreed on.
+**In short:** step 10, audio and voice, and the camera in step 11 are built, and are used at home: the doorbell works with video and sound. A voice that was made again with DPDFNet is much better, also with the "k" before sentences. The node Graph can now draw several lines, which begin with what happened earlier, and two flows show it. Ports now say what they are for, and there is a node that knows the time of day. Films, Plex and talking through the doorbell wait. Flows can share values, such as "Somebody is home", and an agent can make flows and functions in Chat, which a person decides about. How well real models do that has not been measured. All apps have a new frame, with icons, a side bar and light or dark, and flows are in folders, with icons, colours and nodes that can be made larger. Dashboards come next. [PROPOSALS.md](PROPOSALS.md) has the details, which have been agreed on.
 
 ## First, when you are back
 
-1. **Restart MiXion,** if it says that there is a new version.
+1. **Restart MiXion,** if it says that there is a new version. Until then, the apps have letters instead of icons, and flows cannot be put into folders. Then try the new look: hide the side bar with Ctrl+B, choose light or dark in Settings at the bottom left, drag a flow into a folder, and drag the corner of a node.
 2. **Hold the mouse over a port** of a node in Flows, to see what it is for. Functions and scripts have a field for it, under each port.
 3. **Make a shared value** in Flows, with the button "New shared value" at the bottom left. Put it in two flows, and see that the latest change counts.
-4. **Let an agent make a flow.** In Chat, open the agent, choose "See them, and make drafts" under Flows, and save. Then write "Help me make a flow that …". It asks before it is deployed.
+4. **Let an agent make a flow.** In Chat, open the agent, choose "See them, and make drafts" under Flows, and save. Then write "Help me make a flow that …". It asks before it is deployed. "Help me change this flow", to the right in Flows, begins such a message.
 5. **Choose what is said in one go** in Audio, under "Voices". With OmniVoice, try "The first sentence, then the rest together".
 6. **Copy a voice with Pocket 100M,** which is installed. For that, accept the terms at https://huggingface.co/kyutai/pocket-tts, make a token that may read at https://huggingface.co/settings/tokens, and write it in the settings of the plugin.
 
@@ -54,6 +54,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Graph draws several lines** since 2026-12-18 (DESIGN 11.8): sensors are linked to its in `numbers`, and each line has a name and a colour. They begin with the history from the Recorder, or else from Home Assistant or Energinet, which now answer for it (DESIGN 6.4). It works at home, with both flows.
 - **Flows have shared values** since 2026-12-18 (DESIGN 11.9): objects with a type of their own, that any number of flows set and follow. It was tested in a browser, and with two flows and a restart in the tests.
 - **An agent can make flows and functions** since 2026-12-18 (DESIGN 11.10), in Chat. It was tested in a browser with Pi and a pretended model: a function that a person tried and saved, and a flow that turned a lamp on after a yes. It has not been tried with a real model.
+- **The new look is built** since 2026-12-18 (PLAN 11C, DESIGN 11.2 and 14.2): the frame, Settings, folders, icons and colours, and the size of nodes. Types have a field `icon`, and functions and scripts choose theirs in the editor. It was tested in a browser, also as narrow as a phone, but flows are still hard to draw there.
 - **Agents could use flows as ordinary objects** until 2026-12-18, also to deploy them without asking, although the design says never. This was found while the tools for flows were made, and is corrected.
 - **Agents and conversations work in flows** (DESIGN 14.7): Text box → Conversation with Basic → Show, with an Agent linked to the conversation. It was tested in a browser with a pretend model server, also after a restart, but not yet with the real Seppia.
 - **Seppia is a plugin.** It has the modes `off`, `auto` and `on` (DESIGN 14.6). With `auto`, it starts when somebody asks a question, and stops when it has not been used for 30 minutes. It was tested with the real model, and its files are in [connectors/seppia/](../connectors/seppia/).
@@ -126,8 +127,8 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 ## Next tasks, in this order
 
 1. **Measure how well real models make flows** (PLAN 11B), with `bun scripts/flow-models --url <address of a model server>`. This needs a model on the graphics card, so ask first.
-2. **A better user interface** (PLAN 11C).
-3. **Dashboards** (PLAN 11D).
+2. **Dashboards** (PLAN 11D).
+3. **Drawing flows on a phone,** which is what is left of PLAN 11C.
 4. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
 
 **Where the "k" comes from, found on 2026-12-18.** A recording that is used at home has a soft sound between its first two sentences. OmniVoice read 60 sentences with each version of it:

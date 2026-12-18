@@ -6,6 +6,7 @@ export const CAMERA = {
   name: "cameras.Camera",
   version: 1,
   description: "A camera on the network, with video and sound. It is only connected while somebody watches or listens",
+  icon: "video-camera",
   tags: ["camera", "video"],
   outs: {
     video: { type: "video", formats: ["h264"] },

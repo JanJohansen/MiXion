@@ -555,6 +555,35 @@
     ]
   },
   {
+    "name": "4.1 an icon is inherited, unless the type has one of its own",
+    "steps": [
+      { "define": { "name": "Plain", "version": 1 }, "status": "stored" },
+      { "define": { "name": "Lit", "version": 1, "icon": "lightbulb" }, "status": "stored" },
+      { "define": { "name": "A", "version": 1, "extends": ["Plain@1", "Lit@1"] }, "status": "stored" },
+      { "define": { "name": "B", "version": 1, "extends": "A@1" }, "status": "stored" },
+      { "define": { "name": "C", "version": 1, "extends": "A@1", "icon": "lamp" }, "status": "stored" }
+    ],
+    "result": { "A@1": { "icon": "lightbulb" }, "B@1": { "icon": "lightbulb" }, "C@1": { "icon": "lamp" } }
+  },
+  {
+    "name": "4.1 an icon is a name, not an address or a file",
+    "steps": [
+      { "define": { "name": "A", "version": 1, "icon": "./icon.svg" }, "error": "invalid_value", "paths": ["icon"] },
+      { "define": { "name": "A", "version": 1, "icon": "https://example.com/a" }, "error": "invalid_value", "paths": ["icon"] },
+      { "define": { "name": "A", "version": 1, "icon": "" }, "error": "invalid_value", "paths": ["icon"] }
+    ]
+  },
+  {
+    "name": "4.4 give a type another icon: same version",
+    "anyOrder": true,
+    "steps": [
+      { "define": { "name": "A", "version": 1 } },
+      { "define": { "name": "A", "version": 1, "icon": "lightbulb" } },
+      { "define": { "name": "A", "version": 1, "icon": "lamp" } }
+    ],
+    "result": { "A@1": { "icon": "lamp" } }
+  },
+  {
     "name": "4.4 change a description, label or tag: same version",
     "anyOrder": true,
     "steps": [

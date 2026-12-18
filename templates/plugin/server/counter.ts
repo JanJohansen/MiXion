@@ -4,6 +4,7 @@ const COUNTER = {
   name: "example.Counter",
   version: 1,
   description: "Counts up, by a step that can be changed",
+  icon: "plus-circle",
   ins: { step: { type: "integer", min: 1, max: 10, default: 1 } },
   outs: { count: "integer" },
   calls: {

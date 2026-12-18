@@ -12,6 +12,14 @@
   --good: light-dark(#15803d, #4ade80);
   --warn: light-dark(#b45309, #fbbf24);
   --bad: light-dark(#c62828, #f87171);
+  /* The kinds of nodes, see kinds.ts. */
+  --device: light-dark(#b45309, #fbbf24);
+  --logic: light-dark(#2563eb, #7aa7ff);
+  --time: light-dark(#7c3aed, #b794ff);
+  --ai: light-dark(#0f766e, #4fd1c5);
+  --show: light-dark(#be185d, #f98fc0);
+  --shared: light-dark(#15803d, #5fdc8f);
+  --own: light-dark(#475569, #a9b5c9);
   font-family: system-ui, "Segoe UI", sans-serif;
   font-size: 0.95rem;
   line-height: 1.5;
@@ -27,6 +35,27 @@
 }
 * {
   box-sizing: border-box;
+}
+.kind-device {
+  --kind: var(--device);
+}
+.kind-time {
+  --kind: var(--time);
+}
+.kind-logic {
+  --kind: var(--logic);
+}
+.kind-ai {
+  --kind: var(--ai);
+}
+.kind-show {
+  --kind: var(--show);
+}
+.kind-shared {
+  --kind: var(--shared);
+}
+.kind-own {
+  --kind: var(--own);
 }
 body {
   margin: 0;

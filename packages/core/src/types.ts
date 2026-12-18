@@ -88,6 +88,7 @@ export interface Definition extends Ports {
   name: string;
   version: number;
   description?: string;
+  icon?: string;
   extends: TypeId[];
   tags: string[];
 }
@@ -98,6 +99,8 @@ export interface ResolvedType extends Ports {
   name: string;
   version: number;
   description?: string;
+  /** Its own, or that of its first parent with one. */
+  icon?: string;
   /** The type itself first, then all its ancestors. */
   lineage: TypeId[];
   /** Includes the tags of all ancestors. */
@@ -145,6 +148,8 @@ export interface TypeDef {
   version: number;
   extends?: TypeId | readonly TypeId[];
   description?: string;
+  /** The name of an icon in Phosphor, such as "timer" (DESIGN 14.2). */
+  icon?: string;
   tags?: readonly string[];
   ins?: Record<string, PortInput>;
   outs?: Record<string, PortInput>;

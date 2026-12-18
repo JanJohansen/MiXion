@@ -10,7 +10,7 @@ import { knownCode, useStore } from "./store";
 const props = defineProps<{ file: FlowFile; create: (name: string, draft: FlowContent) => Promise<unknown> }>();
 const emit = defineEmits<{ close: [] }>();
 
-const { functions, lists, around } = useStore();
+const { functions, lists, around, hasIcons } = useStore();
 const { draft } = props.file;
 const name = ref(props.file.name);
 
@@ -67,8 +67,8 @@ async function submit() {
     for (const plan of plans) {
       const target = plan.state === "taken" && !isExtended.value[keyOf(plan)] ? plan.freeName : plan.name;
       for (const { type, content, same } of plan.versions) {
-        const { events, calls, ...others } = content;
-        const given = { name: target, ...others };
+        const { events, calls, icon, ...others } = content;
+        const given = { name: target, ...others, ...(hasIcons.value && icon && { icon }) };
         const add = async () => (await (plan.kind === "script" ? saveScript({ ...given, events, calls }) : save(given))).type;
         types.set(type, same ?? (await add()));
       }

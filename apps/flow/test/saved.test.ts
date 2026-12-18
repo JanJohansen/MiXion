@@ -160,3 +160,23 @@ test("files from before are taken over once", async () => {
   await setup.restartAll();
   await until(async () => (await setup.user.object("flow/hall", "Flow@1").outs.status.get()) === "running", "running");
 });
+
+test("the name and the folder of a flow are saved, and make no difference to what it does", async () => {
+  const setup = await Setup.start();
+  const flow = await setup.newFlow("evening", { nodes: { one: { create: "logic.Constant@1", ins: { value: 1 } } }, links: {} });
+  await flow.calls.deploy();
+  const before = await flow.outs.active.get();
+  const nameNow = () => setup.broker.snapshot().objects.find(({ id }) => id === flow.id)!.name;
+  expect(await flow.ins.folder.get()).toBe("");
+  await flow.ins.folder.set("Light/Hall");
+  await flow.calls.rename({ name: " Evening light " });
+  await flow.calls.rename({ name: "  " }); // Nothing is not a name.
+  expect(nameNow()).toBe("Evening light");
+
+  await setup.restartAll();
+  const after = setup.user.object(flow.id, "Flow@1");
+  await until(async () => (await after.outs.status.get()) === "running");
+  expect(nameNow()).toBe("Evening light");
+  expect(await after.ins.folder.get()).toBe("Light/Hall");
+  expect(await after.outs.active.get()).toEqual(before);
+});

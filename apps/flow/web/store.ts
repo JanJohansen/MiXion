@@ -67,11 +67,54 @@ export function createStore(hub: Hub, controls: PluginControls) {
       .filter(({ descriptor }) => descriptor.lineage.includes("Flow@1"))
       .sort((a, b) => a.descriptor.name.localeCompare(b.descriptor.name)),
   );
+  // Of all flows, also those that are not shown.
+  const folders = useOfEach(flows, "ins.folder");
+  const states = useOfEach(flows, "outs.status");
   /** What makes shared values. It is missing while the flow server does not run. */
   const sharedValues = computed(
     () => [...objects.value.values()].find(({ descriptor }) => descriptor.type === "SharedValues@1" && descriptor.online)?.object,
   );
-  return { hub, lists, around, controls, flows, functions: useFunctions(objects), sharedValues };
+  return {
+    hub,
+    lists,
+    around,
+    controls,
+    flows,
+    folderOf: (id: string) => (folders.value.get(id) as string | null | undefined) ?? "",
+    statusOf: (id: string) => states.value.get(id) as ValueOf<DefinitionOf<"Flow@1">["outs"]["status"]> | undefined,
+    /** A flow server from before there were folders does not know them. */
+    hasFolders: computed(() => Object.hasOwn(types.value.get("Flow@1")?.ins ?? {}, "folder")),
+    /** There is somebody to ask for help with a flow. */
+    hasAgents: computed(() => [...objects.value.values()].some(({ descriptor }) => descriptor.lineage.includes("Agent@1") && !descriptor.internal)),
+    /** One from before functions had icons does not either. */
+    hasIcons: computed(() => Object.hasOwn(types.value.get("Functions@1")?.calls.save?.args ?? {}, "icon")),
+    functions: useFunctions(objects),
+    sharedValues,
+  };
+}
+
+/** The value of one port for each of these objects, by their ids. */
+function useOfEach(items: { value: ObjectItem[] }, port: "ins.folder" | "outs.status") {
+  const values = shallowRef<ReadonlyMap<string, Json | null>>(new Map());
+  const stops = new Map<string, () => void>();
+  const update = () => {
+    const there = new Map(items.value.map(({ object }) => [object.id, object]));
+    for (const [id, stop] of stops) {
+      if (there.has(id)) continue;
+      stop();
+      stops.delete(id);
+    }
+    for (const [id, object] of there) {
+      if (stops.has(id)) continue;
+      try {
+        stops.set(id, object.port(port as "outs.status").subscribe((value) => (values.value = new Map(values.value).set(id, value as Json | null))));
+      } catch {
+        stops.set(id, () => {}); // Its type has no such port.
+      }
+    }
+  };
+  watch(() => items.value, update, { immediate: true });
+  return values;
 }
 
 export type Store = ReturnType<typeof createStore>;

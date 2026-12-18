@@ -12,6 +12,8 @@ export interface CodeContent {
   events: Record<string, Json>;
   calls: Record<string, Json>;
   code: string;
+  /** The name of an icon, if it has one of its own. */
+  icon?: string;
 }
 
 export interface FilePlugin {
@@ -49,8 +51,9 @@ export const devicesIn = ({ nodes = {} }: FlowContent): string[] => [
   ...new Set(Object.values(nodes).flatMap(({ object }) => (object ? [object] : []))),
 ];
 
-export function contentOf({ ins, outs, events = {}, calls = {}, code }: Partial<CodeContent>): CodeContent {
-  return { ins: ins ?? {}, outs: outs ?? {}, events, calls, code: code ?? "" };
+export function contentOf({ ins, outs, events = {}, calls = {}, code, icon }: Partial<CodeContent>): CodeContent {
+  const hasIcon = typeof icon === "string" && /^[a-z][a-z0-9-]*$/.test(icon);
+  return { ins: ins ?? {}, outs: outs ?? {}, events, calls, code: code ?? "", ...(hasIcon && { icon }) };
 }
 
 // --- The file ---
@@ -173,11 +176,12 @@ export function planCode(code: FlowFile["code"], known: KnownCode): CodePlan[] {
   );
 }
 
-/** It can have got another name when the same file was imported before. */
+/** It can have got another name when the same file was imported before, or another icon since. */
+const withoutIcon = (content: CodeContent): CodeContent => contentOf({ ...content, icon: "" });
 function findSame(kind: CodeKind, name: string, content: CodeContent, known: KnownCode): string | undefined {
   for (const own of known) {
     const isPossible = own.kind === kind && own.name.startsWith(name) && /^\d*$/.test(own.name.slice(name.length));
-    const found = isPossible && Object.entries(own.versions).find(([, other]) => isEqual(contentOf(other), content));
+    const found = isPossible && Object.entries(own.versions).find(([, other]) => isEqual(withoutIcon(other), withoutIcon(content)));
     if (found) return `${kind}.${own.name}@${found[0]}`;
   }
   return undefined;

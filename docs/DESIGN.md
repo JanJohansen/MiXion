@@ -75,6 +75,7 @@ interface TypeDef {
   version: number;              // whole number, raised only for breaking changes
   extends?: string | string[];  // "Switchable@1"
   description?: string;
+  icon?: string;                // "timer", the name of an icon (14.2)
   tags?: string[];              // "light", "audio"
 
   ins?:    Record<string, Port>;      // others may set or feed these
@@ -108,6 +109,7 @@ Example:
 - **`setting: true`** marks an in that is usually only typed in, such as the time of a Delay. An editor shows it as a setting, and as an input only when somebody chooses that.
 - **`control: true`** marks an in, an out or a call that a node in a flow has a control for (11.7).
 - **`detail: true`** marks an out, an event or a call that few need. An editor leaves it out of the node until somebody asks for it, or links it.
+- **`icon`** is what people see a type by, in lists, in flows and on dashboards. A type that extends others has the icon of the first that has one, unless it says something else. Only names are possible, so no type can make a page load something from elsewhere.
 - **`persist: false`** marks an in or out that is not worth saving when its object is persistent (7.3).
 - **Unknown options are ignored with a warning** to the program that registers the type. A program made for a later version of MiXion can then still use an older hub, and a spelling mistake such as `maximum` for `max` is noticed. An unknown *type* is refused.
 
@@ -147,7 +149,7 @@ The version changes only when existing clients would break.
 | Add an in or out **with a default**, or a stream | same |
 | Add an event or call | same |
 | Add an optional call argument with a default | same |
-| Change a description, label or tag | same |
+| Change a description, label, icon or tag | same |
 | Add an in or out without a default, or a required call argument | new |
 | Rename or remove a port, or change its type, range, default or direction | new |
 | Change the data of an event or the result of a call | new |
@@ -169,7 +171,7 @@ Any approved device can register a type. Sharing *objects* of that type is what 
 - **Old and new programs can run together.** If a lamp was built before `identify` existed, the hub lists that port as `missing` in the lamp's descriptor. Clients can check `lamp.has("calls.identify")`.
 - **Leaving out a port does not remove it.** The hub cannot tell a removal from an older program, so a removal needs a new version.
 - **The order does not matter.** If the new `acme.Plug@1` has an out without a default that the old one lacks, the second to register is refused, whichever it is. Otherwise the same two programs would work or fail depending on which connected first.
-- **If descriptions or labels differ, the shortest is used.** The hub cannot tell which is newer, and using the last one would change the text each time a device reconnects. Tags are combined.
+- **If descriptions, labels or icons differ, the shortest is used.** The hub cannot tell which is newer, and using the last one would change the text each time a device reconnects. Tags are combined.
 - **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
 - **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
 - **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.
@@ -685,7 +687,8 @@ There is one flow server. Since `Flow@1` is a standard type, there can be others
   "version": 1,
   "ins": {
     "draft":     { "type": "struct", "fields": { "nodes": "any", "links": "any", "layout": "any" } },
-    "autostart": { "type": "boolean", "default": true }
+    "autostart": { "type": "boolean", "default": true },
+    "folder":    { "type": "string", "default": "" }
   },
   "outs": {
     "active":   { "type": "struct", "fields": { "nodes": "any", "links": "any", "layout": "any" } },
@@ -693,9 +696,11 @@ There is one flow server. Since `Flow@1` is a standard type, there can be others
     "status":   { "type": "enum", "options": ["stopped", "starting", "running", "problem"], "persist": false },
     "problems": { "type": "map", "items": "string", "persist": false }
   },
-  "calls": { "deploy": {}, "start": {}, "stop": {} }
+  "calls": { "deploy": {}, "start": {}, "stop": {}, "rename": { "args": { "name": "string" } } }
 }
 ```
+
+**Flows are in folders,** which people see as a tree. A flow has the name of its folder in `folder`, such as `Light/Hall`, where `Hall` is inside `Light`. A folder is there for as long as a flow is in it. It makes no difference to what a flow does, so it is changed at once, without a deploy.
 
 The fields of `nodes` and `links` are simplified to `any` here. The final definition will describe them fully.
 
@@ -719,6 +724,8 @@ An example of the content of `draft`:
 A node is either an existing object (`object`) or created for this flow (`create`). Nodes and links are maps, so moving or adding one sends only that change.
 
 A node can also have `shown`, a list of what the editor shows on it besides the usual ports: settings of a created node, such as `seconds`, and details, such as `outs.speed` (4.1). Those with a link are always shown.
+
+`layout` has the place of each node, and after it the width and the height if somebody has chosen them by dragging its corner, such as `[240, 80, 400, 300]`. A node is never smaller than what it shows. Only one that can use more height, such as a graph or a long text, can be made higher.
 
 ### 11.3 Editing and deploying
 
@@ -856,7 +863,7 @@ export default defineControls({
 ```
 
 - **`body` is an area below the ports and the standard controls.** The plugin gets an empty element, and can fill it with any library, or none. Standard controls stay, so a port that the area has a control for is not marked with `control`.
-- **The size is known before anything is drawn,** since the editor places nodes and links by it. The `height` is fixed, and `width` is the least width of the node.
+- **The size is known before anything is drawn,** since the editor places nodes and links by it. `height` and `width` are the least that it needs, and people can make a node larger (11.2).
 - **`node` has only the ports of its own object:** `watch` for ins and outs, `on` for events, `set` for ins, `call`, and `listen` for streams. Watching and listening end when the area goes away.
 - **A stream runs while somebody listens,** so a control should only do so while it can be seen. `showVideo` draws the pictures of a `video` stream in an element, and `Speaker` plays the pieces of an `audio` stream. As in 11.7, nothing that a flow depends on is kept in the page.
 - **The ports come from the type, and never from the page.** Links and flows also work when no browser is open.
@@ -924,6 +931,8 @@ Somebody writes "Help me make a flow that …" or "Help me make a function node 
 - **The rules of the agent count in flows too.** They are checked by our code, for everything that it adds: it can only use devices that it may read, and only link to those that it may change. A setting that chooses an object is checked in the same way. With `ask`, the question before the deploy is enough. What people have put into the flow stays, and an agent sees that there is a device which it may not use, but not which one.
 - **It cannot use nodes with the tags `ai` or `system`,** such as an agent or a flow, which could have more rights than itself. Those that work with sound are allowed.
 - **Our code places the nodes,** from left to right as the links go. Those that were there are not moved.
+
+**From the flow editor,** "Help me change this flow" opens a new conversation in Chat, at `#/chat/flow/plugin-flow/hall`. The message is begun with the name and the id of the flow, and the person writes the rest. An agent that may make drafts is chosen, if there is one.
 
 **Functions and scripts.** When no kind of node fits, the agent can write one. It is the person who saves it, with their own permission `code`, and not the agent. A harness does not have that permission, since code can do everything that the flow server can.
 
@@ -1291,7 +1300,9 @@ export default async function detect(settings) {
 
 **Each app has a side bar of its own,** with what can be chosen in it. It comes from `packages/ui`, so that all look and work the same. It can be made wider, and hidden with Ctrl+B, with its own button, or by choosing the icon of the app that is already shown. The page around tells the app with the event `mixion-side` in its window. All apps have the same width, which the browser remembers. On a narrow page, the side bar slides in over the app. An app from a plugin can use it too, and one that does not works as before.
 
-**Icons come from [Phosphor](https://phosphoricons.com),** with the licence MIT. The Host has all of them, at `/icons/timer.svg` and, filled, at `/icons/timer-fill.svg`, so no page asks the internet. An outline is for what is off, and a filled one for what is on.
+**Icons come from [Phosphor](https://phosphoricons.com),** with the licence MIT. The Host has all of them, at `/icons/timer.svg` and, filled, at `/icons/timer-fill.svg`, so no page asks the internet. An outline is for what is off, and a filled one for what is on. At `/icons/names.json` it has the names, with the words that each can be found by.
+
+**Each kind of node has a colour:** devices, time, logic, AI, show, shared values and own code. It comes from the category that a type is offered with, and from what it extends, such as `Agent`. What nobody offers to make is a device, and a category that only a plugin has counts as logic. It is the same in all apps. The colour is never alone, since the icon and the name say the same. A type without an icon is shown with one for its kind.
 
 **Settings** are for one browser, and everybody has them: light, dark or as the machine has it, and which app to begin with.
 

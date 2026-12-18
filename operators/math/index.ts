@@ -7,6 +7,7 @@ const Compare = defineOperator(
     name: "math.Compare",
     version: 1,
     description: "Compares a number with a limit",
+    icon: "greater-than",
     ins: {
       value: { type: "number", description: "The number to compare" },
       is: { type: "enum", options: ["above", "at least", "below", "at most"], default: "above", setting: true, description: "How it is compared with the limit" },
@@ -35,6 +36,7 @@ const Scale = defineOperator(
     name: "math.Scale",
     version: 1,
     description: "Moves a number from one range to another, such as 0–1023 to 0–100",
+    icon: "ruler",
     ins: {
       input: { type: "number", description: "The number to move" },
       fromMin: { type: "number", default: 0, setting: true, description: "The lowest number that comes in" },

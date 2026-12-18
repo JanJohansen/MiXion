@@ -3,6 +3,7 @@
 import { useOpenGroups } from "@mixion/ui/groups";
 import GroupTitle from "@mixion/ui/GroupTitle.vue";
 import { groupByDevice, matchesText } from "@mixion/ui/text";
+import TypeIcon from "@mixion/ui/TypeIcon.vue";
 import { computed, ref } from "vue";
 import { type FlowNode, isShared } from "../shared/flow";
 import { newestOnly } from "./logic";
@@ -12,6 +13,9 @@ export interface PaletteItem {
   id: string;
   label: string;
   hint: string;
+  /** For its icon. */
+  type?: string;
+  category?: string;
   /** Where it is, for a device. */
   room?: string;
   /** More that it can be found by. */
@@ -32,7 +36,7 @@ const groups = computed(() => {
     // A shared value is made once, and is then an object.
     if (HIDDEN.includes(type) || isShared(type)) continue;
     const { description: hint = type } = around.type(type) ?? {};
-    const item = { id, label, hint, node: { create: type } };
+    const item = { id, label, hint, type, category, node: { create: type } };
     operators.set(category || "Other", [...(operators.get(category || "Other") ?? []), item]);
   }
   const devices = [...lists.objects.value.values()].filter(
@@ -48,16 +52,18 @@ const groups = computed(() => {
         id,
         label: name,
         hint: around.type(type)?.description ?? "",
+        type,
         node: { object: id },
       })),
     },
     ...[...operators].sort(([a], [b]) => a.localeCompare(b)).map(([title, items]) => ({ title, items })),
     ...groupByDevice(devices.filter((item) => !isOurs(item))).map(({ device, items }) => ({
       title: device,
-      items: items.map(({ descriptor: { id, name, type, lineage, labels } }) => ({
+      items: items.map(({ descriptor: { id, name, type, lineage, labels } }): PaletteItem => ({
         id,
         label: name,
         hint: `${type}\n${id}`,
+        type,
         ...(labels.room && { room: labels.room }),
         words: [...lineage, ...Object.values(labels)],
         node: { object: id },
@@ -92,8 +98,8 @@ function drag(event: DragEvent, item: PaletteItem) {
             @dragstart="drag($event, item)"
             @click="emit('add', item)"
           >
-            {{ item.label }}
-            <small v-if="item.room" class="dim">{{ item.room }}</small>
+            <TypeIcon :type="around.type(item.type ?? '')" :category="item.category" />
+            <span>{{ item.label }} <small v-if="item.room" class="dim">{{ item.room }}</small></span>
           </button>
           <slot name="item" :type="'create' in item.node ? item.node.create : undefined" :object="'object' in item.node ? item.node.object : undefined" :label="item.label" />
         </div>
@@ -126,12 +132,20 @@ section {
 }
 .item {
   display: flex;
-  margin-bottom: 0.25rem;
+  border-radius: 0.45rem;
+}
+.item:hover {
+  background: var(--back);
 }
 .item > button:first-child {
+  display: flex;
   flex: 1;
+  gap: 0.55rem;
+  align-items: center;
   min-width: 0;
-  padding: 0.25rem 0.6rem;
+  padding: 0.2rem 0.5rem;
+  border-color: transparent;
+  background: none;
   text-align: left;
   /* All of it, since names often differ only at the end: "Button (1)" and "Button (2)". */
   overflow-wrap: anywhere;

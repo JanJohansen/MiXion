@@ -124,6 +124,7 @@ class Flow {
     calls.deploy.handle((_, { by }) => this.deploy(by));
     calls.start.handle(() => this.start());
     calls.stop.handle(() => this.stop());
+    calls.rename.handle(({ name }) => object.rename({ name: name.trim() || object.name }));
     calls.changeDraft.handle(({ from, to }) => this.changeDraft(from, to));
     calls.deployDraft.handle(({ draft }, { by }) => {
       this.#requireSame(draft);

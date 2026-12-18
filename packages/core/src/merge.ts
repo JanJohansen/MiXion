@@ -29,10 +29,12 @@ export const HINTS = ["setting", "persist", "control", "detail"] as const;
 /** Merges two definitions of the same type. Use `comparePorts` first to see if they fit. */
 export function mergeDefinitions(a: Definition, b: Definition): Definition {
   const description = pickText(a.description, b.description);
+  const icon = pickText(a.icon, b.icon);
   return {
     name: a.name,
     version: a.version,
     ...(description !== undefined && { description }),
+    ...(icon !== undefined && { icon }),
     extends: a.extends,
     tags: mergeTags(a.tags, b.tags),
     ...mergePorts(a, b, []),

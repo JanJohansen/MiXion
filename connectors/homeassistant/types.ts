@@ -25,6 +25,7 @@ export const CONNECTION = {
   name: "homeassistant.Connection",
   version: 1,
   description: "The connection to Home Assistant, and why it does not work",
+  icon: "house-line",
   tags: ["system"],
   outs: {
     status: {
@@ -40,8 +41,8 @@ export const CONNECTION = {
 } as const satisfies TypeDef;
 
 /** A sensor with one value. */
-const sensor = <const N extends string, const O>(name: N, description: string, outs: O) =>
-  ({ name: `homeassistant.${name}`, version: 1, description, tags: ["sensor"], outs }) as const;
+const sensor = <const N extends string, const O>(name: N, icon: string, description: string, outs: O) =>
+  ({ name: `homeassistant.${name}`, version: 1, description, icon, tags: ["sensor"], outs }) as const;
 
 /** In the order in which they must be registered, with parents first. */
 export const TYPES = [
@@ -71,6 +72,7 @@ export const TYPES = [
     name: "homeassistant.Cover",
     version: 1,
     description: "A blind, curtain, gate or something else that opens and closes",
+    icon: "garage",
     outs: { state: { type: "enum", options: COVER_STATES } },
     calls: { open: {}, close: {}, stop: {} },
   },
@@ -87,6 +89,7 @@ export const TYPES = [
     version: 1,
     extends: "TemperatureSensor@1",
     description: "Heats or cools a room",
+    icon: "thermometer-hot",
     ins: {
       target: { ...CELSIUS, description: "The wanted temperature" },
       mode: { type: "enum", options: MODES },
@@ -101,12 +104,14 @@ export const TYPES = [
     name: "homeassistant.Lock",
     version: 1,
     description: "Shows whether something is locked",
+    icon: "lock",
     outs: { locked: "boolean", state: { type: "enum", options: LOCK_STATES } },
   },
   {
     name: "homeassistant.Camera",
     version: 1,
     description: "A camera. It gives single pictures, and only while somebody watches",
+    icon: "video-camera",
     tags: ["camera", "video"],
     outs: {
       video: { type: "video", formats: ["jpeg"] },
@@ -117,12 +122,14 @@ export const TYPES = [
     name: "homeassistant.Alarm",
     version: 1,
     description: "Shows the state of an alarm",
+    icon: "siren",
     outs: { triggered: "boolean", state: { type: "enum", options: ALARM_STATES } },
   },
   {
     name: "homeassistant.Button",
     version: 1,
     description: "A button in Home Assistant. It can be pressed there and from here",
+    icon: "hand-tap",
     tags: ["button"],
     outs: { time: { type: "time", description: "When it was last pressed" } },
     events: { pressed: {} },
@@ -132,6 +139,7 @@ export const TYPES = [
     name: "homeassistant.EventSensor",
     version: 1,
     description: "Tells when something happens. The label `kind` says what, if that is known",
+    icon: "bell",
     tags: ["sensor"],
     outs: { time: { type: "time", description: "When something last happened" } },
     events: { happened: { data: { type: { type: "string", description: "As Home Assistant calls it" } } } },
@@ -141,6 +149,7 @@ export const TYPES = [
     version: 1,
     extends: "homeassistant.EventSensor@1",
     description: "A button on the wall, a remote control or a door bell. Not all of them can do all three",
+    icon: "hand-tap",
     tags: ["button"],
     outs: {
       down: { type: "boolean", description: "It is held down at the moment. Only for buttons that have a position" },
@@ -156,23 +165,23 @@ export const TYPES = [
       long: { description: "Held down" },
     },
   },
-  sensor("MotionSensor", "Notices movement, or that somebody is there", { motion: "boolean" }),
-  sensor("ContactSensor", "Notices whether a door, window or something else is open", { open: "boolean" }),
-  sensor("BinarySensor", "Something that is on or off. The label `kind` says what", { on: "boolean" }),
-  sensor("PowerSensor", "Measures electric power", { power: { type: "number", unit: "W" } }),
-  sensor("EnergySensor", "Counts energy", { energy: { type: "number", unit: "kWh" } }),
-  sensor("HumiditySensor", "Measures humidity", { humidity: { type: "number", unit: "%" } }),
-  sensor("LightSensor", "Measures how light it is", { illuminance: { type: "number", unit: "lx" } }),
-  sensor("PressureSensor", "Measures the pressure of the air or something else", {
+  sensor("MotionSensor", "person-simple-walk", "Notices movement, or that somebody is there", { motion: "boolean" }),
+  sensor("ContactSensor", "door-open", "Notices whether a door, window or something else is open", { open: "boolean" }),
+  sensor("BinarySensor", "toggle-left", "Something that is on or off. The label `kind` says what", { on: "boolean" }),
+  sensor("PowerSensor", "lightning", "Measures electric power", { power: { type: "number", unit: "W" } }),
+  sensor("EnergySensor", "plug", "Counts energy", { energy: { type: "number", unit: "kWh" } }),
+  sensor("HumiditySensor", "drop", "Measures humidity", { humidity: { type: "number", unit: "%" } }),
+  sensor("LightSensor", "sun", "Measures how light it is", { illuminance: { type: "number", unit: "lx" } }),
+  sensor("PressureSensor", "gauge", "Measures the pressure of the air or something else", {
     pressure: { type: "number", unit: "hPa" },
   }),
-  sensor("Co2Sensor", "Measures CO₂ in the air", { co2: { type: "number", unit: "ppm" } }),
-  sensor("VoltageSensor", "Measures a voltage", { voltage: { type: "number", unit: "V" } }),
-  sensor("CurrentSensor", "Measures an electric current", { current: { type: "number", unit: "A" } }),
-  sensor("NumberSensor", "Something else with a number. The label `kind` says what, if that is known", {
+  sensor("Co2Sensor", "wind", "Measures CO₂ in the air", { co2: { type: "number", unit: "ppm" } }),
+  sensor("VoltageSensor", "wave-sine", "Measures a voltage", { voltage: { type: "number", unit: "V" } }),
+  sensor("CurrentSensor", "wave-sine", "Measures an electric current", { current: { type: "number", unit: "A" } }),
+  sensor("NumberSensor", "gauge", "Something else with a number. The label `kind` says what, if that is known", {
     value: "number",
     unit: { type: "string", default: "" },
   }),
-  sensor("TextSensor", "Something with a text", { text: "string" }),
-  sensor("TimeSensor", "Something that happens at a time, such as the next sunrise", { time: "time" }),
+  sensor("TextSensor", "text-t", "Something with a text", { text: "string" }),
+  sensor("TimeSensor", "clock", "Something that happens at a time, such as the next sunrise", { time: "time" }),
 ] as const satisfies TypeDef[];

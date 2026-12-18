@@ -15,6 +15,7 @@ const Storyteller = await hub.defineType({
   name: "example.Storyteller",
   version: 1,
   description: "Tells the same story again and again, one word at a time",
+  icon: "book-open",
   outs: {
     story: { type: "text", description: "Each sentence has a start and an end" },
     power: {
@@ -29,6 +30,7 @@ const Listener = await hub.defineType({
   name: "example.Listener",
   version: 1,
   description: "Shows the latest sentence that it has heard",
+  icon: "ear",
   ins: { text: "text" },
   outs: { sentence: { type: "string", default: "" } },
 });

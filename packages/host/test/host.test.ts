@@ -380,6 +380,8 @@ test("the Host has icons that plugins and pages use by name", async () => {
   expect(outline).toStartWith("<svg");
   expect(filled).toStartWith("<svg");
   expect(filled).not.toBe(outline);
+  const names = await (await fetch(`${url}/icons/names.json`)).json();
+  expect(names.timer).toContain("clock");
   for (const name of ["no-such-icon", "..%2f..%2fpackage", "-fill"]) expect((await fetch(`${url}/icons/${name}.svg`)).status).toBe(404);
 });
 

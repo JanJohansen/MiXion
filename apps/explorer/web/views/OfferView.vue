@@ -6,6 +6,7 @@ import { describeType } from "@mixion/ui/text";
 import { routeTo } from "../route";
 import { useStore } from "../store";
 import ValueControl from "@mixion/ui/ValueControl.vue";
+import TypeIcon from "@mixion/ui/TypeIcon.vue";
 
 const props = defineProps<{ id: string }>();
 const { hub, offers, types } = useStore();
@@ -36,7 +37,7 @@ async function create() {
   <p v-if="!offer || !type" class="dim">This offer is not available at the moment.</p>
   <article v-else class="view">
     <header>
-      <h1>{{ offer.label }}</h1>
+      <h1><TypeIcon :type :category="offer.category" /> {{ offer.label }}</h1>
       <p v-if="type.description">{{ type.description }}</p>
       <a :href="routeTo('type', type.id)">{{ type.id }}</a>
     </header>

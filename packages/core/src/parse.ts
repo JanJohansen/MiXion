@@ -20,6 +20,7 @@ import { checkValue } from "./values";
 const TYPE_NAME = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/;
 const TYPE_ID = /^([^@]+)@([1-9][0-9]*)$/;
 const PORT_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
+const ICON_NAME = /^[a-z][a-z0-9-]*$/;
 const VARIABLE = /^\$[A-Z][A-Za-z0-9]*$/;
 const MAX_DEPTH = 16;
 
@@ -58,7 +59,7 @@ const STREAM_TYPES: typeof VALUE_TYPES = {
 /** Where a type is used decides what may be written next to its options. */
 type Place = "in" | "out" | "field" | "items";
 
-const DEFINITION_KEYS = ["name", "version", "extends", "description", "tags", ...PORT_KINDS];
+const DEFINITION_KEYS = ["name", "version", "extends", "description", "icon", "tags", ...PORT_KINDS];
 
 /**
  * Unknown options are ignored with a warning, so that a program made for a later version of
@@ -78,6 +79,7 @@ export function parseDefinition(input: unknown, warnings: Problem[] = []): Defin
     name: def.name,
     version: def.version as number,
     ...(def.description !== undefined && { description: text(def.description, "description") }),
+    ...(def.icon !== undefined && { icon: iconName(def.icon) }),
     extends: [...new Set(parents.map((id) => parseTypeId(id, "extends")))].sort(),
     tags: def.tags === undefined ? [] : [...new Set(texts(def.tags, "tags"))].sort(),
     ins: record(def.ins, "ins", (port, path) => parseType(port, path, "in", context) as Port),
@@ -200,6 +202,10 @@ function object(input: unknown, path: string): PlainObject {
 
 function text(input: unknown, path: string): string {
   return typeof input === "string" && input !== "" ? input : fail(path, "must be a text");
+}
+
+function iconName(input: unknown): string {
+  return typeof input === "string" && ICON_NAME.test(input) ? input : fail("icon", 'must be a name such as "timer"');
 }
 
 function texts(input: unknown, path: string): string[] {

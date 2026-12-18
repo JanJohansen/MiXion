@@ -2,9 +2,14 @@
 // Where a question is written.
 import { nextTick, onMounted, ref } from "vue";
 
-const { send } = defineProps<{ send: (text: string) => Promise<unknown>; disabled?: boolean }>();
+const { send, begun = "" } = defineProps<{
+  send: (text: string) => Promise<unknown>;
+  disabled?: boolean;
+  /** What is in the field from the start, for somebody to write the rest. */
+  begun?: string;
+}>();
 
-const text = ref("");
+const text = ref(begun);
 const isSending = ref(false);
 const problem = ref("");
 const field = ref<HTMLTextAreaElement>();
@@ -37,7 +42,11 @@ function onEnter(event: KeyboardEvent) {
   event.preventDefault();
   void submit();
 }
-onMounted(() => field.value?.focus());
+onMounted(() => {
+  fitHeight();
+  field.value?.focus();
+  field.value?.setSelectionRange(begun.length, begun.length);
+});
 </script>
 
 <template>

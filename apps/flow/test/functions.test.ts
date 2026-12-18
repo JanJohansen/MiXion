@@ -136,3 +136,19 @@ test("a function can be removed when no flow uses it, and its name used again", 
   // The hub still knows the type of the first one.
   expect(await save({ ins: { a: "string" }, code: "return { output: ins.a.length }" })).toBe("function.Sum@2");
 });
+
+test("a function has an icon, which a new version keeps unless it gets another", async () => {
+  const { setup, functions, save } = await start();
+  const iconOf = async (type: string) => (await setup.user.describe(type)).icon;
+  expect(await iconOf(await save())).toBe("function");
+  expect(await iconOf(await save({ icon: "plus" }))).toBe("plus");
+  expect(await save()).toBe("function.Sum@2"); // without one, nothing has changed
+  expect(await iconOf(await save({ code: "return { output: 0 }" }))).toBe("plus");
+  await expect(save({ icon: "https://example.com/a.svg" })).rejects.toThrow("icon");
+  expect((await functions.outs.functions.get())!.Sum).toMatchObject({ type: "function.Sum@3", icon: "plus" });
+
+  setup.stopServer();
+  await setup.startServer();
+  expect(await iconOf("function.Sum@3")).toBe("plus");
+  expect(setup.warnings).toEqual([]);
+});

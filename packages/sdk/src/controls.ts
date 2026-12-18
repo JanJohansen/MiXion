@@ -40,13 +40,13 @@ export interface ControlNode {
 }
 
 export interface Place {
-  /** An empty element. Its width can change, and is larger in the Explorer than in a flow. */
+  /** An empty element. Its size can change, since people can make a node larger, and is wider in the Explorer. */
   area: HTMLElement;
   node: ControlNode;
 }
 
 export interface Body {
-  /** In pixels. The editor must know the size of a node before it is drawn. */
+  /** The least height, in pixels. The editor must know the size of a node before it is drawn. */
   height: number;
   /** The least width of the node, in pixels. */
   width?: number;

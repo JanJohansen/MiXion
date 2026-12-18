@@ -28,6 +28,7 @@ import {
   showDetails,
   showSetting,
   sizeOf,
+  withPosition,
   updateNodes,
   versionText,
 } from "../web/logic";
@@ -189,6 +190,14 @@ test("controls have room on the node", () => {
   const withArea = { ...around, areaOf: (type: string) => (type === "logic.Not@1" ? { height: 100, width: 400 } : undefined) };
   expect(sizeOf("not", flow, withArea)).toEqual({ width: 400, height: size("not").height + 112 });
   expect(sizeOf("show", flow, withArea)).toEqual(size("show"));
+  // Somebody can give it another size. It is never too small for what it shows.
+  const sized = (layout: FlowContent["layout"], at = around) => (id: string) => sizeOf(id, { ...flow, layout }, at);
+  const { height } = size("show");
+  expect(sized({ show: [0, 0, 500, height + 90] })("show")).toEqual({ width: 500, height: height + 90 });
+  expect(sized({ show: [0, 0, 10, 10] })("show")).toEqual({ width: 220, height });
+  expect(sized({ not: [0, 0, 170, 900] })("not")).toEqual({ width: 170, height: size("not").height }); // Nothing can use more.
+  expect(sized({ not: [0, 0, 170, 900] }, withArea)("not")).toEqual({ width: 400, height: 900 });
+  expect(withPosition({ layout: { show: [0, 0, 500, 300] } }, "show", { x: 10, y: 20 })).toEqual([10, 20, 500, 300]);
   // Its ports are on its sides, and the next node is put below it.
   expect(anchor(portsOf("show", flow, around), "output", "from", 320).x).toBe(320);
   const { change } = addNode({ nodes: { show: nodes.show }, layout: { show: [0, 0] } }, nodes.not, "Not", { x: 300, y: 0 }, around);

@@ -4,9 +4,10 @@ import { computed } from "vue";
 import { describeType } from "@mixion/ui/text";
 import { routeTo } from "../route";
 import { useStore } from "../store";
+import TypeIcon from "@mixion/ui/TypeIcon.vue";
 
 const props = defineProps<{ id: string }>();
-const { types, objects, offers } = useStore();
+const { types, objects, offers, categories } = useStore();
 
 const type = computed(() => types.value.get(props.id));
 const instances = computed(() =>
@@ -45,7 +46,7 @@ const ports = computed(() => {
   <article v-else class="view">
     <header>
       <h1>
-        {{ type.name }} <span class="dim">version {{ type.version }}</span>
+        <TypeIcon :type :category="categories.get(type.id)" /> {{ type.name }} <span class="dim">version {{ type.version }}</span>
       </h1>
       <p v-if="type.description">{{ type.description }}</p>
       <div class="chips">

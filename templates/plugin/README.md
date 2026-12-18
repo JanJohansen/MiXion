@@ -13,6 +13,9 @@ Restart MiXion (`bun mixion start`) after a change.
 MiXion shows the plugin in Administration, under Plugins, with `description`, `author`, `homepage`, `repository` and
 `license` from `package.json`, and `icon.svg`.
 
+A type can have an icon in lists and flows, such as `icon: "timer"`. The names are those of
+[Phosphor](https://phosphoricons.com). `icon` in `package.json` can be such a name too.
+
 Remove the parts that you do not need, here and under `mixion` in `package.json`.
 
 If the program must know something, such as an address, list it under `mixion` in `package.json`. The

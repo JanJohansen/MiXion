@@ -5,7 +5,12 @@ import type { Body } from "@mixion/sdk/controls";
 import { ref, watch } from "vue";
 import { showBody } from "./controls";
 
-const props = defineProps<{ body: Body; object: RemoteObject }>();
+const { extra = 0, ...props } = defineProps<{
+  body: Body;
+  object: RemoteObject;
+  /** Height that somebody has given it besides what the plugin asks for. */
+  extra?: number;
+}>();
 
 const area = ref<HTMLElement>();
 const problem = ref("");
@@ -20,7 +25,7 @@ watch(
 </script>
 
 <template>
-  <div class="plugin-area" :style="{ height: `${body.height}px` }">
+  <div class="plugin-area" :style="{ height: `${body.height + extra}px` }">
     <div ref="area" class="area" />
     <p v-if="problem" class="problem" role="alert" :title="problem">{{ problem }}</p>
   </div>

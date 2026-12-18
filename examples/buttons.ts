@@ -17,6 +17,7 @@ const type = await hub.defineType({
   name: "example.Button",
   version: 1,
   description: "A button that can also be pressed from a program",
+  icon: "hand-tap",
   events: { pressed: {} },
   calls: { press: {} },
 });

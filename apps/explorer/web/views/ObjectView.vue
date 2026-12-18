@@ -10,11 +10,12 @@ import { useControls } from "@mixion/ui/controls";
 import InPort from "@mixion/ui/InPort.vue";
 import PluginArea from "@mixion/ui/PluginArea.vue";
 import StreamView from "@mixion/ui/StreamView.vue";
+import TypeIcon from "@mixion/ui/TypeIcon.vue";
 import OutPort from "./OutPort.vue";
 import PortRow from "./PortRow.vue";
 
 const props = defineProps<{ id: string }>();
-const { objects, types, links } = useStore();
+const { objects, types, links, categories } = useStore();
 
 const item = computed(() => objects.value.get(props.id));
 const descriptor = computed(() => item.value?.descriptor);
@@ -92,7 +93,7 @@ async function remove() {
   <article v-else class="view">
     <header>
       <div>
-        <h1>{{ descriptor.name }}</h1>
+        <h1><TypeIcon :type="registered" :category="categories.get(descriptor.type)" /> {{ descriptor.name }}</h1>
         <code class="dim">{{ id }}</code>
       </div>
       <div class="chips">
