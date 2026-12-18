@@ -201,7 +201,7 @@ const changeLink = (exclusive: boolean) =>
           port="ins.input"
         />
       </section>
-      <slot name="code" :id="node.id" :type="node.content.create" />
+      <slot name="code" :id="node.id" :type="node.content.create" :object="node.content.object" />
     </template>
 
     <template v-else-if="link">

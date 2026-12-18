@@ -173,7 +173,7 @@ Any approved device can register a type. Sharing *objects* of that type is what 
 - **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
 - **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
 - **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.
-- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Functions`, `Recorder`, `ModelProvider`, `Harness`, `Agent`, `Session`, `AskAgent`, `Tool`, `SessionManager`, `Instructions`, `Skill`, `AgentFiles`, `OutsideAgent`, `AudioSink`, `AudioStation`, `SpeechModel`, `SpeechToTextModel`, `TextToSpeechModel`, `Voice`, `Voices`, `SpeechToText` and `TextToSpeech`.
+- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Functions`, `SharedValues`, `Recorder`, `ModelProvider`, `Harness`, `Agent`, `Session`, `AskAgent`, `Tool`, `SessionManager`, `Instructions`, `Skill`, `AgentFiles`, `OutsideAgent`, `AudioSink`, `AudioStation`, `SpeechModel`, `SpeechToTextModel`, `TextToSpeechModel`, `Voice`, `Voices`, `SpeechToText` and `TextToSpeech`.
 - **During development,** `hub --dev` allows an incompatible replacement if no other client is sharing objects of that type.
 
 Types other than the standard ones normally live in the hub's memory only. Clients register them again when they reconnect.
@@ -765,7 +765,7 @@ Start and Send together set an in once at startup. If the in also follows a sens
 
 - An operator computes again when any of its ins changes.
 - If an in it needs is `null`, the out is `null`.
-- A loop is refused when deploying, unless it passes through an operator with the tag `delay`, such as Delay. A Tool for agents has it too: a flow begins and ends there, and an answer never starts the flow again. Only operators count as a part of a loop. A device can be linked to itself, as in a thermostat.
+- A loop is refused when deploying, unless it passes through an operator with the tag `delay`, such as Delay. A Tool for agents has it too: a flow begins and ends there, and an answer never starts the flow again. Operators and shared values (11.9) count as a part of a loop. A device can be linked to itself, as in a thermostat.
 - Log uses `follow`, so it shows earlier entries first and then live ones.
 
 **Functions and scripts** contain code written by the user. Their ports and their code are written in the editor, and each registers its own type, such as `function.Average` or `script.HallLight`. They are in the palette, and all flows can use them, like any other node. TypeScript comes first. Python comes later, with a runner of its own.
@@ -884,6 +884,29 @@ The node **Screen** shows the `video` that is linked to it, with the time of the
 **Screen also plays the `audio` that is linked to it,** in the page that shows it, so it does not take the speaker that a voice uses. Sound is off in each page until somebody presses "Sound" on the node, since browsers allow none before that, and several pages can show the same node. It comes only while the picture does. If it falls more than half a second behind, some of it is left out.
 
 Later, a plugin may change more of a node than the `body`, with a template for the whole node. The editor will still draw the ends of links.
+
+### 11.9 Shared values
+
+A flow only knows its own nodes. A **shared value**, such as "Somebody is home", is how flows tell each other something. One flow works it out, and others use it. It is an object on the hub, so dashboards, agents and the Explorer use it too, and its history can be recorded.
+
+- **It is made in the editor,** with a name and what it is: on or off, a number, a text, a choice or a colour. A number can have a unit and a range. It is then in the palette, under Shared values.
+- **Each has a type of its own,** such as `shared.SomebodyIsHome@1`, with the tag `shared`. Its in and its out have the right kind, unit and choices, and links are checked as usual. What it is cannot be changed later. The name can.
+
+| Port | What it is for |
+|---|---|
+| in `value` | a link from any number of flows, or a control |
+| out `value` | what it is now |
+| call `set` | set it once, with an event such as from Send |
+| call `toggle` | only if it is on or off, such as for a button |
+| call `rename`, out `saidLast` | details, which nodes leave out |
+
+- **The latest change counts,** whichever flow, device or person makes it. An ordinary in refuses a second link, since two flows would otherwise decide over the same lamp without knowing it. The in of a shared value therefore has `multi` (9), and the flow server decides what it means.
+- **Only a change counts.** After a restart, everything that is linked to it tells its value again. The flow server has saved what each of them said last, in `saidLast`, so this does not replace a newer value. A value that is missing or `stale` changes nothing.
+- **It begins** as off, or as the first choice. A number, text or colour has no value until it is set.
+- **It is kept** by the hub, also when nothing uses it, until somebody removes it. Flows that use it then have a problem.
+- **A loop through a shared value is refused** within one flow, also when the value is on the canvas twice. A loop through several flows is not found yet.
+
+The flow server makes them, through an object with the standard type `SharedValues@1`. Its call `make` needs no permission besides the one to use that object, so an agent can be allowed to make them too.
 
 ## 12. Identity and permissions
 

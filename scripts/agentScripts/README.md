@@ -20,6 +20,7 @@ node pi.mjs              a test
 | `models.mjs` | the plugin Model servers, with a key | | `connectors/models`, settings in `packages/host` | pretended |
 | `graph.mjs` | nodes with a look of their own, also with mistakes | | `operators/graph`, controls in `apps/flow` and `packages/sdk` | none |
 | `descriptions.mjs` | what ports are for: on nodes, in the Inspector, and in the editor for functions. Also the node Time of day | | the flow editor in `apps/flow`, `operators/time` | none |
+| `shared.mjs` | shared values: made in the editor, set on a node, renamed and removed | | shared values in `apps/flow` | none |
 | `history.mjs` | graphs with several lines that begin with what happened earlier, in the flows from `examples/flows`. Home Assistant is pretended, and Energinet is the real one, on the internet | `home`, `electricity` | `operators/graph`, `connectors/homeassistant`, `connectors/energinet`, history in `packages/sdk` | none |
 | `agentflow.mjs` | an agent and a conversation in a flow | | `apps/flow`, `apps/basic`, `packages/agent` | pretended |
 | `streams.mjs` | streams in the Explorer, the Recorder and a flow | `explorer`, `recorder`, `flow` | streams in `packages/core`, `packages/hub` and `packages/sdk`, `apps/explorer`, `apps/recorder` | none |

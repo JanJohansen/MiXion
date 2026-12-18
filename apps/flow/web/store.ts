@@ -67,7 +67,11 @@ export function createStore(hub: Hub, controls: PluginControls) {
       .filter(({ descriptor }) => descriptor.lineage.includes("Flow@1"))
       .sort((a, b) => a.descriptor.name.localeCompare(b.descriptor.name)),
   );
-  return { hub, lists, around, controls, flows, functions: useFunctions(objects) };
+  /** What makes shared values. It is missing while the flow server does not run. */
+  const sharedValues = computed(
+    () => [...objects.value.values()].find(({ descriptor }) => descriptor.type === "SharedValues@1" && descriptor.online)?.object,
+  );
+  return { hub, lists, around, controls, flows, functions: useFunctions(objects), sharedValues };
 }
 
 export type Store = ReturnType<typeof createStore>;

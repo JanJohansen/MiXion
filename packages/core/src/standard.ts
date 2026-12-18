@@ -738,6 +738,25 @@ export const STANDARD_TYPES = [
     },
   },
   {
+    name: "SharedValues",
+    version: 1,
+    description: "Makes values that all flows can use, such as \"Somebody is home\"",
+    calls: {
+      make: {
+        description: "Make a shared value. Remove it as any other object",
+        args: {
+          name: { type: "string", description: 'Such as "Somebody is home"' },
+          kind: { type: "enum", options: ["boolean", "number", "string", "color", "choice"], description: "A boolean is on or off" },
+          options: { type: "list", items: "string", default: [], description: "What can be chosen, for a choice. It begins with the first" },
+          unit: { type: "string", default: "", description: 'For a number, such as "°C"' },
+          range: { type: "list", items: "number", default: [], description: "For a number: the lowest and the highest, or nothing" },
+          description: { type: "string", default: "", description: "What it is for" },
+        },
+        result: { object: "string" },
+      },
+    },
+  },
+  {
     name: "Harness",
     version: 1,
     description: "A program that runs conversations with AI models",

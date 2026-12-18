@@ -2,17 +2,18 @@
 // The editor of one flow: the palette, the diagram and what is selected.
 import { useValue } from "@mixion/sdk/vue";
 import { computed, onScopeDispose, ref, useTemplateRef, watch } from "vue";
-import type { FlowContent } from "../shared/flow";
+import { type FlowContent, isShared } from "../shared/flow";
 import CodeEditor from "./CodeEditor.vue";
 import Canvas, { type Selection } from "./Canvas.vue";
 import Inspector from "./Inspector.vue";
 import { addNode, type Change, isDeployed, type Point, removeItems, updateNodes, versionText } from "./logic";
 import Palette, { type PaletteItem } from "./Palette.vue";
+import SharedValueDialog from "./SharedValueDialog.vue";
 import { codeOf, type FlowObject, useDraft, useStore } from "./store";
 
 const props = defineProps<{ flow: FlowObject; name: string; online: boolean }>();
 
-const { hub, around, flows, functions } = useStore();
+const { hub, around, flows, functions, sharedValues } = useStore();
 const { draft, isLoaded, problem, change, undo, redo, canUndo, canRedo } = useDraft(props.flow);
 const { value: active } = useValue<FlowContent>(props.flow.outs.active);
 const { value: status } = useValue(props.flow.outs.status);
@@ -67,6 +68,10 @@ function useCode({ type, name, isEverywhere }: { type: string; name: string; isE
   if (!before) add({ id: type, label: name, hint: "", node: { create: type } });
   else if (isEverywhere || node) void update(type, isEverywhere ? undefined : node);
 }
+
+/** The shared value that is being edited. Without an id, it is a new one. */
+const editedValue = ref<{ id?: string } | null>(null);
+const isSharedValue = (object: string | undefined) => isShared(around.typeOfObject(object ?? "") ?? "");
 
 /** Gives one node this version of its type, or all nodes in all flows. */
 async function update(type: string, node?: string) {
@@ -159,9 +164,12 @@ function show(place: string) {
     <p v-else-if="notice" class="note" role="status">{{ notice }}</p>
 
     <Palette class="palette" @add="add">
-      <template #item="{ type, label }">
+      <template #item="{ type, object, label }">
+        <button v-if="isSharedValue(object)" type="button" class="quiet" :aria-label="`Edit ${label}`" @click="editedValue = { id: object! }">
+          Edit
+        </button>
         <button
-          v-if="type && hasCode(type)"
+          v-else-if="type && hasCode(type)"
           type="button"
           class="quiet"
           :aria-label="`Edit ${label}`"
@@ -170,9 +178,12 @@ function show(place: string) {
           Edit
         </button>
       </template>
-      <div v-if="canCode" class="new">
-        <button type="button" @click="edited = { kind: 'script' }">New script</button>
-        <button type="button" @click="edited = { kind: 'function' }">New function</button>
+      <div class="new">
+        <button v-if="sharedValues" type="button" @click="editedValue = {}">New shared value</button>
+        <template v-if="canCode">
+          <button type="button" @click="edited = { kind: 'script' }">New script</button>
+          <button type="button" @click="edited = { kind: 'function' }">New function</button>
+        </template>
       </div>
     </Palette>
     <Canvas
@@ -214,8 +225,9 @@ function show(place: string) {
         </ul>
       </section>
       <p v-else class="dim">Select a node or a link to see and change it.</p>
-      <template #code="{ type, id }">
-        <button v-if="type && hasCode(type)" type="button" @click="editCode(type, id)">
+      <template #code="{ type, object, id }">
+        <button v-if="isSharedValue(object)" type="button" @click="editedValue = { id: object! }">Edit the shared value</button>
+        <button v-else-if="type && hasCode(type)" type="button" @click="editCode(type, id)">
           {{ type.startsWith("script.") ? "Edit the script" : "Edit the function" }}
         </button>
       </template>
@@ -227,6 +239,12 @@ function show(place: string) {
       :is-from-node="edited.node !== undefined"
       @close="edited = null"
       @saved="useCode"
+    />
+    <SharedValueDialog
+      v-if="editedValue"
+      :id="editedValue.id"
+      @close="editedValue = null"
+      @made="({ id, name }) => add({ id, label: name, hint: '', node: { object: id } })"
     />
   </div>
 </template>

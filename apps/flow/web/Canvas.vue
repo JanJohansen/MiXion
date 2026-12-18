@@ -2,7 +2,7 @@
 // The diagram: moving nodes, drawing links, and looking around.
 import type { Json } from "@mixion/core";
 import { computed, onMounted, onScopeDispose, reactive, ref, shallowRef, watch } from "vue";
-import { type FlowContent, splitEnd, typeOfNode } from "../shared/flow";
+import { type FlowContent, type FlowNode, isShared, splitEnd, typeOfNode } from "../shared/flow";
 import {
   anchor,
   type Change,
@@ -71,6 +71,11 @@ function problemAt(place: string): string | undefined {
   return props.problems[`draft.${place}`] ?? props.problems[place];
 }
 
+function kindOf({ object, create = "" }: FlowNode, type = object): string {
+  if (!object) return versionText(create);
+  return isShared(type!) ? "Shared value" : type!;
+}
+
 const offers = computed(() => [...lists.offers.value.values()]);
 const nodes = computed(() =>
   Object.entries(props.draft.nodes ?? {}).map(([id, node]) => {
@@ -86,7 +91,7 @@ const nodes = computed(() =>
       node,
       item,
       title: titleOf(store, node, item) ?? id,
-      kind: node.object ? (item?.descriptor.type ?? node.object) : versionText(node.create ?? ""),
+      kind: kindOf(node, item?.descriptor.type),
       newer: node.create && newerType(node.create, offers.value),
       ports: portsOf(id, props.draft, around),
       problem: problemAt(`nodes.${id}`),

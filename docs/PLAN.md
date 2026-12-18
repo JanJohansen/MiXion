@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Steps 11B to 11E are next, and [PROPOSALS.md](PROPOSALS.md) has the proposals for them. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Of step 11B, shared values are built. Steps 11B to 11D are next, and [PROPOSALS.md](PROPOSALS.md) has the details. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
 
 ## Approach
 
@@ -301,7 +301,7 @@ Agreed on 2026-12-18:
 
 - [x] All built-in nodes say what each port is for, which an agent chooses by, and people see on the nodes (2026-12-18)
 - [x] The node "Time of day" (2026-12-18). Sunrise and sunset come later
-- [ ] Shared values, which all flows, agents and dashboards can use. Proposed in [PROPOSALS.md](PROPOSALS.md), section 2
+- [x] Shared values, which all flows, agents and dashboards can use (2026-12-18, DESIGN 11.9)
 - [ ] The tools to find nodes and read flows (PROPOSALS, section 3, for this and what follows)
 - [ ] Drafts
 - [ ] Deploying, after a person has seen what is different
@@ -315,7 +315,7 @@ Wanted since 2026-12-18. It comes after 11B, so that the agent gets its place in
 
 - [ ] The frame, which has been agreed on: icons to the far left, a side bar that can be hidden and made wider, administration and settings at the bottom
 - [ ] A tree of flows, with folders
-- [ ] Icons on nodes and functions, and a look of our own. Phosphor and a colour for each kind of node are proposed
+- [ ] Icons from Phosphor on nodes and functions, a colour for each kind of node, and a look of our own. Agreed on 2026-12-18
 - [ ] The size of nodes in a flow can be changed
 - [ ] The other apps, Settings, and phones
 - [ ] "Help me change this flow" in the flow editor
@@ -325,22 +325,13 @@ Wanted since 2026-12-18. A dashboard is a page in MiXion, with an editor where t
 
 - [ ] Tiles for devices and shared values, in a grid or placed freely, with a preview while they are dragged
 - [ ] The dashboard as a node in flows, with a port for each tile that a flow decides
-- [ ] Scenes for light, with brightness and colour temperature
+- [ ] MiXion's own scenes for light, with brightness and colour temperature. What a slider changes counts until a scene is chosen again, and "Save" keeps it
 - [ ] Graph and camera
+- [ ] A certificate that tablets and phones trust, which the microphone and H.264 need (DESIGN 12.6). There is a domain name that can be used, so nothing has to be installed on them
 - [ ] The microphone and the speaker of a browser on every page, and a button to talk with an agent
 - [ ] Dashboards that an agent makes
 
 **Done when** a tablet in the kitchen can choose a scene, change its brightness and colour temperature, show the temperature and the humidity, and talk with an agent.
-
-### 11E. Users and groups
-Wanted since 2026-12-18 for dashboards, and prepared in DESIGN 12.4. What somebody may do is decided by the user who is logged in, and the groups of that user. The first thoughts are in [PROPOSALS.md](PROPOSALS.md), section 6, and it needs a design of its own before it is built.
-
-- [ ] The design, agreed on
-- [ ] Users, groups and logging in
-- [ ] Permissions for rooms and single objects
-- [ ] A certificate that tablets and phones trust (DESIGN 12.6), which the microphone and H.264 need
-
-**Done when** a tablet that is logged in as a guest can use the light in the living room, and can neither see nor open a lock.
 
 ### 12. Internet gateway
 Public hub, outbound connection, approval per object.
@@ -376,6 +367,7 @@ Still to come:
 - [ ] The same controls on dashboards
 
 ### Later
+- **Users and groups** (moved from step 11E on 2026-12-18, prepared in DESIGN 12.4). Until then, a tablet is approved as a device, as today. It needs a design of its own first, and the first thoughts are in [PROPOSALS.md](PROPOSALS.md), section 6. Agreed: each person can log in, and each tablet has a user of its own. People use a password, and a short PIN to change the user on a tablet that is approved. Done when a tablet that is logged in as a guest can use the light in the living room, and can neither see nor open a lock
 - **Films and Plex** (moved from step 11 on 2026-12-18): the direct route with temporary URLs, a video library, then Plex, and long lists through `Collection`. Done when a film can be paused and searched through without affecting another viewer, a camera and a film can be linked to the same player type, and a library of 5,000 titles can be browsed without downloading all of it, in a page that follows its changes
 - **Talking through the doorbell** (moved from step 11 on 2026-12-18)
 - Nodes for a microphone and a speaker that are connected to a machine, without a browser
@@ -390,7 +382,7 @@ Still to come:
 - Several flow servers, with a choice of where a flow runs. An ESP32 could be a small one, with the operators that are built into its firmware
 - Each flow in a process of its own, with its own key
 - Flows with the permissions of whoever deployed them, when there are several users
-- Loop detection: stop code that never ends, and find links that go in a circle through devices or several flows. Today, only a loop of operators in one flow is found
+- Loop detection: stop code that never ends, and find links that go in a circle through devices or several flows. Today, only a loop of operators and shared values in one flow is found
 - A plugin browser: find plugins in a list, and see what they are before they are installed. Implement a plugin registry somehow - maybe on github?
 - Management of plugins in the browser: install from an address, update and remove, also with the settings and stored values of the plugin
 - Publishing: a way to offer locally developed plugins, with versions that can be checked, and the SDK on npm

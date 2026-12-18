@@ -4,7 +4,7 @@ import { useOpenGroups } from "@mixion/ui/groups";
 import GroupTitle from "@mixion/ui/GroupTitle.vue";
 import { groupByDevice, matchesText } from "@mixion/ui/text";
 import { computed, ref } from "vue";
-import type { FlowNode } from "../shared/flow";
+import { type FlowNode, isShared } from "../shared/flow";
 import { newestOnly } from "./logic";
 import { useStore } from "./store";
 
@@ -21,7 +21,7 @@ export interface PaletteItem {
 const emit = defineEmits<{ add: [item: PaletteItem] }>();
 
 /** Flows cannot be nodes yet, and the flow server may not use the others. */
-const HIDDEN = ["Flow@1", "Devices@1", "Plugins@1", "Functions@1"];
+const HIDDEN = ["Flow@1", "Devices@1", "Plugins@1", "Functions@1", "SharedValues@1"];
 
 const { lists, around } = useStore();
 const search = ref("");
@@ -29,7 +29,8 @@ const search = ref("");
 const groups = computed(() => {
   const operators = new Map<string, PaletteItem[]>();
   for (const { id, type, label, category } of newestOnly([...lists.offers.value.values()])) {
-    if (HIDDEN.includes(type)) continue;
+    // A shared value is made once, and is then an object.
+    if (HIDDEN.includes(type) || isShared(type)) continue;
     const { description: hint = type } = around.type(type) ?? {};
     const item = { id, label, hint, node: { create: type } };
     operators.set(category || "Other", [...(operators.get(category || "Other") ?? []), item]);
@@ -37,10 +38,21 @@ const groups = computed(() => {
   const devices = [...lists.objects.value.values()].filter(
     ({ descriptor }) => !descriptor.internal && !HIDDEN.some((type) => descriptor.lineage.includes(type)),
   );
+  const isOurs = ({ descriptor }: (typeof devices)[number]) => isShared(descriptor.type);
+  const shared = devices.filter(isOurs).sort((a, b) => a.descriptor.name.localeCompare(b.descriptor.name));
   const isShown = (group: string) => (item: PaletteItem) => matchesText(search.value, item.label, item.hint, group, ...(item.words ?? []));
   return [
+    {
+      title: "Shared values",
+      items: shared.map(({ descriptor: { id, name, type } }): PaletteItem => ({
+        id,
+        label: name,
+        hint: around.type(type)?.description ?? "",
+        node: { object: id },
+      })),
+    },
     ...[...operators].sort(([a], [b]) => a.localeCompare(b)).map(([title, items]) => ({ title, items })),
-    ...groupByDevice(devices).map(({ device, items }) => ({
+    ...groupByDevice(devices.filter((item) => !isOurs(item))).map(({ device, items }) => ({
       title: device,
       items: items.map(({ descriptor: { id, name, type, lineage, labels } }) => ({
         id,
@@ -83,7 +95,7 @@ function drag(event: DragEvent, item: PaletteItem) {
             {{ item.label }}
             <small v-if="item.room" class="dim">{{ item.room }}</small>
           </button>
-          <slot name="item" :type="'create' in item.node ? item.node.create : undefined" :label="item.label" />
+          <slot name="item" :type="'create' in item.node ? item.node.create : undefined" :object="'object' in item.node ? item.node.object : undefined" :label="item.label" />
         </div>
       </section>
       <p v-if="groups.length === 0" class="dim">Nothing matches the search.</p>

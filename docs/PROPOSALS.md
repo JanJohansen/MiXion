@@ -1,6 +1,6 @@
 # MiXion – proposals for what comes next
 
-Written on 2026-12-18 for steps 11B to 11E in [PLAN.md](PLAN.md), and changed the same day after the first answers. Nothing here is built, except what is said to be. When a part has been agreed on, it moves to [DESIGN.md](DESIGN.md), and in the end this file is deleted.
+Written on 2026-12-18 for steps 11B to 11D in [PLAN.md](PLAN.md), and changed the same day after the first answers. All of it has been agreed on, except section 6, which is for later. When a part is built, it moves to [DESIGN.md](DESIGN.md), and in the end this file is deleted.
 
 **See it first:** open [mockups/workbench.html](mockups/workbench.html) in a browser. Nothing in it is real. Try to:
 - drag a tile on the dashboard, and see the others make room before you let go
@@ -34,19 +34,9 @@ Written on 2026-12-18 for steps 11B to 11E in [PLAN.md](PLAN.md), and changed th
 
 **Built on 2026-12-18:** the descriptions of all ports, and the node **Time of day**, which is on between two times.
 
-## 2. Shared values: a state that all flows can use
+## 2. Shared values
 
-Asked: how can flows share states? Perhaps with nodes for a global state?
-
-**Proposal: a shared value is an object of its own,** such as "Somebody is home" or "House mode". It has a name and a kind: on or off, a number, a text, a colour, or one of some choices.
-
-- **One node in any number of flows.** Its in `value` sets it, and its out `value` follows it. There is no need for one node to write and another to read.
-- **Everything else can use it too,** since it is an ordinary object: dashboards, agents, the Explorer and the Recorder. The rules and permissions are the same as for a lamp.
-- **It is saved,** so it is the same after a restart.
-- **If several flows set it, the last one counts,** as for a lamp.
-- A new one is made in the list of nodes, or by an agent in a draft.
-
-To link directly to a node inside another flow is not proposed. The other flow could then not be changed without breaking this one, and nobody could see why.
+Built on 2026-12-18, and described in DESIGN 11.9. One thing is not as it was proposed here: "the last one counts, as for a lamp" was wrong, since a lamp refuses a link from a second flow. A shared value takes links from any number of flows, and the latest change counts.
 
 ## 3. Flows that an agent makes (11B)
 
@@ -96,7 +86,7 @@ Each app still has a page of its own, and gets its side bar from `packages/ui`, 
 
 ### Where a tile gets its data
 
-Asked: do dashboards link to flows, or is a dashboard a node that flows can use? **Proposal: both, and most tiles need no flow at all.**
+Asked: do dashboards link to flows, or is a dashboard a node that flows can use? **both, and most tiles need no flow at all.**
 
 | A tile shows | How | Example |
 |---|---|---|
@@ -117,7 +107,7 @@ The last one works as functions do today: each dashboard has a type of its own, 
 
 Asked: a button for each scene, with brightness and colour temperature within it.
 
-**Proposal: an object "Scenes"** for a group of lamps, such as "Light in the kitchen":
+**an object "Scenes"** for a group of lamps, such as "Light in the kitchen":
 
 - It knows which lamps belong to it, and what each of them does in each scene.
 - Its ins are `scene`, `brightness` and `colorTemperature`. They are for the whole group: at 50 %, each lamp has half of what the scene says.
@@ -131,7 +121,7 @@ The microphone and the speaker of a browser are an object today, but only while 
 
 A browser only gives its microphone to a page with a certificate that it trusts (DESIGN 12.6). The same is true for decoding H.264, so a camera on a tablet has only JPEG pictures without it. **A certificate is therefore needed before dashboards on tablets can talk.**
 
-## 6. Users and groups (11E)
+## 6. Users and groups, later
 
 Today a browser is approved as a device, and has permissions for types of objects. DESIGN 12.4 has prepared for users: permissions belong to an identity, and a user is another kind of it.
 
@@ -143,37 +133,23 @@ Today a browser is approved as a device, and has permissions for types of object
 
 This is the part that needs most care, since it decides who can open a door. It gets a design of its own before it is built.
 
-## 7. Suggested order
+## 7. The order
 
-1. **Shared values,** which flows, agents and dashboards all need
+1. **Shared values.** Built
 2. **Flows that an agent makes** (11B): read, drafts, deploying, code, measuring
 3. **The look** (11C): the frame and the tree, icons and colours, the size of nodes, then the other apps
-4. **Dashboards** (11D): tiles for devices, the grid and free, the ports for flows, scenes, graph and camera, then sound
-5. **Users and groups** (11E), and the certificate
+4. **Dashboards** (11D): tiles for devices, the grid and free, the ports for flows, scenes, graph and camera, then the certificate and sound
 
-Until 5 is done, dashboards work on browsers that are approved as today.
+Users and groups are for later. Until then, dashboards work on browsers that are approved as today, and a tablet should not hang where guests can reach it.
 
-## 8. Questions
+## 8. What was answered on 2026-12-18
 
-Answer by number. Each has a suggestion.
-
-**Needed first**
-
-1. **Shared values as in section 2?** Suggestion: yes.
-
-**The look**
-
-2. **Phosphor icons, and a colour for each kind, as in the mockup?** Suggestion: yes.
-
-**Dashboards**
-
-3. **When somebody moves a slider in a scene, should the scene remember it?** Suggestion: no, it counts until a scene is chosen again, and "Save" keeps it.
-4. **Should MiXion have its own scenes, or show those in Home Assistant?** Suggestion: its own, which can have lamps from everywhere.
-5. **When should users and groups come?** Suggestion: after the first dashboards, but before a tablet hangs where guests can reach it.
-
-**Users and tablets**
-
-6. **Does each person log in, or is it enough that each tablet has a user?** Suggestion: both can be done. The tablet stays logged in as "Tablets", and people log in on their own phones.
-7. **How does somebody log in?** Suggestion: a password, and a short PIN for changing the user on a tablet that is approved.
-8. **Is there a domain name that could be used,** such as `home.example.com`? Then tablets need no certificate installed. Without one, MiXion can make its own certificate, which must be installed once on each tablet and phone. Do not write the name here, since this file is public.
-9. **Do the tablets show the mockup as it should be?** An old one may have an old browser, which decides what a dashboard can do. The easiest test is to open the mockup on each of them.
+1. Shared values as proposed.
+2. Phosphor icons, and a colour for each kind of node.
+3. A scene does not remember what a slider changes. It counts until a scene is chosen again, and "Save" keeps it.
+4. MiXion has its own scenes.
+5. Users and groups come later.
+6. Each person can log in, and each tablet has a user of its own.
+7. A password, and a short PIN for changing the user on a tablet that is approved.
+8. There is a domain name, so tablets need no certificate installed.
+9. The tablets are new enough. Dashboards may use what modern browsers can do.

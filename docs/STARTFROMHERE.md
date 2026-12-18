@@ -12,13 +12,13 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 Last updated 2026-12-18. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, and the camera in step 11 are built, and are used at home: the doorbell works with video and sound. A voice that was made again with DPDFNet is much better, also with the "k" before sentences. The node Graph can now draw several lines, which begin with what happened earlier, and two flows show it. Ports now say what they are for, and there is a node that knows the time of day. Films, Plex and talking through the doorbell wait. Flows and nodes that an agent makes come next, then a new look, then dashboards, and then users and groups. [PROPOSALS.md](PROPOSALS.md) has a proposal for each.
+**In short:** step 10, audio and voice, and the camera in step 11 are built, and are used at home: the doorbell works with video and sound. A voice that was made again with DPDFNet is much better, also with the "k" before sentences. The node Graph can now draw several lines, which begin with what happened earlier, and two flows show it. Ports now say what they are for, and there is a node that knows the time of day. Films, Plex and talking through the doorbell wait. Flows can share values, such as "Somebody is home". Flows and nodes that an agent makes come next, then a new look, and then dashboards. [PROPOSALS.md](PROPOSALS.md) has the details, which have been agreed on.
 
 ## First, when you are back
 
 1. **Restart MiXion,** if it says that there is a new version.
 2. **Hold the mouse over a port** of a node in Flows, to see what it is for. Functions and scripts have a field for it, under each port.
-3. **Open the mockup** [mockups/workbench.html](mockups/workbench.html) in a browser, and try it. It was changed after the first answers: tiles can be dragged and made larger, flows are in folders, and the dashboard is also a node.
+3. **Make a shared value** in Flows, with the button "New shared value" at the bottom left. Put it in two flows, and see that the latest change counts.
 4. **Choose what is said in one go** in Audio, under "Voices". With OmniVoice, try "The first sentence, then the rest together".
 5. **Copy a voice with Pocket 100M,** which is installed. For that, accept the terms at https://huggingface.co/kyutai/pocket-tts, make a token that may read at https://huggingface.co/settings/tokens, and write it in the settings of the plugin.
 
@@ -33,7 +33,7 @@ If these have not been done already:
 
 ## Questions to be answered
 
-They are in [PROPOSALS.md](PROPOSALS.md), section 8, each with a suggestion. Open the [mockup](mockups/workbench.html) in a browser first. Only question 1, about shared values, is needed for the next task.
+None.
 
 ## Where we are
 
@@ -51,6 +51,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Agents have rules** for what they may do, and ask people in the chat (DESIGN 14.7). The new permission `system` is needed to let them use files and commands.
 - **Nodes have controls** (DESIGN 11.7): a Text box, Show, buttons and a countdown. A type only marks its ports, so plugins can use it too. **A plugin can also show its nodes in its own way** (DESIGN 11.8), which Graph does with D3. It was tested in a browser, also with a faulty control.
 - **Graph draws several lines** since 2026-12-18 (DESIGN 11.8): sensors are linked to its in `numbers`, and each line has a name and a colour. They begin with the history from the Recorder, or else from Home Assistant or Energinet, which now answer for it (DESIGN 6.4). It works at home, with both flows.
+- **Flows have shared values** since 2026-12-18 (DESIGN 11.9): objects with a type of their own, that any number of flows set and follow. It was tested in a browser, and with two flows and a restart in the tests.
 - **Agents and conversations work in flows** (DESIGN 14.7): Text box → Conversation with Basic → Show, with an Agent linked to the conversation. It was tested in a browser with a pretend model server, also after a restart, but not yet with the real Seppia.
 - **Seppia is a plugin.** It has the modes `off`, `auto` and `on` (DESIGN 14.6). With `auto`, it starts when somebody asks a question, and stops when it has not been used for 30 minutes. It was tested with the real model, and its files are in [connectors/seppia/](../connectors/seppia/).
 - **Other model servers are a plugin too,** "Model servers" (DESIGN 14.8), for LM Studio, Ollama, OpenRouter and others. It was tested in a browser with the real LM Studio, and with a pretend server that needs a key. The first answer from LM Studio came after 14 seconds, while the model was loaded.
@@ -59,7 +60,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Data from the version before Pi still works.** Old agents and conversations were opened with the new version in a browser.
 - **The tests follow the changes** since 2026-12-17: `bun run check --changed`. The slowest tests were made faster, and the long browser tests have parts. `skills.mjs` and `real-pi.mjs` have not been divided, since they need a real model to be tried.
 - **The Recorder could show a gap after the first event or record that followed it.** This was found by a test that sometimes failed, and is corrected. What was recorded before is not changed.
-- Everything is committed on `main`, and the full check passes with 826 tests.
+- Everything is committed on `main`, and the full check passes with 831 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -111,15 +112,19 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 29. **An agent makes drafts of all flows, and to deploy is a tool of its own,** which always asks. It may write functions and scripts, which a person reads and saves. People ask for it in Chat first (2026-12-18).
 30. **The new look is like VS Code,** as in the mockup, with flows in folders and a look of our own (2026-12-18).
 31. **Dashboards are pages in MiXion,** and not made for one tablet. The layout is a grid or free, and the user who is logged in decides what may be done (2026-12-18).
-32. **The large stream of the doorbell waits** until the small one is not good enough (2026-12-18).
+32. **Shared values are objects of their own,** and the latest change counts (2026-12-18, DESIGN 11.9).
+33. **Icons from Phosphor, and a colour for each kind of node** (2026-12-18).
+34. **MiXion has its own scenes.** What a slider changes counts until a scene is chosen again, and "Save" keeps it (2026-12-18).
+35. **Users and groups are for later** (2026-12-18). Then each person can log in, and each tablet has a user of its own, with a password, and a short PIN for changing the user on a tablet. A domain name can be used for the certificate.
+36. **Dashboards may use what modern browsers can do** (2026-12-18).
+37. **The large stream of the doorbell waits** until the small one is not good enough (2026-12-18).
 
 ## Next tasks, in this order
 
-1. **Shared values, and then flows and nodes that an agent makes** (PLAN 11B). Only shared values wait for an answer.
+1. **Flows and nodes that an agent makes** (PLAN 11B). Shared values are built.
 2. **A better user interface** (PLAN 11C).
 3. **Dashboards** (PLAN 11D).
-4. **Users and groups** (PLAN 11E), which need a design first.
-5. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
+4. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
 
 **Where the "k" comes from, found on 2026-12-18.** A recording that is used at home has a soft sound between its first two sentences. OmniVoice read 60 sentences with each version of it:
 

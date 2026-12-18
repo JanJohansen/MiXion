@@ -7,6 +7,7 @@ import { Engine } from "./engine";
 import { Flows, type OldFlow } from "./flows";
 import { Functions, type Versions } from "./functions";
 import { OldFiles } from "./old-files";
+import { SharedValues } from "./shared-values";
 import { World } from "./world";
 
 export interface FlowServer {
@@ -22,6 +23,7 @@ export async function startFlowServer(
   const engine = new Engine(hub, world);
   // Offered before the flows start, since they need them.
   await offerOperators(hub, operators);
+  await new SharedValues(hub).start();
   const flows = new Flows(hub, world, engine);
   const functions = new Functions(hub, world, engine, flows);
   await functions.start(new OldFiles<Versions>(join(folder, "functions"), hub.onWarning));

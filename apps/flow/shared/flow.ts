@@ -17,6 +17,11 @@ const NODE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** A loop is allowed if it passes through an operator with this tag, such as Delay. */
 const DELAY_TAG = "delay";
 
+/** The types of shared values, such as "shared.SomebodyIsHome@1", and their tag (DESIGN 11.9). */
+export const SHARED_PREFIX = "shared.";
+export const SHARED_TAG = "shared";
+export const isShared = (type: string): boolean => type.startsWith(SHARED_PREFIX);
+
 /** What the check needs to know about everything outside the flow. */
 export interface Surroundings {
   type(id: string): ResolvedType | undefined;
@@ -157,18 +162,24 @@ function problemWithNode(id: string, node: FlowNode, around: Surroundings): stri
 }
 
 /**
- * Only created nodes count. A device with both a sensor and a switch is often linked to itself,
- * as in a thermostat, and that does not run in circles.
+ * Created nodes and shared values count, since they pass on what they get at once. A device with
+ * both a sensor and a switch is often linked to itself, as in a thermostat, and that does not run in
+ * circles.
  */
 function nodesInLoops({ nodes = {}, links = {} }: FlowContent, around: Surroundings): string[] {
   const next = new Map<string, string[]>();
   const counts = (id: string) => {
     const node = nodes[id];
-    return node?.create && !typeOfNode(node, around)?.tags.includes(DELAY_TAG);
+    if (!node) return false;
+    const tags = typeOfNode(node, around)?.tags ?? [];
+    return node.create ? !tags.includes(DELAY_TAG) : tags.includes(SHARED_TAG);
   };
+  /** Two nodes can be the same shared value. */
+  const same = (id: string) => Object.keys(nodes).filter((other) => nodes[id]!.object && nodes[other]!.object === nodes[id]!.object);
   for (const { from, to } of Object.values(links)) {
     const [a, b] = [splitEnd(from).node, splitEnd(to).node];
-    if (counts(a) && counts(b)) next.set(a, [...(next.get(a) ?? []), b]);
+    if (!counts(a) || !counts(b)) continue;
+    for (const id of new Set([a, ...same(a)])) next.set(id, [...(next.get(id) ?? []), b]);
   }
   const reachesItself = (start: string) => {
     const seen = new Set<string>();
