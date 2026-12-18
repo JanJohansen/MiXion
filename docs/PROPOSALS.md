@@ -45,7 +45,7 @@ Built on 2026-12-18, and described in DESIGN 11.10. Two things are not as they w
 - **The person's browser saves the code,** and not the agent. Otherwise every harness would need the permission `code`, which is nearly as much as `admin`.
 - **To deploy, the agent gives the draft that was shown,** and not a version number. The flow server compares it with the draft that is there.
 
-**Left: measuring.** About 20 sentences that begin with "Help me make a …", each with a check of what the result does in a pretended home. This tells which models are good enough, and if a change in the texts helps.
+**Left: measuring.** `bun scripts/flow-models` gives a model 21 sentences that begin with "Help me make a …" or "Help me change …", through Pi and with the same tools as in Chat. A check then tries what the result does in a pretended home, where a day passes in a moment. One sentence asks for something that the home does not have. This tells which models are good enough, and if a change in the texts helps. It has only been tried with a pretended model.
 
 ## 4. The new look (11C)
 

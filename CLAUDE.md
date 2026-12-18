@@ -31,6 +31,8 @@ agree on a change to the document first. Do not quietly build something else.
 - `bun mixion backup [folder]` and `bun mixion restore <folder>`: everything that is stored
 - `bun run demo`: the demo in `examples/demo`
 - `bun scripts/load-test.ts`: the load test of the plan, with a hub of its own on port 7499
+- `bun scripts/flow-models --url http://127.0.0.1:8003/v1`: how well a model makes flows, in a pretended home. The
+  model server must run already, so ask before using one
 - `node scripts/agentScripts/<name>.mjs`: browser tests in a copy of the repository, see its README
 - `bun examples/new-type.ts`, `bun examples/lamp.ts <name>`, `bun examples/motion.ts <name>`,
   `bun examples/buttons.ts <name>` and `bun examples/streams.ts`: objects to look at in the Explorer, or to use in a flow

@@ -306,7 +306,8 @@ Agreed on 2026-12-18:
 - [x] Drafts
 - [x] Deploying, after a person has seen what is different
 - [x] Functions and scripts. A function can be tried before it is saved
-- [ ] Measuring how well models do it
+- [x] What measures how well models do it: `bun scripts/flow-models` (2026-12-18)
+- [ ] Measuring real models with it
 
 **Done when** "Help me make a flow that turns on the hall lamp for two minutes when somebody walks by at night" gives a draft that works, with a local model, and nothing happens in the house before somebody has said yes.
 

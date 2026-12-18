@@ -24,7 +24,7 @@ test("a change in a package affects everything that uses it, also through others
 
 test("a package that only tests use affects only those tests", () => {
   expect(testsFor("packages/protocol-tests/cases/x.json")).toEqual(["apps/recorder", "packages/core", "packages/protocol-tests", "packages/sdk"]);
-  expect(testsFor("operators/math/index.ts")).toEqual(["apps/flow", "operators/math"]);
+  expect(testsFor("operators/math/index.ts")).toEqual(["apps/flow", "operators/math", "scripts"]);
 });
 
 test("a test affects only its own folder, but what tests share can be used by others", () => {
