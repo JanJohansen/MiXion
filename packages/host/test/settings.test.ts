@@ -117,7 +117,7 @@ test("a plugin finds values for its settings, but only after it has been approve
   );
   const linesIn = (name: string) => {
     const file = join(root, "plugins/models", name);
-    return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
+    return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : []; // It can be empty for a moment.
   };
   await start();
   const { calls, outs } = user.object("host/plugins", "Plugins@1");
