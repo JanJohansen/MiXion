@@ -1,7 +1,7 @@
 // The parts of the editor that can be tested without a browser.
 
-import { type CallPort, checkValue, isEqual, type Json, type Port, type PortType, type ResolvedType } from "@mixion/core";
-import { newId } from "@mixion/ui/text";
+import { type CallPort, checkValue, isEqual, isPlainObject, type Json, own, type Port, type PortType, type ResolvedType } from "@mixion/core";
+import { describeType, newId } from "@mixion/ui/text";
 import {
   findPort,
   type FlowContent,
@@ -61,6 +61,17 @@ export function portsOf(id: string, flow: FlowContent, around: Surroundings): No
       .map((name) => ({ name, port: `${kind}.${name}` }))
       .filter(({ port }) => !hidden.has(port));
   return { from: [...values("outs"), ...others("events")], to: [...values("ins"), ...others("calls")] };
+}
+
+/** What a port is for, and what fits it, such as "How long it runs" and "number". */
+export function hintOf(type: ResolvedType | undefined, port: string): string {
+  const at = port.indexOf(".");
+  const [kind, name] = [port.slice(0, at), port.slice(at + 1)];
+  if (!type || !["ins", "outs", "events", "calls"].includes(kind)) return "";
+  const found = own(type[kind as "ins"] as Record<string, Port>, name);
+  if (!found) return "";
+  const fits = kind === "events" ? "event" : kind === "calls" ? "call" : describeType(found);
+  return [found.description, `${found.label ?? name}: ${fits}`].filter(Boolean).join("\n");
 }
 
 /** A setting is only an input on the node if somebody has chosen that, or has linked it. */
@@ -383,6 +394,7 @@ export interface PortRow {
   name: string;
   /** One of PORT_KINDS, or OTHER for a type that was made in another way. */
   kind: string;
+  description?: string;
   /** For OTHER, what it was when the form was opened. */
   def?: unknown;
 }
@@ -402,36 +414,55 @@ export function kindOf(def: unknown): string {
 }
 
 export function rowsOf(ports: Record<string, unknown>): PortRow[] {
-  return Object.entries(ports).map(([name, def]) => rowOf(name, kindOf(def), def));
+  return Object.entries(ports).map(([name, def]) => {
+    if (!isPlainObject(def) || typeof def.description !== "string") return rowOf(name, def);
+    const { description, ...others } = def;
+    // With nothing but a type, it is the same as the name of the type.
+    const isSimple = Object.keys(others).length === 1 && kindOf(others.type) !== OTHER;
+    return { ...rowOf(name, isSimple ? others.type : others), description };
+  });
 }
 
-const rowOf = (name: string, kind: string, def: unknown): PortRow => ({ name, kind, ...(kind === OTHER && { def }) });
+function rowOf(name: string, def: unknown): PortRow {
+  const kind = kindOf(def);
+  return { name, kind, ...(kind === OTHER && { def }) };
+}
+
+/** The opposite of `rowOf`. */
+function defOf({ kind, def, description = "" }: PortRow): Json {
+  const type = (kind === OTHER ? def : kind) as Json;
+  if (!description.trim()) return type;
+  return { ...(isPlainObject(type) ? type : { type }), description: description.trim() } as Json;
+}
 
 /** An event or a call. Both have any number of named values. */
 export interface GroupRow {
   name: string;
   values: PortRow[];
-  /** What the form does not show, such as a description. */
+  description?: string;
+  /** What the form does not show, such as a label. */
   others: Record<string, unknown>;
 }
 
 /** The values of an event are in "data", and those of a call in "args". */
 export function groupRowsOf(ports: Record<string, unknown>, values: "data" | "args"): GroupRow[] {
   return Object.entries(ports).map(([name, def]) => {
-    const { [values]: fields = {}, ...others } = def as Record<string, Record<string, unknown>>;
-    return { name, values: rowsOf(fields), others };
+    const { [values]: fields = {}, description, ...others } = def as Record<string, unknown>;
+    const text = typeof description === "string" && { description };
+    return { name, values: rowsOf(fields as Record<string, unknown>), ...text, others };
   });
 }
 
 export function portsOfGroups(rows: readonly GroupRow[], values: "data" | "args"): Record<string, Json> | string {
   const result: Record<string, Json> = {};
-  for (const { name: given, values: fields, others } of rows) {
+  for (const { name: given, values: fields, description = "", others } of rows) {
     const name = given.trim();
     if (!name) continue;
     if (Object.hasOwn(result, name)) return doubleText(name);
     const ports = portsOfRows(fields);
     if (typeof ports === "string") return `${name}: ${ports}`;
-    result[name] = { ...others, ...(Object.keys(ports).length > 0 && { [values]: ports }) } as Json;
+    const text = description.trim();
+    result[name] = { ...others, ...(text && { description: text }), ...(Object.keys(ports).length > 0 && { [values]: ports }) } as Json;
   }
   return result;
 }
@@ -443,7 +474,7 @@ export function portsOfRows(rows: readonly PortRow[]): Record<string, Json> | st
   const named = rows.map((row) => ({ ...row, name: row.name.trim() })).filter(({ name }) => name);
   const double = named.find(({ name }, index) => named.findIndex((other) => other.name === name) < index);
   if (double) return doubleText(double.name);
-  return Object.fromEntries(named.map(({ name, kind, def }) => [name, kind === OTHER ? (def as Json) : kind]));
+  return Object.fromEntries(named.map((row) => [row.name, defOf(row)]));
 }
 
 /** "Hall light" becomes "hall-light", which can be the key of a flow. */

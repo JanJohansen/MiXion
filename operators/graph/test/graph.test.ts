@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Item, OwnedObject } from "@mixion/sdk";
-import { tryOperator, waitFor } from "@mixion/sdk/testing";
+import { tryOperator, waitFor, withoutDescription } from "@mixion/sdk/testing";
 import operators from "..";
 import { fewTicks, latestOf, linesOf, numberText, pointAt, rangeOf, type Shown, stopsOf, textOf, timeText } from "../controls/lines";
 import { nameOf, type SentLine, toWords } from "../follow";
@@ -225,3 +225,5 @@ test("texts are as short as they can be", () => {
   expect(timeText(noon, 3_600_000)).toMatch(/^12.00$/);
   expect(timeText(noon, 9e8)).toContain("14");
 });
+
+test("every node and port says what it is for", () => expect(withoutDescription(operators)).toEqual([]));

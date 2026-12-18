@@ -13,8 +13,8 @@ const Delay = defineOperator(
     description: "Passes on everything, but later",
     // Flows may contain a loop if it passes through an operator with this tag.
     tags: ["delay"],
-    ins: { input: "$T", seconds: { ...SECONDS, min: 0.1, default: 1 } },
-    outs: { output: "$T" },
+    ins: { input: { type: "$T", description: "What to pass on" }, seconds: { ...SECONDS, min: 0.1, default: 1, description: "How much later" } },
+    outs: { output: { type: "$T", description: "Each value of the input, after the time" } },
   },
   {
     label: "Delay",
@@ -39,8 +39,8 @@ const OffDelay = defineOperator(
     name: "time.OffDelay",
     version: 1,
     description: "Turns on at once, and off when the input has been off for a time",
-    ins: { input: "boolean", seconds: { ...SECONDS, min: 0, default: 60 } },
-    outs: { output: "boolean" },
+    ins: { input: { type: "boolean", description: "Such as a motion sensor" }, seconds: { ...SECONDS, min: 0, default: 60, description: "How long it stays on after the input has been turned off" } },
+    outs: { output: { type: "boolean", description: "On together with the input, and for a while after it" } },
   },
   {
     label: "Off delay",
@@ -71,15 +71,15 @@ const Timer = defineOperator(
     version: 1,
     description: "Runs for a time after it has been started",
     ins: {
-      seconds: { ...SECONDS, min: 0.1, default: 60 },
+      seconds: { ...SECONDS, min: 0.1, default: 60, description: "How long it runs" },
       repeat: { type: "boolean", default: false, setting: true, description: "Start again each time it finishes" },
       autostart: { type: "boolean", default: false, setting: true, description: "Start together with the flow" },
     },
     outs: {
-      running: "boolean",
+      running: { type: "boolean", description: "On from when it is started until it finishes or is stopped" },
       endsAt: { type: "time", label: "Ends in", default: 0, control: true, description: "When it finishes. 0 while it does not run" },
     },
-    events: { finished: {} },
+    events: { finished: { description: "The time has passed. Not sent when it is stopped" } },
     calls: {
       start: { label: "Start", control: true, description: "Start, or start again from the beginning" },
       stop: { label: "Stop", control: true, description: "Stop without finishing" },

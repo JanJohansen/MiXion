@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { tryOperator } from "@mixion/sdk/testing";
+import { tryOperator, withoutDescription } from "@mixion/sdk/testing";
 import operators from "..";
 
 const CASES: [string, Record<string, unknown>, unknown][] = [
@@ -24,3 +24,5 @@ for (const [name, ins, output] of CASES) {
     await stop();
   });
 }
+
+test("every node and port says what it is for", () => expect(withoutDescription(operators)).toEqual([]));

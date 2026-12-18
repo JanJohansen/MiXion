@@ -12,6 +12,7 @@ import {
   detailsOf,
   formatRemaining,
   groupRowsOf,
+  hintOf,
   heightOf,
   isDeployed,
   isShownSetting,
@@ -193,6 +194,30 @@ test("controls have room on the node", () => {
   const { change } = addNode({ nodes: { show: nodes.show }, layout: { show: [0, 0] } }, nodes.not, "Not", { x: 300, y: 0 }, around);
   expect((Object.values(change.layout!)[0] as number[])[1]).toBeGreaterThan(size("show").height);
   expect([900, 59_100, 65_000, 3_725_000].map(formatRemaining)).toEqual(["1 s", "1:00", "1:05", "1:02:05"]);
+});
+
+test("a port says what it is for, and what fits it", () => {
+  const type = types.get("time.OffDelay@1");
+  expect(hintOf(type, "ins.seconds")).toBe("How long it stays on after the input has been turned off\nseconds: number 0–2000000 s");
+  expect(hintOf(types.get("time.Timer@1"), "events.finished")).toContain("finished: event");
+  // A device that is not known, and a port that its type does not have.
+  expect([hintOf(undefined, ""), hintOf(type, "ins.gone"), hintOf(type, "name.x")]).toEqual(["", "", ""]);
+});
+
+test("ports of functions keep their descriptions, and can get new ones", () => {
+  const ports = {
+    a: { type: "number", description: "Degrees" },
+    b: { type: "number", min: 0, description: "Speed" },
+    c: { type: "enum", options: ["x"] },
+  };
+  const rows = rowsOf(ports);
+  expect(rows.map(({ kind, description }) => [kind, description])).toEqual([["number", "Degrees"], ["other", "Speed"], ["other", undefined]]);
+  expect(portsOfRows(rows)).toEqual(ports);
+  rows[0]!.description = " ";
+  rows[2]!.description = "Which";
+  expect(portsOfRows(rows)).toEqual({ ...ports, a: "number", c: { ...ports.c, description: "Which" } });
+  const [done] = groupRowsOf({ done: { label: "Done" } }, "data");
+  expect(portsOfGroups([{ ...done!, description: "It is over" }], "data")).toEqual({ done: { label: "Done", description: "It is over" } });
 });
 
 test("calls and events can have any number of named values", () => {

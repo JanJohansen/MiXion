@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Operator } from "@mixion/sdk/operator";
-import { tryOperator, waitFor } from "@mixion/sdk/testing";
+import { tryOperator, waitFor, withoutDescription } from "@mixion/sdk/testing";
 import operators from "..";
 
 const find = (name: string): Operator => operators.find(({ type }) => type.name === `logic.${name}`)!;
@@ -214,3 +214,5 @@ test("Send sends the value that it has", async () => {
   expect(sent).toEqual([{ value: false }]);
   await stop();
 });
+
+test("every node and port says what it is for", () => expect(withoutDescription(operators)).toEqual([]));

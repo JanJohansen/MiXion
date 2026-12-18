@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { tryOperator } from "@mixion/sdk/testing";
+import { tryOperator, withoutDescription } from "@mixion/sdk/testing";
 import operators from "..";
 import { whileSeen } from "../controls/seen";
 
@@ -43,3 +43,5 @@ test("an element is seen if it is in view and its page is in front", () => {
   expect(told).toHaveLength(3);
   globalThis.IntersectionObserver = before;
 });
+
+test("every node and port says what it is for", () => expect(withoutDescription(operators)).toEqual([]));

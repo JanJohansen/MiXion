@@ -131,6 +131,7 @@ async function remove() {
           <button type="button" class="quiet" :aria-label="`Remove ${one} ${row.name}`" @click="rows.value.splice(index, 1)">
             ×
           </button>
+          <input v-model="row.description" type="text" class="about" placeholder="What it is for" :aria-label="`What ${one} ${index + 1} is for`" />
         </div>
         <button type="button" @click="rows.value.push(newRow())">{{ add }}</button>
       </fieldset>
@@ -149,6 +150,7 @@ async function remove() {
               >
                 ×
               </button>
+              <input v-model="group.description" type="text" class="about" placeholder="What it is for" :aria-label="`What ${one} ${index + 1} is for`" />
             </div>
             <div v-for="(row, place) in group.values" :key="place" class="row value">
               <input v-model="row.name" type="text" :aria-label="`Name of value ${place + 1} of ${one} ${index + 1}`" />
@@ -244,6 +246,11 @@ legend {
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 0.4rem;
   width: 100%;
+}
+.about {
+  grid-column: 1 / -1;
+  margin-bottom: 0.3rem;
+  font-size: 0.85rem;
 }
 .value {
   padding-left: 1.2rem;

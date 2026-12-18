@@ -7,8 +7,8 @@ const Average = defineOperator(
     name: "example.Average",
     version: 1,
     description: "The average of all numbers that are linked to it",
-    ins: { input: { type: "number", multi: true } },
-    outs: { output: "number" },
+    ins: { input: { type: "number", multi: true, description: "Any number of links" } },
+    outs: { output: { type: "number", description: "Their average" } },
   },
   {
     label: "Average",

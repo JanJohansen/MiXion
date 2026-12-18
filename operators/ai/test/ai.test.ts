@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { tryOperator } from "@mixion/sdk/testing";
+import { tryOperator, withoutDescription } from "@mixion/sdk/testing";
 import operators from "..";
 
 async function until(condition: () => unknown): Promise<void> {
@@ -45,3 +45,5 @@ test("a flow that does not answer ends the use, and the next one begins", async 
   expect(finished[0].problem).toBe("The flow did not answer within 1 seconds");
   stop();
 });
+
+test("every node and port says what it is for", () => expect(withoutDescription(operators)).toEqual([]));

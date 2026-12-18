@@ -8,7 +8,7 @@ const Screen = defineOperator(
     version: 1,
     description: "Shows what a camera sees, and plays its sound. The camera only works while the node is on and somebody can see it",
     ins: {
-      video: { type: "video", formats: ["jpeg"] },
+      video: { type: "video", formats: ["jpeg"], description: "From a camera" },
       audio: { type: "audio", description: "Heard in a page where somebody has turned the sound on" },
       on: { type: "boolean", default: true, control: true, label: "On", description: "Such as for a minute after somebody has rung at the door" },
     },

@@ -768,6 +768,7 @@ Start and Send together set an in once at startup. If the in also follows a sens
 
 **Functions and scripts** contain code written by the user. Their ports and their code are written in the editor, and each registers its own type, such as `function.Average` or `script.HallLight`. They are in the palette, and all flows can use them, like any other node. TypeScript comes first. Python comes later, with a runner of its own.
 
+- Each port can say what it is for. People see it when the mouse is over the port of a node, as for all other nodes.
 - A **function** computes its outs from its ins, like most operators.
 - A **script** runs once, when the node starts, and says what the node does: it listens to ins and calls, sets outs and sends events. It can remember things and use timers, which end together with the node.
 

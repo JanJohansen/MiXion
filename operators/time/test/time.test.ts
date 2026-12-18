@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { RemoteOut } from "@mixion/sdk";
 import type { Operator } from "@mixion/sdk/operator";
-import { tryOperator, waitFor } from "@mixion/sdk/testing";
+import { tryOperator, waitFor, withoutDescription } from "@mixion/sdk/testing";
 import operators from "..";
 
 const find = (name: string): Operator => operators.find(({ type }) => type.name === `time.${name}`)!;
@@ -81,3 +81,5 @@ test("Timer runs once, can be stopped, and can repeat", async () => {
   await Bun.sleep(150);
   expect(finished).toBe(before); // It stops together with its flow.
 });
+
+test("every node and port says what it is for", () => expect(withoutDescription(operators)).toEqual([]));

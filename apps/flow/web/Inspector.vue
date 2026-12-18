@@ -168,14 +168,14 @@ const changeLink = (exclusive: boolean) =>
             What you set here happens at once, and stays until the flow sends a new value.
           </p>
           <div v-for="(port, name) in node.type.ins" :key="name" class="field">
-            <span>{{ port.label ?? name }}</span>
+            <span :title="port.description">{{ port.label ?? name }}</span>
             <StreamView v-if="isStream(port)" :key="`${node.item.descriptor.id} ${name}`" :object="node.item.object" :port="`ins.${name}`" :type="port" />
             <InPort v-else :object="node.item.object" :name="String(name)" :type="port" :online="node.isOnline" />
           </div>
         </template>
         <dl>
           <template v-for="(port, name) in node.type.outs" :key="name">
-            <dt>{{ port.label ?? name }}</dt>
+            <dt :title="port.description">{{ port.label ?? name }}</dt>
             <dd>
               <StreamView v-if="isStream(port)" :key="`${node.item.descriptor.id} ${name}`" :object="node.item.object" :port="`outs.${name}`" :type="port" />
               <PortValue v-else :object="node.item.object" :port="{ name: String(name), port: `outs.${name}`, type: port }" />
@@ -184,7 +184,7 @@ const changeLink = (exclusive: boolean) =>
           </template>
         </dl>
         <div v-for="(event, name) in node.type.events" :key="`${node.item.descriptor.id} ${name}`">
-          <h4>
+          <h4 :title="event.description">
             {{ event.label ?? name }}
             <HistoryButton :item="node.item" :type="node.type" :port="`events.${name}`" />
           </h4>

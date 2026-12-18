@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Steps 11B and 11C are next. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Steps 11B, 11C and 11D are next, and [PROPOSALS.md](PROPOSALS.md) has the proposals for them. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
 
 ## Approach
 
@@ -291,10 +291,22 @@ Live JPEG from cameras, then H.264 in a low and a high quality. Films, Plex and 
 **Done when** the doorbell can be seen and heard in a flow, and the camera rests when nobody watches. This works at home since 2026-12-18.
 
 ### 11B. Flows and nodes that an agent makes
-Wanted since 2026-12-18. Somebody says what they want, and an agent makes the flow, and the nodes that are missing. Today, agents can use a flow as a tool, but never see or change one (DESIGN 14.7). The design must be agreed on first.
+Wanted since 2026-12-18. Somebody says what they want, and an agent makes the flow, and the nodes that are missing. Today, agents can use a flow as a tool, but never see or change one (DESIGN 14.7).
+
+Agreed on 2026-12-18: an agent makes drafts, and to deploy is a tool of its own. When a node is missing, it may write functions and scripts, which a person reads and saves. People ask for it in Chat first, and in the flow editor later. The rest is in [PROPOSALS.md](PROPOSALS.md), section 1, and must be agreed on first.
+
+- [x] All built-in nodes say what each port is for, which an agent chooses by, and people see on the nodes (2026-12-18)
+- [ ] The tools to find nodes and read flows
+- [ ] Drafts
+- [ ] Deploying, after a person has seen what is different
+- [ ] Functions and scripts
+- [ ] Measuring how well models do it
 
 ### 11C. A better user interface
-Wanted since 2026-12-18. What it is about must be agreed on first. It comes after 11B, so that the agent gets its place in the flow editor and the screen is not made twice.
+Wanted since 2026-12-18. It is about the looks: as in VS Code, with a side bar to the left that can be hidden and made wider, administration and settings at the bottom, and icons on nodes and functions. The proposal is in [PROPOSALS.md](PROPOSALS.md), section 2, with a [mockup](mockups/workbench.html). It comes after 11B, so that the agent gets its place in the flow editor and the screen is not made twice.
+
+### 11D. Dashboards and screens in rooms
+Wanted since 2026-12-18. An editor for dashboards, which are also for tablets in the rooms. The proposal is in [PROPOSALS.md](PROPOSALS.md), section 3.
 
 ### 12. Internet gateway
 Public hub, outbound connection, approval per object.

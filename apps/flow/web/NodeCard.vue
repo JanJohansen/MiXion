@@ -19,6 +19,8 @@ const props = defineProps<{
   /** The newest version of its type, if it has an older one. */
   newer: string | undefined;
   ports: NodePorts;
+  /** What a port is for, see `hintOf`. */
+  hint: (port: string) => string;
   size: Size;
   controls: Controls;
   /** What a plugin shows on nodes of this type. */
@@ -89,7 +91,7 @@ function setting({ name, type }: PortPlace): Json | undefined {
       <span v-else-if="isChanged" class="mark" title="Not deployed yet" />
     </header>
     <div v-for="side in SIDES" :key="side" class="ports" :class="[side, { alone: ports[side === 'to' ? 'from' : 'to'].length === 0 }]">
-      <div v-for="port in ports[side]" :key="port.name" class="port" :style="{ height: `${ROW_HEIGHT}px` }">
+      <div v-for="port in ports[side]" :key="port.name" class="port" :style="{ height: `${ROW_HEIGHT}px` }" :title="hint(port.port)">
         <button
           type="button"
           class="dot"

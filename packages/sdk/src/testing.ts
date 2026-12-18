@@ -14,6 +14,21 @@ export interface Trial {
   stop(): Promise<void>;
 }
 
+/**
+ * The operators and ports that do not say what they are for, such as "time.Delay ins.seconds". People
+ * read this in the flow editor, and it is all that an AI agent has to choose by.
+ */
+export function withoutDescription(operators: readonly Operator[]): string[] {
+  return operators.flatMap(({ type }) => {
+    const ports = (["ins", "outs", "events", "calls"] as const).flatMap((kind) =>
+      Object.entries(type[kind] ?? {}).map(([name, port]) => ({ name: `${type.name} ${kind}.${name}`, port })),
+    );
+    return [{ name: type.name, port: type }, ...ports]
+      .filter(({ port }) => typeof port === "string" || !(port as { description?: string }).description)
+      .map(({ name }) => name);
+  });
+}
+
 export async function tryOperator(operator: Operator, ins: Record<string, unknown> = {}): Promise<Trial> {
   const onWarning = (text: string) => {
     throw new Error(text);
