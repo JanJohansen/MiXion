@@ -3,13 +3,13 @@
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Json, MixionError, type PortType } from "@mixion/core";
+import { type Json, MixionError, type PortType, type Sound } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
-import { mono, readWav } from "./wav";
+import { mono, readWav, writeWav } from "./wav";
 import { ModelWorker, type WorkerVoice } from "./worker";
 
 export interface ModelOptions {
-  type: "SpeechToTextModel@1" | "TextToSpeechModel@1";
+  type: "SpeechToTextModel@1" | "TextToSpeechModel@1" | "SoundCleaner@1";
   key: string;
   name: string;
   runsOn: "processor" | "graphics";
@@ -222,6 +222,15 @@ export async function serveModel(hub: Hub, options: ModelOptions): Promise<Speec
           const bytes = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);
           const { text } = await worker!.ask({ op: "hear", sampleRate }, { bytes, signal: request.signal });
           return Response.json({ text: String(text ?? "").trim() });
+        }
+        if (pathname === "/clean" && type === "SoundCleaner@1") {
+          const { sampleRate, samples } = mono(readWav(await request.bytes()));
+          await start();
+          const bytes = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);
+          let cleaned: Sound | null = null;
+          await worker!.ask({ op: "clean", sampleRate }, { bytes, signal: request.signal, onSound: (sound) => (cleaned = sound) });
+          if (!cleaned) return fail(500, "It gave no sound");
+          return new Response(writeWav(cleaned), { headers: { "content-type": "audio/wav" } });
         }
         if (["/speak", "/learn"].includes(pathname) && type === "TextToSpeechModel@1") {
           const { text = "", voice: given } = (await request.json()) as any;

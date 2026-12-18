@@ -5,6 +5,7 @@ import type { WorkerVoice } from "@mixion/speech";
 import { serveWork } from "@mixion/speech/worker";
 // @ts-expect-error It has no types.
 import sherpa from "sherpa-onnx-node";
+import { type Samples, startWithSilence } from "./silence";
 
 const [, , folder = "", threads = "4"] = process.argv;
 const file = (name: string) => join(folder, name);
@@ -29,9 +30,9 @@ const tts = await sherpa.OfflineTts.createAsync({
   maxNumSentences: 1,
 });
 
-const samples = new Map<string, { samples: Float32Array; sampleRate: number }>();
-function sampleOf(path: string) {
-  const known = samples.get(path) ?? sherpa.readWave(path, false);
+const samples = new Map<string, Samples>();
+function sampleOf(path: string): Samples {
+  const known = samples.get(path) ?? startWithSilence(sherpa.readWave(path, false));
   samples.delete(path);
   samples.set(path, known);
   if (samples.size > VOICES) samples.delete(samples.keys().next().value!);

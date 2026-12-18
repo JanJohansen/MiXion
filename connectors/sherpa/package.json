@@ -2,7 +2,7 @@
   "name": "@mixion/connector-sherpa",
   "version": "0.1.0",
   "private": true,
-  "description": "Turns speech into text and text into speech on the processor, without the internet",
+  "description": "Turns speech into text and text into speech, and removes noise, on the processor and without the internet",
   "type": "module",
   "homepage": "https://github.com/k2-fsa/sherpa-onnx",
   "dependencies": {
@@ -16,14 +16,14 @@
     "icon": "./icon.svg",
     "server": "./index.ts",
     "permissions": {
-      "share": ["SpeechToTextModel", "TextToSpeechModel"]
+      "share": ["SpeechToTextModel", "TextToSpeechModel", "SoundCleaner"]
     },
     "settings": {
       "folder": {
         "type": "string",
         "default": "",
         "label": "Folder for the models",
-        "description": "Without one, they are in MiXion's data folder. They take about 870 MB"
+        "description": "Without one, they are in MiXion's data folder. They take about 880 MB"
       },
       "threads": {
         "type": "integer",

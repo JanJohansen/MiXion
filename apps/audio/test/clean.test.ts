@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { evenOut, levelsOf, mix, NOISE_RATE, removeNoise } from "../web/clean";
+import { evenOut, inParts, levelsOf, mix, NOISE_RATE, removeNoise } from "../web/clean";
 
 // The library only runs where it believes that it is in a page.
 globalThis.window ??= globalThis as never;
@@ -94,4 +94,22 @@ test("a short gap between words becomes quiet, and the words beside it stay", ()
   expect(mixed[22 * size]).toBe(0);
   expect(mixed.subarray(0, 17 * size).every((sample) => sample === 1)).toBe(true);
   expect(mixed.subarray(28 * size).every((sample) => sample === 1)).toBe(true);
+});
+
+test("a long recording is cleaned in parts, which fit together and into a call", async () => {
+  for (const seconds of [0.5, 5, 5.01, 12.4]) {
+    const samples = Float32Array.from({ length: Math.round(seconds * NOISE_RATE) }, (_, at) => Math.sin(at / 50) / 2);
+    const lengths: number[] = [];
+    const whole = await inParts(samples, async (part) => {
+      lengths.push(part.length);
+      // The model does not know the noise yet, and leaves out the end. Nothing of that may be used.
+      const made = part.map((sample, at) => (at < NOISE_RATE / 2 && lengths.length > 1 ? 1 : sample / 2));
+      return made.subarray(0, seconds < 5 || part.length < 5 * NOISE_RATE ? made.length : made.length - 480);
+    });
+    expect(whole.length).toBe(samples.length);
+    const end = whole.length - 480;
+    expect(whole.subarray(0, end).every((sample, at) => Math.abs(sample - samples[at]! / 2) < 1e-6)).toBe(true);
+    expect(lengths.length).toBe(Math.ceil(seconds / 5));
+    expect(Math.max(...lengths) * 2 * (4 / 3)).toBeLessThan(1_000_000);
+  }
 });

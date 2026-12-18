@@ -161,7 +161,7 @@ try {
   await model("plugin-sherpa/parakeet").waitFor();
   await sleep(500);
   await picture("models");
-  for (const id of ["plugin-sherpa/parakeet", "plugin-sherpa/pocket"]) {
+  for (const id of ["plugin-sherpa/parakeet", "plugin-sherpa/pocket", "plugin-sherpa/dpdfnet"]) {
     const install = model(id).getByRole("button", { name: "Install" });
     if (!(await install.count())) continue;
     console.log(`     installs: ${await textOf(model(id).locator(".row").first())}`);
@@ -206,6 +206,12 @@ try {
     await page.waitForFunction(() => document.querySelector("textarea").value.length > 5, null, { timeout: 60_000 });
     ok("the sample says:", await page.locator("textarea").inputValue());
     check("noise is removed, unless that is turned down", (await page.getByLabel("Remove noise").inputValue()) === "100");
+    const way = page.locator("label", { hasText: "RNNoise" }).locator("select");
+    check("noise is removed by DPDFNet, and RNNoise can be chosen", (await way.locator("option").allInnerTexts()).join() === "DPDFNet,RNNoise");
+    check("nothing is in the way of that", (await page.locator(".warn").filter({ hasText: "RNNoise" }).count()) === 0);
+    await picture("new-voice-cleaned");
+    await way.selectOption({ label: "RNNoise" });
+    await way.selectOption({ label: "DPDFNet" });
     await page.getByLabel("Quieter pauses").fill("80");
     await sleep(500);
     // Only OmniVoice uses the text, and can do without it.

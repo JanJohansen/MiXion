@@ -59,6 +59,30 @@ export async function removeNoise(samples: Float32Array): Promise<Denoised> {
   return { cleaned, speech, size };
 }
 
+/** In seconds. A call to the hub has at most 1 MB, which is less than 8 seconds with this rate. */
+const PART = 5;
+/** A model needs a moment before it knows the noise, and can leave out the last 10 ms. */
+const BEFORE = 1;
+const AFTER = 0.1;
+/** From one part to the next. */
+const FADE = 0.02;
+
+/** Lets a model work with a part at a time, and puts the parts together. All have the rate of RNNoise. */
+export async function inParts(samples: Float32Array, work: (part: Float32Array) => Promise<Float32Array>): Promise<Float32Array> {
+  const [size, before, after, fade] = [PART, BEFORE, AFTER, FADE].map((seconds) => Math.round(seconds * NOISE_RATE)) as [number, number, number, number];
+  const whole = new Float32Array(samples.length);
+  for (let from = 0; from < samples.length; from += size) {
+    const start = Math.max(0, from - before);
+    const made = await work(samples.subarray(start, from + size + after));
+    for (let at = from; at < Math.min(samples.length, from + size + fade); at++) {
+      const sample = made[at - start] ?? 0;
+      const share = from === 0 ? 1 : Math.min(1, (at - from) / fade);
+      whole[at] = whole[at]! * (1 - share) + sample * share;
+    }
+  }
+  return whole;
+}
+
 /** Speech is held for this many pieces on each side, so that the ends of words are kept. With more, gaps between words are not reached. */
 const HOLD = 3;
 /** Below this, nobody is believed to speak. */

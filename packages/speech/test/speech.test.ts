@@ -89,6 +89,16 @@ test("speech is written, also from two channels", async () => {
   expect(await problemOf(model.hear({ sampleRate: 8000, channels: 1, samples: Int16Array.from([1]) }))).toBe("ear: Too short");
 });
 
+test("noise is removed, and the answer has one channel", async () => {
+  const { serve, list } = setUp();
+  await serve("broom", { type: "SoundCleaner@1" });
+  const model = await list("SoundCleaner@1").use(null);
+  const cleaned = await model.clean({ sampleRate: 8000, channels: 2, samples: Int16Array.from([1000, 3000, -400, -400]) });
+  expect(cleaned).toEqual({ sampleRate: 8000, channels: 1, samples: Int16Array.from([1000, -200]) });
+  expect(await problemOf(model.clean({ sampleRate: 8000, channels: 1, samples: Int16Array.from([1]) }))).toBe("broom: Too short");
+  expect(await problemOf(model.hear(cleaned))).toBe("broom: There is nothing here");
+});
+
 test("what nobody needs any more is stopped", async () => {
   const { serve, list, data } = setUp();
   await serve("one");

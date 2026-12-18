@@ -9,7 +9,8 @@ import { Voices } from "./voices";
 export async function startServer(hub: Hub, data: string): Promise<{ stop(): void }> {
   const writers = new ModelList(hub, "SpeechToTextModel@1");
   const speakers = new ModelList(hub, "TextToSpeechModel@1");
-  const voices = new Voices(hub, data);
+  const cleaners = new ModelList(hub, "SoundCleaner@1");
+  const voices = new Voices(hub, data, cleaners);
 
   // Models work out what they need about each voice before it is used. They keep it themselves.
   let learning = Promise.resolve();
@@ -34,6 +35,7 @@ export async function startServer(hub: Hub, data: string): Promise<{ stop(): voi
     stop() {
       writers.stop();
       speakers.stop();
+      cleaners.stop();
     },
   };
 }

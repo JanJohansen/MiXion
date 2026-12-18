@@ -267,7 +267,7 @@ Still to do:
 - [ ] Copy a voice with it. This needs a token from an account that has accepted the terms, so it was only tried with a pretended program, and with the real one without those models
 - [ ] Compare how the models sound. All of them stay, so that they can be compared (2026-12-17)
 
-**Decided on 2026-12-17:** a voice may be without its text, since only OmniVoice uses it. A sample is cleaned when a voice is made, with RNNoise and an even level of speech. Speech that a model makes is not changed.
+**Decided on 2026-12-17:** a voice may be without its text, since only OmniVoice uses it. A sample is cleaned when a voice is made, with RNNoise and an even level of speech. Speech that a model makes is not changed. Since 2026-12-18, DPDFNet removes the noise when it is installed.
 
 ### 11. Video and direct streams
 The direct route with temporary URLs, a video library, then Plex. Live JPEG from cameras, then H.264 in a low and a high quality. Long lists through `Collection`.

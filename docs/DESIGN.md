@@ -1552,7 +1552,7 @@ At most about 400 letters are said in one go, since OmniVoice divides a longer t
 
 **In Chat,** a button beside the field for messages does the same without a flow. The page makes the same two nodes for itself, which are removed when it is closed. What is said is sent as a message, and the answer is read aloud. The answer to a typed question is not. Pressing the button also stops the answer in the conversation that is shown. "Be silent" only stops the voice, and the rest can be read.
 
-**Models are objects,** of the types `SpeechToTextModel@1` and `TextToSpeechModel@1`. Any plugin can share one, and both nodes use what is there.
+**Models are objects,** of the types `SpeechToTextModel@1` and `TextToSpeechModel@1`. Any plugin can share one, and both nodes use what is there. A `SoundCleaner@1` is a model too, which removes noise. The call `clean` of `Voices@1` uses the best one, for a page that makes a voice.
 
 - **The one with the highest `priority` that is ready is used.** If a better one is not ready, it is started for the next time, so nobody waits for it. If one fails, the next one says the same sentence. A node can also be told to use a certain model, and then waits for it.
 - **`mode`** is `off`, `auto` or `on`, as for Seppia (14.6). With `auto`, a model stops when it has not been used for `stopAfter` minutes.
@@ -1566,7 +1566,9 @@ At most about 400 letters are said in one go, since OmniVoice divides a longer t
 - **A model can keep what it has learned from a sample,** so that it begins to speak earlier. It does so when a voice is made or changed, and when it starts.
 - **A sample must have whole sentences.** If it stops in the middle of one, its last word can come into everything that is said. The app warns about it.
 - **The text may be empty.** Only OmniVoice uses it, and it then works from the sound alone, such as for a sample in a language that Parakeet cannot write. Without a text, OmniVoice would load Whisper to write it, so it is given an empty one instead. How well this works has not been measured.
-- **A sample is cleaned when a voice is made:** noise is removed with RNNoise, in the page, and the level of speech is evened out to -20 dBFS, with at most -1 dBFS for the loudest part. Pauses are not counted, and it is raised at most 20 times. RNNoise has no settings, but it tells for each 10 ms how likely it is that somebody speaks. Two sliders use that: how much of its result is used, and how much quieter it becomes where nobody speaks, such as between words. Only 30 ms beside speech is kept as it is, so that gaps between words are reached too. A sound there would come into everything that the voice says. The result can be heard first. Speech that a model makes is not changed, since that would have to wait for all of it.
+- **A sample is cleaned when a voice is made:** noise is removed, and the level of speech is evened out to -20 dBFS, with at most -1 dBFS for the loudest part. Pauses are not counted, and it is raised at most 20 times.
+- **Noise is removed by DPDFNet if it is installed** (14.12), and otherwise by RNNoise, which is in the page. With RNNoise, a soft sound between two sentences could remain, and OmniVoice then put it before nearly everything that it said. DPDFNet removed it. Both can be chosen when a voice is made, so that they can be compared. The page sends 5 seconds at a time, with the second before them, since a call has at most 1 MB. It takes about 0.7 times as long as the recording, and one of more than 60 seconds is always cleaned by RNNoise.
+- **Two sliders** tell how much of the result is used, and how much quieter it becomes where nobody speaks, such as between words. RNNoise tells for each 10 ms how likely it is that somebody speaks, also when DPDFNet removes the noise. Only 30 ms beside speech is kept as it is, so that gaps between words are reached too. A sound there would come into everything that the voice says. The result can be heard first. Speech that a model makes is not changed, since that would have to wait for all of it.
 - **They are files,** in `plugins/audio/voices` in the data folder. A voice that is removed goes to a trash folder beside it.
 
 **Between the nodes and a model,** requests go directly by HTTP, only on the same machine, and with a token from the call `token`:
@@ -1574,6 +1576,7 @@ At most about 400 letters are said in one go, since OmniVoice divides a longer t
 | Request | Content |
 |---|---|
 | `POST /hear` | a WAV file; the answer is `{ text }` |
+| `POST /clean` | a WAV file; the answer is a WAV file with one channel, without the noise |
 | `POST /speak` | `{ text, voice: { id, text, settings } }`; the answer is samples of 16 bits while they are made, with the rate in the header `x-sample-rate` |
 | `PUT /samples/<id>` | the sample of a voice as a WAV file, after `/speak` has answered 409 because it does not have it |
 | `POST /learn` | the voice, so that it is ready before it is used |
@@ -1588,12 +1591,13 @@ At most about 400 letters are said in one go, since OmniVoice divides a longer t
 
 ### 14.12 Speech on the processor
 
-The connector `sherpa` has two models that need no graphics card. Both run with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) in Bun.
+The connector `sherpa` has three models that need no graphics card. All of them run with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) in Bun.
 
 - **Parakeet** (`parakeet-tdt-0.6b-v2`) turns English speech into text. A question of a few seconds takes 0.1 to 0.3 seconds. It was chosen after comparing four models with the same ten clips: one other was as fast with more mistakes, and one had fewer mistakes but was ten times slower.
-- **Pocket** turns text into speech with any voice, about 2.5 times faster than it is heard. The first sound comes after 0.6 to 1.3 seconds, since this version of it gives a sentence only when it is complete.
+- **Pocket** turns text into speech with any voice, about 2.5 times faster than it is heard. The first sound comes after 0.6 to 1.3 seconds, since this version of it gives a sentence only when it is complete. Its samples begin with 350 ms of silence, which the connector adds. With 90 ms, it often lost the first word: it was right in 9 of 25 sentences, and in 24 of 25 with 350 ms.
+- **DPDFNet** (`dpdfnet8_48khz_hr`) removes noise from samples of voices (14.11).
 
-They are about 660 and 200 MB, and may be used freely if the makers are named (CC-BY-4.0). The addresses and checksums of the files are fixed in the connector. They can be in a folder of their own, which is a setting.
+They are about 660, 200 and 15 MB. The first two may be used freely if the makers are named (CC-BY-4.0), and DPDFNet has the licence Apache-2.0. The addresses and checksums of the files are fixed in the connector. They can be in a folder of their own, which is a setting.
 
 ### 14.13 OmniVoice
 

@@ -2,9 +2,14 @@
 
 import type { Json, Sound } from "@mixion/core";
 import type { DefinitionOf, Discovery, Hub, RemoteObject } from "@mixion/sdk";
-import { writeWav } from "./wav";
+import { readWav, writeWav } from "./wav";
 
-type Kind = "SpeechToTextModel@1" | "TextToSpeechModel@1";
+type Kind = "SpeechToTextModel@1" | "TextToSpeechModel@1" | "SoundCleaner@1";
+const DOES: Record<Kind, string> = {
+  "SpeechToTextModel@1": "turn speech into text",
+  "TextToSpeechModel@1": "turn text into speech",
+  "SoundCleaner@1": "remove noise",
+};
 type Remote = RemoteObject<DefinitionOf<"TextToSpeechModel@1">>;
 
 export interface VoiceChoice {
@@ -79,10 +84,9 @@ export class ModelList {
     for (const end = Date.now() + FIRST_MS; [...this.#known.values()].some(({ state, object }) => !state && object.online) && Date.now() < end; ) {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    const does = this.kind === "SpeechToTextModel@1" ? "speech into text" : "text into speech";
     const all = [...this.#known.values()].filter(({ object, state }) => state && (!wanted || object.id === wanted));
     if (all.length === 0) {
-      throw new Error(wanted ? "The chosen model is not running" : `No model can turn ${does}. A plugin for it must be approved in Administration`);
+      throw new Error(wanted ? "The chosen model is not running" : `No model can ${DOES[this.kind]}. A plugin for it must be approved in Administration`);
     }
     const usable = all
       .filter(({ mode, state, object }) => mode !== "off" && !["missing", "installing"].includes(state) && !except.has(object.id))
@@ -149,6 +153,12 @@ export class ReadyModel {
   async hear(speech: Sound, signal?: AbortSignal): Promise<string> {
     const answer = await this.#ask("/hear", { body: writeWav(speech), ...(signal && { signal }) });
     return ((await answer.json()) as { text: string }).text;
+  }
+
+  /** The same sound with one channel, and without its noise. */
+  async clean(sound: Sound, signal?: AbortSignal): Promise<Sound> {
+    const answer = await this.#ask("/clean", { body: writeWav(sound), ...(signal && { signal }) });
+    return readWav(await answer.bytes());
   }
 
   /** The speech in pieces, as it is made. */

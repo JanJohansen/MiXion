@@ -5,10 +5,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFile
 import { join } from "node:path";
 import { type Json, MixionError } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
-import { mono, readWav, sampleId, secondsOf, type VoiceChoice, writeWav } from "@mixion/speech";
+import { type ModelList, mono, readWav, sampleId, secondsOf, type VoiceChoice, writeWav } from "@mixion/speech";
 
 const SHORTEST = 2;
 const LONGEST = 15;
+/** In seconds. Longer ones are sent in parts, since the hub gives up on a call after 30 seconds. */
+const LONGEST_TO_CLEAN = 10;
 const LONGEST_TEXT = 1000;
 const MOST = 100;
 
@@ -36,6 +38,7 @@ export class Voices {
   constructor(
     readonly hub: Hub,
     readonly data: string,
+    readonly cleaners: ModelList,
   ) {}
 
   async start(): Promise<void> {
@@ -50,6 +53,7 @@ export class Voices {
     }
     this.#maker = await this.hub.share("Voices@1", { key: "voices", name: "Voices", persist: true });
     this.#maker.calls.create.handle(({ name, text, wav }) => this.#create(name, text, wav));
+    this.#maker.calls.clean.handle(({ wav }) => this.#clean(wav));
   }
 
   /** Called for a voice that is new or has been changed. */
@@ -71,11 +75,18 @@ export class Voices {
     return this.#maker?.ins.divide.value ?? "sentences";
   }
 
+  async #clean(base64: string): Promise<{ wav: string; by: string }> {
+    const sound = readBase64(base64);
+    if (secondsOf(sound) > LONGEST_TO_CLEAN) throw invalid(`The recording is longer than ${LONGEST_TO_CLEAN} seconds`);
+    const model = await this.cleaners.use(null);
+    return { wav: Buffer.from(writeWav(await model.clean(sound))).toString("base64"), by: model.name };
+  }
+
   async #create(name: string, text: string, base64: string): Promise<{ object: string }> {
     const title = checkName(name);
     const said = checkText(text);
     if (this.#known.size >= MOST) throw new MixionError("denied", `There are ${MOST} voices already`);
-    const sample = mono(readWav(new Uint8Array(Buffer.from(base64, "base64"))));
+    const sample = mono(readBase64(base64));
     const seconds = secondsOf(sample);
     if (seconds < SHORTEST || seconds > LONGEST) {
       throw invalid(`The sample must have ${SHORTEST} to ${LONGEST} seconds, and this has ${seconds.toFixed(1)}`);
@@ -140,6 +151,7 @@ export class Voices {
   }
 }
 
+const readBase64 = (base64: string) => readWav(new Uint8Array(Buffer.from(base64, "base64")));
 const save = (folder: string, voice: Voice) => writeFileSync(join(folder, "voice.json"), `${JSON.stringify(voice, null, 2)}\n`);
 
 function checkName(name: string): string {

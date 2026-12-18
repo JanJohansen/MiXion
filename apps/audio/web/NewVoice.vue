@@ -5,7 +5,7 @@ import { useHub } from "@mixion/sdk/vue";
 import { secondsOf, writeWav } from "@mixion/speech/wav";
 import { transcribe } from "@mixion/ui/voice-line";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
-import { adviceOn, clean, cut, LONGEST, type Recording, readFile, record, type Sample, SHORTEST, toBase64, trim } from "./recording";
+import { adviceOn, type Better, clean, cleanBetter, cut, LONGEST, type Recording, readFile, record, type Sample, SHORTEST, toBase64, trim } from "./recording";
 import { addressOf, station, useAudio } from "./store";
 
 const hub = useHub();
@@ -19,16 +19,21 @@ const sample = shallowRef<Sample | null>(null);
 /** In percent, as the sliders show it. */
 const strength = ref(100);
 const pauses = ref(0);
+/** What a model made of it, which is used unless somebody chooses RNNoise. */
+const better = shallowRef<Better | null>(null);
+const isSimple = ref(false);
+/** Why there is no model for it. */
+const whyNot = ref("");
 const sound = shallowRef<Sound | null>(null);
 /** The newest wish wins, if somebody moves a slider while it works. */
 let cleaning = 0;
 async function cleanAgain(): Promise<void> {
   if (!sample.value) return;
   const mine = ++cleaning;
-  const made = await clean(sample.value, { strength: strength.value / 100, pauses: pauses.value / 100 });
+  const made = await clean(sample.value, isSimple.value ? null : better.value, { strength: strength.value / 100, pauses: pauses.value / 100 });
   if (mine === cleaning) sound.value = made;
 }
-watch([strength, pauses], () => void cleanAgain().catch((error) => (problem.value = error.message)));
+watch([strength, pauses, isSimple], () => void cleanAgain().catch((error) => (problem.value = error.message)));
 const from = ref(0);
 const to = ref(0);
 const isAllowed = ref(false);
@@ -81,6 +86,15 @@ const choose = (event: Event) => {
   if (file) void attempt("writing", async () => use(await readFile(file)));
 };
 async function use(made: Sample) {
+  better.value = null;
+  whyNot.value = "";
+  try {
+    if (!maker.value) throw new Error("The program of the Audio app is not running");
+    const { calls } = maker.value;
+    better.value = await cleanBetter(made, (wav) => calls.clean({ wav }));
+  } catch (error) {
+    whyNot.value = (error as Error).message;
+  }
   sample.value = made;
   await cleanAgain();
   ({ from: from.value, to: to.value } = trim(sound.value!));
@@ -132,6 +146,13 @@ onScopeDispose(() => void recording?.stop().catch(() => {}));
         </label>
       </div>
       <div v-if="sound" class="row">
+        <label v-if="better" class="row">
+          With
+          <select v-model="isSimple">
+            <option :value="false">{{ better.by }}</option>
+            <option :value="true">RNNoise</option>
+          </select>
+        </label>
         <label class="row">
           Remove noise
           <input v-model.number="strength" type="range" min="0" max="100" step="5" />
@@ -143,6 +164,7 @@ onScopeDispose(() => void recording?.stop().catch(() => {}));
           <output>{{ pauses }} %</output>
         </label>
       </div>
+      <p v-if="sound && whyNot" class="warn">Noise is removed by RNNoise, which can leave soft sounds. {{ whyNot }}.</p>
       <p v-if="sound" class="dim">
         Listen to hear what changes. A sound between words comes into everything that the voice says, and quieter pauses
         can take it away. The level of speech is evened out, so that all voices are equally loud.
@@ -157,7 +179,7 @@ onScopeDispose(() => void recording?.stop().catch(() => {}));
           Write the text again
         </button>
       </div>
-      <p v-if="doing === 'writing'" class="dim" role="status">Writing what is said…</p>
+      <p v-if="doing === 'writing'" class="dim" role="status">Removing noise, and writing what is said…</p>
     </section>
     <section class="panel">
       <h2>2. What is said in it</h2>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// The models that turn speech into text, and text into speech.
+// The models that turn speech into text and text into speech, and those that remove noise.
 import ModelPanel from "./ModelPanel.vue";
 import { useAudio } from "./store";
 
-const { writers, speakers } = useAudio();
+const { writers, speakers, cleaners } = useAudio();
 </script>
 
 <template>
@@ -19,5 +19,10 @@ const { writers, speakers } = useAudio();
     <h2>Speech to text</h2>
     <ModelPanel v-for="{ id, object, descriptor } in writers" :key="id" :object :descriptor />
     <p v-if="writers.length === 0">There is none. Approve "Speech on the processor" in Administration.</p>
+    <h2>Removing noise from samples of voices</h2>
+    <ModelPanel v-for="{ id, object, descriptor } in cleaners" :key="id" :object :descriptor />
+    <p v-if="cleaners.length === 0">
+      Only the simple one that every page has. For a better one, approve "Speech on the processor" in Administration.
+    </p>
   </article>
 </template>

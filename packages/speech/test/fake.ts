@@ -16,6 +16,10 @@ serveWork({
     if (samples.length === 1) throw new Error("Too short");
     return ` ${sampleRate} ${[...samples].map((sample) => Math.round(sample * 32_768)).join(" ")} `;
   },
+  async clean({ sampleRate, samples }) {
+    if (samples.length === 1) throw new Error("Too short");
+    return { sampleRate, samples: samples.map((sample) => sample / 2) };
+  },
   async speak(text, voice, onSound, isStopped) {
     if (text === "crash") process.exit(1);
     if (text === "fail") throw new Error("It cannot say this");

@@ -1,10 +1,11 @@
-// Speech to text with Parakeet, and text to speech with Pocket, both on the processor (DESIGN 14.12).
+// Speech to text with Parakeet, text to speech with Pocket, and removing noise with DPDFNet, all on
+// the processor (DESIGN 14.12).
 
 import { join } from "node:path";
 import type { Hub } from "@mixion/sdk";
 import { type ModelOptions, serveModel } from "@mixion/speech";
 import { download, type Files, isComplete, sizeOf } from "@mixion/speech/download";
-import { PARAKEET, POCKET } from "./models";
+import { DPDFNET, PARAKEET, POCKET } from "./models";
 
 export interface Options {
   /** For the models. */
@@ -52,6 +53,15 @@ export async function startConnector(hub: Hub, { folder, data, threads, log }: O
           description: "More can sound better, and takes a little longer",
         },
       },
+      ...(log && { log }),
+    }),
+    serveModel(hub, {
+      ...common(DPDFNET, "clean.ts"),
+      type: "SoundCleaner@1",
+      key: "dpdfnet",
+      name: "DPDFNet",
+      priority: 50,
+      data: join(data, "dpdfnet"),
       ...(log && { log }),
     }),
   ]);

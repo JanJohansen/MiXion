@@ -1,19 +1,29 @@
 // Samples for voices: from the microphone or a file, and a part of them.
 
 import type { Sound } from "@mixion/core";
+import { readWav, writeWav } from "@mixion/speech/wav";
 import { apart, openMicrophone } from "@mixion/ui/sound";
-import { type Cleaning, type Denoised, evenOut, isSpeech, levelsOf, mix, NOISE_RATE, removeNoise } from "./clean";
+import { type Cleaning, type Denoised, evenOut, inParts, isSpeech, levelsOf, mix, NOISE_RATE, removeNoise } from "./clean";
 
 /** What the models use, so more would only take space. */
 const RATE = 24_000;
 export const SHORTEST = 3;
 export const LONGEST = 12;
+/** For a model, in seconds. It takes about 0.7 times as long. */
+const LONGEST_TO_CLEAN = 60;
 
 /** A sample before it is cleaned, which can be done in different ways. */
 export interface Sample {
   /** With the rate of RNNoise. */
   original: Float32Array;
+  /** What RNNoise made. */
   denoised: Denoised;
+}
+
+/** What a model made of the same sample. */
+export interface Better {
+  by: string;
+  cleaned: Float32Array;
 }
 
 export interface Recording {
@@ -65,13 +75,32 @@ async function convert(buffer: AudioBuffer): Promise<Sample> {
   return { original, denoised: await removeNoise(original) };
 }
 
+/** Removes the noise with a model, which `ask` gives a WAV file in base64. */
+export async function cleanBetter({ original }: Sample, ask: (wav: string) => Promise<{ wav: string; by: string }>): Promise<Better> {
+  if (original.length / NOISE_RATE > LONGEST_TO_CLEAN) throw new Error(`The recording is longer than ${LONGEST_TO_CLEAN} seconds`);
+  let by = "";
+  const cleaned = await inParts(original, async (part) => {
+    const answer = await ask(toBase64(writeWav({ sampleRate: NOISE_RATE, channels: 1, samples: toWhole(part) })));
+    by = answer.by;
+    const { sampleRate, samples } = readWav(Uint8Array.from(atob(answer.wav), (letter) => letter.charCodeAt(0)));
+    const data = Float32Array.from(samples, (sample) => sample / 32_768);
+    return sampleRate === NOISE_RATE ? data : render(bufferOf(data, sampleRate), NOISE_RATE);
+  });
+  return { by, cleaned };
+}
+
 /** One channel, with the rate that the models use, the level of speech evened out. */
-export async function clean({ original, denoised }: Sample, cleaning: Cleaning): Promise<Sound> {
-  const samples = mix(original, denoised, cleaning);
-  const made = new AudioBuffer({ length: Math.max(1, samples.length), numberOfChannels: 1, sampleRate: NOISE_RATE });
-  made.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
-  const data = await render(made, RATE);
-  return evenOut({ sampleRate: RATE, channels: 1, samples: Int16Array.from(data, (sample) => Math.round(Math.max(-1, Math.min(1, sample)) * 32_767)) });
+export async function clean({ original, denoised }: Sample, better: Better | null, cleaning: Cleaning): Promise<Sound> {
+  // Only RNNoise tells where somebody speaks.
+  const samples = mix(original, better ? { ...denoised, cleaned: better.cleaned } : denoised, cleaning);
+  return evenOut({ sampleRate: RATE, channels: 1, samples: toWhole(await render(bufferOf(samples, NOISE_RATE), RATE)) });
+}
+
+const toWhole = (data: Float32Array) => Int16Array.from(data, (sample) => Math.round(Math.max(-1, Math.min(1, sample)) * 32_767));
+function bufferOf(samples: Float32Array, sampleRate: number): AudioBuffer {
+  const buffer = new AudioBuffer({ length: Math.max(1, samples.length), numberOfChannels: 1, sampleRate });
+  buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+  return buffer;
 }
 
 async function render(buffer: AudioBuffer, rate: number): Promise<Float32Array> {

@@ -26,7 +26,8 @@ async function until(isTrue: () => unknown, withinMs = 5000): Promise<void> {
   }
 }
 
-async function setUp(models: ("SpeechToTextModel@1" | "TextToSpeechModel@1")[], options: Partial<ModelOptions> = {}) {
+const NAMES = { "SpeechToTextModel@1": "Ear", "TextToSpeechModel@1": "Mouth", "SoundCleaner@1": "Broom" };
+async function setUp(models: (keyof typeof NAMES)[], options: Partial<ModelOptions> = {}) {
   const broker = new Broker({ onWarning: () => {} });
   const warnings: string[] = [];
   const connect = (uid: string) => {
@@ -37,14 +38,14 @@ async function setUp(models: ("SpeechToTextModel@1" | "TextToSpeechModel@1")[], 
   const data = mkdtempSync(join(tmpdir(), "mixion-audio-"));
   cleanUps.push(() => rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   for (const type of models) {
-    const model = await serveModel(connect(type === "SpeechToTextModel@1" ? "ear" : "mouth"), {
+    const model = await serveModel(connect(NAMES[type].toLowerCase()), {
       type,
       key: "model",
-      name: type === "SpeechToTextModel@1" ? "Ear" : "Mouth",
+      name: NAMES[type],
       runsOn: "processor",
       priority: 50,
       command: () => [process.execPath, FAKE],
-      data: join(data, type.slice(0, 5)),
+      data: join(data, NAMES[type]),
       settings: { speed: { type: "number" } },
       install: { needs: "", isThere: () => true, run: async () => {} },
       log: () => {},
@@ -281,7 +282,7 @@ test("voices are made, changed, learned by the models, and kept", async () => {
   expect(ann.id).toMatch(/^plugin-audio\/voice\.ann-se-\w{6}$/);
   await waitFor(maker.ins.voice, ann.id); // The first becomes the usual one.
   expect(await ann.outs.seconds.get()).toBe(3);
-  const samples = join(data, "TextT/samples");
+  const samples = join(data, "Mouth/samples");
   await until(() => readdirSync(samples).some((file) => file.endsWith(".kept")));
   await node.calls.say({ text: "Hi. " });
   await until(() => said.length === 2 && isOver());
@@ -381,4 +382,18 @@ test("a node is removed if its page was closed while this program was away", asy
   const known = user.discover("SpeechToText@1", { internal: true });
   await until(() => known.objects.length === 1);
   await until(() => known.objects.length === 0);
+});
+
+test("a recording is cleaned by a model, and it is told why if there is none", async () => {
+  const seconds = (count: number) => Buffer.from(writeWav(pieceOf(...Array.from({ length: count }, () => SECOND).flat()))).toString("base64");
+  const { user } = await setUp(["SoundCleaner@1"]);
+  const { clean } = user.object("plugin-audio/voices", "Voices@1").calls;
+  const { wav, by } = await clean({ wav: seconds(1) });
+  expect(by).toBe("Broom");
+  expect(Buffer.from(wav, "base64")).toEqual(Buffer.from(writeWav(pieceOf(...SECOND.map(() => 50)))));
+  await expect(clean({ wav: seconds(11) })).rejects.toThrow("longer than 10 seconds");
+
+  const other = await setUp([]);
+  const answer = other.user.object("plugin-audio/voices", "Voices@1").calls.clean({ wav: seconds(1) });
+  await expect(answer).rejects.toThrow("No model can remove noise");
 });

@@ -1,4 +1,4 @@
-// The files of the models, from Hugging Face. Both models have the licence CC-BY-4.0.
+// The files of the models, from Hugging Face. Parakeet and Pocket have the licence CC-BY-4.0, and DPDFNet has Apache-2.0.
 
 import type { Files } from "@mixion/speech/download";
 
@@ -12,6 +12,13 @@ export const PARAKEET: Files = {
     { path: "joiner.int8.onnx", size: 1_739_080, sha256: "77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428" },
     { path: "tokens.txt", size: 9384, sha256: "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d" },
   ],
+};
+
+/** Removes noise, by Ceva. */
+export const DPDFNET: Files = {
+  folder: "dpdfnet8-48khz-hr",
+  from: "https://huggingface.co/Ceva-IP/DPDFNet/resolve/dd6818d00f50c836fed43a6243ebe49116de5964",
+  files: [{ path: "onnx/dpdfnet8_48khz_hr.onnx", size: 14_857_107, sha256: "7b3afbb260a08fe9af3d16e3bda992971be1e7e951d1dee7c2d235f5c43f5631" }],
 };
 
 /** Text to speech, for English, by Kyutai. */

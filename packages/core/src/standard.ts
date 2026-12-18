@@ -541,7 +541,7 @@ export const STANDARD_TYPES = [
   {
     name: "SpeechModel",
     version: 1,
-    description: "A model that turns speech into text, or text into speech. If there are several, the one with the highest priority that works is used",
+    description: "A model that works with speech, such as one that turns it into text. If there are several, the one with the highest priority that works is used",
     tags: ["ai"],
     ins: {
       priority: { type: "integer", min: 0, max: 100, default: 50, description: "The highest is used first" },
@@ -582,6 +582,12 @@ export const STANDARD_TYPES = [
     version: 1,
     extends: "SpeechModel@1",
     description: "A model that turns speech into text",
+  },
+  {
+    name: "SoundCleaner",
+    version: 1,
+    extends: "SpeechModel@1",
+    description: "A model that removes noise from speech, such as from the sample of a voice",
   },
   {
     name: "TextToSpeechModel",
@@ -648,6 +654,12 @@ export const STANDARD_TYPES = [
           wav: { type: "string", description: "A WAV file in base64, with 3 to 12 seconds of somebody who speaks whole sentences" },
         },
         result: { object: "string" },
+      },
+      clean: {
+        detail: true,
+        description: "Removes noise from at most 10 seconds of a recording, with the best model that can",
+        args: { wav: { type: "string", description: "A WAV file in base64" } },
+        result: { wav: { type: "string", description: "With one channel" }, by: { type: "string", description: "The name of the model" } },
       },
     },
   },

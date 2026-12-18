@@ -23,6 +23,7 @@ export function useAudio() {
     maker: computed(() => makers.value[0]?.object),
     writers: ofType("SpeechToTextModel@1"),
     speakers: ofType("TextToSpeechModel@1"),
+    cleaners: ofType("SoundCleaner@1"),
   };
 }
 
