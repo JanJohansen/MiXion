@@ -739,9 +739,11 @@ A node can also have `shown`, a list of what the editor shows on it besides the 
 
 ### 11.4 Operators
 
-Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math, time and ai, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, OnChange, Scale, Convert, Fallback, Initial, Start, Send, Text, Text box, Show, Collect and Log. Tool for agents came later (14.7).
+Operators are MiXion objects, offered by the flow server. They come in packages, such as logic, math, time and ai, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, Time of day, OnChange, Scale, Convert, Fallback, Initial, Start, Send, Text, Text box, Show, Collect and Log. Tool for agents came later (14.7).
 
 **Collect** keeps the latest values in a list, for a graph or a calculation. Its out `points` has the time of each value, and `values` has the values alone. The setting `most` is how many there can be, and the oldest one goes first. A value is added each time it changes, or with `every` after a number of seconds. The list is empty after a restart. The whole list is sent each time, which suits sensors, but not many values in a second.
+
+**Time of day** is on between two times, such as from 22:00 to 6:00, every day, on weekdays or at weekends. A night belongs to the day that it begins on. It uses the clock and time zone of the machine that the flow server runs on.
 
 **Text** puts values into a text, such as "It is {a} degrees outside", and can send it as an event with the field `text`. That is what a conversation wants as a question (14.7). It has room for four values, `a` to `d`, and gives nothing while one that it uses is missing.
 

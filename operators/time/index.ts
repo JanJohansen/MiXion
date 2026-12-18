@@ -1,4 +1,5 @@
 import { defineOperator } from "@mixion/sdk/operator";
+import { DAYS, isBetween, untilNextMinute } from "./clock";
 
 const category = "Time";
 /** A computer's timer cannot wait longer than 24 days. */
@@ -115,4 +116,33 @@ const Timer = defineOperator(
   },
 );
 
-export default [Delay, OffDelay, Timer];
+const TimeOfDay = defineOperator(
+  {
+    name: "time.TimeOfDay",
+    version: 1,
+    description: "On between two times of the day, such as at night from 22:00 to 6:00",
+    ins: {
+      from: { type: "string", maxLength: 5, default: "22:00", setting: true, label: "From", description: "When it turns on, such as 22:00" },
+      to: { type: "string", maxLength: 5, default: "6:00", setting: true, label: "To", description: "When it turns off, such as 6:00. It may be on the next day" },
+      days: { type: "enum", options: [...DAYS], default: "every day", setting: true, label: "Days", description: "On which days it begins. The night after Friday begins on a weekday" },
+    },
+    outs: { output: { type: "boolean", description: "On between the two times. Not set if one of them is not a time" } },
+  },
+  {
+    label: "Time of day",
+    category,
+    run({ ins, outs }) {
+      let timer: Timeout | undefined;
+      const update = () => {
+        clearTimeout(timer);
+        outs.output.set(isBetween(new Date(), ins.from.value!, ins.to.value!, ins.days.value!));
+        timer = setTimeout(update, untilNextMinute(Date.now()));
+      };
+      for (const port of [ins.from, ins.to, ins.days]) port.onUpdate(update);
+      update();
+      return () => clearTimeout(timer);
+    },
+  },
+);
+
+export default [Delay, OffDelay, Timer, TimeOfDay];

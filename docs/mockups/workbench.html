@@ -8,18 +8,25 @@
 /* A mockup for docs/PROPOSALS.md. All values are made up, and nothing is connected. */
 :root {
   color-scheme: light dark;
-  --back: light-dark(#f6f7f9, #14161a);
+  --back: light-dark(#f5f6f8, #14161a);
   --panel: light-dark(#ffffff, #1c1f25);
-  --bar: light-dark(#eceff4, #101216);
+  --bar: light-dark(#ebeef3, #101216);
   --text: light-dark(#1b1f27, #e7e9ee);
-  --dim: light-dark(#5d6678, #949cab);
-  --line: light-dark(#dfe3ea, #30353f);
-  --accent: light-dark(#2563eb, #5b8def);
+  --dim: light-dark(#5d6678, #969eae);
+  --line: light-dark(#dde1e8, #30353f);
+  --accent: light-dark(#2563eb, #6b9bf5);
   --accent-back: light-dark(#e8effd, #24304a);
   --good: light-dark(#15803d, #4ade80);
   --warn: light-dark(#b45309, #fbbf24);
-  --warm: light-dark(#fff3d6, #3d3219);
-  --side: 264px;
+  /* One colour for each kind of node. */
+  --device: light-dark(#b45309, #fbbf24);
+  --logic: light-dark(#2563eb, #7aa7ff);
+  --time: light-dark(#7c3aed, #b794ff);
+  --ai: light-dark(#0f766e, #4fd1c5);
+  --show: light-dark(#be185d, #f98fc0);
+  --shared: light-dark(#15803d, #5fdc8f);
+  --own: light-dark(#475569, #a9b5c9);
+  --side: 268px;
   font: 14px/1.45 system-ui, "Segoe UI", sans-serif;
   color: var(--text);
   background: var(--back);
@@ -28,19 +35,25 @@
 :root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+body { margin: 0; height: 100dvh; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 h1, h2, h3, p { margin: 0; }
+h1 { font-size: 22px; }
 h2 { font-size: 15px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+svg.i { width: 18px; height: 18px; flex: none; fill: currentColor; }
 .dim { color: var(--dim); }
 .push { margin-left: auto; }
 .btn { padding: 4px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
 .btn:hover { border-color: var(--accent); }
 .btn.main { background: var(--accent); border-color: var(--accent); color: light-dark(#fff, #10131a); }
 .btn[aria-pressed="true"] { background: var(--accent-back); color: var(--accent); border-color: var(--accent); }
+.choice { display: flex; }
+.choice .btn { border-radius: 0; margin-left: -1px; }
+.choice .btn:first-child { border-radius: 7px 0 0 7px; margin: 0; }
+.choice .btn:last-child { border-radius: 0 7px 7px 0; }
+.mark { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 8px; color: var(--kind); background: color-mix(in srgb, var(--kind) 14%, transparent); }
 
 /* --- The frame --- */
 .work { display: flex; min-height: 0; }
@@ -49,12 +62,12 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
 .rail button:hover { color: var(--text); }
 .rail button[aria-current="page"] { color: var(--accent); }
 .rail button[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
-.rail svg.i { width: 23px; height: 23px; }
-.badge { position: absolute; top: 6px; right: 8px; min-width: 16px; padding: 0 4px; border-radius: 9px; background: var(--warn); color: var(--panel); font-size: 10px; line-height: 16px; }
+.rail svg.i { width: 24px; height: 24px; }
+.badge { position: absolute; top: 5px; right: 7px; min-width: 16px; padding: 0 4px; border-radius: 9px; background: var(--warn); color: var(--panel); font-size: 10px; line-height: 16px; }
 .side { display: flex; flex-direction: column; width: var(--side); flex: none; min-height: 0; background: var(--panel); }
 .side > header { display: flex; align-items: center; gap: 4px; padding: 9px 8px 7px 14px; }
-.side > header button, .bare { display: grid; place-items: center; padding: 4px; border: 0; border-radius: 6px; background: none; color: var(--dim); }
-.side > header button:hover, .bare:hover { background: var(--back); color: var(--text); }
+.bare { display: grid; place-items: center; padding: 4px; border: 0; border-radius: 6px; background: none; color: var(--dim); }
+.bare:hover { background: var(--back); color: var(--text); }
 .scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 12px; }
 .grip { width: 5px; flex: none; border-right: 1px solid var(--line); cursor: col-resize; touch-action: none; background: var(--panel); }
 .grip:hover, .grip:focus-visible, .grip.on { background: var(--accent); outline: 0; }
@@ -64,12 +77,15 @@ main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: colu
 .status button { border: 0; background: none; color: inherit; padding: 0; }
 
 /* --- Lists in the side bar --- */
-.group { display: flex; align-items: center; width: 100%; gap: 6px; padding: 10px 6px 4px; border: 0; background: none; color: var(--dim); font-size: 12px; font-weight: 600; }
+.group { display: flex; align-items: center; width: 100%; gap: 6px; padding: 10px 6px 4px; color: var(--dim); font-size: 12px; font-weight: 600; }
 .row { display: flex; align-items: center; gap: 9px; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; text-align: left; }
 .row:hover { background: var(--back); }
 .row[aria-current="true"] { background: var(--accent-back); color: var(--accent); }
+.row.over { box-shadow: inset 0 0 0 2px var(--accent); }
 .row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row svg.i { color: var(--dim); }
+.row svg.i { color: var(--kind, var(--dim)); }
+.row .caret { width: 12px; height: 12px; margin-right: -4px; transition: rotate .12s; }
+.row[aria-expanded="true"] .caret { rotate: 90deg; }
 .row[aria-current="true"] svg.i { color: inherit; }
 .find { width: calc(100% - 16px); margin: 0 8px 4px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--back); }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
@@ -77,28 +93,33 @@ main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: colu
 
 /* --- Flow --- */
 .canvas { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: auto; background: radial-gradient(var(--line) 1px, transparent 1.4px) 0 0 / 20px 20px; }
-.canvas > div { position: relative; width: 865px; height: 420px; }
+.canvas > div { position: relative; width: 1120px; height: 540px; }
 .canvas svg.links { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--dim); stroke-width: 1.7; }
-.node { position: absolute; width: 180px; border-radius: 9px; background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 1px 4px rgb(0 0 0 / .12); font-size: 13px; }
+.node { position: absolute; min-width: 150px; border-radius: 10px; background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 1px 4px rgb(0 0 0 / .12); font-size: 13px; cursor: grab; touch-action: none; user-select: none; }
 .node.picked { box-shadow: 0 0 0 2px var(--accent); }
-.node.new { box-shadow: 0 0 0 1.5px var(--good); }
-.node header { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 9px 9px 0 0; }
+.node header { display: flex; gap: 8px; align-items: center; padding: 8px 10px 5px; overflow: hidden; white-space: nowrap; }
 .node header small { display: block; color: var(--dim); font-size: 11px; line-height: 1.2; }
-.node .badge-i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--accent-back); color: var(--accent); }
-.node.device .badge-i { background: var(--warm); color: var(--warn); }
 .port { position: relative; display: flex; justify-content: space-between; height: 25px; align-items: center; padding: 0 12px; }
 .port b { font-weight: 400; }
 .port.out { flex-direction: row-reverse; }
 .port small { color: var(--dim); }
-.port::before { content: ""; position: absolute; left: -6px; width: 9px; height: 9px; border: 2px solid var(--dim); border-radius: 50%; background: var(--dim); }
+.port::before { content: ""; position: absolute; left: -6px; width: 9px; height: 9px; border: 2px solid var(--dim); border-radius: 50%; background: var(--panel); }
 .port.out::before { left: auto; right: -6px; }
+.port.event::before { border-radius: 3px; }
 .port .tip { position: absolute; z-index: 3; bottom: 26px; left: 0; width: 210px; padding: 7px 10px; border-radius: 7px; background: light-dark(#1b1f27, #e7e9ee); color: light-dark(#f6f7f9, #14161a); font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .12s; }
 .port:hover .tip, .port:focus .tip { opacity: 1; }
 .port .tip i { display: block; opacity: .7; font-style: normal; }
-.inspect { width: 250px; flex: none; padding: 12px 14px; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; display: grid; gap: 12px; align-content: start; }
-.inspect label { display: grid; gap: 3px; }
+.corner { position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; border: 0; background: none; cursor: nwse-resize; touch-action: none; opacity: 0; }
+.corner::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 8px; height: 8px; border: solid var(--dim); border-width: 0 2px 2px 0; border-radius: 0 0 3px; }
+.node:hover .corner, .corner:focus-visible, .editing .corner { opacity: 1; }
+.plot { height: 90px; padding: 4px 10px 10px; }
+.plot svg { width: 100%; height: 100%; }
+.inspect { width: 262px; flex: none; padding: 12px 14px; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; display: grid; gap: 12px; align-content: start; }
+.inspect label, .inspect .field { display: grid; gap: 3px; }
 .inspect input, .inspect select { width: 100%; padding: 4px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--back); }
 .body { flex: 1; display: flex; min-height: 0; }
+.helper { display: flex; gap: 8px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--panel); color: var(--ai); }
+.helper input { flex: 1; min-width: 0; padding: 6px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--back); color: var(--text); }
 
 /* --- Chat --- */
 .talk { flex: 1; overflow: auto; padding: 22px 16px; }
@@ -109,46 +130,64 @@ main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: colu
 .ask ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
 .ask li { display: flex; gap: 8px; }
 .ask li::before { content: "+"; color: var(--good); font-weight: 700; }
-.ask .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask pre { margin: 0; overflow: auto; font: 12.5px/1.5 ui-monospace, "Cascadia Code", monospace; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .write { display: flex; gap: 8px; max-width: 692px; width: 100%; margin: 0 auto; padding: 10px 16px 16px; }
 .write input { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+.start { display: grid; gap: 8px; margin-top: 8vh; }
+.start .btn { display: flex; gap: 10px; align-items: center; padding: 11px 14px; border-radius: 10px; text-align: left; }
+.start svg.i { color: var(--ai); }
 
 /* --- Dashboards --- */
 .stage { flex: 1; min-width: 0; overflow: auto; padding: 18px; }
-.board { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 92px; gap: 12px; }
-.board.phone { max-width: 360px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.board.phone .tile { grid-column: span min(2, var(--w)); }
-.tile { position: relative; display: flex; flex-direction: column; justify-content: space-between; grid-column: span var(--w); grid-row: span var(--h); padding: 13px 15px; border: 0; border-radius: 14px; background: var(--panel); box-shadow: 0 0 0 1px var(--line); text-align: left; overflow: hidden; }
+.board { position: relative; max-width: 980px; margin: 0 auto; }
+.board.grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 92px; grid-auto-flow: dense; gap: 12px; }
+.board.grid .tile { grid-column: span var(--w); grid-row: span var(--h); }
+.board.free { height: 640px; }
+.board.free .tile { position: absolute; left: var(--x); top: var(--y); width: var(--pw); height: var(--ph); }
+.board.free .tile.picked { z-index: 1; }
+.board.phone { max-width: 350px; height: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 92px; grid-auto-flow: dense; gap: 12px; }
+.board.phone .tile { position: relative; left: auto; top: auto; width: auto; height: auto; grid-column: span min(2, var(--w)); grid-row: span var(--h); }
+.tile { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 13px 15px; border-radius: 15px; background: var(--panel); box-shadow: 0 0 0 1px var(--line); overflow: hidden; user-select: none; cursor: pointer; }
 .tile .top { display: flex; align-items: center; gap: 9px; }
+.tile .top strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile .top svg.i { width: 22px; height: 22px; color: var(--dim); }
-.tile.lit { background: var(--warm); }
-.tile.lit .top svg.i { color: var(--warn); }
-.tile .big { font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.tile input[type="range"] { width: 100%; accent-color: var(--warn); }
+.tile.lit { background: color-mix(in srgb, var(--device) 15%, var(--panel)); }
+.tile.lit .top svg.i { color: var(--device); }
+.tile .big { font-size: 29px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tile .big small { font-size: 15px; color: var(--dim); }
+.tile input[type="range"] { width: 100%; margin: 0; accent-color: var(--device); }
+.tile .line { display: flex; align-items: center; gap: 10px; color: var(--dim); }
+.tile .scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+.tile .scenes button { padding: 9px 6px; border: 0; border-radius: 10px; background: var(--back); }
+.tile .scenes button[aria-pressed="true"] { background: var(--device); color: var(--panel); font-weight: 600; }
 .tile .camera { position: absolute; inset: 0; background: linear-gradient(#7c93ad 0 45%, #56705a 45% 70%, #8a8378 70%); }
 .tile .camera + .top { position: relative; align-self: flex-start; padding: 3px 9px; border-radius: 8px; background: rgb(0 0 0 / .55); color: #fff; }
 .tile .camera + .top svg.i { color: #fff; }
-.tile svg.graph { width: 100%; height: 62%; fill: none; stroke-width: 2; }
-.editing .tile { cursor: grab; outline: 1.5px dashed var(--line); outline-offset: 3px; }
+svg.graph { width: 100%; flex: 1; min-height: 0; fill: none; stroke-width: 2; }
+.editing .tile { cursor: grab; touch-action: none; outline: 1.5px dashed var(--line); outline-offset: 3px; }
 .editing .tile.picked { outline: 2px solid var(--accent); }
-.editing .tile input { pointer-events: none; }
-.tablet main .head, .tablet .inspect, .tablet .rail, .tablet .side, .tablet .grip, .tablet .status { display: none; }
-body:not(.tablet) .leave { display: none; }
+.editing .tile.place { opacity: .35; outline: 2px dashed var(--accent); }
+.editing .tile :is(input, .scenes button) { pointer-events: none; }
+.flying { position: fixed; z-index: 9; pointer-events: none; opacity: .93; rotate: 1.2deg; box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
+.full main .head, .full .inspect, .full .rail, .full .side, .full .grip, .full .status { display: none; }
+body:not(.full) .leave { display: none; }
 .leave { position: fixed; right: 14px; bottom: 14px; }
 
-.plain { padding: 22px; display: grid; gap: 14px; max-width: 640px; }
-.plain .line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.plain { padding: 22px; display: grid; gap: 14px; max-width: 720px; align-content: start; overflow: auto; }
+.plain .line { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.kinds div { display: flex; gap: 9px; align-items: center; }
 
 @media (max-width: 760px) {
   .work { flex-direction: column-reverse; position: relative; }
-  .rail { flex-direction: row; width: auto; justify-content: space-around; padding: 0; border: 0; border-top: 1px solid var(--line); }
-  .rail button { flex: 1; } .rail .push-down { display: none; }
-  .rail button[aria-current="page"]::before { inset: 0 25% auto; width: auto; height: 3px; }
+  .rail { flex-direction: row; width: auto; padding: 0; border: 0; border-top: 1px solid var(--line); }
+  .rail button { flex: 1; } .rail .space { display: none; }
+  .rail button[aria-current="page"]::before { inset: 0 25% auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
   .side { position: absolute; z-index: 4; inset: 0 auto 47px 0; width: min(85%, 320px); box-shadow: 4px 0 18px rgb(0 0 0 / .3); }
   .grip, .inspect, .status { display: none; }
-  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tile { grid-column: span min(2, var(--w)); }
 }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
@@ -158,7 +197,7 @@ body:not(.tablet) .leave { display: none; }
   <div class="grip" role="separator" aria-orientation="vertical" aria-label="Width of the side bar" tabindex="0"></div>
   <main></main>
 </div>
-<button type="button" class="btn leave" data-do="tablet">Back to editing</button>
+<button type="button" class="btn leave" data-do="full">Back to editing</button>
 <footer class="status">
   <span class="ok">Connected</span><span>5 flows run</span><span>1 plugin waits for approval</span>
   <span class="push">Mockup: made-up values, nothing is connected</span>
@@ -166,175 +205,351 @@ body:not(.tablet) .leave { display: none; }
 </footer>
 
 <script>
-// --- Icons, drawn for this mockup only ---
+// Icons from Phosphor (https://phosphoricons.com), copyright (c) 2023 Phosphor Icons, MIT licence.
+// Each has an outline, and a filled one for what is on.
 const ICONS = {
-  flow: '<rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="14" width="7" height="6" rx="1.5"/><path d="M10 7h3a3 3 0 0 1 3 3v4"/>',
-  chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
-  board: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 11h18M11 4v7M15 11v9"/>',
-  find: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/>',
-  record: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
-  sound: '<path d="M5 9v6M9 5v14M13 8v8M17 4v16M21 10v4"/>',
-  admin: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.500-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
-  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.800 2.800M16.200 16.200 19 19M19 5l-2.800 2.800M7.800 16.200 5 19"/>',
-  hide: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 9l-3 3 3 3"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  lamp: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.6.500 1 1.200 1 2.100h5c0-.9.4-1.600 1-2.100A6 6 0 0 0 12 3z"/>',
-  motion: '<circle cx="14" cy="4.500" r="1.800"/><path d="m8 21 3-6-2-3 1-5 4 2 2 3 3 1M11 15l4 2 1 4M10 7 6 9l-1 3"/>',
-  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.500 2M9 2h6"/>',
-  graph: '<path d="M4 4v16h16"/><path d="m7 15 4-5 3 3 5-7"/>',
-  and: '<path d="M5 5h6a7 7 0 0 1 0 14H5zM18 12h3M2 9h3M2 15h3"/>',
-  code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
-  heat: '<path d="M10 14V5a2 2 0 1 1 4 0v9a4.500 4.500 0 1 1-4 0z"/><path d="M12 9v8"/>',
-  camera: '<rect x="3" y="7" width="12" height="10" rx="2"/><path d="m15 11 6-3v8l-6-3"/>',
-  moon: '<path d="M20 14A8.500 8.500 0 0 1 10 4a8.500 8.500 0 1 0 10 10z"/>',
-  text: '<path d="M5 6h14M12 6v13"/>',
-  agent: '<rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13v1M15 13v1"/>',
+ "caret-right": [
+  "M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z",
+  "M181.66,133.66l-80,80A8,8,0,0,1,88,208V48a8,8,0,0,1,13.66-5.66l80,80A8,8,0,0,1,181.66,133.66Z"
+ ],
+ "chart-line-up": [
+  "M232,208a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V48a8,8,0,0,1,16,0V156.69l50.34-50.35a8,8,0,0,1,11.32,0L128,132.69,180.69,80H160a8,8,0,0,1,0-16h40a8,8,0,0,1,8,8v40a8,8,0,0,1-16,0V91.31l-58.34,58.35a8,8,0,0,1-11.32,0L96,123.31l-56,56V200H224A8,8,0,0,1,232,208Z",
+  "M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM200,192H56a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v76.69l34.34-34.35a8,8,0,0,1,11.32,0L128,132.69,172.69,88H144a8,8,0,0,1,0-16h48a8,8,0,0,1,8,8v48a8,8,0,0,1-16,0V99.31l-50.34,50.35a8,8,0,0,1-11.32,0L104,131.31l-40,40V176H200a8,8,0,0,1,0,16Z"
+ ],
+ "chat-circle": [
+  "M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z",
+  "M232,128A104,104,0,0,1,79.12,219.82L45.07,231.17a16,16,0,0,1-20.24-20.24l11.35-34.05A104,104,0,1,1,232,128Z"
+ ],
+ "clock": [
+  "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm64-88a8,8,0,0,1-8,8H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48A8,8,0,0,1,192,128Z",
+  "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm56,112H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48a8,8,0,0,1,0,16Z"
+ ],
+ "code": [
+  "M69.12,94.15,28.5,128l40.62,33.85a8,8,0,1,1-10.24,12.29l-48-40a8,8,0,0,1,0-12.29l48-40a8,8,0,0,1,10.24,12.3Zm176,27.7-48-40a8,8,0,1,0-10.24,12.3L227.5,128l-40.62,33.85a8,8,0,1,0,10.24,12.29l48-40a8,8,0,0,0,0-12.29ZM162.73,32.48a8,8,0,0,0-10.25,4.79l-64,176a8,8,0,0,0,4.79,10.26A8.14,8.14,0,0,0,96,224a8,8,0,0,0,7.52-5.27l64-176A8,8,0,0,0,162.73,32.48Z",
+  "M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM92.8,145.6a8,8,0,1,1-9.6,12.8l-32-24a8,8,0,0,1,0-12.8l32-24a8,8,0,0,1,9.6,12.8L69.33,128Zm58.89-71.4-32,112a8,8,0,1,1-15.38-4.4l32-112a8,8,0,0,1,15.38,4.4Zm53.11,60.2-32,24a8,8,0,0,1-9.6-12.8L186.67,128,163.2,110.4a8,8,0,1,1,9.6-12.8l32,24a8,8,0,0,1,0,12.8Z"
+ ],
+ "database": [
+  "M128,24C74.17,24,32,48.6,32,80v96c0,31.4,42.17,56,96,56s96-24.6,96-56V80C224,48.6,181.83,24,128,24Zm80,104c0,9.62-7.88,19.43-21.61,26.92C170.93,163.35,150.19,168,128,168s-42.93-4.65-58.39-13.08C55.88,147.43,48,137.62,48,128V111.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64ZM69.61,53.08C85.07,44.65,105.81,40,128,40s42.93,4.65,58.39,13.08C200.12,60.57,208,70.38,208,80s-7.88,19.43-21.61,26.92C170.93,115.35,150.19,120,128,120s-42.93-4.65-58.39-13.08C55.88,99.43,48,89.62,48,80S55.88,60.57,69.61,53.08ZM186.39,202.92C170.93,211.35,150.19,216,128,216s-42.93-4.65-58.39-13.08C55.88,195.43,48,185.62,48,176V159.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64V176C208,185.62,200.12,195.43,186.39,202.92Z",
+  "M128,24C74.17,24,32,48.6,32,80v96c0,31.4,42.17,56,96,56s96-24.6,96-56V80C224,48.6,181.83,24,128,24Zm80,104c0,9.62-7.88,19.43-21.61,26.92C170.93,163.35,150.19,168,128,168s-42.93-4.65-58.39-13.08C55.88,147.43,48,137.62,48,128V111.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64Zm-21.61,74.92C170.93,211.35,150.19,216,128,216s-42.93-4.65-58.39-13.08C55.88,195.43,48,185.62,48,176V159.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64V176C208,185.62,200.12,195.43,186.39,202.92Z"
+ ],
+ "device-tablet": [
+  "M192,24H64A24,24,0,0,0,40,48V208a24,24,0,0,0,24,24H192a24,24,0,0,0,24-24V48A24,24,0,0,0,192,24ZM56,72H200V184H56Zm8-32H192a8,8,0,0,1,8,8v8H56V48A8,8,0,0,1,64,40ZM192,216H64a8,8,0,0,1-8-8v-8H200v8A8,8,0,0,1,192,216Z",
+  "M192,24H64A24,24,0,0,0,40,48V208a24,24,0,0,0,24,24H192a24,24,0,0,0,24-24V48A24,24,0,0,0,192,24ZM64,40H192a8,8,0,0,1,8,8v8H56V48A8,8,0,0,1,64,40ZM192,216H64a8,8,0,0,1-8-8v-8H200v8A8,8,0,0,1,192,216Z"
+ ],
+ "drop": [
+  "M174,47.75a254.19,254.19,0,0,0-41.45-38.3,8,8,0,0,0-9.18,0A254.19,254.19,0,0,0,82,47.75C54.51,79.32,40,112.6,40,144a88,88,0,0,0,176,0C216,112.6,201.49,79.32,174,47.75ZM128,216a72.08,72.08,0,0,1-72-72c0-57.23,55.47-105,72-118,16.53,13,72,60.75,72,118A72.08,72.08,0,0,1,128,216Zm55.89-62.66a57.6,57.6,0,0,1-46.56,46.55A8.75,8.75,0,0,1,136,200a8,8,0,0,1-1.32-15.89c16.57-2.79,30.63-16.85,33.44-33.45a8,8,0,0,1,15.78,2.68Z",
+  "M174,47.75a254.19,254.19,0,0,0-41.45-38.3,8,8,0,0,0-9.18,0A254.19,254.19,0,0,0,82,47.75C54.51,79.32,40,112.6,40,144a88,88,0,0,0,176,0C216,112.6,201.49,79.32,174,47.75Zm9.85,105.59a57.6,57.6,0,0,1-46.56,46.55A8.75,8.75,0,0,1,136,200a8,8,0,0,1-1.32-15.89c16.57-2.79,30.63-16.85,33.44-33.45a8,8,0,0,1,15.78,2.68Z"
+ ],
+ "flow-arrow": [
+  "M245.66,74.34l-32-32a8,8,0,0,0-11.32,11.32L220.69,72H208c-49.33,0-61.05,28.12-71.38,52.92-9.38,22.51-16.92,40.59-49.48,42.84a40,40,0,1,0,.1,16c43.26-2.65,54.34-29.15,64.14-52.69C161.41,107,169.33,88,208,88h12.69l-18.35,18.34a8,8,0,0,0,11.32,11.32l32-32A8,8,0,0,0,245.66,74.34ZM48,200a24,24,0,1,1,24-24A24,24,0,0,1,48,200Z",
+  "M245.66,85.66l-32,32a8,8,0,0,1-11.32-11.32L220.69,88H208c-38.67,0-46.59,19-56.62,43.08C141.05,155.88,129.33,184,80,184H79a32,32,0,1,1,0-16h1c38.67,0,46.59-19,56.62-43.08C147,100.12,158.67,72,208,72h12.69L202.34,53.66a8,8,0,0,1,11.32-11.32l32,32A8,8,0,0,1,245.66,85.66Z"
+ ],
+ "folder": [
+  "M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40ZM216,200H40V88H216Z",
+  "M216,72H131.31L104,44.69A15.88,15.88,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.41,15.41,0,0,0,39.39,216h177.5A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40Z"
+ ],
+ "folder-open": [
+  "M245,110.64A16,16,0,0,0,232,104H216V88a16,16,0,0,0-16-16H130.67L102.94,51.2a16.14,16.14,0,0,0-9.6-3.2H40A16,16,0,0,0,24,64V208h0a8,8,0,0,0,8,8H211.1a8,8,0,0,0,7.59-5.47l28.49-85.47A16.05,16.05,0,0,0,245,110.64ZM93.34,64,123.2,86.4A8,8,0,0,0,128,88h72v16H69.77a16,16,0,0,0-15.18,10.94L40,158.7V64Zm112,136H43.1l26.67-80H232Z",
+  "M245,110.64A16,16,0,0,0,232,104H216V88a16,16,0,0,0-16-16H130.67L102.94,51.2a16.14,16.14,0,0,0-9.6-3.2H40A16,16,0,0,0,24,64V208h0a8,8,0,0,0,8,8H211.1a8,8,0,0,0,7.59-5.47l28.49-85.47A16.05,16.05,0,0,0,245,110.64ZM93.34,64,123.2,86.4A8,8,0,0,0,128,88h72v16H69.77a16,16,0,0,0-15.18,10.94L40,158.7V64Z"
+ ],
+ "gear-six": [
+  "M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A112.1,112.1,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.62a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.08,8.08,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8.08,8.08,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z",
+  "M237.94,107.21a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A111.92,111.92,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.63a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"
+ ],
+ "intersect": [
+  "M174.63,81.37a80,80,0,1,0-93.26,93.26,80,80,0,1,0,93.26-93.26ZM100.69,136,120,155.31A63.48,63.48,0,0,1,96,160,63.48,63.48,0,0,1,100.69,136Zm33.75,11.13-25.57-25.57a64.65,64.65,0,0,1,12.69-12.69l25.57,25.57A64.65,64.65,0,0,1,134.44,147.13ZM155.31,120,136,100.69A63.48,63.48,0,0,1,160,96,63.48,63.48,0,0,1,155.31,120ZM32,96a64,64,0,0,1,126-16A80.08,80.08,0,0,0,80.05,158,64.11,64.11,0,0,1,32,96ZM160,224A64.11,64.11,0,0,1,98,176,80.08,80.08,0,0,0,176,98,64,64,0,0,1,160,224Z",
+  "M174.63,81.37a80,80,0,1,0-93.26,93.26,80,80,0,1,0,93.26-93.26ZM32,96a64,64,0,0,1,126-16A80.08,80.08,0,0,0,80.05,158,64.11,64.11,0,0,1,32,96ZM160,224A64.11,64.11,0,0,1,98,176,80.08,80.08,0,0,0,176,98,64,64,0,0,1,160,224Z"
+ ],
+ "lightbulb": [
+  "M176,232a8,8,0,0,1-8,8H88a8,8,0,0,1,0-16h80A8,8,0,0,1,176,232Zm40-128a87.55,87.55,0,0,1-33.64,69.21A16.24,16.24,0,0,0,176,186v6a16,16,0,0,1-16,16H96a16,16,0,0,1-16-16v-6a16,16,0,0,0-6.23-12.66A87.59,87.59,0,0,1,40,104.49C39.74,56.83,78.26,17.14,125.88,16A88,88,0,0,1,216,104Zm-16,0a72,72,0,0,0-73.74-72c-39,.92-70.47,33.39-70.26,72.39a71.65,71.65,0,0,0,27.64,56.3A32,32,0,0,1,96,186v6h64v-6a32.15,32.15,0,0,1,12.47-25.35A71.65,71.65,0,0,0,200,104Zm-16.11-9.34a57.6,57.6,0,0,0-46.56-46.55,8,8,0,0,0-2.66,15.78c16.57,2.79,30.63,16.85,33.44,33.45A8,8,0,0,0,176,104a9,9,0,0,0,1.35-.11A8,8,0,0,0,183.89,94.66Z",
+  "M176,232a8,8,0,0,1-8,8H88a8,8,0,0,1,0-16h80A8,8,0,0,1,176,232Zm40-128a87.55,87.55,0,0,1-33.64,69.21A16.24,16.24,0,0,0,176,186v6a16,16,0,0,1-16,16H96a16,16,0,0,1-16-16v-6a16,16,0,0,0-6.23-12.66A87.59,87.59,0,0,1,40,104.49C39.74,56.83,78.26,17.14,125.88,16A88,88,0,0,1,216,104Zm-32.11-9.34a57.6,57.6,0,0,0-46.56-46.55,8,8,0,0,0-2.66,15.78c16.57,2.79,30.63,16.85,33.44,33.45A8,8,0,0,0,176,104a9,9,0,0,0,1.35-.11A8,8,0,0,0,183.89,94.66Z"
+ ],
+ "magnifying-glass": [
+  "M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z",
+  "M168,112a56,56,0,1,1-56-56A56,56,0,0,1,168,112Zm61.66,117.66a8,8,0,0,1-11.32,0l-50.06-50.07a88,88,0,1,1,11.32-11.31l50.06,50.06A8,8,0,0,1,229.66,229.66ZM112,184a72,72,0,1,0-72-72A72.08,72.08,0,0,0,112,184Z"
+ ],
+ "microphone": [
+  "M128,176a48.05,48.05,0,0,0,48-48V64a48,48,0,0,0-96,0v64A48.05,48.05,0,0,0,128,176ZM96,64a32,32,0,0,1,64,0v64a32,32,0,0,1-64,0Zm40,143.6V240a8,8,0,0,1-16,0V207.6A80.11,80.11,0,0,1,48,128a8,8,0,0,1,16,0,64,64,0,0,0,128,0,8,8,0,0,1,16,0A80.11,80.11,0,0,1,136,207.6Z",
+  "M80,128V64a48,48,0,0,1,96,0v64a48,48,0,0,1-96,0Zm128,0a8,8,0,0,0-16,0,64,64,0,0,1-128,0,8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V240a8,8,0,0,0,16,0V207.6A80.11,80.11,0,0,0,208,128Z"
+ ],
+ "moon": [
+  "M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z",
+  "M235.54,150.21a104.84,104.84,0,0,1-37,52.91A104,104,0,0,1,32,120,103.09,103.09,0,0,1,52.88,57.48a104.84,104.84,0,0,1,52.91-37,8,8,0,0,1,10,10,88.08,88.08,0,0,0,109.8,109.8,8,8,0,0,1,10,10Z"
+ ],
+ "person-simple-run": [
+  "M152,88a32,32,0,1,0-32-32A32,32,0,0,0,152,88Zm0-48a16,16,0,1,1-16,16A16,16,0,0,1,152,40Zm67.31,100.68c-.61.28-7.49,3.28-19.67,3.28-13.85,0-34.55-3.88-60.69-20a169.31,169.31,0,0,1-15.41,32.34,104.29,104.29,0,0,1,31.31,15.81C173.92,186.65,184,207.35,184,232a8,8,0,0,1-16,0c0-41.7-34.69-56.71-54.14-61.85-.55.7-1.12,1.41-1.69,2.1-19.64,23.8-44.25,36.18-71.63,36.18A92.29,92.29,0,0,1,31.2,208,8,8,0,0,1,32.8,192c25.92,2.58,48.47-7.49,67-30,12.49-15.14,21-33.61,25.25-47C86.13,92.35,61.27,111.63,61,111.84A8,8,0,1,1,51,99.36c1.5-1.2,37.22-29,89.51,6.57,45.47,30.91,71.93,20.31,72.18,20.19a8,8,0,1,1,6.63,14.56Z",
+  "M120,56a32,32,0,1,1,32,32A32,32,0,0,1,120,56Zm103.28,74.08a8,8,0,0,0-10.6-4c-.25.12-26.71,10.72-72.18-20.19-52.29-35.54-88-7.77-89.51-6.57a8,8,0,1,0,10,12.48c.26-.21,25.12-19.5,64.07,3.27-4.25,13.35-12.76,31.82-25.25,47-18.56,22.48-41.11,32.56-67,30A8,8,0,0,0,31.2,208a92.29,92.29,0,0,0,9.34.47c27.38,0,52-12.38,71.63-36.18.57-.69,1.14-1.4,1.69-2.1C133.31,175.29,168,190.3,168,232a8,8,0,0,0,16,0c0-24.65-10.08-45.35-29.15-59.86a104.29,104.29,0,0,0-31.31-15.81A169.31,169.31,0,0,0,139,124c26.14,16.09,46.84,20,60.69,20,12.18,0,19.06-3,19.67-3.28A8,8,0,0,0,223.28,130.08Z"
+ ],
+ "plus": [
+  "M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z",
+  "M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM184,136H136v48a8,8,0,0,1-16,0V136H72a8,8,0,0,1,0-16h48V72a8,8,0,0,1,16,0v48h48a8,8,0,0,1,0,16Z"
+ ],
+ "pulse": [
+  "M240,128a8,8,0,0,1-8,8H204.94l-37.78,75.58A8,8,0,0,1,160,216h-.4a8,8,0,0,1-7.08-5.14L95.35,60.76,63.28,131.31A8,8,0,0,1,56,136H24a8,8,0,0,1,0-16H50.85L88.72,36.69a8,8,0,0,1,14.76.46l57.51,151,31.85-63.71A8,8,0,0,1,200,120h32A8,8,0,0,1,240,128Z",
+  "M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm-8,96H188.64L159,188a8,8,0,0,1-6.95,4h-.46a8,8,0,0,1-6.89-4.84L103,89.92,79,132a8,8,0,0,1-7,4H48a8,8,0,0,1,0-16H67.36L97.05,68a8,8,0,0,1,14.3.82L153,166.08l24-42.05a8,8,0,0,1,6.95-4h24a8,8,0,0,1,0,16Z"
+ ],
+ "robot": [
+  "M200,48H136V16a8,8,0,0,0-16,0V48H56A32,32,0,0,0,24,80V192a32,32,0,0,0,32,32H200a32,32,0,0,0,32-32V80A32,32,0,0,0,200,48Zm16,144a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V80A16,16,0,0,1,56,64H200a16,16,0,0,1,16,16Zm-52-56H92a28,28,0,0,0,0,56h72a28,28,0,0,0,0-56Zm-24,16v24H116V152ZM80,164a12,12,0,0,1,12-12h8v24H92A12,12,0,0,1,80,164Zm84,12h-8V152h8a12,12,0,0,1,0,24ZM72,108a12,12,0,1,1,12,12A12,12,0,0,1,72,108Zm88,0a12,12,0,1,1,12,12A12,12,0,0,1,160,108Z",
+  "M200,48H136V16a8,8,0,0,0-16,0V48H56A32,32,0,0,0,24,80V192a32,32,0,0,0,32,32H200a32,32,0,0,0,32-32V80A32,32,0,0,0,200,48ZM172,96a12,12,0,1,1-12,12A12,12,0,0,1,172,96ZM96,184H80a16,16,0,0,1,0-32H96ZM84,120a12,12,0,1,1,12-12A12,12,0,0,1,84,120Zm60,64H112V152h32Zm32,0H160V152h16a16,16,0,0,1,0,32Z"
+ ],
+ "shield-check": [
+  "M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.26,47,25.53a8,8,0,0,0,4.2,0c1-.27,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm0,72c0,37.07-13.66,67.16-40.6,89.42A129.3,129.3,0,0,1,128,223.62a128.25,128.25,0,0,1-38.92-21.81C61.82,179.51,48,149.3,48,112l0-56,160,0ZM82.34,141.66a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32l-56,56a8,8,0,0,1-11.32,0Z",
+  "M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.26,47,25.53a8,8,0,0,0,4.2,0c1-.27,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm-34.32,69.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"
+ ],
+ "sidebar-simple": [
+  "M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM40,56H80V200H40ZM216,200H96V56H216V200Z",
+  "M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,160H88V56H216V200Z"
+ ],
+ "sliders-horizontal": [
+  "M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z",
+  "M32,80a8,8,0,0,1,8-8H77.17a28,28,0,0,1,53.66,0H216a8,8,0,0,1,0,16H130.83a28,28,0,0,1-53.66,0H40A8,8,0,0,1,32,80Zm184,88H194.83a28,28,0,0,0-53.66,0H40a8,8,0,0,0,0,16H141.17a28,28,0,0,0,53.66,0H216a8,8,0,0,0,0-16Z"
+ ],
+ "squares-four": [
+  "M104,40H56A16,16,0,0,0,40,56v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,104,40Zm0,64H56V56h48v48Zm96-64H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,64H152V56h48v48Zm-96,32H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm0,64H56V152h48v48Zm96-64H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Zm0,64H152V152h48v48Z",
+  "M120,56v48a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40h48A16,16,0,0,1,120,56Zm80-16H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm-96,96H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm96,0H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Z"
+ ],
+ "sun": [
+  "M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z",
+  "M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"
+ ],
+ "text-t": [
+  "M208,56V88a8,8,0,0,1-16,0V64H136V192h24a8,8,0,0,1,0,16H96a8,8,0,0,1,0-16h24V64H64V88a8,8,0,0,1-16,0V56a8,8,0,0,1,8-8H200A8,8,0,0,1,208,56Z",
+  "M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM184,96a8,8,0,0,1-16,0V88H136v88h12a8,8,0,0,1,0,16H108a8,8,0,0,1,0-16h12V88H88v8a8,8,0,0,1-16,0V80a8,8,0,0,1,8-8h96a8,8,0,0,1,8,8Z"
+ ],
+ "thermometer": [
+  "M212,56a28,28,0,1,0,28,28A28,28,0,0,0,212,56Zm0,40a12,12,0,1,1,12-12A12,12,0,0,1,212,96Zm-84,57V88a8,8,0,0,0-16,0v65a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,120,200Zm40-66V48a40,40,0,0,0-80,0v86a64,64,0,1,0,80,0Zm-40,98a48,48,0,0,1-27.42-87.4A8,8,0,0,0,96,138V48a24,24,0,0,1,48,0v90a8,8,0,0,0,3.42,6.56A48,48,0,0,1,120,232Z",
+  "M212,56a28,28,0,1,0,28,28A28,28,0,0,0,212,56Zm0,40a12,12,0,1,1,12-12A12,12,0,0,1,212,96Zm-60,50.08V40a32,32,0,0,0-64,0V146.08a56,56,0,1,0,64,0ZM136,104H104V40a16,16,0,0,1,32,0Z"
+ ],
+ "timer": [
+  "M128,40a96,96,0,1,0,96,96A96.11,96.11,0,0,0,128,40Zm0,176a80,80,0,1,1,80-80A80.09,80.09,0,0,1,128,216ZM173.66,90.34a8,8,0,0,1,0,11.32l-40,40a8,8,0,0,1-11.32-11.32l40-40A8,8,0,0,1,173.66,90.34ZM96,16a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,16Z",
+  "M128,40a96,96,0,1,0,96,96A96.11,96.11,0,0,0,128,40Zm45.66,61.66-40,40a8,8,0,0,1-11.32-11.32l40-40a8,8,0,0,1,11.32,11.32ZM96,16a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,16Z"
+ ],
+ "user": [
+  "M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z",
+  "M230.93,220a8,8,0,0,1-6.93,4H32a8,8,0,0,1-6.92-12c15.23-26.33,38.7-45.21,66.09-54.16a72,72,0,1,1,73.66,0c27.39,8.95,50.86,27.83,66.09,54.16A8,8,0,0,1,230.93,220Z"
+ ],
+ "users-three": [
+  "M244.8,150.4a8,8,0,0,1-11.2-1.6A51.6,51.6,0,0,0,192,128a8,8,0,0,1-7.37-4.89,8,8,0,0,1,0-6.22A8,8,0,0,1,192,112a24,24,0,1,0-23.24-30,8,8,0,1,1-15.5-4A40,40,0,1,1,219,117.51a67.94,67.94,0,0,1,27.43,21.68A8,8,0,0,1,244.8,150.4ZM190.92,212a8,8,0,1,1-13.84,8,57,57,0,0,0-98.16,0,8,8,0,1,1-13.84-8,72.06,72.06,0,0,1,33.74-29.92,48,48,0,1,1,58.36,0A72.06,72.06,0,0,1,190.92,212ZM128,176a32,32,0,1,0-32-32A32,32,0,0,0,128,176ZM72,120a8,8,0,0,0-8-8A24,24,0,1,1,87.24,82a8,8,0,1,0,15.5-4A40,40,0,1,0,37,117.51,67.94,67.94,0,0,0,9.6,139.19a8,8,0,1,0,12.8,9.61A51.6,51.6,0,0,1,64,128,8,8,0,0,0,72,120Z",
+  "M64.12,147.8a4,4,0,0,1-4,4.2H16a8,8,0,0,1-7.8-6.17,8.35,8.35,0,0,1,1.62-6.93A67.79,67.79,0,0,1,37,117.51a40,40,0,1,1,66.46-35.8,3.94,3.94,0,0,1-2.27,4.18A64.08,64.08,0,0,0,64,144C64,145.28,64,146.54,64.12,147.8Zm182-8.91A67.76,67.76,0,0,0,219,117.51a40,40,0,1,0-66.46-35.8,3.94,3.94,0,0,0,2.27,4.18A64.08,64.08,0,0,1,192,144c0,1.28,0,2.54-.12,3.8a4,4,0,0,0,4,4.2H240a8,8,0,0,0,7.8-6.17A8.33,8.33,0,0,0,246.17,138.89Zm-89,43.18a48,48,0,1,0-58.37,0A72.13,72.13,0,0,0,65.07,212,8,8,0,0,0,72,224H184a8,8,0,0,0,6.93-12A72.15,72.15,0,0,0,157.19,182.07Z"
+ ],
+ "video-camera": [
+  "M251.77,73a8,8,0,0,0-8.21.39L208,97.05V72a16,16,0,0,0-16-16H32A16,16,0,0,0,16,72V184a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V159l35.56,23.71A8,8,0,0,0,248,184a8,8,0,0,0,8-8V80A8,8,0,0,0,251.77,73ZM192,184H32V72H192V184Zm48-22.95-32-21.33V116.28L240,95Z",
+  "M192,72V184a16,16,0,0,1-16,16H32a16,16,0,0,1-16-16V72A16,16,0,0,1,32,56H176A16,16,0,0,1,192,72Zm58,.25a8.23,8.23,0,0,0-6.63,1.22L209.78,95.86A4,4,0,0,0,208,99.19v57.62a4,4,0,0,0,1.78,3.33l33.78,22.52a8,8,0,0,0,8.58.19,8.33,8.33,0,0,0,3.86-7.17V80A8,8,0,0,0,250,72.25Z"
+ ],
+ "waveform": [
+  "M56,96v64a8,8,0,0,1-16,0V96a8,8,0,0,1,16,0ZM88,24a8,8,0,0,0-8,8V224a8,8,0,0,0,16,0V32A8,8,0,0,0,88,24Zm40,32a8,8,0,0,0-8,8V192a8,8,0,0,0,16,0V64A8,8,0,0,0,128,56Zm40,32a8,8,0,0,0-8,8v64a8,8,0,0,0,16,0V96A8,8,0,0,0,168,88Zm40-16a8,8,0,0,0-8,8v96a8,8,0,0,0,16,0V80A8,8,0,0,0,208,72Z",
+  "M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM72,152a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm32,32a8,8,0,0,1-16,0V72a8,8,0,0,1,16,0Zm32-16a8,8,0,0,1-16,0V88a8,8,0,0,1,16,0Zm32-16a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm32,8a8,8,0,0,1-16,0V96a8,8,0,0,1,16,0Z"
+ ]
 };
-const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
-
-const row = (name, text, more = "") => `<button type="button" class="row" ${more}>${icon(name)}<span>${text}</span></button>`;
+const icon = (name, isOn = false, look = "i") => `<svg class="${look === "i" ? "i" : `i ${look}`}" viewBox="0 0 256 256" aria-hidden="true"><path d="${ICONS[name][isOn ? 1 : 0]}"/></svg>`;
+const kindStyle = (kind) => (kind ? `style="--kind:var(--${kind})"` : "");
+const row = (name, text, more = "", kind = "") => `<button type="button" class="row" ${kindStyle(kind)} ${more}>${icon(name)}<span>${text}</span></button>`;
 const group = (text) => `<div class="group">${text}</div>`;
+const clean = (text) => text.replace(/[<>&"]/g, "");
 
-// --- Apps ---
 const APPS = [
-  { id: "boards", title: "Dashboards", icon: "board" },
-  { id: "flows", title: "Flows", icon: "flow" },
-  { id: "chat", title: "Chat", icon: "chat", badge: 1 },
-  { id: "explorer", title: "Explorer", icon: "find" },
-  { id: "recorder", title: "Recorder", icon: "record" },
-  { id: "audio", title: "Audio", icon: "sound" },
-  { id: "admin", title: "Administration", icon: "admin", badge: 1, isLow: true },
-  { id: "settings", title: "Settings", icon: "gear", isLow: true },
+  { id: "boards", title: "Dashboards", icon: "squares-four" },
+  { id: "flows", title: "Flows", icon: "flow-arrow" },
+  { id: "chat", title: "Chat", icon: "chat-circle", badge: 1 },
+  { id: "explorer", title: "Explorer", icon: "magnifying-glass" },
+  { id: "recorder", title: "Recorder", icon: "pulse" },
+  { id: "audio", title: "Audio", icon: "waveform" },
+  { id: "admin", title: "Administration", icon: "shield-check", badge: 1, isLow: true },
+  { id: "settings", title: "Settings", icon: "gear-six", isLow: true },
 ];
 
+const state = { app: "boards", isEditing: true, isPhone: false, layout: "grid", picked: 0, scene: "Cooking", talk: "flow", flow: "Hall light at night", hasDeployed: false };
+
+// --- Flows: a tree, and nodes that can be moved and made larger ---
+const folders = [
+  { name: "Light", isOpen: true, flows: ["Hall light at night", "Nobody is home"] },
+  { name: "Energy", isOpen: true, flows: ["Danish electricity"] },
+  { name: "Door and cameras", isOpen: false, flows: ["Somebody at the door"] },
+  { name: "", isOpen: true, flows: ["Trying things"] },
+];
+const tree = () =>
+  folders
+    .map(({ name, isOpen, flows }, at) => {
+      const items = flows.map((flow) => row("flow-arrow", flow, `data-flow="${flow}" draggable="true" style="padding-left:${name ? 30 : 8}px" ${flow === state.flow ? 'aria-current="true"' : ""}`));
+      const folder = name ? `<button type="button" class="row" data-folder="${at}" aria-expanded="${isOpen}">${icon("caret-right", true, "caret")}${icon(isOpen ? "folder-open" : "folder")}<span>${name}</span></button>` : "";
+      return folder + (isOpen ? items.join("") : "");
+    })
+    .join("");
+
 const port = (side, name, value, about, type) =>
-  `<div class="port ${side}" tabindex="0"><b>${name}</b><small>${value}</small><span class="tip">${about}<i>${type}</i></span></div>`;
-const node = (x, y, look, name, title, kind, ports) =>
-  `<section class="node ${look}" style="left:${x}px;top:${y}px"><header><span class="badge-i">${icon(name)}</span><div><strong>${title}</strong><small>${kind}</small></div></header>${ports}</section>`;
+  `<div class="port ${side}" data-port="${name}" tabindex="0"><b>${name}</b><small>${value}</small><span class="tip">${about}<i>${type}</i></span></div>`;
+const GRAPH = (height) => `<svg class="graph" viewBox="0 0 300 ${height}" preserveAspectRatio="none" role="img" aria-label="Temperature and humidity for 24 hours"><path vector-effect="non-scaling-stroke" d="M0 60C40 55 60 30 100 34S170 60 210 48 270 22 300 26" stroke="#2a78d6"/><path vector-effect="non-scaling-stroke" d="M0 78C50 76 80 58 120 61S200 80 240 72 280 56 300 58" stroke="#eb6834"/></svg>`;
+const NODES = {
+  motion: { x: 20, y: 30, w: 190, kind: "device", icon: "person-simple-run", title: "Motion in the hall", sub: "Home Assistant", ports: () => port("out", "active", "on", "Somebody moves", "boolean") },
+  night: { x: 20, y: 150, w: 190, kind: "time", icon: "clock", title: "Time of day", sub: "22:00 to 6:00", ports: () => port("out", "output", "on", "On between the two times", "boolean") },
+  home: { x: 20, y: 270, w: 190, kind: "shared", icon: "database", title: "Somebody is home", sub: "Shared value", ports: () => port("in", "value", "", "Any flow can set it", "boolean") + port("out", "value", "on", "Any flow, dashboard or agent can use it", "boolean") },
+  and: { x: 270, y: 110, w: 170, kind: "logic", icon: "intersect", title: "And", sub: "Logic", ports: () => port("in", "input", "3", "Any number of links", "boolean") + port("out", "output", "on", "On when all of them are on", "boolean") },
+  delay: { x: 500, y: 110, w: 190, kind: "time", icon: "timer", title: "Off delay", sub: "Time", ports: () => port("in", "input", "on", "Such as a motion sensor", "boolean") + port("in", "seconds", "120 s", "How long it stays on after the input has been turned off", "number 0–2000000 s") + port("out", "output", "on", "On together with the input, and for a while after it", "boolean") },
+  lamp: { x: 760, y: 30, w: 190, kind: "device", icon: "lightbulb", isOn: true, title: "Hall lamp", sub: "Home Assistant", ports: () => port("in", "on", "on", "Turns the lamp on and off", "boolean") + port("in", "brightness", "20 %", "How much light it gives", "number 0–100 %") },
+  board: { x: 760, y: 180, w: 210, kind: "show", icon: "squares-four", title: "Kitchen", sub: "Dashboard", ports: () => port("in", "message", "on", "The tile “Message” shows it, such as a text", "anything") + port("out event", "goodNight", "", "Somebody has pressed the tile “Good night”", "event") },
+  graph: { x: 270, y: 290, w: 330, kind: "show", icon: "chart-line-up", title: "Graph", sub: "Drag the corner to make it larger", ports: () => `<div class="plot">${GRAPH(90)}</div>` },
+};
+const LINKS = [["motion.active", "and.input"], ["night.output", "and.input"], ["home.value", "and.input"], ["and.output", "delay.input"], ["delay.output", "lamp.on"], ["delay.output", "board.message"]];
+let pickedNode = "delay";
+const nodeHtml = ([id, { x, y, w, kind, icon: name, isOn, title, sub, ports }]) =>
+  `<section class="node ${id === pickedNode ? "picked" : ""}" data-node="${id}" aria-label="${title}" style="left:${x}px;top:${y}px;width:${w}px"><header><span class="mark" ${kindStyle(kind)}>${icon(name, isOn)}</span><div><strong>${title}</strong><small>${sub}</small></div></header>${ports()}<button type="button" class="corner" data-corner="node" aria-label="Size of ${title}"></button></section>`;
+function drawLinks() {
+  const area = document.querySelector(".canvas > div");
+  if (!area) return;
+  const from = area.getBoundingClientRect();
+  const end = (text, side) => {
+    const [node, name] = text.split(".");
+    const box = area.querySelector(`[data-node="${node}"] .port.${side}[data-port="${name}"]`).getBoundingClientRect();
+    return [(side === "out" ? box.right : box.left) - from.left, box.top + box.height / 2 - from.top];
+  };
+  area.querySelector("path").setAttribute("d", LINKS.map(([a, b]) => {
+    const [[x1, y1], [x2, y2]] = [end(a, "out"), end(b, "in")];
+    const bend = Math.max(25, Math.abs(x2 - x1) / 2);
+    return `M${x1} ${y1}C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}`;
+  }).join(""));
+}
 
 const SIDES = {
   flows: () => `<input class="find" type="search" placeholder="Find a flow or a node" aria-label="Find a flow or a node" />
-    <div class="scroll">${group("Flows")}${row("flow", "Hall light at night", 'aria-current="true"')}${row("flow", "Danish electricity")}${row("flow", "Somebody at the door")}
-    ${group("Time")}${row("timer", "Delay")}${row("timer", "Off delay")}${row("timer", "Timer")}
-    ${group("Logic")}${row("and", "And")}${row("text", "Text")}
-    ${group("Show")}${row("graph", "Graph")}${row("camera", "Screen")}
-    ${group("Own functions and scripts")}${row("code", "Night")}
-    ${group("Hall")}${row("motion", "Motion in the hall")}${row("lamp", "Hall lamp")}</div>`,
-  chat: () => `<div class="scroll">${group("Today")}${row("chat", "Light in the hall at night", 'aria-current="true"')}${row("chat", "Why is the price high now?")}
-    ${group("From flows")}${row("flow", "Should the heating be on? (212)")}${group("Agents")}${row("agent", "House")}${row("agent", "Helper for flows")}</div>`,
-  boards: () => `<div class="scroll">${group("Dashboards")}${row("board", "Kitchen tablet", 'aria-current="true"')}${row("board", "Bedroom tablet")}${row("board", "Energy")}
-    ${group("Add to this one")}${row("lamp", "A device")}${row("graph", "Graph")}${row("camera", "Camera")}${row("moon", "Button for a flow")}${row("text", "Text")}
-    ${group("Screens in the rooms")}${row("board", "Tablet, kitchen: online")}${row("board", "Tablet, bedroom: offline")}</div>`,
-  explorer: () => `<div class="scroll">${group("Hall")}${row("motion", "Motion in the hall")}${row("lamp", "Hall lamp")}${group("Living room")}${row("heat", "Heating")}${row("lamp", "Floor lamp")}</div>`,
-  recorder: () => `<div class="scroll">${group("Recorded")}${row("heat", "Temperatures")}${row("record", "Power")}</div>`,
-  audio: () => `<div class="scroll">${row("sound", "Try it")}${row("sound", "Voices")}${row("sound", "Models")}</div>`,
-  admin: () => `<div class="scroll">${row("admin", "Devices")}${row("code", "Plugins")}${row("gear", "System")}</div>`,
-  settings: () => `<div class="scroll">${row("gear", "This browser", 'aria-current="true"')}</div>`,
+    <div class="scroll">${group("Flows")}<div class="tree">${tree()}</div>
+    ${group("Shared values")}${row("database", "Somebody is home", "", "shared")}${row("database", "House mode", "", "shared")}
+    ${group("Dashboards")}${row("squares-four", "Kitchen", "", "show")}
+    ${group("Time")}${row("clock", "Time of day", "", "time")}${row("timer", "Off delay", "", "time")}${row("timer", "Timer", "", "time")}
+    ${group("Logic")}${row("intersect", "And", "", "logic")}${row("text-t", "Text", "", "logic")}
+    ${group("AI")}${row("robot", "Ask an agent", "", "ai")}
+    ${group("Show")}${row("chart-line-up", "Graph", "", "show")}${row("video-camera", "Screen", "", "show")}
+    ${group("Own functions and scripts")}${row("code", "DewPoint", "", "own")}
+    ${group("Hall")}${row("person-simple-run", "Motion in the hall", "", "device")}${row("lightbulb", "Hall lamp", "", "device")}</div>`,
+  chat: () => `<div class="scroll">${group("Today")}${row("chat-circle", "Light in the hall at night", `data-talk="flow" ${state.talk === "flow" ? 'aria-current="true"' : ""}`)}${row("chat-circle", "Function for the dew point", `data-talk="function" ${state.talk === "function" ? 'aria-current="true"' : ""}`)}
+    ${group("From flows")}${row("flow-arrow", "Should the heating be on? (212)")}${group("Agents")}${row("robot", "House", "", "ai")}</div>`,
+  boards: () => `<div class="scroll">${group("Dashboards")}${row("squares-four", "Kitchen", 'aria-current="true"')}${row("squares-four", "Bedroom")}${row("squares-four", "Energy")}
+    ${group("Add to this one")}${row("lightbulb", "A device", "", "device")}${row("sliders-horizontal", "Scenes", "", "device")}${row("chart-line-up", "Graph", "", "show")}${row("video-camera", "Camera", "", "show")}${row("drop", "A value", "", "show")}${row("moon", "Button for a flow", "", "logic")}${row("microphone", "Talk to an agent", "", "ai")}${row("text-t", "Text", "", "own")}</div>`,
+  explorer: () => `<div class="scroll">${group("Hall")}${row("person-simple-run", "Motion in the hall", "", "device")}${row("lightbulb", "Hall lamp", "", "device")}${group("Living room")}${row("thermometer", "Heating", "", "device")}</div>`,
+  recorder: () => `<div class="scroll">${group("Recorded")}${row("thermometer", "Temperatures")}${row("pulse", "Power")}</div>`,
+  audio: () => `<div class="scroll">${row("waveform", "Try it")}${row("waveform", "Voices")}${row("waveform", "Models")}</div>`,
+  admin: () => `<div class="scroll">${row("user", "Users")}${row("users-three", "Groups", 'aria-current="true"')}${row("device-tablet", "Devices")}${row("code", "Plugins")}${row("gear-six", "System")}</div>`,
+  settings: () => `<div class="scroll">${row("device-tablet", "This browser", 'aria-current="true"')}</div>`,
 };
 
-const line = (d, color) => `<path d="${d}" stroke="${color}"/>`;
-const GRAPH = `<svg class="graph" viewBox="0 0 300 90" preserveAspectRatio="none" aria-label="Temperatures in three rooms">${line("M0 60C40 55 60 30 100 34S170 60 210 48 270 22 300 26", "#2563eb")}${line("M0 72C50 70 80 52 120 55S200 74 240 66 280 50 300 52", "#f97316")}${line("M0 40C40 44 70 20 110 18S190 38 230 30 280 12 300 14", "#10b981")}</svg>`;
-
+// --- Dashboards ---
+const SCENES = { Cooking: [100, 4000], Dinner: [45, 2700], Evening: [20, 2200], Off: [0, 2700] };
+const light = { brightness: 100, warmth: 4000 };
+/** w and h are for the grid. x, y, pw and ph are for free placing. */
 const tiles = [
-  { icon: "lamp", name: "Kitchen lamp", w: 2, h: 1, kind: "lamp", on: true },
-  { icon: "lamp", name: "Over the table", w: 2, h: 1, kind: "lamp", on: false },
-  { icon: "moon", name: "Good night", w: 2, h: 1, kind: "button", text: "Turns everything off" },
-  { icon: "camera", name: "Front door", w: 3, h: 2, kind: "camera" },
-  { icon: "heat", name: "Heating", w: 1, h: 2, kind: "value", text: "21.4°" },
-  { icon: "sound", name: "Talk", w: 2, h: 1, kind: "button", text: "Hold and speak" },
-  { icon: "record", name: "Electricity now", w: 2, h: 1, kind: "value", text: "1.31 DKK" },
-  { icon: "graph", name: "Temperatures, 24 hours", w: 6, h: 2, kind: "graph" },
+  { icon: "lightbulb", name: "Light in the kitchen", kind: "scenes", source: "scenes", w: 4, h: 2, x: 0, y: 0, pw: 560, ph: 196 },
+  { icon: "microphone", name: "Talk to House", kind: "button", text: "Hold and speak", source: "agent", w: 2, h: 1, x: 580, y: 0, pw: 260, ph: 92 },
+  { icon: "moon", name: "Good night", kind: "button", text: "Sends an event to flows", source: "own", w: 2, h: 1, x: 580, y: 104, pw: 260, ph: 92 },
+  { icon: "drop", name: "Kitchen", kind: "value", text: "21.4° <small>46 %</small>", source: "device", w: 2, h: 1, x: 0, y: 216, pw: 270, ph: 92 },
+  { icon: "lightbulb", name: "Over the table", kind: "lamp", isOn: true, source: "device", w: 2, h: 1, x: 290, y: 216, pw: 270, ph: 92 },
+  { icon: "text-t", name: "Message", kind: "value", text: "<small>The bread is ready</small>", source: "own", w: 2, h: 1, x: 580, y: 216, pw: 260, ph: 92 },
+  { icon: "chart-line-up", name: "Temperature, 24 hours", kind: "graph", source: "device", w: 3, h: 2, x: 0, y: 328, pw: 410, ph: 196 },
+  { icon: "video-camera", name: "Front door", kind: "camera", source: "device", w: 3, h: 2, x: 430, y: 328, pw: 410, ph: 196 },
 ];
-const state = { app: "flows", isEditing: true, isPhone: false, picked: 0, dragged: -1, hasDeployed: false };
-
-function tile(item, index) {
-  const top = `<div class="top">${icon(item.icon)}<strong>${item.name}</strong></div>`;
+const SOURCES = {
+  device: ["A device or another object", "Chosen in a list, which begins with those that fit. The tile shows it and sets it directly, without a flow."],
+  shared: ["A shared value", "The same for all flows, dashboards and agents."],
+  scenes: ["Scenes", "Which lamps, and what they do in each scene, is in “Light in the kitchen”."],
+  agent: ["An agent", "It hears the microphone of this browser, and answers in its speaker."],
+  own: ["A flow decides", "The tile becomes a port of the dashboard, which is a node in Flows. Link it there."],
+};
+const tileHtml = (item, index) => {
+  const isLit = item.kind === "scenes" ? light.brightness > 0 : item.isOn;
   const inside = {
-    lamp: `<input type="range" aria-label="Brightness of ${item.name}" value="${item.on ? 70 : 0}" />`,
-    button: `<span class="dim">${item.text}</span>`,
-    value: `<span class="big">${item.text}</span>`,
-    camera: "",
-    graph: GRAPH,
-  }[item.kind];
-  const look = `tile ${item.on ? "lit" : ""} ${state.isEditing && state.picked === index ? "picked" : ""}`;
-  return `<div class="${look}" tabindex="0" role="button" aria-label="${item.name}" style="--w:${item.w};--h:${item.h}" data-tile="${index}" draggable="${state.isEditing}">${item.kind === "camera" ? '<div class="camera"></div>' : ""}${top}${inside}</div>`;
-}
+    lamp: () => `<input type="range" aria-label="Brightness of ${item.name}" value="${item.isOn ? 70 : 0}" />`,
+    button: () => `<span class="dim">${item.text}</span>`,
+    value: () => `<span class="big">${item.text}</span>`,
+    camera: () => "",
+    graph: () => GRAPH(90),
+    scenes: () => `<div class="scenes">${Object.keys(SCENES).map((name) => `<button type="button" data-scene="${name}" aria-pressed="${name === state.scene}">${name}</button>`).join("")}</div>
+      <label class="line">${icon("sun")}<input type="range" data-light="brightness" aria-label="Brightness" value="${light.brightness}" /></label>
+      <label class="line">${icon("thermometer")}<input type="range" data-light="warmth" aria-label="Colour temperature" min="2200" max="6500" value="${light.warmth}" /></label>`,
+  }[item.kind]();
+  const size = `--w:${item.w};--h:${item.h};--x:${item.x}px;--y:${item.y}px;--pw:${item.pw}px;--ph:${item.ph}px`;
+  return `<div class="tile ${isLit ? "lit" : ""} ${state.isEditing && state.picked === index ? "picked" : ""}" tabindex="0" role="group" aria-label="${item.name}" style="${size}" data-tile="${index}">${item.kind === "camera" ? '<div class="camera"></div>' : ""}<div class="top">${icon(item.icon, isLit)}<strong>${item.name}</strong></div>${inside}${state.isEditing && !state.isPhone ? `<button type="button" class="corner" data-corner="tile" aria-label="Size of ${item.name}"></button>` : ""}</div>`;
+};
+
+const start = (text, name) => `<button type="button" class="btn" data-start="${text}">${icon(name)}<span>${text} …</span></button>`;
+const TALKS = {
+  flow: () => `<div class="me">Help me make a flow that turns on the hall lamp for two minutes when somebody walks by at night.</div>
+    <div class="did">${icon("magnifying-glass")} Looked for “motion hall” and “lamp hall”</div><div class="did">${icon("flow-arrow")} Changed the draft of “Hall light at night”</div>
+    <p>I have made a draft. Between 22 and 6, the lamp goes on when somebody moves, and off two minutes after the last movement.</p>
+    <div class="ask"><strong>Deploy “Hall light at night”?</strong><ul><li>Time of day, from 22:00 to 6:00</li><li>And</li><li>Off delay, 120 seconds</li><li>Motion in the hall → And → Off delay → Hall lamp: on</li></ul>
+      <span class="dim">It will control: Hall lamp</span>
+      <div class="buttons"><button type="button" class="btn main" data-do="deploy">Deploy</button><button type="button" class="btn" data-go="flows">See it in Flows</button><button type="button" class="btn">No</button></div></div>`,
+  function: () => `<div class="me">Help me make a function node that calculates the dew point.</div>
+    <p>It needs the temperature and the humidity. I tried it with 20 °C and 50 %, which gave 9.3 °C.</p>
+    <div class="ask"><strong>Save the function DewPoint?</strong><span class="dim">In: temperature (number, °C), humidity (number, %). Out: dewPoint (number, °C)</span><pre>const { temperature: t, humidity } = ins;
+const g = Math.log(humidity / 100) + (17.62 * t) / (243.12 + t);
+return { dewPoint: (243.12 * g) / (17.62 - g) };</pre>
+      <div class="buttons"><button type="button" class="btn main">Save it</button><button type="button" class="btn">Try it with other values</button><button type="button" class="btn">No</button></div></div>`,
+  new: () => `<div class="start"><h1>What do you want to do?</h1>${start("Help me make a flow that", "flow-arrow")}${start("Help me make a function node that", "code")}${start("Why did", "magnifying-glass")}</div>`,
+};
 
 const MAINS = {
-  flows: () => `<div class="head"><h2>Hall light at night</h2><span class="run">${state.hasDeployed ? "Running" : "Running, and the draft has changes"}</span>
+  flows: () => `<div class="head"><h2>${state.flow}</h2><span class="run">${state.hasDeployed ? "Running" : "Running, and the draft has changes"}</span>
       <button type="button" class="btn push">Undo</button><button type="button" class="btn">Stop</button><button type="button" class="btn main" data-do="deploy">Deploy</button>
-      <button type="button" class="bare" data-do="inspect" aria-label="Show or hide the settings to the right">${icon("hide")}</button></div>
-    <div class="body"><div class="canvas"><div>
-      <svg class="links" aria-hidden="true"><path d="M200 101C225 101 210 171 235 171M200 251C225 251 210 171 235 171M415 196C440 196 425 171 450 171M630 221C655 221 640 91 665 91M630 221C655 221 640 261 665 261"/></svg>
-      ${node(20, 40, "device", "motion", "Motion in the hall", "homeassistant.Motion", port("out", "active", "on", "Somebody moves", "boolean"))}
-      ${node(20, 190, state.hasDeployed ? "" : "new", "code", "Night", "Own script", port("out", "isNight", "on", "On from 23 to 6", "boolean"))}
-      ${node(235, 110, "", "and", "And", "Logic", port("in", "input", "2", "Any number of links", "boolean") + port("out", "output", "on", "On when all of them are on", "boolean"))}
-      ${node(450, 110, "picked", "timer", "Off delay", "Time", port("in", "input", "on", "Such as a motion sensor", "boolean") + port("in", "seconds", "120 s", "How long it stays on after the input has been turned off", "number 0–2000000 s") + port("out", "output", "on", "On together with the input, and for a while after it", "boolean"))}
-      ${node(665, 30, "", "text", "Show", "Logic", port("in", "input", "on", "What to show", "decided by links"))}
-      ${node(665, 200, "device", "lamp", "Hall lamp", "Lamp", port("in", "on", "on", "Turns the lamp on and off", "boolean") + port("in", "brightness", "20 %", "How much light it gives", "number 0–100 %"))}
-    </div></div>
+      <button type="button" class="bare" data-do="inspect" aria-label="Show or hide the settings to the right">${icon("sidebar-simple")}</button></div>
+    <div class="body"><div class="canvas"><div><svg class="links" aria-hidden="true"><path /></svg>${Object.entries(NODES).map(nodeHtml).join("")}</div></div>
     <aside class="inspect"><h2>Off delay</h2><p class="dim">Turns on at once, and off when the input has been off for a time.</p>
-      <label>Name in this flow<input value="Off delay" /></label><label>Seconds<input type="number" value="120" /><small class="dim">How long it stays on after the input has been turned off</small></label></aside></div>`,
-
-  chat: () => `<div class="head"><h2>Light in the hall at night</h2><span class="dim">House</span></div>
-    <div class="talk"><div>
-      <div class="me">Turn on the hall lamp for two minutes when somebody walks by at night.</div>
-      <div class="did">${icon("find")} Looked for “motion hall” and “lamp hall”</div>
-      <div class="did">${icon("flow")} Changed the draft of “Hall light at night”</div>
-      <p>I have made a draft. Between 23 and 6, the lamp goes on when somebody moves, and off two minutes after the last movement. No node knows when it is night, so I wrote a small script for it.</p>
-      <div class="ask"><strong>Save the script Night?</strong><code>const update = () =&gt; {<br />&nbsp; const hour = new Date().getHours();<br />&nbsp; outs.isNight.set(hour &gt;= 23 || hour &lt; 6);<br />};<br />update();<br />setInterval(update, 60_000);</code>
-        <div class="buttons"><button type="button" class="btn main">Save it</button><button type="button" class="btn">No</button></div></div>
-      <div class="ask"><strong>Deploy “Hall light at night”?</strong>
-        <ul><li>Night, a new script</li><li>And</li><li>Off delay, 120 seconds</li><li>Motion in the hall: active → And</li><li>Night → And → Off delay → Hall lamp: on</li></ul>
-        <span class="dim">It will control: Hall lamp</span>
-        <div class="buttons"><button type="button" class="btn main" data-do="deploy">Deploy</button><button type="button" class="btn" data-go="flows">See it in Flows</button><button type="button" class="btn">No</button></div></div>
-    </div></div>
-    <form class="write"><input placeholder="Write a message" aria-label="Message" /><button type="button" class="btn">Send</button></form>`,
-
+      <label>Name in this flow<input value="Off delay" /></label><label>Seconds<input type="number" value="120" /><small class="dim">How long it stays on after the input has been turned off</small></label></aside></div>
+    <form class="helper">${icon("robot")}<input placeholder="Help me change this flow, so that …" aria-label="Ask an agent to change this flow" /><button type="button" class="btn" data-go="chat">Ask</button></form>`,
+  chat: () => `<div class="head"><h2>${{ flow: "Light in the hall at night", function: "Function for the dew point", new: "New conversation" }[state.talk]}</h2><span class="dim">House</span></div>
+    <div class="talk"><div>${TALKS[state.talk]()}</div></div>
+    <form class="write"><input placeholder="Write a message" aria-label="Message" /><button type="button" class="btn" aria-label="Hold and speak">${icon("microphone")}</button><button type="button" class="btn">Send</button></form>`,
   boards: () => {
     const item = tiles[state.picked];
-    const size = (key, most) => Array.from({ length: most }, (_, at) => `<option ${item[key] === at + 1 ? "selected" : ""}>${at + 1}</option>`).join("");
-    return `<div class="head"><h2>Kitchen tablet</h2>
-      <button type="button" class="btn push" aria-pressed="${state.isEditing}" data-do="edit">Edit</button>
+    const mode = (id, text) => `<button type="button" class="btn" data-layout="${id}" aria-pressed="${state.layout === id}">${text}</button>`;
+    const look = [state.isPhone ? "phone" : state.layout, state.isEditing && "editing"].filter(Boolean).join(" ");
+    return `<div class="head"><h2>Kitchen</h2><span class="dim">May be used by Family and Tablets</span>
+      <div class="choice push" role="group" aria-label="Layout">${mode("grid", "Grid")}${mode("free", "Free")}</div>
       <button type="button" class="btn" aria-pressed="${state.isPhone}" data-do="phone">On a phone</button>
-      <button type="button" class="btn main" data-do="tablet">As on the tablet</button></div>
-    <div class="body"><div class="stage"><div class="board ${state.isEditing ? "editing" : ""} ${state.isPhone ? "phone" : ""}">${tiles.map(tile).join("")}</div></div>
-    ${state.isEditing ? `<aside class="inspect"><h2>${item.name}</h2><p class="dim">Drag it to another place, or change it here.</p>
+      <button type="button" class="btn" aria-pressed="${state.isEditing}" data-do="edit">Edit</button>
+      <button type="button" class="btn main" data-do="full">Full screen</button></div>
+    <div class="body"><div class="stage"><div class="board ${look}">${tiles.map(tileHtml).join("")}</div></div>
+    ${state.isEditing ? `<aside class="inspect"><h2>${item.name}</h2><p class="dim">Drag it to move it, and its corner to change its size.</p>
       <label>Name<input data-set="name" value="${item.name}" /></label>
-      <label>Width<select data-set="w">${size("w", 6)}</select></label><label>Height<select data-set="h">${size("h", 3)}</select></label>
+      <label>Where it gets its data<select data-set="source">${Object.entries(SOURCES).map(([id, [text]]) => `<option value="${id}" ${id === item.source ? "selected" : ""}>${text}</option>`).join("")}</select><small class="dim">${SOURCES[item.source][1]}</small></label>
+      ${item.source === "own" ? `<button type="button" class="btn" data-go="flows">Show it in Flows</button>` : ""}
       <label>Shown<select><option>Always</option><option>Only while something is on</option></select></label></aside>` : ""}</div>`;
   },
-  settings: () => `<div class="plain"><h1>Settings</h1><p class="dim">For this browser only. What counts for everybody is in Administration.</p>
+  settings: () => `<div class="plain"><h1>This browser</h1><p class="dim">Only for this browser. What counts for everybody is in Administration.</p>
+    <div class="line"><span>Logged in as <strong>Tablets</strong></span><button type="button" class="btn push">Log out</button></div>
+    <div class="line"><span>Microphone and speaker<br /><small class="dim">Others can use them as “Tablet in the kitchen”, such as a flow or an agent</small></span><button type="button" class="btn push" aria-pressed="true">On</button></div>
+    <div class="line"><span>Begin with</span><button type="button" class="btn push">The dashboard Kitchen, in full screen</button></div>
     <div class="line"><span>Colours</span><button type="button" class="btn push" data-do="theme">Light or dark</button></div>
-    <div class="line"><span>Begin with</span><button type="button" class="btn push">Dashboards</button></div>
-    <div class="line"><span>Use this browser as a screen in a room</span><button type="button" class="btn push">Choose a dashboard</button></div></div>`,
-  admin: () => `<div class="plain"><h1>Administration</h1><div class="line"><span>Tablet, bedroom, wants to be approved</span><button type="button" class="btn main push">Approve</button></div></div>`,
+    <h2>How icons and colours are used</h2><p class="dim">Each kind of node has a colour. An icon is an outline when something is off, and filled when it is on.</p>
+    <div class="kinds">${[["device", "lightbulb", "Devices"], ["time", "clock", "Time"], ["logic", "intersect", "Logic"], ["ai", "robot", "AI"], ["show", "chart-line-up", "Show"], ["shared", "database", "Shared values"], ["own", "code", "Own code"]].map(([kind, name, text]) => `<div><span class="mark" ${kindStyle(kind)}>${icon(name)}</span><span class="mark" ${kindStyle(kind)}>${icon(name, true)}</span>${text}</div>`).join("")}</div></div>`,
+  admin: () => `<div class="plain"><h1>Groups</h1><p class="dim">A user has what their groups may do together.</p>
+    <div class="line">${icon("users-three")}<span><strong>Family</strong><br /><small class="dim">All rooms. Dashboards, chat, flows</small></span><button type="button" class="btn push">Change</button></div>
+    <div class="line">${icon("users-three")}<span><strong>Tablets</strong><br /><small class="dim">Kitchen and living room, but no locks. Dashboards only</small></span><button type="button" class="btn push">Change</button></div>
+    <div class="line">${icon("users-three")}<span><strong>Guests</strong><br /><small class="dim">Light in the living room. The dashboard Guests</small></span><button type="button" class="btn push">Change</button></div></div>`,
 };
 const other = () => `<div class="plain"><h1>${APPS.find(({ id }) => id === state.app).title}</h1><p class="dim">As it is today, with its list moved to the side bar. It is not drawn in this mockup.</p></div>`;
 
-// --- The frame ---
+// --- Drawing ---
 const $ = (selector) => document.querySelector(selector);
 const [rail, side, grip, main] = [".rail", ".side", ".grip", "main"].map($);
 const root = document.documentElement;
-
-function draw() {
-  const button = ({ id, title, icon: name, badge }) =>
-    `<button type="button" data-go="${id}" title="${title}" aria-label="${title}" ${id === state.app ? 'aria-current="page"' : ""}>${icon(name)}${badge ? `<span class="badge">${badge}</span>` : ""}</button>`;
-  rail.innerHTML = APPS.filter(({ isLow }) => !isLow).map(button).join("") + '<span class="push-down" style="flex:1"></span>' + APPS.filter(({ isLow }) => isLow).map(button).join("");
+function drawSide() {
   const { title } = APPS.find(({ id }) => id === state.app);
-  side.innerHTML = `<header><h2>${title}</h2><button type="button" class="push" aria-label="New" title="New">${icon("plus")}</button><button type="button" data-do="side" aria-label="Hide the side bar" title="Hide (Ctrl+B)">${icon("hide")}</button></header>${SIDES[state.app]()}`;
-  drawMain();
+  const add = { flows: ["New flow", "plus"], chat: ["New conversation", "plus"], boards: ["New dashboard", "plus"] }[state.app];
+  side.innerHTML = `<header><h2>${title}</h2><span class="push"></span>${state.app === "flows" ? `<button type="button" class="bare" aria-label="New folder" title="New folder" data-do="folder">${icon("folder")}</button>` : ""}${add ? `<button type="button" class="bare" aria-label="${add[0]}" title="${add[0]}" data-do="add">${icon(add[1])}</button>` : ""}<button type="button" class="bare" data-do="side" aria-label="Hide the side bar" title="Hide (Ctrl+B)">${icon("sidebar-simple")}</button></header>${SIDES[state.app]()}`;
 }
 function drawMain() {
   main.innerHTML = (MAINS[state.app] ?? other)();
+  drawLinks();
 }
-function showSide(isShown) {
-  side.hidden = grip.hidden = !isShown;
+function draw() {
+  const button = ({ id, title, icon: name, badge }) =>
+    `<button type="button" data-go="${id}" title="${title}" aria-label="${title}" ${id === state.app ? 'aria-current="page"' : ""}>${icon(name, id === state.app)}${badge ? `<span class="badge">${badge}</span>` : ""}</button>`;
+  rail.innerHTML = APPS.filter(({ isLow }) => !isLow).map(button).join("") + '<span class="space" style="flex:1"></span>' + APPS.filter(({ isLow }) => isLow).map(button).join("");
+  drawSide();
+  drawMain();
 }
+const showSide = (isShown) => (side.hidden = grip.hidden = !isShown);
 function setWidth(width) {
-  if (width < 120) return showSide(false);
-  showSide(true);
-  root.style.setProperty("--side", `${Math.min(480, Math.max(190, width))}px`);
+  showSide(width >= 120);
+  if (width >= 120) root.style.setProperty("--side", `${Math.min(480, Math.max(190, width))}px`);
 }
 
 const ACTIONS = {
@@ -347,62 +562,182 @@ const ACTIONS = {
   inspect: () => { const panel = $(".inspect"); panel.hidden = !panel.hidden; },
   edit: () => { state.isEditing = !state.isEditing; drawMain(); },
   phone: () => { state.isPhone = !state.isPhone; drawMain(); },
-  tablet() {
-    const isOn = document.body.classList.toggle("tablet");
-    state.isEditing = !isOn;
+  add: () => { if (state.app === "chat") { state.talk = "new"; draw(); } },
+  folder: () => { folders.unshift({ name: `New folder${folders.length > 4 ? ` ${folders.length - 3}` : ""}`, isOpen: true, flows: [] }); drawSide(); },
+  full() {
+    state.isEditing = !document.body.classList.toggle("full");
     state.isPhone = false;
     drawMain();
   },
 };
 
+/** A drag has just ended, so the click that follows it is not a press. */
+let hasDragged = false;
 document.addEventListener("click", (event) => {
-  const { go, do: action } = event.target.closest("[data-go], [data-do]")?.dataset ?? {};
+  const at = (selector) => event.target.closest(selector);
+  if (hasDragged) return void (hasDragged = false);
+  const { go, do: action, layout, folder, flow, talk, start: text, scene } = at("[data-go], [data-do], [data-layout], [data-folder], [data-flow], [data-talk], [data-start], [data-scene]")?.dataset ?? {};
   if (action) return ACTIONS[action]();
+  if (layout) { state.layout = layout; state.isPhone = false; return drawMain(); }
+  if (folder) { folders[folder].isOpen = !folders[folder].isOpen; return drawSide(); }
+  if (flow) { state.flow = flow; return draw(); }
+  if (talk) { state.talk = talk; return draw(); }
+  if (text) { const field = $(".write input"); field.value = `${text} `; return field.focus(); }
   if (go) {
     // As in VS Code: pressing the app that is open hides its side bar, or shows it.
-    if (go === state.app && event.target.closest(".rail")) return ACTIONS.side();
+    if (go === state.app && at(".rail")) return ACTIONS.side();
     state.app = go;
     return draw();
   }
-  const found = event.target.closest("[data-tile]");
-  if (!found || event.target.matches("input")) return;
-  const index = Number(found.dataset.tile);
-  if (state.isEditing) state.picked = index;
-  else if (tiles[index].kind === "lamp") tiles[index].on = !tiles[index].on;
-  drawMain();
+  const tile = at("[data-tile]");
+  if (state.isEditing && tile) { state.picked = Number(tile.dataset.tile); return drawMain(); }
+  if (scene) { state.scene = scene; [light.brightness, light.warmth] = SCENES[scene]; return drawMain(); }
+  const item = tile && tiles[tile.dataset.tile];
+  if (item?.kind === "lamp" && !event.target.matches("input")) { item.isOn = !item.isOn; drawMain(); }
 });
 document.addEventListener("change", ({ target }) => {
-  const { set } = target.dataset;
-  if (!set) return;
-  tiles[state.picked][set] = set === "name" ? target.value.replace(/[<>&"]/g, "") : Number(target.value);
+  const { set, light: which } = target.dataset;
+  if (which) light[which] = Number(target.value);
+  else if (set) tiles[state.picked][set] = clean(target.value);
+  else return;
   drawMain();
 });
-document.addEventListener("dragstart", ({ target }) => (state.dragged = Number(target.dataset?.tile ?? -1)));
-document.addEventListener("dragover", (event) => event.target.closest?.("[data-tile]") && event.preventDefault());
-document.addEventListener("drop", (event) => {
-  const to = event.target.closest?.("[data-tile]");
-  if (!to || state.dragged < 0) return;
-  event.preventDefault();
-  const [moved] = tiles.splice(state.dragged, 1);
-  state.picked = Number(to.dataset.tile);
-  tiles.splice(state.picked, 0, moved);
-  drawMain();
-});
+document.addEventListener("submit", (event) => event.preventDefault());
 document.addEventListener("keydown", (event) => {
-  if (event.ctrlKey && event.key.toLowerCase() === "b") {
-    event.preventDefault();
-    ACTIONS.side();
-  }
-  if (event.key === "Enter" && event.target.matches("[data-tile]")) event.target.click();
+  if (!event.ctrlKey || event.key.toLowerCase() !== "b") return;
+  event.preventDefault();
+  ACTIONS.side();
 });
 
-grip.addEventListener("pointerdown", (event) => {
-  grip.setPointerCapture(event.pointerId);
-  grip.classList.add("on");
+// --- Dragging flows into folders ---
+let draggedFlow = "";
+document.addEventListener("dragstart", ({ target }) => (draggedFlow = target.dataset?.flow ?? ""));
+const folderAt = (target) => {
+  const found = target.closest?.("[data-folder], [data-flow]");
+  return found && (found.dataset.folder !== undefined ? folders[found.dataset.folder] : folders.find(({ flows }) => flows.includes(found.dataset.flow)));
+};
+document.addEventListener("dragover", (event) => {
+  document.querySelectorAll(".row.over").forEach((row) => row.classList.remove("over"));
+  if (!draggedFlow || !folderAt(event.target)) return;
+  event.preventDefault();
+  event.target.closest(".row").classList.add("over");
 });
-grip.addEventListener("pointermove", (event) => {
-  if (grip.hasPointerCapture(event.pointerId)) setWidth(event.clientX - rail.offsetWidth);
+document.addEventListener("drop", (event) => {
+  const folder = draggedFlow && folderAt(event.target);
+  if (!folder) return;
+  event.preventDefault();
+  for (const { flows } of folders) if (flows.includes(draggedFlow)) flows.splice(flows.indexOf(draggedFlow), 1);
+  folder.flows.push(draggedFlow);
+  folder.isOpen = true;
+  draggedFlow = "";
+  drawSide();
 });
+
+// --- Moving and resizing nodes and tiles ---
+const snap = (value, least = 0) => Math.max(least, Math.round(value / 10) * 10);
+/** Follows the pointer until it is released. */
+function follow(event, onMove, onEnd = () => {}) {
+  const { clientX: x, clientY: y, pointerId } = event;
+  let isMoving = false;
+  const move = (now) => {
+    if (now.pointerId !== pointerId) return;
+    isMoving ||= Math.hypot(now.clientX - x, now.clientY - y) > 4;
+    if (isMoving) onMove(now.clientX - x, now.clientY - y, now);
+  };
+  const end = () => {
+    removeEventListener("pointermove", move);
+    removeEventListener("pointerup", end);
+    removeEventListener("pointercancel", end);
+    hasDragged = isMoving;
+    setTimeout(() => (hasDragged = false));
+    if (isMoving) onEnd();
+  };
+  addEventListener("pointermove", move);
+  addEventListener("pointerup", end);
+  addEventListener("pointercancel", end);
+}
+
+function dragNode(event, element, isSize) {
+  const node = NODES[element.dataset.node];
+  const { x, y, w } = node;
+  document.querySelectorAll(".node.picked").forEach((other) => other.classList.remove("picked"));
+  element.classList.add("picked");
+  pickedNode = element.dataset.node;
+  const plot = element.querySelector(".plot");
+  const height = plot?.offsetHeight;
+  follow(event, (dx, dy) => {
+    if (isSize) {
+      node.w = snap(w + dx, 150);
+      if (plot) plot.style.height = `${snap(height + dy, 60)}px`;
+    } else Object.assign(node, { x: snap(x + dx), y: snap(y + dy) });
+    Object.assign(element.style, { left: `${node.x}px`, top: `${node.y}px`, width: `${node.w}px` });
+    drawLinks();
+  });
+}
+
+function sizeTile(event, element) {
+  const item = tiles[element.dataset.tile];
+  const { w, h, pw, ph } = item;
+  const column = ($(".board").offsetWidth + 12) / 6;
+  follow(event, (dx, dy) => {
+    const within = (value, most) => Math.min(most, Math.max(1, value));
+    if (state.layout === "grid") Object.assign(item, { w: within(w + Math.round(dx / column), 6), h: within(h + Math.round(dy / 104), 4) });
+    else Object.assign(item, { pw: snap(pw + dx, 120), ph: snap(ph + dy, 70) });
+    for (const [name, value] of Object.entries({ w: item.w, h: item.h, pw: `${item.pw}px`, ph: `${item.ph}px` })) element.style.setProperty(`--${name}`, value);
+  }, drawMain);
+}
+
+function dragTile(event, element) {
+  const item = tiles[element.dataset.tile];
+  const { x, y } = item;
+  if (state.layout === "free" && !state.isPhone) {
+    return follow(event, (dx, dy) => {
+      Object.assign(item, { x: snap(x + dx), y: snap(y + dy) });
+      element.style.setProperty("--x", `${item.x}px`);
+      element.style.setProperty("--y", `${item.y}px`);
+    }, () => { state.picked = tiles.indexOf(item); drawMain(); });
+  }
+  // In a grid, the tile itself shows where it will land, and the others make room at once.
+  const board = element.parentElement;
+  const box = element.getBoundingClientRect();
+  let copy = null;
+  follow(event, (dx, dy, { clientX, clientY }) => {
+    if (!copy) {
+      copy = element.cloneNode(true);
+      copy.classList.add("flying");
+      Object.assign(copy.style, { width: `${box.width}px`, height: `${box.height}px` });
+      document.body.append(copy);
+      element.classList.add("place");
+    }
+    Object.assign(copy.style, { left: `${box.left + dx}px`, top: `${box.top + dy}px` });
+    const over = document.elementFromPoint(clientX, clientY)?.closest("[data-tile]");
+    if (!over || over === element || over.getAnimations().length > 0) return;
+    const before = new Map([...board.children].map((child) => [child, child.getBoundingClientRect()]));
+    const order = [...board.children];
+    board.insertBefore(element, order.indexOf(element) < order.indexOf(over) ? over.nextSibling : over);
+    for (const [child, was] of before) {
+      const is = child.getBoundingClientRect();
+      if (was.left !== is.left || was.top !== is.top) child.animate([{ translate: `${was.left - is.left}px ${was.top - is.top}px` }, { translate: "0" }], { duration: 160, easing: "ease-out" });
+    }
+  }, () => {
+    copy.remove();
+    const order = [...board.children].map((child) => tiles[child.dataset.tile]);
+    tiles.splice(0, tiles.length, ...order);
+    state.picked = tiles.indexOf(item);
+    drawMain();
+  });
+}
+
+document.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) return;
+  const corner = event.target.closest("[data-corner]")?.dataset.corner;
+  const [node, tile] = ["[data-node]", "[data-tile]"].map((selector) => event.target.closest(selector));
+  if (node) dragNode(event, node, corner === "node");
+  else if (tile && state.isEditing) corner ? sizeTile(event, tile) : dragTile(event, tile);
+});
+
+grip.addEventListener("pointerdown", (event) => { grip.setPointerCapture(event.pointerId); grip.classList.add("on"); });
+grip.addEventListener("pointermove", (event) => grip.hasPointerCapture(event.pointerId) && setWidth(event.clientX - rail.offsetWidth));
 grip.addEventListener("lostpointercapture", () => grip.classList.remove("on"));
 grip.addEventListener("keydown", ({ key }) => {
   const step = { ArrowLeft: -20, ArrowRight: 20 }[key];

@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Steps 11B, 11C and 11D are next, and [PROPOSALS.md](PROPOSALS.md) has the proposals for them. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Steps 11B to 11E are next, and [PROPOSALS.md](PROPOSALS.md) has the proposals for them. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
 
 ## Approach
 
@@ -291,22 +291,56 @@ Live JPEG from cameras, then H.264 in a low and a high quality. Films, Plex and 
 **Done when** the doorbell can be seen and heard in a flow, and the camera rests when nobody watches. This works at home since 2026-12-18.
 
 ### 11B. Flows and nodes that an agent makes
-Wanted since 2026-12-18. Somebody says what they want, and an agent makes the flow, and the nodes that are missing. Today, agents can use a flow as a tool, but never see or change one (DESIGN 14.7).
+Wanted since 2026-12-18. Somebody writes "Help me make a flow that …" or "Help me make a function node that …", and an agent makes it. Today, agents can use a flow as a tool, but never see or change one (DESIGN 14.7).
 
-Agreed on 2026-12-18: an agent makes drafts, and to deploy is a tool of its own. When a node is missing, it may write functions and scripts, which a person reads and saves. People ask for it in Chat first, and in the flow editor later. The rest is in [PROPOSALS.md](PROPOSALS.md), section 1, and must be agreed on first.
+Agreed on 2026-12-18:
+- An agent makes drafts of all flows, also those that people have made.
+- To deploy is a tool of its own. It always asks a person, and shows what is different.
+- When a node is missing, it may write functions and scripts, which a person reads and saves.
+- People ask for it in Chat first, and in the flow editor later.
 
 - [x] All built-in nodes say what each port is for, which an agent chooses by, and people see on the nodes (2026-12-18)
-- [ ] The tools to find nodes and read flows
+- [x] The node "Time of day" (2026-12-18). Sunrise and sunset come later
+- [ ] Shared values, which all flows, agents and dashboards can use. Proposed in [PROPOSALS.md](PROPOSALS.md), section 2
+- [ ] The tools to find nodes and read flows (PROPOSALS, section 3, for this and what follows)
 - [ ] Drafts
 - [ ] Deploying, after a person has seen what is different
-- [ ] Functions and scripts
+- [ ] Functions and scripts, which can be tried before they are saved
 - [ ] Measuring how well models do it
 
-### 11C. A better user interface
-Wanted since 2026-12-18. It is about the looks: as in VS Code, with a side bar to the left that can be hidden and made wider, administration and settings at the bottom, and icons on nodes and functions. The proposal is in [PROPOSALS.md](PROPOSALS.md), section 2, with a [mockup](mockups/workbench.html). It comes after 11B, so that the agent gets its place in the flow editor and the screen is not made twice.
+**Done when** "Help me make a flow that turns on the hall lamp for two minutes when somebody walks by at night" gives a draft that works, with a local model, and nothing happens in the house before somebody has said yes.
 
-### 11D. Dashboards and screens in rooms
-Wanted since 2026-12-18. An editor for dashboards, which are also for tablets in the rooms. The proposal is in [PROPOSALS.md](PROPOSALS.md), section 3.
+### 11C. A better user interface
+Wanted since 2026-12-18. It comes after 11B, so that the agent gets its place in the flow editor and the screen is not made twice. There is a [mockup](mockups/workbench.html), and the details are in [PROPOSALS.md](PROPOSALS.md), section 4.
+
+- [ ] The frame, which has been agreed on: icons to the far left, a side bar that can be hidden and made wider, administration and settings at the bottom
+- [ ] A tree of flows, with folders
+- [ ] Icons on nodes and functions, and a look of our own. Phosphor and a colour for each kind of node are proposed
+- [ ] The size of nodes in a flow can be changed
+- [ ] The other apps, Settings, and phones
+- [ ] "Help me change this flow" in the flow editor
+
+### 11D. Dashboards
+Wanted since 2026-12-18. A dashboard is a page in MiXion, with an editor where tiles are dragged and made larger. It must fit tablets of several sizes, and phones. The details are in [PROPOSALS.md](PROPOSALS.md), section 5.
+
+- [ ] Tiles for devices and shared values, in a grid or placed freely, with a preview while they are dragged
+- [ ] The dashboard as a node in flows, with a port for each tile that a flow decides
+- [ ] Scenes for light, with brightness and colour temperature
+- [ ] Graph and camera
+- [ ] The microphone and the speaker of a browser on every page, and a button to talk with an agent
+- [ ] Dashboards that an agent makes
+
+**Done when** a tablet in the kitchen can choose a scene, change its brightness and colour temperature, show the temperature and the humidity, and talk with an agent.
+
+### 11E. Users and groups
+Wanted since 2026-12-18 for dashboards, and prepared in DESIGN 12.4. What somebody may do is decided by the user who is logged in, and the groups of that user. The first thoughts are in [PROPOSALS.md](PROPOSALS.md), section 6, and it needs a design of its own before it is built.
+
+- [ ] The design, agreed on
+- [ ] Users, groups and logging in
+- [ ] Permissions for rooms and single objects
+- [ ] A certificate that tablets and phones trust (DESIGN 12.6), which the microphone and H.264 need
+
+**Done when** a tablet that is logged in as a guest can use the light in the living room, and can neither see nor open a lock.
 
 ### 12. Internet gateway
 Public hub, outbound connection, approval per object.
@@ -337,7 +371,7 @@ Still to come:
 - [ ] Names and colours that somebody chooses
 - [ ] The history of on and off, such as from a motion sensor, in a graph
 - [ ] "History" in the Explorer also when the owner has it, and not only the Recorder
-- [ ] A template for the whole node, where the plugin decides where ports and controls are, and which are shown
+- [ ] A template for the whole node, where the plugin decides where ports and controls are, and which are shown. Wanted again on 2026-12-18, after the new look
 - [ ] Nodes whose ports depend on a setting. Their program decides that, not the page
 - [ ] The same controls on dashboards
 
@@ -361,7 +395,9 @@ Still to come:
 - Management of plugins in the browser: install from an address, update and remove, also with the settings and stored values of the plugin
 - Publishing: a way to offer locally developed plugins, with versions that can be checked, and the SDK on npm
 - Python function blocks
-- Several users with roles such as family and guest
+- A plugin for MQTT, for any device or program that uses it
+- Tablets with a kiosk browser: turning the screen off and on by itself, and the sensors of the tablet as objects in MiXion, perhaps with MQTT
+- Several flows open as tabs
 - WebRTC, if measurements in steps 10 to 12 show a need
 - Live pages sent by the provider, instead of read again by the SDK
 - Recorder to influxDB interface to allow use of influxDB (maybe with Grafana) - or could interface Grafana directly to MiXion recorder?

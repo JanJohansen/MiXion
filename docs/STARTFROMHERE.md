@@ -12,13 +12,13 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 Last updated 2026-12-18. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, and the camera in step 11 are built, and are used at home: the doorbell works with video and sound. A voice that was made again with DPDFNet is much better, also with the "k" before sentences. The node Graph can now draw several lines, which begin with what happened earlier, and two flows show it. Ports now say what they are for. Films, Plex and talking through the doorbell wait. Flows and nodes that an agent makes come next, then a new look, and then dashboards. [PROPOSALS.md](PROPOSALS.md) has a proposal for each.
+**In short:** step 10, audio and voice, and the camera in step 11 are built, and are used at home: the doorbell works with video and sound. A voice that was made again with DPDFNet is much better, also with the "k" before sentences. The node Graph can now draw several lines, which begin with what happened earlier, and two flows show it. Ports now say what they are for, and there is a node that knows the time of day. Films, Plex and talking through the doorbell wait. Flows and nodes that an agent makes come next, then a new look, then dashboards, and then users and groups. [PROPOSALS.md](PROPOSALS.md) has a proposal for each.
 
 ## First, when you are back
 
 1. **Restart MiXion,** if it says that there is a new version.
 2. **Hold the mouse over a port** of a node in Flows, to see what it is for. Functions and scripts have a field for it, under each port.
-3. **Open the mockup** [mockups/workbench.html](mockups/workbench.html) in a browser, and try it.
+3. **Open the mockup** [mockups/workbench.html](mockups/workbench.html) in a browser, and try it. It was changed after the first answers: tiles can be dragged and made larger, flows are in folders, and the dashboard is also a node.
 4. **Choose what is said in one go** in Audio, under "Voices". With OmniVoice, try "The first sentence, then the rest together".
 5. **Copy a voice with Pocket 100M,** which is installed. For that, accept the terms at https://huggingface.co/kyutai/pocket-tts, make a token that may read at https://huggingface.co/settings/tokens, and write it in the settings of the plugin.
 
@@ -33,7 +33,7 @@ If these have not been done already:
 
 ## Questions to be answered
 
-They are in [PROPOSALS.md](PROPOSALS.md), section 4, each with a suggestion. Open the [mockup](mockups/workbench.html) in a browser first. Questions 1 to 3 are needed for the next task, and the others can wait.
+They are in [PROPOSALS.md](PROPOSALS.md), section 8, each with a suggestion. Open the [mockup](mockups/workbench.html) in a browser first. Only question 1, about shared values, is needed for the next task.
 
 ## Where we are
 
@@ -59,7 +59,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Data from the version before Pi still works.** Old agents and conversations were opened with the new version in a browser.
 - **The tests follow the changes** since 2026-12-17: `bun run check --changed`. The slowest tests were made faster, and the long browser tests have parts. `skills.mjs` and `real-pi.mjs` have not been divided, since they need a real model to be tried.
 - **The Recorder could show a gap after the first event or record that followed it.** This was found by a test that sometimes failed, and is corrected. What was recorded before is not changed.
-- Everything is committed on `main`, and the full check passes with 823 tests.
+- Everything is committed on `main`, and the full check passes with 826 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -108,16 +108,18 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 26. **The node Screen plays the sound of a camera** in the page that shows it, so it does not take the speaker that a voice uses (2026-12-18, DESIGN 11.8). It is off until somebody presses "Sound off" on the node. A flow that was imported before this needs a link from `audio` of the camera to `audio` of the Screen.
 27. **Films, Plex and talking through the doorbell are for later** (2026-12-18).
 28. **Graphs have several lines** (2026-12-18). Sensors are linked straight to the Graph, which asks for the history itself, so no history node is needed.
-29. **An agent makes drafts of flows, and to deploy is a tool of its own.** It may write functions and scripts, which a person reads and saves. People ask for it in Chat first (2026-12-18).
-30. **The new look is like VS Code,** and dashboards are a step of their own, also for tablets in rooms (2026-12-18).
-31. **The large stream of the doorbell waits** until the small one is not good enough (2026-12-18).
+29. **An agent makes drafts of all flows, and to deploy is a tool of its own,** which always asks. It may write functions and scripts, which a person reads and saves. People ask for it in Chat first (2026-12-18).
+30. **The new look is like VS Code,** as in the mockup, with flows in folders and a look of our own (2026-12-18).
+31. **Dashboards are pages in MiXion,** and not made for one tablet. The layout is a grid or free, and the user who is logged in decides what may be done (2026-12-18).
+32. **The large stream of the doorbell waits** until the small one is not good enough (2026-12-18).
 
 ## Next tasks, in this order
 
-1. **Flows and nodes that an agent makes** (PLAN 11B), when questions 1 to 3 have been answered.
+1. **Shared values, and then flows and nodes that an agent makes** (PLAN 11B). Only shared values wait for an answer.
 2. **A better user interface** (PLAN 11C).
-3. **Dashboards and screens in rooms** (PLAN 11D).
-4. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
+3. **Dashboards** (PLAN 11D).
+4. **Users and groups** (PLAN 11E), which need a design first.
+5. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
 
 **Where the "k" comes from, found on 2026-12-18.** A recording that is used at home has a soft sound between its first two sentences. OmniVoice read 60 sentences with each version of it:
 

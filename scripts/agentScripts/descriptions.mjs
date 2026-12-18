@@ -1,4 +1,4 @@
-// What ports are for: on nodes, in the Inspector, and in the editor for functions.
+// What ports are for: on nodes, in the Inspector, and in the editor for functions. Also the node Time of day.
 import { execSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -44,6 +44,14 @@ try {
   await expectTitle(port("OffDelay", "input"), "Such as a motion sensor\ninput: boolean");
   await expectTitle(port("OffDelay", "output"), "for a while after it");
 
+  // A whole day, so that the result does not depend on when this runs.
+  await page.getByLabel("Find a node").fill("Time of day");
+  await palette.locator(".item > button:first-child").filter({ hasText: "Time of day" }).click();
+  await page.getByLabel("from", { exact: true }).fill("7:30");
+  await page.getByLabel("from", { exact: true }).press("Tab");
+  await page.getByLabel("to", { exact: true }).fill("7:30");
+  await page.getByLabel("to", { exact: true }).press("Tab");
+
   await page.getByRole("button", { name: "New function" }).click();
   await page.getByLabel("Name It starts").fill("Double");
   await page.getByLabel("What in 1 is for").fill("The number to double");
@@ -55,6 +63,8 @@ try {
 
   await page.getByRole("button", { name: "Deploy" }).click();
   await page.getByText("Running", { exact: true }).waitFor();
+  await port("TimeOfDay", "output").getByText(/^(on|true)$/i).waitFor();
+  ok("Time of day is on all day");
   await page.locator("section.node", { hasText: "Double" }).locator("header").click();
   await expectTitle(page.getByLabel("Selected").locator("dt").first(), "Twice as much");
   await page.screenshot({ path: `${here}/descriptions-flow.png` });
