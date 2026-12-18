@@ -324,11 +324,11 @@ Wanted since 2026-12-18. It comes after 11B, so that the agent gets its place in
 ### 11D. Dashboards
 Wanted since 2026-12-18. A dashboard is a page in MiXion, with an editor where tiles are dragged and made larger. It must fit tablets of several sizes, and phones. The details are in [PROPOSALS.md](PROPOSALS.md), section 5.
 
-- [ ] Tiles for devices and shared values, in a grid or placed freely, with a preview while they are dragged
+- [x] Tiles for devices and shared values, in a grid or placed freely, with a preview while they are dragged (2026-12-18, DESIGN 14.16)
 - [ ] The dashboard as a node in flows, with a port for each tile that a flow decides
 - [x] MiXion's own scenes, with brightness and colour temperature for the lamps. What a slider changes counts until a scene is chosen again, and "Save" keeps it (2026-12-18, DESIGN 14.17)
-- [ ] Making groups with scenes, and a tile for them
-- [ ] Graph and camera
+- [x] Making groups with scenes, and a tile for them (2026-12-18)
+- [x] Graph and camera (2026-12-18)
 - [ ] A certificate that tablets and phones trust, which the microphone and H.264 need (DESIGN 12.6). There is a domain name that can be used, so nothing has to be installed on them
 - [ ] The microphone and the speaker of a browser on every page, and a button to talk with an agent
 - [ ] Dashboards that an agent makes

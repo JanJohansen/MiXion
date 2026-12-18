@@ -2,7 +2,8 @@
 
 import { isEqual, type Json, MixionError, type ResolvedType } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
-import { AS_IN_SCENE, changesIn, sceneIns, type Sliders, targetsOf, type Values } from "./targets";
+import { sceneIns } from "../shared/scenes";
+import { AS_IN_SCENE, changesIn, type Sliders, targetsOf, type Values } from "./targets";
 
 type Node = OwnedObject<DefinitionOf<"Scenes@1">>;
 const LONGEST_NAME = 60;

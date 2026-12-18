@@ -4,6 +4,7 @@ import { afterEach, expect, test } from "bun:test";
 import { Broker, type Json, type StoredState } from "@mixion/core";
 import { createHub, type DefinitionOf, type Hub, type RemoteObject } from "@mixion/sdk";
 import { waitFor } from "@mixion/sdk/testing";
+import { offerDashboards } from "../server/dashboards";
 import { startScenes } from "../server/scenes";
 import { changesIn, targetsOf } from "../server/targets";
 
@@ -201,4 +202,18 @@ test("a colour gives way to a colour temperature, and comes back", async () => {
   expect(white).toEqual({ lamp: { on: true, brightness: 1, colorTemperature: 3000 } }); // It does not turn off by itself.
   expect(changesIn(white, red)).toEqual({ lamp: { brightness: 3, color: "#ff0000" } });
   expect(changesIn(red, red)).toEqual({});
+});
+
+test("a dashboard is saved by the hub, and two people can change it at once", async () => {
+  const house = new House();
+  await offerDashboards(house.connect("dash"));
+  const dashboard = await house.user.create("Dashboard@1", { name: "Kitchen" });
+  const tile = (object: string) => ({ tiles: { [object]: { kind: "object", object } }, grid: { [object]: [0, 0, 3, 2] } });
+  const other = house.connect("other").object(dashboard.id, "Dashboard@1");
+  await Promise.all([dashboard.ins.content.patch(tile("a")), other.ins.content.patch(tile("b"))]);
+  expect(Object.keys((await dashboard.ins.content.get())!.tiles!).sort()).toEqual(["a", "b"]);
+  await other.calls.rename({ name: "Kitchen and hall" });
+  const saved = house.broker.snapshot().objects.find(({ id }) => id === dashboard.id);
+  expect(saved).toMatchObject({ name: "Kitchen and hall", persist: true });
+  expect(house.warnings).toEqual([]);
 });

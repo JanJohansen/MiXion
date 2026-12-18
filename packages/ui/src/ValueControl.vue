@@ -234,36 +234,6 @@ function setField(name: string, value: Json) {
 </template>
 
 <style scoped>
-.switch {
-  position: relative;
-  width: 2.6rem;
-  height: 1.5rem;
-  padding: 0;
-  border-radius: 1rem;
-  border: 1px solid var(--dim);
-  background: transparent;
-  transition: background 0.15s;
-}
-.switch::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 0.2rem;
-  width: 1rem;
-  height: 1rem;
-  border-radius: 50%;
-  background: var(--dim);
-  transform: translateY(-50%);
-  transition: left 0.15s;
-}
-.switch[aria-checked="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-.switch[aria-checked="true"]::after {
-  left: 1.3rem;
-  background: white;
-}
 .number {
   display: inline-flex;
   align-items: center;

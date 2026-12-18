@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { tryOperator, withoutDescription } from "@mixion/sdk/testing";
 import operators from "..";
-import { whileSeen } from "../controls/seen";
+import { whileSeen } from "@mixion/sdk/controls";
 
 test("the program of the node does not receive the video, so a camera can rest", async () => {
   const { node, stop } = await tryOperator(operators[0]!, {});

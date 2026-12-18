@@ -19,6 +19,7 @@ node pi.mjs              a test
 | `upgrade.mjs` | data from an earlier version. First `node copy.mjs <version> old` | | what is stored by `packages/hub`, `packages/agent` or `apps/chat` | pretended |
 | `folders.mjs` | the tree of flows: folders, dragging, and other names | | `apps/flow` | none |
 | `icons.mjs` | the icons and colours of nodes, choosing an icon for a function, and the size of nodes | | `apps/flow`, `apps/explorer`, `TypeIcon.vue` and `IconPicker.vue` in `packages/ui`, `icon` in `packages/core` | none |
+| `dashboards.mjs` | a dashboard and a group with scenes: made, moved by pointer and keys, in a grid and free, and used, also as on a phone | | `apps/dashboard`, `FormDialog.vue` in `packages/ui` | none |
 | `look.mjs` | the page around the apps: icons, side bars, light and dark, Settings, and as on a phone | | `apps/home`, `Workbench.vue`, `Icon.vue` and `frame.ts` in `packages/ui` | none |
 | `models.mjs` | the plugin Model servers, with a key | | `connectors/models`, settings in `packages/host` | pretended |
 | `graph.mjs` | nodes with a look of their own, also with mistakes | | `operators/graph`, controls in `apps/flow` and `packages/sdk` | none |
@@ -28,7 +29,7 @@ node pi.mjs              a test
 | `history.mjs` | graphs with several lines that begin with what happened earlier, in the flows from `examples/flows`. Home Assistant is pretended, and Energinet is the real one, on the internet | `home`, `electricity` | `operators/graph`, `connectors/homeassistant`, `connectors/energinet`, history in `packages/sdk` | none |
 | `agentflow.mjs` | an agent and a conversation in a flow | | `apps/flow`, `apps/basic`, `packages/agent` | pretended |
 | `streams.mjs` | streams in the Explorer, the Recorder and a flow | `explorer`, `recorder`, `flow` | streams in `packages/core`, `packages/hub` and `packages/sdk`, `apps/explorer`, `apps/recorder` | none |
-| `camera.mjs` | a camera from a pretended Home Assistant, in the Explorer and in the flow from `examples/flows`, then a pretended RTSP camera with H.264 and sound in the plugin Cameras | `explorer`, `flow`, `h264` | `connectors/homeassistant`, `connectors/cameras`, `operators/video`, video in `packages/core`, `packages/sdk` and `packages/ui` | none |
+| `camera.mjs` | a camera from a pretended Home Assistant, in the Explorer, on a dashboard and in the flow from `examples/flows`, then a pretended RTSP camera with H.264 and sound in the plugin Cameras | `explorer`, `dashboard`, `flow`, `h264` | `connectors/homeassistant`, `connectors/cameras`, `operators/video`, video in `packages/core`, `packages/sdk` and `packages/ui` | none |
 | `flowtools.mjs` | a flow as a tool for Pi, a flow that asks an agent, no internet, and where keys are | `tool`, `ask`, `restart` | `operators/ai`, `apps/flow`, `packages/agent`, `connectors/pi` | pretended |
 | `outside.mjs` | a program outside MiXion that uses MCP: Pi, started by itself | `asking`, `token` | `connectors/mcp`, `packages/agent` | pretended, or real with `MODEL_URL` |
 | `voice.mjs` | the app Audio, voices, talking in Chat and in the flow from `examples/flows`. The models for speech are real, see the top of the file | `audio`, `voices`, `chat`, `flow` | `apps/audio`, `packages/speech`, `connectors/sherpa`, `connectors/omnivoice`, `connectors/kyutai`, sound in `packages/ui` | pretended |

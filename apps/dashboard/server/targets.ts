@@ -1,6 +1,6 @@
 // What each member of a group should be, from a scene and the two sliders (DESIGN 14.17).
 
-import { isEqual, isStream, type Json, type ResolvedType } from "@mixion/core";
+import { isEqual, type Json, type ResolvedType } from "@mixion/core";
 
 /** By the id of an object and the name of an in. */
 export type Values = Record<string, Record<string, Json>>;
@@ -10,12 +10,6 @@ export interface Sliders {
   colorTemperature: number | null;
 }
 export const AS_IN_SCENE: Sliders = { brightness: 100, colorTemperature: null };
-
-/** The ins that a scene has: those that can also be read, so that it can be made from how things are. */
-export const sceneIns = ({ ins, outs }: ResolvedType): string[] =>
-  Object.entries(ins)
-    .filter(([name, port]) => !isStream(port) && !port.setting && outs[name]?.type === port.type)
-    .map(([name]) => name);
 
 export const isLamp = (type: ResolvedType | undefined): boolean => type?.lineage.includes("Lamp@1") ?? false;
 

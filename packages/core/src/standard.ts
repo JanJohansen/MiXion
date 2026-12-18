@@ -197,6 +197,32 @@ const SELECT_SESSIONS = {
   },
 } as const;
 
+/** The tiles of a dashboard are maps too, so that two people can change it at the same time. */
+const DASHBOARD = {
+  type: "struct",
+  fields: {
+    look: { type: "enum", options: ["grid", "free"], default: "grid" },
+    tiles: {
+      type: "map",
+      default: {},
+      items: {
+        type: "struct",
+        fields: {
+          kind: { type: "string", description: "What it looks like, such as \"object\" or \"value\"" },
+          object: { type: "string", default: "", description: "The id of what it shows" },
+          port: { type: "string", default: "", description: "Or only this port of it, such as \"outs.temperature\"" },
+          ports: { type: "list", items: "string", default: [], description: "For a graph: each line, such as \"garden/sensor#outs.temperature\"" },
+          hours: { type: "number", default: 24, description: "For a graph: how far back it begins" },
+          name: { type: "string", default: "", description: "If it is not that of the object" },
+          icon: { type: "string", default: "", description: "If it is not that of the type" },
+        },
+      },
+    },
+    grid: { type: "map", default: {}, items: { type: "list", items: "integer" }, description: "Column, row, width and height, in cells" },
+    free: { type: "map", default: {}, items: { type: "list", items: "number" }, description: "x, y, width and height, in pixels" },
+  },
+} as const;
+
 export const STANDARD_TYPES = [
   {
     name: "Switchable",
@@ -829,6 +855,16 @@ export const STANDARD_TYPES = [
         result: { object: "string" },
       },
     },
+  },
+  {
+    name: "Dashboard",
+    version: 1,
+    description: "A page with tiles that show and set things",
+    icon: "squares-four",
+    // Otherwise an agent could make a tile that does something else than it says.
+    tags: ["system"],
+    ins: { content: { ...DASHBOARD, default: {} } },
+    calls: { rename: { detail: true, args: { name: "string" } } },
   },
   {
     name: "Scenes",

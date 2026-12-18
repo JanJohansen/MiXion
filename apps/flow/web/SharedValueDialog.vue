@@ -4,7 +4,7 @@ import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { describeType } from "@mixion/ui/text";
 import { computed, onMounted, ref } from "vue";
 import type { FlowContent } from "../shared/flow";
-import FormDialog from "./FormDialog.vue";
+import FormDialog from "@mixion/ui/FormDialog.vue";
 import { type FlowObject, useStore } from "./store";
 
 const props = defineProps<{

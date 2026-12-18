@@ -3,7 +3,7 @@
 import type { Json } from "@mixion/core";
 import { computed, ref } from "vue";
 import type { CodeKind } from "./files";
-import FormDialog from "./FormDialog.vue";
+import FormDialog from "@mixion/ui/FormDialog.vue";
 import IconPicker from "@mixion/ui/IconPicker.vue";
 import {
   type GroupRow,

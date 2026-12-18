@@ -1761,15 +1761,21 @@ A dashboard is a page in MiXion with tiles that show and set things. It is not m
 | Kind of tile | What it shows |
 |---|---|
 | `object` | an object: its controls (11.7), or its value. A lamp has a switch and a slider |
-| `value` | one out, large, such as a temperature |
+| `value` | one out, large, such as a temperature, or the picture of a camera |
 | `scenes` | a button for each scene, with brightness and colour temperature (14.17) |
-| `area` | what a plugin has made for its type (11.8), such as a camera |
-| `graph` | lines for any number of outs, without a flow |
+| `area` | what a plugin has made for its type (11.8) |
+| `graph` | lines for any number of outs, without a flow. They begin with what is known of earlier, as in the node Graph |
 | `button`, `text` | what a flow decides, see below |
 
-**On a narrow page,** the grid has fewer columns, and tiles keep their order from top to bottom. A free layout becomes a grid there, in the same order.
+**On a narrow page,** the grid has fewer columns, and tiles keep their order from top to bottom. The last one in a row takes the room that is left. A free layout becomes a grid there, in the same order.
 
-**While a tile is dragged,** the page shows where it will land, and the others make room at once. It is only saved when it is put down. Everything can also be done with the keyboard.
+**A free layout begins as the grid looks** on the page where it is first chosen. On a page that is not as wide as where it was made, all of it is drawn smaller, so that nothing is outside.
+
+**While a tile is dragged,** the page shows where it will land, and the others make room at once. It is only saved when it is put down. Everything can also be done with the keyboard: an arrow moves the tile, with Shift it changes the size, and Delete removes it. On a narrow page, tiles can be added and removed, but not moved.
+
+**What a tile shows** is chosen from the type when the object is added: a switch for an in that is on or off, a slider or a list for one with a range or with choices, a button for something that happens once, and otherwise its value. A value that was just set is shown for 3 seconds. If the object has not answered by then, the tile shows how it really is.
+
+**A camera is only asked for pictures while somebody can see its tile,** and not while the page is behind another one.
 
 **What a flow decides.** A tile of the kind `button` or `text` becomes a port of the dashboard: a button is an event, and a text is an in. Each dashboard has a type of its own for these, which extends `Dashboard@1`, in the same way as functions have (11.4). It can then be put into a flow as a node. A tile that is added gives a compatible type, and one that is removed gives a new version.
 

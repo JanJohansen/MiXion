@@ -17,6 +17,7 @@ import type { Json } from "@mixion/core";
 import type { StreamListener, StreamOptions } from "./typed";
 
 export type { Picture, Sound } from "@mixion/core";
+export { whileSeen } from "./seen";
 export { apart, Speaker, stereoOf } from "./speaker";
 export { showVideo, type VideoView } from "./video";
 

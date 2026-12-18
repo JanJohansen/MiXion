@@ -4,17 +4,29 @@
   "private": true,
   "description": "Scenes, and pages with tiles that show and set things",
   "type": "module",
+  "scripts": {
+    "dev": "vite web",
+    "build": "vite build web"
+  },
   "dependencies": {
     "@mixion/core": "workspace:*",
-    "@mixion/sdk": "workspace:*"
+    "@mixion/operators-graph": "workspace:*",
+    "@mixion/sdk": "workspace:*",
+    "@mixion/ui": "workspace:*",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.1",
+    "vite": "^8.4.2"
   },
   "mixion": {
     "api": 1,
     "title": "Dashboards",
     "icon": "squares-four",
     "server": "./server/index.ts",
+    "web": "./web/dist",
     "permissions": {
-      "share": ["Scenes", "ScenesMaker"],
+      "share": ["Dashboard", "Scenes", "ScenesMaker"],
       "read": ["*"],
       "control": ["*"]
     }

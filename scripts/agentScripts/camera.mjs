@@ -25,7 +25,7 @@ const openStation = async () => {
   await station.getByRole("button", { name: "Hold to talk" }).waitFor();
   await page.bringToFront();
 };
-const part = divide(["explorer", "flow", "h264"], (name) => page?.screenshot({ path: `${here}/failed-${name}.png` }));
+const part = divide(["explorer", "dashboard", "flow", "h264"], (name) => page?.screenshot({ path: `${here}/failed-${name}.png` }));
 
 const run = (...args) => {
   const child = spawn("bun", args, { cwd: root, env });
@@ -113,6 +113,44 @@ try {
     await sleep(500);
     check("the camera rests again", (await askedDuring(1500)) === 0);
     check("the picture is gone", (await row.getByRole("img").count()) === 0);
+  });
+
+  await part("dashboard", async () => {
+    await page.goto(`${HOST}/apps/dashboard/`);
+    await page.getByRole("button", { name: "New dashboard" }).click();
+    await page.getByPlaceholder("Name of the dashboard").fill("Door");
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Add a tile" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Search for objects").fill("camera.doorbell_fluent");
+    await dialog.getByRole("radio", { name: "Doorbell fluent" }).check();
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    const picture = page.getByRole("img", { name: /Picture from/, includeHidden: true });
+    await page.getByRole("button", { name: "Done" }).click();
+    await picture.waitFor();
+    const colours = await coloursOf(picture);
+    check("the tile shows the camera", colours === "blue,red", colours);
+    await page.screenshot({ path: `${here}/camera-dashboard.png` });
+    await page.goto("about:blank");
+    await sleep(500);
+    check("without the page, the camera rests", (await askedDuring(1000)) === 0);
+
+    // A tile with what a plugin draws in its own way, for an object that is not in a flow.
+    await page.goto(`${HOST}/apps/explorer/#/offer`);
+    await page.locator('a[href^="#/offer/"]', { has: page.getByText("Graph", { exact: true }) }).click();
+    await page.getByLabel("Name", { exact: true }).fill("A drawing");
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByRole("heading", { name: "A drawing" }).waitFor();
+    await page.goto(`${HOST}/apps/dashboard/`);
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Add a tile" }).click();
+    await dialog.getByRole("radio", { name: "A drawing" }).check();
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    await page.getByRole("group", { name: "A drawing" }).or(page.locator("[data-tile]", { hasText: "A drawing" })).first().getByText("Nothing to show yet").waitFor();
+    check("a plugin draws in a tile", true);
+    await page.screenshot({ path: `${here}/camera-dashboard-area.png` });
   });
 
   await part("flow", async () => {

@@ -3,7 +3,7 @@
 import { computed, ref } from "vue";
 import { type FlowContent, splitEnd } from "../shared/flow";
 import { type CodePlan, codeTypesIn, devicesIn, fits, type FlowFile, missingTypes, planCode, replaceInFlow } from "./files";
-import FormDialog from "./FormDialog.vue";
+import FormDialog from "@mixion/ui/FormDialog.vue";
 import { versionText } from "./logic";
 import { knownCode, useStore } from "./store";
 

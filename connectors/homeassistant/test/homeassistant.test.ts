@@ -438,7 +438,8 @@ test.concurrent("it connects again by itself, and shows what has changed since",
 });
 
 test.concurrent("a connection that is dead without telling is noticed", async () => {
-  const { home, at } = await connected({ pingMs: 60 });
+  // An answer must come within half of this, also when all other tests run at the same time.
+  const { home, at } = await connected({ pingMs: 600 });
   home.isSilent = true;
   await until(() => at("connection outs.status") === "connecting");
   await until(() => at("connection outs.problem")?.includes("does not answer"));

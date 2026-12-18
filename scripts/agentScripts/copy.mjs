@@ -1,7 +1,7 @@
 // Copies the repository as it is now, also what is not committed, and installs it.
 // With a version, such as "node copy.mjs HEAD~3 old", another copy gets that one.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { here } from "./place.mjs";
 
@@ -25,5 +25,16 @@ if (!version) {
     }
   }
 }
+// Windows may remove old files from the temporary folder. The installation then lacks some, which
+// "bun install" does not notice, and a test fails or misses something for no reason that can be seen.
+const installed = join(here, `${name}-installed.txt`);
+const modules = join(to, "node_modules");
+const count = () => readdirSync(modules, { recursive: true }).length;
+// More than there were is fine, since Vite saves things there too.
+if (existsSync(modules) && (!existsSync(installed) || count() < Number(readFileSync(installed, "utf8")))) {
+  console.log("Files are missing, so everything is installed again");
+  rmSync(modules, { recursive: true, force: true });
+}
 execFileSync("bun", ["install"], { cwd: to, stdio: "inherit", shell: process.platform === "win32" });
+writeFileSync(installed, String(count()));
 console.log(`The copy is in ${to}`);

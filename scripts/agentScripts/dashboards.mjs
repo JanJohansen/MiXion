@@ -1,0 +1,280 @@
+// A dashboard and a group with scenes: made in the browser, moved by pointer and keys, and used, also as on a phone.
+import { execSync, spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { chromium } from "playwright-core";
+import { here, root } from "./place.mjs";
+
+const data = mkdtempSync(`${here}/data-`);
+const errors = [];
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const env = { ...process.env, MIXION_KEYS: `${data}/keys`, MIXION_URL: "ws://127.0.0.1:7499" };
+const programs = [];
+let browser, page;
+function start(...args) {
+  const program = spawn("bun", args, { cwd: root, env });
+  const run = { program, out: "" };
+  for (const stream of [program.stdout, program.stderr]) stream.on("data", (piece) => (run.out += piece));
+  programs.push(run);
+  return run;
+}
+
+/** Waits until it is what it should be. */
+async function expect(what, read, wanted) {
+  const end = Date.now() + 8000;
+  for (;;) {
+    const found = await read();
+    if (JSON.stringify(found) === JSON.stringify(wanted)) return console.log("ok  ", what);
+    if (Date.now() > end) throw new Error(`${what}: ${JSON.stringify(found)}, not ${JSON.stringify(wanted)}`);
+    await sleep(50);
+  }
+}
+
+const mixion = start("mixion", "start", "--port", "7498", "--hub-port", "7499", "--data", data);
+try {
+  while (!mixion.out.includes("Open http")) await sleep(100);
+  browser = await chromium.launch({ channel: "msedge" });
+  const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, colorScheme: "light" });
+  page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  page.on("pageerror", (error) => errors.push(error.stack));
+  page.on("response", (answer) => answer.url().includes("/icons/") && !answer.ok() && errors.push(`${answer.status()} ${answer.url()}`));
+  await page.goto("http://localhost:7498");
+  await page.getByLabel("Setup code").fill(/setup code: (\S+)/.exec(mixion.out)[1]);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("navigation", { name: "Apps" }).waitFor();
+  await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Administration" }).click();
+  await page.getByRole("link", { name: /Devices/ }).click();
+  for (const name of ["Kitchen", "Hall"]) {
+    start("examples/lamp.ts", name);
+    const row = page.getByText(`${name} (example)`).first();
+    await row.waitFor();
+    await page.getByRole("button", { name: "Approve", exact: true }).first().click();
+    await page.getByRole("button", { name: "Approve", exact: true }).first().waitFor({ state: "detached" });
+  }
+  console.log("ok   two lamps are there");
+  await page.goto("http://localhost:7498/apps/dashboard/");
+
+  // --- A group with scenes ---
+
+  const side = page.getByLabel("Dashboards and scenes");
+  const dialog = page.getByRole("dialog");
+  await side.getByRole("button", { name: "New group" }).click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Downstairs");
+  for (const name of ["Kitchen lamp", "Hall lamp"]) await dialog.getByRole("checkbox", { name }).check();
+  await expect("a thermometer cannot be in a scene", () => dialog.getByRole("checkbox", { name: /temperature/ }).count(), 0);
+  await page.screenshot({ path: `${here}/dashboards-group.png` });
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
+  await side.getByRole("button", { name: "Downstairs" }).waitFor();
+
+  // --- A dashboard ---
+
+  await side.getByRole("button", { name: "New dashboard" }).click();
+  await page.getByPlaceholder("Name of the dashboard").fill("Kitchen");
+  await page.keyboard.press("Enter");
+  await page.getByText("Add the first tile.").waitFor();
+  const tile = (name) => page.getByRole("group", { name, exact: true });
+  async function add(object, { name, show } = {}) {
+    await page.getByRole("button", { name: "Add a tile" }).click();
+    await dialog.getByLabel("Search for objects").fill(object);
+    await dialog.getByRole("radio", { name: object }).check();
+    if (show) await dialog.getByRole("combobox", { name: "Show" }).selectOption({ label: show });
+    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    await tile(name).waitFor();
+  }
+  await add("Downstairs", { name: "Light" });
+  await add("Kitchen lamp", { name: "Over the table" });
+  await add("Hall lamp", { name: "Hall" });
+  await add("Kitchen temperature", { name: "Warm" });
+
+  const boxOf = async (name) => {
+    const { x, y, width, height } = await tile(name).boundingBox();
+    return [x, y, width, height].map(Math.round);
+  };
+  const places = async () => Object.fromEntries(await Promise.all(["Light", "Over the table", "Hall", "Warm"].map(async (name) => [name, await boxOf(name)])));
+  await page.screenshot({ path: `${here}/dashboards-edit.png` });
+
+  // --- Moving ---
+
+  const before = await places();
+  const [x, y] = before.Warm;
+  const [toX, toY] = before.Light;
+  await page.mouse.move(x + 60, y + 30);
+  await page.mouse.down();
+  await page.mouse.move(toX + 62, toY + 32, { steps: 8 });
+  await expect("the tile shows where it will land", async () => (await boxOf("Warm")).slice(0, 2), [toX, toY]);
+  await expect("the others make room at once", async () => (await boxOf("Light"))[1] > toY, true);
+  await page.screenshot({ path: `${here}/dashboards-drag.png` });
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect("Escape puts everything back", places, before);
+
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await other.getByRole("group", { name: "Warm", exact: true }).waitFor();
+  await page.mouse.move(x + 60, y + 30);
+  await page.mouse.down();
+  await page.mouse.move(toX + 62, toY + 32, { steps: 8 });
+  await page.mouse.up();
+  await expect("it stays where it was put", async () => (await boxOf("Warm")).slice(0, 2), [toX, toY]);
+  await expect("another page sees it at once", async () => {
+    const { x } = await other.getByRole("group", { name: "Warm", exact: true }).boundingBox();
+    return Math.abs(x - toX) < 3;
+  }, true);
+  await other.close();
+
+  const [, , width, height] = await boxOf("Hall");
+  await tile("Hall").focus();
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect("a key makes it wider", async () => (await boxOf("Hall"))[2] > width, true);
+  await page.keyboard.press("Shift+ArrowDown");
+  await expect("and higher, since it keeps the focus", async () => (await boxOf("Hall"))[3] > height, true);
+  const inGrid = await places();
+
+  // --- Placed freely ---
+
+  const layout = page.getByRole("combobox", { name: "Layout" });
+  await layout.selectOption("free");
+  await page.locator('[data-look="free"]').waitFor();
+  await expect("it begins as the grid looks", async () => {
+    const found = await places();
+    return Object.keys(found).every((name) => found[name].every((value, i) => Math.abs(value - inGrid[name][i]) <= 3));
+  }, true);
+  const free = await boxOf("Hall");
+  await page.mouse.move(free[0] + 60, free[1] + 30);
+  await page.mouse.down();
+  await page.mouse.move(free[0] + 60 - 141, free[1] + 30 + 205, { steps: 5 });
+  await page.mouse.up();
+  await expect("it can be anywhere", async () => {
+    const [x, y] = await boxOf("Hall");
+    return Math.abs(x - free[0] + 141) <= 4 && Math.abs(y - free[1] - 205) <= 4;
+  }, true);
+  const corner = await tile("Hall").locator(".corner").boundingBox();
+  const size = await boxOf("Hall");
+  await page.mouse.move(corner.x + corner.width - 5, corner.y + corner.height - 5);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + corner.width + 55, corner.y + corner.height + 35, { steps: 5 });
+  await page.mouse.up();
+  await expect("the corner changes the size", async () => {
+    const [, , w, h] = await boxOf("Hall");
+    return Math.abs(w - size[2] - 60) <= 4 && Math.abs(h - size[3] - 40) <= 4;
+  }, true);
+  await page.screenshot({ path: `${here}/dashboards-free.png` });
+  await page.mouse.move(size[0] + 60, size[1] + 30);
+  await page.mouse.down();
+  await page.mouse.move(1390, size[1] + 30, { steps: 5 });
+  await page.mouse.up();
+  await expect("it cannot leave the page", async () => (([x, , w]) => x + w <= 1400)(await boxOf("Hall")), true);
+  await layout.selectOption("grid");
+  await expect("the grid is as it was", places, inGrid);
+  await page.getByRole("button", { name: "Done" }).click();
+
+  // --- Using it ---
+
+  const lamp = tile("Over the table").getByRole("switch");
+  await lamp.click();
+  await expect("the lamp is on", () => lamp.getAttribute("aria-checked"), "true");
+  await tile("Over the table").getByRole("slider").fill("40");
+  await side.getByRole("button", { name: "Downstairs" }).click();
+  for (const [scene, isLast] of [["Evening"], ["Cosy", true]]) {
+    await dialog.getByLabel("Name of the scene").fill(scene);
+    await dialog.getByRole("button", { name: "Save as it is now" }).click();
+    await dialog.getByText(`${scene} is now how everything is.`).waitFor();
+    if (isLast) await dialog.getByRole("button", { name: "Remove the scene Cosy" }).click();
+  }
+  await expect("a scene can be removed", () => dialog.getByText("Cosy", { exact: true }).count(), 0);
+  await page.screenshot({ path: `${here}/dashboards-scenes.png` });
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
+
+  await lamp.click();
+  await tile("Hall").getByRole("switch").click();
+  const evening = tile("Light").getByRole("button", { name: "Evening", exact: true });
+  await evening.click();
+  await expect("the scene is chosen", () => evening.getAttribute("aria-pressed"), "true");
+  await expect("the scene turns one lamp on", () => lamp.getAttribute("aria-checked"), "true");
+  await expect("and the other off", () => tile("Hall").getByRole("switch").getAttribute("aria-checked"), "false");
+  const brightness = () => tile("Over the table").getByRole("slider").inputValue().then(Number);
+  await expect("with its brightness", brightness, 40);
+  await tile("Light").getByRole("slider", { name: "Brightness" }).fill("50");
+  await expect("half of the scene", brightness, 20);
+  await tile("Light").getByRole("button", { name: "Save in Evening" }).click();
+  await expect("and it can be kept", () => tile("Light").getByRole("button", { name: "Save in Evening" }).count(), 0);
+  await expect("the temperature is shown", async () => /\d+(\.\d)?\s*°C/.test(await tile("Warm").innerText()), true);
+  await page.screenshot({ path: `${here}/dashboards.png` });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: `${here}/dashboards-dark.png` });
+  await page.emulateMedia({ colorScheme: "light" });
+
+  // --- A graph, and changing a tile ---
+
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Add a tile" }).click();
+  await dialog.getByRole("radio", { name: "A graph" }).check();
+  await expect("only numbers can be a line", () => dialog.getByRole("checkbox", { name: /Storyteller/ }).count(), 0);
+  for (const name of ["Kitchen temperature", "Hall temperature"]) await dialog.getByRole("checkbox", { name }).check();
+  await page.screenshot({ path: `${here}/dashboards-graph-dialog.png` });
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
+  const graph = tile("Graph");
+  await expect("each has a line", () => graph.locator("path.line").count(), 2);
+  await expect("with what it was before the page was opened", () =>
+    graph.locator("path.line").evaluateAll((lines) => lines.every((line) => line.getAttribute("d").split(/[LHV]/).length > 10)), true);
+  await expect("and with a name", async () => /Kitchen temperature \d+.*°C/.test(await graph.innerText()), true);
+  await graph.focus();
+  await page.keyboard.press("Enter");
+  await dialog.getByLabel("Name", { exact: true }).fill("Warmth");
+  await dialog.getByRole("checkbox", { name: "Hall temperature" }).uncheck();
+  await dialog.getByRole("combobox", { name: "Show the last" }).selectOption("1 hour");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
+  await expect("it has another name, and one line", () => tile("Warmth").locator("path.line").count(), 1);
+  await tile("Warm").getByRole("button", { name: "Change this tile" }).click();
+  await expect("the form has what the tile is", () => dialog.getByRole("radio", { name: "Kitchen temperature" }).isChecked(), true);
+  await dialog.getByLabel("Name", { exact: true }).fill("");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
+  await page.getByText("Kitchen temperature").first().waitFor();
+  console.log("ok   without a name of its own, it has that of the object");
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.screenshot({ path: `${here}/dashboards-graph.png` });
+
+  // --- A phone ---
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.reload();
+  await tile("Light").waitFor();
+  await expect("nothing is wider than a phone", () => page.evaluate(() => document.documentElement.scrollWidth <= 390), true);
+  await expect("the order is the same", async () => {
+    const found = await page.locator("[data-tile]").evaluateAll((tiles) => tiles.map((tile) => [tile.getBoundingClientRect().y, tile.innerText]));
+    return found.sort(([a], [b]) => a - b)[0][1].includes("Kitchen temperature");
+  }, true);
+  await page.screenshot({ path: `${here}/dashboards-phone.png`, fullPage: true });
+  await page.setViewportSize({ width: 1400, height: 900 });
+
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.getByRole("button", { name: "Edit" }).click();
+  await tile("Hall").focus();
+  await page.keyboard.press("Delete");
+  await tile("Hall").waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Remove this dashboard" }).click();
+  await page.getByText("There are no dashboards yet.").waitFor();
+  console.log("ok   tiles and the dashboard are removed");
+  if (errors.length > 0) throw new Error("The page had errors, see below");
+} catch (error) {
+  console.log("FAILED", error.message, mixion.out.slice(-800));
+  await page?.screenshot({ path: `${here}/failed.png` });
+  process.exitCode = 1;
+} finally {
+  console.log("page errors:", errors);
+  await browser?.close();
+  for (const { program } of programs.reverse()) {
+    try {
+      execSync(process.platform === "win32" ? `taskkill /PID ${program.pid} /T /F` : `kill ${program.pid}`, { stdio: "ignore" });
+    } catch {} // It has ended already.
+  }
+  await sleep(1000);
+  rmSync(data, { recursive: true, force: true });
+}

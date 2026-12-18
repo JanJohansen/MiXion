@@ -1,5 +1,4 @@
-import { defineControls, type Picture, type Sound, Speaker, showVideo } from "@mixion/sdk/controls";
-import { whileSeen } from "./seen";
+import { defineControls, type Picture, type Sound, Speaker, showVideo, whileSeen } from "@mixion/sdk/controls";
 
 /** In seconds. A camera that was slow for a moment sends much at once, and would be late from then on. */
 const MOST_BEHIND = 0.5;

@@ -2,7 +2,7 @@
 // Asks if the code of functions and scripts should be in the file. Other flows need no question.
 import { computed, ref } from "vue";
 import { codeType } from "./files";
-import FormDialog from "./FormDialog.vue";
+import FormDialog from "@mixion/ui/FormDialog.vue";
 import { useStore } from "./store";
 
 const props = defineProps<{ name: string; types: string[]; save: (withCode: boolean) => Promise<unknown> }>();
