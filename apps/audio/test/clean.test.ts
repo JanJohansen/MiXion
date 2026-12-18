@@ -35,6 +35,27 @@ test("noise is removed", async () => {
   expect(speech.every((chance) => chance >= 0 && chance <= 1)).toBe(true);
 });
 
+test("what is cleaned comes at the same time as the original, also at the end", async () => {
+  // Something like a voice: many harmonics, which become louder and quieter like syllables.
+  const voice = Float32Array.from({ length: 2 * NOISE_RATE + 100 }, (_, at) => {
+    const time = at / NOISE_RATE;
+    let sum = 0;
+    for (let harmonic = 1; harmonic <= 20; harmonic++) sum += Math.sin(2 * Math.PI * (140 * harmonic * time + 2 * harmonic * Math.sin(5 * time))) / harmonic;
+    return sum * 0.1 * Math.sin(Math.PI * 3 * time) ** 2;
+  });
+  const { cleaned } = await removeNoise(voice);
+  const likeness = (late: number) => {
+    let sum = 0;
+    for (let at = NOISE_RATE / 2; at < voice.length - 2000; at++) sum += voice[at]! * cleaned[at + late]!;
+    return sum;
+  };
+  const lates = Array.from({ length: 201 }, (_, index) => (index - 100) * 12);
+  const best = lates.reduce((one, other) => (likeness(other) > likeness(one) ? other : one));
+  expect(likeness(0)).toBeGreaterThan(0);
+  expect(Math.abs(best)).toBeLessThanOrEqual(24);
+  expect(cleaned.length).toBe(voice.length);
+});
+
 test("it is mixed with the original, and pauses become quieter without a step", () => {
   const size = 4;
   const original = new Float32Array(40).fill(1);
@@ -45,8 +66,9 @@ test("it is mixed with the original, and pauses become quieter without a step", 
   expect(none).toEqual(original);
   const half = mix(original, denoised, { strength: 0.5, pauses: 0 });
   expect(at(half, 0)).toBe(0.75);
-  // Speech is held for 100 ms, so this sound is too short to see a pause in.
-  expect(at(mix(original, denoised, { strength: 1, pauses: 1 }), 39)).toBe(0.5);
+  // Speech is held for 30 ms, and the rest is a pause.
+  const quiet = mix(original, denoised, { strength: 1, pauses: 1 });
+  expect([at(quiet, 16), at(quiet, 39)]).toEqual([0.5, 0]);
 });
 
 test("a long pause becomes silent, and speech stays", () => {
@@ -61,4 +83,15 @@ test("a long pause becomes silent, and speech stays", () => {
   let step = 0;
   for (let index = 1; index < mixed.length; index++) step = Math.max(step, Math.abs(mixed[index]! - mixed[index - 1]!));
   expect(step).toBeLessThanOrEqual(1 / size + 1e-6);
+});
+
+test("a short gap between words becomes quiet, and the words beside it stay", () => {
+  const size = 480;
+  const ones = new Float32Array(45 * size).fill(1);
+  // 150 ms between two words.
+  const speech = Float32Array.from({ length: 45 }, (_, piece) => (piece >= 15 && piece < 30 ? 0 : 1));
+  const mixed = mix(ones, { cleaned: ones, speech, size }, { strength: 1, pauses: 1 });
+  expect(mixed[22 * size]).toBe(0);
+  expect(mixed.subarray(0, 17 * size).every((sample) => sample === 1)).toBe(true);
+  expect(mixed.subarray(28 * size).every((sample) => sample === 1)).toBe(true);
 });

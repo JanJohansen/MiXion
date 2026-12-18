@@ -5,6 +5,8 @@ import type { Sound } from "@mixion/core";
 
 /** RNNoise works with this rate, and pieces of 10 ms. */
 export const NOISE_RATE = 48_000;
+/** What it gives comes this many pieces after what it was given. */
+const LATE = 2;
 /** -20 dBFS for speech, and at most -1 dBFS for the loudest sample. */
 const SPEECH_LEVEL = 0.1 * 32_767;
 const LOUDEST = 0.89 * 32_767;
@@ -35,15 +37,21 @@ export async function removeNoise(samples: Float32Array): Promise<Denoised> {
   const state = rnnoise.createDenoiseState();
   const size = rnnoise.frameSize;
   const cleaned = new Float32Array(samples.length);
-  const speech = new Float32Array(Math.ceil(samples.length / size));
+  const pieces = Math.ceil(samples.length / size);
+  const speech = new Float32Array(pieces);
   const frame = new Float32Array(size);
   try {
-    for (let at = 0; at < samples.length; at += size) {
+    // It gets silence at the end, until the last piece has come out.
+    for (let piece = 0; piece < pieces + LATE; piece++) {
+      const from = piece * size;
       frame.fill(0);
       // It expects the numbers of 16 bits.
-      for (let index = 0; index < size && at + index < samples.length; index++) frame[index] = samples[at + index]! * 32_768;
-      speech[at / size] = state.processFrame(frame);
-      for (let index = 0; index < size && at + index < samples.length; index++) cleaned[at + index] = frame[index]! / 32_768;
+      for (let index = 0; index < size && from + index < samples.length; index++) frame[index] = samples[from + index]! * 32_768;
+      const chance = state.processFrame(frame);
+      if (piece < LATE) continue;
+      const to = (piece - LATE) * size;
+      speech[piece - LATE] = chance;
+      for (let index = 0; index < size && to + index < samples.length; index++) cleaned[to + index] = frame[index]! / 32_768;
     }
   } finally {
     state.destroy();
@@ -51,8 +59,8 @@ export async function removeNoise(samples: Float32Array): Promise<Denoised> {
   return { cleaned, speech, size };
 }
 
-/** Speech is held for this many pieces on each side, so that the ends of words are kept. */
-const HOLD = 10;
+/** Speech is held for this many pieces on each side, so that the ends of words are kept. With more, gaps between words are not reached. */
+const HOLD = 3;
 /** Below this, nobody is believed to speak. */
 const SPEECH_FROM = 0.5;
 
