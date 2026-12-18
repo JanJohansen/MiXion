@@ -1,0 +1,22 @@
+{
+  "name": "@mixion/dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scenes, and pages with tiles that show and set things",
+  "type": "module",
+  "dependencies": {
+    "@mixion/core": "workspace:*",
+    "@mixion/sdk": "workspace:*"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Dashboards",
+    "icon": "squares-four",
+    "server": "./server/index.ts",
+    "permissions": {
+      "share": ["Scenes", "ScenesMaker"],
+      "read": ["*"],
+      "control": ["*"]
+    }
+  }
+}

@@ -64,7 +64,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Data from the version before Pi still works.** Old agents and conversations were opened with the new version in a browser.
 - **The tests follow the changes** since 2026-12-17: `bun run check --changed`. The slowest tests were made faster, and the long browser tests have parts. `skills.mjs` and `real-pi.mjs` have not been divided, since they need a real model to be tried.
 - **The Recorder could show a gap after the first event or record that followed it.** This was found by a test that sometimes failed, and is corrected. What was recorded before is not changed.
-- Everything is committed on `main`, and the full check passes with 906 tests.
+- Everything is committed on `main`, and the full check passes with 927 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -127,7 +127,7 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 ## Next tasks, in this order
 
 1. **Measure how well real models make flows** (PLAN 11B), with `bun scripts/flow-models --url <address of a model server>`. This needs a model on the graphics card, so ask first.
-2. **Dashboards** (PLAN 11D).
+2. **Dashboards** (PLAN 11D). The design is in DESIGN 14.16. The scenes are built (14.17), but nothing in the browser makes a group with scenes yet.
 3. **Drawing flows on a phone,** which is what is left of PLAN 11C.
 4. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
 

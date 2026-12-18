@@ -25,7 +25,7 @@ export interface PaletteItem {
 const emit = defineEmits<{ add: [item: PaletteItem] }>();
 
 /** Flows cannot be nodes yet, and the flow server may not use the others. */
-const HIDDEN = ["Flow@1", "Devices@1", "Plugins@1", "Flows@1", "Functions@1", "SharedValues@1"];
+const HIDDEN = ["Flow@1", "Devices@1", "Plugins@1", "Flows@1", "Functions@1", "SharedValues@1", "ScenesMaker@1"];
 
 const { lists, around } = useStore();
 const search = ref("");

@@ -55,6 +55,14 @@
         "vite": "^8.4.2",
       },
     },
+    "apps/dashboard": {
+      "name": "@mixion/dashboard",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mixion/core": "workspace:*",
+        "@mixion/sdk": "workspace:*",
+      },
+    },
     "apps/explorer": {
       "name": "@mixion/explorer",
       "version": "0.1.0",
@@ -478,6 +486,8 @@
     "@mixion/connector-sherpa": ["@mixion/connector-sherpa@workspace:connectors/sherpa"],
 
     "@mixion/core": ["@mixion/core@workspace:packages/core"],
+
+    "@mixion/dashboard": ["@mixion/dashboard@workspace:apps/dashboard"],
 
     "@mixion/examples": ["@mixion/examples@workspace:examples"],
 
