@@ -370,6 +370,19 @@ test("a connector that comes with MiXion does nothing until somebody has approve
   await until(() => log.includes("[power] running"));
 });
 
+test("the Host has icons that plugins and pages use by name", async () => {
+  write("apps/radio/package.json", { mixion: { api: 1, title: "Radio", icon: "radio", web: "./dist" } });
+  write("apps/radio/dist/index.html", "radio");
+  const { url } = await start();
+  const { apps } = await (await fetch(`${url}/apps.json`)).json();
+  expect(apps).toMatchObject([{ id: "radio", icon: "/icons/radio.svg" }]);
+  const [outline, filled] = await Promise.all(["radio", "radio-fill"].map(async (name) => (await fetch(`${url}/icons/${name}.svg`)).text()));
+  expect(outline).toStartWith("<svg");
+  expect(filled).toStartWith("<svg");
+  expect(filled).not.toBe(outline);
+  for (const name of ["no-such-icon", "..%2f..%2fpackage", "-fill"]) expect((await fetch(`${url}/icons/${name}.svg`)).status).toBe(404);
+});
+
 test("a plugin tells what it is, and its icon is shown when it has been approved", async () => {
   const manifest = {
     version: "1.2.0",

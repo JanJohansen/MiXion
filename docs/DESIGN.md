@@ -1240,7 +1240,7 @@ The name of the plugin's folder is its id. It is a part of the address of its we
 }
 ```
 
-Administration shows what each plugin is and offers: its description, author, licence, homepage and repository from the normal fields of `package.json`, and its icon, parts, types and permissions. The icon is a file in the plugin, so that no other server is contacted, and it is only shown once the plugin has been approved. The Host tells all this in the out `about` of its object, for those who may read `mixion.Host`. The nodes of a plugin are found by their names, so operators must be named after the plugin's id, such as `time.Delay`.
+Administration shows what each plugin is and offers: its description, author, licence, homepage and repository from the normal fields of `package.json`, and its icon, parts, types and permissions. The icon is a file in the plugin, or the name of one that MiXion has, such as `"icon": "flow-arrow"` (14.2). No other server is contacted for it, and it is only shown once the plugin has been approved. The Host tells all this in the out `about` of its object, for those who may read `mixion.Host`. The nodes of a plugin are found by their names, so operators must be named after the plugin's id, such as `time.Delay`.
 
 ### 14.2 The Host
 
@@ -1287,7 +1287,13 @@ export default async function detect(settings) {
 - **It runs in a process of its own** for at most 20 seconds, without a connection to the hub. The Host checks what it returns against the types of the settings, and shows at most 100 choices for each. Secrets can be used by it, but not found by it.
 - The Host knows nothing about what is looked for. If `detect` fails, the administrator is told why, and can fill in the settings as usual.
 
-**One page for all apps.** The address of the Host shows a bar with all web apps, and the chosen app below it, in a frame. A plugin needs nothing special for this. An app that has been opened stays open while others are shown, so nothing is lost. The address has the app and what it shows, such as `#/flow/plugin-flow/hall`, so it can be bookmarked. Each app can also be opened without the bar, at `/apps/flow/`. After an update, pages that are open load the new version by themselves. Other web sites cannot show the apps in a frame.
+**One page for all apps.** The address of the Host shows the icons of all web apps to the far left, and the chosen app beside them, in a frame. Administration and Settings are at the bottom, and a line below tells how the connection is and what waits for an administrator. On a narrow page, such as on a phone, the icons are at the bottom. A plugin needs nothing special for this. An app that has been opened stays open while others are shown, so nothing is lost. The address has the app and what it shows, such as `#/flow/plugin-flow/hall`, so it can be bookmarked. Each app can also be opened alone, at `/apps/flow/`. After an update, pages that are open load the new version by themselves. Other web sites cannot show the apps in a frame.
+
+**Each app has a side bar of its own,** with what can be chosen in it. It comes from `packages/ui`, so that all look and work the same. It can be made wider, and hidden with Ctrl+B, with its own button, or by choosing the icon of the app that is already shown. The page around tells the app with the event `mixion-side` in its window. All apps have the same width, which the browser remembers. On a narrow page, the side bar slides in over the app. An app from a plugin can use it too, and one that does not works as before.
+
+**Icons come from [Phosphor](https://phosphoricons.com),** with the licence MIT. The Host has all of them, at `/icons/timer.svg` and, filled, at `/icons/timer-fill.svg`, so no page asks the internet. An outline is for what is off, and a filled one for what is on.
+
+**Settings** are for one browser, and everybody has them: light, dark or as the machine has it, and which app to begin with.
 
 **Administration** is a part of this page, for those with `admin`: plugins, devices, and a button that restarts all of MiXion, for example after an update. The hub, the Host and all programs then start again, and web apps that have changed are built.
 

@@ -4,6 +4,7 @@
 import { existsSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import type { ControlFiles } from "./controls";
+import { answerIcon, iconUrl, isIconName } from "./icons";
 import type { Plugin } from "./plugins";
 
 export interface WebOptions {
@@ -52,6 +53,8 @@ export function serveWeb({ listenOn, port, hubUrl, controls, tls }: WebOptions, 
       const maker = owner && all.find(({ id, controls }) => id === owner && controls);
       if (maker) return controls.answer(maker);
 
+      const named = answerIcon(pathname);
+      if (named) return named;
       const icon = all.find((plugin) => iconAddress(plugin) === pathname)?.icon;
       if (icon) return new Response(Bun.file(icon), { headers: ICON_HEADERS });
 
@@ -92,6 +95,7 @@ const ICON_TYPES = [".svg", ".png", ".jpg", ".webp"];
 
 /** Empty if the plugin has no picture that can be shown. */
 export function iconAddress({ id, icon }: Plugin): string {
+  if (isIconName(icon)) return iconUrl(icon);
   const isUsable = icon && ICON_TYPES.includes(extname(icon)) && existsSync(icon);
   return isUsable ? `/plugins/${id}/icon` : "";
 }

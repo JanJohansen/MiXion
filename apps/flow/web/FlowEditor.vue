@@ -157,35 +157,38 @@ function show(place: string) {
       >
         Deploy
       </button>
+      <slot />
     </header>
     <p v-if="!online" class="note" role="status">The flow server is not running, so nothing can be changed.</p>
     <p v-if="problem || message" class="note problem" role="alert">{{ problem || message }}</p>
 
     <p v-else-if="notice" class="note" role="status">{{ notice }}</p>
 
-    <Palette class="palette" @add="add">
-      <template #item="{ type, object, label }">
-        <button v-if="isSharedValue(object)" type="button" class="quiet" :aria-label="`Edit ${label}`" @click="editedValue = { id: object! }">
-          Edit
-        </button>
-        <button
-          v-else-if="type && hasCode(type)"
-          type="button"
-          class="quiet"
-          :aria-label="`Edit ${label}`"
-          @click="editCode(type)"
-        >
-          Edit
-        </button>
-      </template>
-      <div class="new">
-        <button v-if="sharedValues" type="button" @click="editedValue = {}">New shared value</button>
-        <template v-if="canCode">
-          <button type="button" @click="edited = { kind: 'script' }">New script</button>
-          <button type="button" @click="edited = { kind: 'function' }">New function</button>
+    <Teleport defer to="#palette">
+      <Palette @add="add">
+        <template #item="{ type, object, label }">
+          <button v-if="isSharedValue(object)" type="button" class="quiet" :aria-label="`Edit ${label}`" @click="editedValue = { id: object! }">
+            Edit
+          </button>
+          <button
+            v-else-if="type && hasCode(type)"
+            type="button"
+            class="quiet"
+            :aria-label="`Edit ${label}`"
+            @click="editCode(type)"
+          >
+            Edit
+          </button>
         </template>
-      </div>
-    </Palette>
+        <div class="new">
+          <button v-if="sharedValues" type="button" @click="editedValue = {}">New shared value</button>
+          <template v-if="canCode">
+            <button type="button" @click="edited = { kind: 'script' }">New script</button>
+            <button type="button" @click="edited = { kind: 'function' }">New function</button>
+          </template>
+        </div>
+      </Palette>
+    </Teleport>
     <Canvas
       v-if="isLoaded"
       ref="canvas"
@@ -252,8 +255,8 @@ function show(place: string) {
 <style scoped>
 .editor {
   display: grid;
-  grid-template: auto auto auto minmax(0, 1fr) / 13.5rem minmax(0, 1fr) 20rem;
-  min-height: 0;
+  grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr) 20rem;
+  height: 100%;
 }
 .bar {
   grid-column: 1 / -1;
@@ -287,14 +290,9 @@ function show(place: string) {
   background: var(--panel);
   border-bottom: 1px solid var(--line);
 }
-.palette,
 .canvas,
 .inspector {
   grid-row: 4;
-}
-.palette {
-  background: var(--panel);
-  border-right: 1px solid var(--line);
 }
 .new {
   display: grid;
@@ -324,15 +322,11 @@ li button {
 }
 @media (max-width: 60rem) {
   .editor {
-    grid-template: auto auto auto 55vh auto / minmax(0, 1fr);
-  }
-  .palette {
-    grid-row: 5;
-    max-height: 40vh;
-    border: 0;
+    grid-template: auto auto auto 60dvh auto / minmax(0, 1fr);
+    height: auto;
   }
   .inspector {
-    grid-row: 6;
+    grid-row: 5;
     border: 0;
     border-top: 1px solid var(--line);
   }

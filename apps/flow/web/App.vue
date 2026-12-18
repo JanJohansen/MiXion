@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
+import Icon from "@mixion/ui/Icon.vue";
+import Workbench from "@mixion/ui/Workbench.vue";
 import { computed, nextTick, ref, shallowRef } from "vue";
 import ExportDialog from "./ExportDialog.vue";
 import {
@@ -111,47 +113,53 @@ const removeFlow = () =>
 
 <template>
   <ApprovalGate>
-    <div class="app">
-      <nav aria-label="Flows">
-        <a
-          v-for="{ descriptor } in flows"
-          :key="descriptor.id"
-          :href="`#/${descriptor.id}`"
-          :aria-current="descriptor.id === current?.descriptor.id ? 'page' : undefined"
-        >
-          {{ descriptor.name }}
-        </a>
+    <Workbench title="Flows" label="Flows and nodes">
+      <template #status>
+        <span v-if="STATUS_TEXT[status]" class="warn">{{ STATUS_TEXT[status] }}</span>
+      </template>
+      <template #side>
         <form v-if="isNaming" @submit.prevent="createEmpty" @keydown.esc="isNaming = false">
           <input ref="nameField" v-model="name" type="text" placeholder="Name of the flow" aria-label="Name of the flow" />
           <button type="submit" class="main" :disabled="!name.trim()">Create</button>
         </form>
-        <template v-else>
-          <button type="button" class="quiet" :disabled="!canCreate" @click="startNaming">New flow</button>
-          <button type="button" class="quiet" :disabled="!canCreate" @click="fileField?.click()">Import</button>
-        </template>
+        <div v-else class="new">
+          <button type="button" :disabled="!canCreate" @click="startNaming"><Icon name="plus" />New flow</button>
+          <button type="button" :disabled="!canCreate" @click="fileField?.click()"><Icon name="upload-simple" />Import</button>
+        </div>
         <input ref="fileField" type="file" accept=".json" hidden aria-label="File with a flow" @change="importFlow" />
-        <span class="space" />
-        <span v-if="STATUS_TEXT[status]" class="status">{{ STATUS_TEXT[status] }}</span>
-        <template v-if="current">
-          <button type="button" class="quiet" title="Save the draft in a file, which can be imported on another hub" @click="exportFlow">
-            Export
-          </button>
-          <button type="button" class="quiet" @click="removeFlow">Remove this flow</button>
-        </template>
-      </nav>
-      <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
+        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
+        <div class="flows">
+          <a
+            v-for="{ descriptor } in flows"
+            :key="descriptor.id"
+            :href="`#/${descriptor.id}`"
+            class="item"
+            :class="{ selected: descriptor.id === current?.descriptor.id }"
+            :aria-current="descriptor.id === current?.descriptor.id ? 'page' : undefined"
+          >
+            <Icon name="flow-arrow" />
+            <span>{{ descriptor.name }}</span>
+          </a>
+        </div>
+        <!-- The editor of the flow puts its nodes here. -->
+        <div id="palette" class="palette" />
+      </template>
+
       <FlowEditor
         v-if="current"
         :key="current.descriptor.id"
         :flow="current.object as unknown as FlowObject"
         :name="current.descriptor.name"
         :online="current.descriptor.online"
-      />
-      <main v-else class="dim">
+      >
+        <button type="button" title="Save the draft in a file, which can be imported on another hub" @click="exportFlow">Export</button>
+        <button type="button" aria-label="Remove this flow" title="Remove this flow" @click="removeFlow"><Icon name="trash" /></button>
+      </FlowEditor>
+      <div v-else class="dim nothing">
         <p v-if="chosen">There is no flow with the address {{ chosen }}.</p>
         <p v-else-if="canCreate">There are no flows yet. Make one with “New flow”.</p>
         <p v-else>The flow server is not running, or this browser may not create flows.</p>
-      </main>
+      </div>
       <ExportDialog
         v-if="exported"
         :name="exported.name"
@@ -160,57 +168,53 @@ const removeFlow = () =>
         @close="exported = null"
       />
       <ImportDialog v-if="imported" :file="imported" :create @close="imported = null" />
-    </div>
+    </Workbench>
   </ApprovalGate>
 </template>
 
 <style scoped>
-.app {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
-  height: 100vh;
-}
-nav {
+form,
+.new {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem 0.5rem;
+  gap: 0.4rem;
+}
+form input {
+  flex: 1;
+  min-width: 0;
+}
+.flows {
+  flex: none;
+  max-height: 35%;
+  overflow-y: auto;
+}
+.item {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem;
   align-items: center;
-  padding: 0.4rem 1rem;
-  border-bottom: 1px solid var(--line);
 }
-nav a {
-  padding: 0.2rem 0.6rem;
-  border-radius: 0.45rem;
-  color: inherit;
+.item .icon {
+  color: var(--dim);
 }
-nav a[aria-current] {
-  background: var(--accent-back);
+.item span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.selected,
+.selected .icon {
   color: var(--accent);
 }
-form {
-  display: flex;
-  gap: 0.3rem;
-}
-.space {
+.palette {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
 }
-.status {
-  color: var(--warn);
-}
-.app > .problem {
-  padding: 0.4rem 1rem;
-}
-.app > .editor {
-  grid-row: 3;
-}
-main {
+.nothing {
   display: grid;
-  grid-row: 3;
   place-content: center;
-}
-@media (max-width: 60rem) {
-  .app {
-    height: auto;
-  }
+  height: 100%;
 }
 </style>

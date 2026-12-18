@@ -51,6 +51,8 @@ Built on 2026-12-18, and described in DESIGN 11.10. Two things are not as they w
 
 ### The frame
 
+Built on 2026-12-18, and described in DESIGN 14.2. The microphone and the speaker come to Settings with the dashboards.
+
 Each app still has a page of its own, and gets its side bar from `packages/ui`, so all look and work the same. Apps in plugins can use it too, and those that do not still work. On a phone, the icons are at the bottom, and the side bar slides in.
 
 **Settings are for this browser:** light, dark or as the machine has it, what to begin with, and its microphone and speaker. **Administration is for everybody:** users, groups, devices, plugins and the system.

@@ -2,6 +2,8 @@
   color-scheme: light dark;
   --back: light-dark(#f6f7f9, #14161a);
   --panel: light-dark(#ffffff, #1c1f25);
+  /* Around everything: the icons of the apps, and the line at the bottom. */
+  --bar: light-dark(#ebeef3, #101216);
   --text: light-dark(#1b1f27, #e7e9ee);
   --dim: light-dark(#667085, #949cab);
   --line: light-dark(#dfe3ea, #30353f);
@@ -15,6 +17,13 @@
   line-height: 1.5;
   color: var(--text);
   background: var(--back);
+}
+/* Chosen in Settings. These are rules, since the build replaces light-dark() by variables that rules set. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 * {
   box-sizing: border-box;
@@ -70,6 +79,12 @@ button {
 }
 button:hover:enabled {
   border-color: var(--accent);
+}
+button:has(> .icon) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.15rem;
 }
 button.main {
   background: var(--accent);
@@ -129,4 +144,31 @@ input[type="checkbox"] {
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   align-content: start;
+}
+/* The lists in the side bars (Workbench.vue). */
+.side .list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.side .item {
+  display: grid;
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.45rem;
+  color: inherit;
+}
+.side .item small {
+  color: var(--dim);
+  font-size: 0.82rem;
+}
+.side a.item:hover {
+  background: var(--back);
+  text-decoration: none;
+}
+.side a.item.selected {
+  background: var(--accent-back);
+}
+.side .warn {
+  color: var(--warn);
+  font-size: 0.85rem;
 }

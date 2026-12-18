@@ -23,7 +23,7 @@
   "mixion": {
     "api": 1,
     "title": "Recorder",
-    "icon": "./icon.svg",
+    "icon": "pulse",
     "server": "./server/index.ts",
     "web": "./web/dist",
     "permissions": {

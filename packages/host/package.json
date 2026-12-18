@@ -8,6 +8,7 @@
   "dependencies": {
     "@mixion/core": "workspace:*",
     "@mixion/hub": "workspace:*",
-    "@mixion/sdk": "workspace:*"
+    "@mixion/sdk": "workspace:*",
+    "@phosphor-icons/core": "^2.1.1"
   }
 }

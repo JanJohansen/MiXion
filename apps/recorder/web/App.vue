@@ -8,6 +8,7 @@ import RecordForm from "@mixion/ui/RecordForm.vue";
 import { computed, ref } from "vue";
 import { recordedPorts } from "./logic";
 import RulesView from "./RulesView.vue";
+import Workbench from "@mixion/ui/Workbench.vue";
 
 const { objects, types, urlOf } = useLists();
 const { isOnline, size, ports } = useRecorder();
@@ -33,13 +34,12 @@ const current = computed(() => all.value.find(({ ref }) => ref === chosen.value)
 
 <template>
   <ApprovalGate>
-    <div class="app">
-      <nav class="side" aria-label="Contents">
-        <header>
-          <h1>Recorder</h1>
-          <span v-if="status !== 'online'" class="warn">No connection</span>
-          <span v-else-if="!isOnline" class="warn">Not running</span>
-        </header>
+    <Workbench title="Recorder" label="Contents" is-page>
+      <template #status>
+        <span v-if="status !== 'online'" class="warn">No connection</span>
+        <span v-else-if="!isOnline" class="warn">Not running</span>
+      </template>
+      <template #side>
         <p class="dim small">
           {{ ports === 1 ? "1 port is" : `${ports ?? 0} ports are` }} being recorded. The history takes {{ size ?? 0 }} MB.
         </p>
@@ -60,56 +60,33 @@ const current = computed(() => all.value.find(({ ref }) => ref === chosen.value)
             {{ search ? "Nothing matches the search." : "There is no history yet." }}
           </p>
         </div>
-      </nav>
+      </template>
 
-      <main>
-        <RulesView v-if="!chosen" />
-        <p v-else-if="!current" class="dim">There is no history for <code>{{ chosen }}</code>.</p>
-        <article v-else :key="current.ref" class="view">
-          <header>
-            <div>
-              <h1>{{ current.item.descriptor.name }}</h1>
-              <code class="dim">{{ current.port }}</code>
-            </div>
-            <a :href="urlOf?.(current.item.descriptor.id)">Show in Explorer</a>
-          </header>
-          <div class="panel graph">
-            <HistoryView :object="current.item.object" :port="current.port" :type="current.portType" />
+      <RulesView v-if="!chosen" />
+      <p v-else-if="!current" class="dim">There is no history for <code>{{ chosen }}</code>.</p>
+      <article v-else :key="current.ref" class="view">
+        <header>
+          <div>
+            <h1>{{ current.item.descriptor.name }}</h1>
+            <code class="dim">{{ current.port }}</code>
           </div>
-          <RecordForm :descriptor="current.item.descriptor" :port="current.port" :type="current.portType" />
-        </article>
-      </main>
-    </div>
+          <a :href="urlOf?.(current.item.descriptor.id)">Show in Explorer</a>
+        </header>
+        <div class="panel graph">
+          <HistoryView :object="current.item.object" :port="current.port" :type="current.portType" />
+        </div>
+        <RecordForm :descriptor="current.item.descriptor" :port="current.port" :type="current.portType" />
+      </article>
+    </Workbench>
   </ApprovalGate>
 </template>
 
 <style scoped>
-.app {
-  display: grid;
-  grid-template-columns: 20rem minmax(0, 1fr);
-  height: 100vh;
-}
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-height: 0;
-  padding: 1rem;
-  border-right: 1px solid var(--line);
-  background: var(--panel);
-}
 header {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 1rem;
-}
-.side h1 {
-  font-size: 1.2rem;
-}
-.warn {
-  color: var(--warn);
-  font-size: 0.85rem;
 }
 .small,
 small {
@@ -118,52 +95,13 @@ small {
 small {
   color: var(--dim);
 }
-.list {
-  overflow-y: auto;
-  min-height: 0;
-  margin: 0 -0.5rem;
-}
 .item {
-  display: grid;
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.45rem;
-  color: inherit;
   overflow-wrap: anywhere;
-}
-a.item:hover {
-  background: var(--back);
-  text-decoration: none;
-}
-a.item.selected {
-  background: var(--accent-back);
 }
 .offline span {
   color: var(--dim);
 }
-main {
-  overflow-y: auto;
-  padding: 1.5rem 2rem 4rem;
-}
-main > * {
-  max-width: 62rem;
-}
 .graph {
   padding: 1rem;
-}
-@media (max-width: 50rem) {
-  .app {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
-  }
-  .side {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .list {
-    max-height: 40vh;
-  }
-  main {
-    padding: 1rem;
-  }
 }
 </style>

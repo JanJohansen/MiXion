@@ -30,7 +30,7 @@
   "mixion": {
     "api": 1,
     "title": "Flows",
-    "icon": "./icon.svg",
+    "icon": "flow-arrow",
     "server": "./server/index.ts",
     "usesOperators": true,
     "web": "./web/dist",

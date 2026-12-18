@@ -10,6 +10,8 @@ export interface Address {
 
 /** The administration is a part of this page, and not an app in a frame. */
 export const HOME = "home";
+/** The path of the settings for this browser, which are a part of this page too. */
+export const SETTINGS = "/settings";
 
 export function parseAddress(hash: string): Address {
   const [, app = "", path = ""] = /^#\/([a-z0-9][a-z0-9-]*)(\/.+)?/.exec(hash) ?? [];

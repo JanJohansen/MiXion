@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { parsePermissions, type Permissions } from "@mixion/core";
 import { type About, aboutOf, text } from "./about";
+import { isIconName } from "./icons";
 import { parseSettings, type Setting } from "./settings";
 
 /** The plugin format that this Host understands. */
@@ -23,7 +24,7 @@ export interface Plugin {
   /** True for our own apps and operators, which need no approval. */
   isOwn: boolean;
   about: About;
-  /** A picture in the plugin. */
+  /** A picture in the plugin, or the name of one that MiXion has, such as "flow-arrow". */
   icon?: string;
   /** What its background program wants to do. */
   permissions: Permissions;
@@ -106,7 +107,7 @@ export function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | 
     ...path("web"),
     ...path("operators"),
     ...path("controls"),
-    ...path("icon"),
+    ...(isIconName(mixion.icon) ? { icon: mixion.icon } : path("icon")),
   };
 }
 

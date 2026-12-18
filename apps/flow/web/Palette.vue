@@ -107,10 +107,10 @@ function drag(event: DragEvent, item: PaletteItem) {
 <style scoped>
 aside {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.6rem;
   min-height: 0;
-  padding: 0.75rem;
 }
 .list {
   flex: 1;

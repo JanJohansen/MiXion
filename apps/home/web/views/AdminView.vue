@@ -1,73 +1,66 @@
 <script setup lang="ts">
-// What only administrators can do.
+// What only administrators can do, and Settings, which everybody has.
+import Icon from "@mixion/ui/Icon.vue";
+import Workbench from "@mixion/ui/Workbench.vue";
 import { computed } from "vue";
-import { HOME } from "../address";
+import { HOME, SETTINGS } from "../address";
 import { useStore } from "../store";
 import DevicesView from "./DevicesView.vue";
 import PluginsView from "./PluginsView.vue";
+import SettingsView from "./SettingsView.vue";
 import SystemView from "./SystemView.vue";
 
 const props = defineProps<{ path: string }>();
 const { isAdmin, waitingCount } = useStore();
 const VIEWS = [
-  { path: "/plugins", title: "Plugins", view: PluginsView },
-  { path: "/devices", title: "Devices", view: DevicesView },
-  { path: "/system", title: "System", view: SystemView },
+  { path: "/plugins", title: "Plugins", icon: "puzzle-piece", view: PluginsView },
+  { path: "/devices", title: "Devices", icon: "devices", view: DevicesView },
+  { path: "/system", title: "System", icon: "hard-drives", view: SystemView },
 ];
 const current = computed(() => VIEWS.find(({ path }) => path === props.path) ?? VIEWS[0]!);
 </script>
 
 <template>
-  <main>
+  <Workbench v-if="path === SETTINGS" title="Settings" label="Settings" in-frame is-page>
+    <template #side>
+      <a :href="`#/${HOME}${SETTINGS}`" class="item selected"><Icon name="browser" />This browser</a>
+    </template>
+    <SettingsView />
+  </Workbench>
+  <Workbench v-else title="Administration" label="Administration" in-frame is-page>
+    <template v-if="isAdmin" #side>
+      <a
+        v-for="{ path: to, title, icon } in VIEWS"
+        :key="to"
+        :href="`#/${HOME}${to}`"
+        class="item"
+        :class="{ selected: to === current.path }"
+        :aria-current="to === current.path ? 'page' : undefined"
+      >
+        <Icon :name="icon" />
+        {{ title }}
+        <span v-if="to === '/devices' && waitingCount > 0" class="chip warn">{{ waitingCount }} waiting</span>
+      </a>
+    </template>
     <p v-if="!isAdmin" class="dim">This browser does not have the permission to administer MiXion.</p>
-    <div v-else class="content">
-      <nav aria-label="Administration">
-        <a
-          v-for="{ path, title } in VIEWS"
-          :key="path"
-          :href="`#/${HOME}${path}`"
-          :aria-current="path === current.path ? 'page' : undefined"
-        >
-          {{ title }}
-          <span v-if="path === '/devices' && waitingCount > 0" class="chip warn">{{ waitingCount }} waiting</span>
-        </a>
-      </nav>
-      <component :is="current.view" />
-    </div>
-  </main>
+    <component :is="current.view" v-else />
+  </Workbench>
 </template>
 
 <style scoped>
-main {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 1.5rem 2rem 4rem;
-}
-.content {
-  display: grid;
-  gap: 1.5rem;
-  max-width: 62rem;
-  margin: 0 auto;
-}
-nav {
+.item {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
+  align-items: center;
+  gap: 0.6rem;
 }
-nav a {
-  padding: 0.3rem 0.9rem;
-  color: inherit;
-  text-decoration: none;
-  border-radius: 0.45rem;
+.item .icon {
+  color: var(--dim);
 }
-nav a[aria-current] {
+.item.selected,
+.item.selected .icon {
   color: var(--accent);
-  background: var(--accent-back);
 }
-@media (max-width: 50rem) {
-  main {
-    padding: 1rem;
-  }
+.chip {
+  margin-left: auto;
 }
 </style>

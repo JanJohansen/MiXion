@@ -2,6 +2,7 @@
 // What is installed, as the Host describes it. Administrators approve plugins here, turn them
 // off and on, and restart their programs.
 import type { Json } from "@mixion/core";
+import Icon from "@mixion/ui/Icon.vue";
 import { computed, ref } from "vue";
 import { contentsOf, type PluginAbout } from "../logic";
 import { useStore } from "../store";
@@ -90,7 +91,8 @@ const MOST = 20;
     <p v-if="problem?.plugin === ALL" class="problem" role="alert">{{ problem.text }}</p>
     <p v-if="plugins.length === 0" class="dim">The Host is not running.</p>
     <section v-for="plugin in plugins" :key="plugin.id" class="panel plugin" :data-plugin="plugin.id">
-      <img v-if="plugin.icon" :src="plugin.icon" alt="" width="44" height="44" />
+      <span v-if="plugin.icon.startsWith('/icons/')" class="letter"><Icon :name="plugin.icon" /></span>
+      <Icon v-else-if="plugin.icon" :name="plugin.icon" class="picture" />
       <span v-else class="letter" aria-hidden="true">{{ plugin.title.slice(0, 1).toUpperCase() }}</span>
       <div class="text">
         <header>
@@ -217,6 +219,12 @@ const MOST = 20;
   color: var(--accent);
   background: var(--accent-back);
   border-radius: 0.6rem;
+}
+.letter {
+  --icon: 1.6rem;
+}
+.picture {
+  --icon: 2.75rem;
 }
 .text {
   display: grid;

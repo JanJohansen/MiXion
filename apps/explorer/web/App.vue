@@ -10,6 +10,7 @@ import LinksView from "./views/LinksView.vue";
 import ObjectView from "./views/ObjectView.vue";
 import OfferView from "./views/OfferView.vue";
 import TypeView from "./views/TypeView.vue";
+import Workbench from "@mixion/ui/Workbench.vue";
 
 const store = useStore();
 const status = useStatus();
@@ -68,12 +69,11 @@ const isSelected = (section: Section, id: string) =>
 
 <template>
   <ApprovalGate>
-    <div class="app">
-      <nav class="side" aria-label="Contents">
-        <header>
-          <h1>Explorer</h1>
-          <span class="status" :class="status">{{ STATUS_TEXT[status] }}</span>
-        </header>
+    <Workbench title="Explorer" label="Contents" is-page>
+      <template #status>
+        <span class="status" :class="status">{{ STATUS_TEXT[status] }}</span>
+      </template>
+      <template #side>
         <div class="tabs">
           <a
             v-for="{ section, title, count } in tabs"
@@ -156,42 +156,18 @@ const isSelected = (section: Section, id: string) =>
             <p v-if="offers.length === 0" class="dim empty">Nobody offers to create objects.</p>
           </template>
         </div>
-      </nav>
+      </template>
 
-      <main>
-        <LinksView v-if="route.section === 'link'" />
-        <p v-else-if="!route.id" class="dim empty">Choose something from the list.</p>
-        <ObjectView v-else-if="route.section === 'object'" :id="route.id" :key="route.id" />
-        <TypeView v-else-if="route.section === 'type'" :id="route.id" />
-        <OfferView v-else :id="route.id" :key="`offer ${route.id}`" />
-      </main>
-    </div>
+      <LinksView v-if="route.section === 'link'" />
+      <p v-else-if="!route.id" class="dim empty">Choose something from the list.</p>
+      <ObjectView v-else-if="route.section === 'object'" :id="route.id" :key="route.id" />
+      <TypeView v-else-if="route.section === 'type'" :id="route.id" />
+      <OfferView v-else :id="route.id" :key="`offer ${route.id}`" />
+    </Workbench>
   </ApprovalGate>
 </template>
 
 <style scoped>
-.app {
-  display: grid;
-  grid-template-columns: 21rem minmax(0, 1fr);
-  height: 100vh;
-}
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-height: 0;
-  padding: 1rem;
-  border-right: 1px solid var(--line);
-  background: var(--panel);
-}
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-.side h1 {
-  font-size: 1.2rem;
-}
 .status {
   font-size: 0.85rem;
   color: var(--warn);
@@ -219,11 +195,6 @@ header {
 small {
   color: var(--dim);
   font-size: 0.8rem;
-}
-.list {
-  overflow-y: auto;
-  min-height: 0;
-  margin: 0 -0.5rem;
 }
 .list section {
   margin-bottom: 0.4rem;
@@ -300,28 +271,5 @@ small {
   display: block;
   padding: 0.5rem;
   font-size: 0.85rem;
-}
-main {
-  overflow-y: auto;
-  padding: 1.5rem 2rem 4rem;
-}
-main > * {
-  max-width: 62rem;
-}
-@media (max-width: 50rem) {
-  .app {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
-  }
-  .side {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .list {
-    max-height: 40vh;
-  }
-  main {
-    padding: 1rem;
-  }
 }
 </style>

@@ -21,7 +21,7 @@
   "mixion": {
     "api": 1,
     "title": "Explorer",
-    "icon": "./icon.svg",
+    "icon": "magnifying-glass",
     "web": "./web/dist",
     "permissions": {
       "read": ["*"],

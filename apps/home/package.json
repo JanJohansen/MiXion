@@ -21,7 +21,7 @@
   "mixion": {
     "api": 1,
     "title": "Home",
-    "icon": "./icon.svg",
+    "icon": "house",
     "web": "./web/dist"
   }
 }

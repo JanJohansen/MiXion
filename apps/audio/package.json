@@ -23,7 +23,7 @@
   "mixion": {
     "api": 1,
     "title": "Audio",
-    "icon": "./icon.svg",
+    "icon": "waveform",
     "server": "./server/index.ts",
     "web": "./web/dist",
     "permissions": {

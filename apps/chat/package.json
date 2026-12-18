@@ -24,7 +24,7 @@
   "mixion": {
     "api": 1,
     "title": "Chat",
-    "icon": "./icon.svg",
+    "icon": "chat-circle",
     "server": "./server/index.ts",
     "web": "./web/dist",
     "permissions": {

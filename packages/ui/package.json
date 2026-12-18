@@ -7,6 +7,7 @@
   "exports": {
     "./connect": "./src/connect.ts",
     "./controls": "./src/controls.ts",
+    "./frame": "./src/frame.ts",
     "./groups": "./src/groups.ts",
     "./lists": "./src/lists.ts",
     "./recorder": "./src/recorder.ts",

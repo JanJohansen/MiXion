@@ -17,6 +17,7 @@ node pi.mjs              a test
 |---|---|---|---|---|
 | `pi.mjs` | Pi: a lamp, a command, a tool that it makes itself, a restart | `tools`, `extend`, `restart`, `trust` | `connectors/pi`, `packages/agent`, `apps/chat` | pretended |
 | `upgrade.mjs` | data from an earlier version. First `node copy.mjs <version> old` | | what is stored by `packages/hub`, `packages/agent` or `apps/chat` | pretended |
+| `look.mjs` | the page around the apps: icons, side bars, light and dark, Settings, and as on a phone | | `apps/home`, `Workbench.vue`, `Icon.vue` and `frame.ts` in `packages/ui` | none |
 | `models.mjs` | the plugin Model servers, with a key | | `connectors/models`, settings in `packages/host` | pretended |
 | `graph.mjs` | nodes with a look of their own, also with mistakes | | `operators/graph`, controls in `apps/flow` and `packages/sdk` | none |
 | `descriptions.mjs` | what ports are for: on nodes, in the Inspector, and in the editor for functions. Also the node Time of day | | the flow editor in `apps/flow`, `operators/time` | none |

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-// A bar with all web apps, and the chosen one in a frame below it. An app that has been opened
+// The icons of all web apps, and the chosen one in a frame beside them. An app that has been opened
 // stays open while others are shown, so nothing in it is lost.
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
+import { firstApp, isSideKey, toggleSideIn } from "@mixion/ui/frame";
+import Icon from "@mixion/ui/Icon.vue";
 import { computed, ref, watch, watchEffect } from "vue";
-import { type Address, addressIn, hashOf, HOME, isSameAddress, parseAddress, urlInFrame } from "./address";
+import { type Address, addressIn, hashOf, HOME, isSameAddress, parseAddress, SETTINGS, urlInFrame } from "./address";
 import { useRestart } from "./restart";
 import { useStore } from "./store";
 import AdminView from "./views/AdminView.vue";
@@ -15,13 +17,17 @@ const STATUS_TEXT = { online: "", waiting: "", connecting: "Connecting…", offl
 
 const chosen = ref(parseAddress(location.hash));
 window.addEventListener("hashchange", () => (chosen.value = parseAddress(location.hash)));
-/** The first app, if the address does not tell. */
-const current = computed<Address>(() =>
-  chosen.value.app ? chosen.value : { app: apps.value?.[0]?.id ?? "", path: "" },
-);
+/** The one to begin with, if the address does not tell. */
+const current = computed<Address>(() => {
+  if (chosen.value.app) return chosen.value;
+  const first = apps.value?.find(({ id }) => id === firstApp.value) ?? apps.value?.[0];
+  return { app: first?.id ?? "", path: "" };
+});
 const app = computed(() => apps.value?.find(({ id }) => id === current.value.app));
+const isInSettings = computed(() => current.value.app === HOME && current.value.path === SETTINGS);
+const isInAdmin = computed(() => current.value.app === HOME && !isInSettings.value);
 watchEffect(() => {
-  const title = current.value.app === HOME ? "Administration" : app.value?.title;
+  const title = isInSettings.value ? "Settings" : isInAdmin.value ? "Administration" : app.value?.title;
   document.title = title ? `${title} – MiXion` : "MiXion";
 });
 
@@ -35,6 +41,20 @@ const keepFrame = (id: string, frame: unknown) => {
   else frames.delete(id);
 };
 const shownIn = (id: string) => addressIn(frames.get(id)?.contentWindow?.location.href ?? "", location.origin);
+
+/** Choosing what is shown already shows or hides its side bar. */
+function choose(event: MouseEvent, isShown: boolean): void {
+  if (!isShown || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  toggleSideIn(current.value.app === HOME ? window : frames.get(current.value.app)?.contentWindow);
+}
+// When the keyboard is in this page, and not in the app. Administration hears it by itself.
+window.addEventListener("keydown", (event) => {
+  if (!isSideKey(event) || current.value.app === HOME) return;
+  event.preventDefault();
+  toggleSideIn(frames.get(current.value.app)?.contentWindow);
+});
+const titleOf = (title: string, isShown: boolean) => (isShown ? `${title}: show or hide the side bar` : title);
 
 // An app that has been built again since it was opened, for example after an update.
 watch(apps, (now, before) => {
@@ -98,25 +118,63 @@ function onLoad(id: string): void {
   <ApprovalGate>
     <div class="page">
       <nav aria-label="Apps">
-        <a class="logo" href="#/" aria-label="MiXion">
-          <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
-            <path d="M4 8h8" stroke="currentColor" stroke-width="2" />
-            <circle cx="4" cy="8" r="3" fill="currentColor" />
-            <circle cx="12" cy="8" r="3" fill="currentColor" />
-          </svg>
-          <span>MiXion</span>
-        </a>
         <a
           v-for="{ id, title, icon } in apps"
           :key="id"
           :href="`#/${id}`"
+          :title="titleOf(title, id === current.app)"
+          :aria-label="title"
           :aria-current="id === current.app ? 'page' : undefined"
+          @click="choose($event, id === current.app)"
         >
-          <img v-if="icon" :src="icon" alt="" width="20" height="20" />
-          {{ title }}
+          <Icon v-if="icon" :name="icon" :filled="id === current.app" />
+          <span v-else class="letter" aria-hidden="true">{{ title.slice(0, 1).toUpperCase() }}</span>
         </a>
         <span class="space" />
+        <a
+          v-if="isAdmin"
+          :href="`#/${HOME}`"
+          :title="titleOf('Administration', isInAdmin)"
+          aria-label="Administration"
+          :aria-current="isInAdmin ? 'page' : undefined"
+          @click="choose($event, isInAdmin)"
+        >
+          <Icon name="shield-check" :filled="isInAdmin" />
+          <span v-if="waitingCount > 0" class="badge" :title="`${waitingCount} waiting for approval`">{{ waitingCount }}</span>
+        </a>
+        <a
+          :href="`#/${HOME}${SETTINGS}`"
+          :title="titleOf('Settings', isInSettings)"
+          aria-label="Settings"
+          :aria-current="isInSettings ? 'page' : undefined"
+          @click="choose($event, isInSettings)"
+        >
+          <Icon name="gear-six" :filled="isInSettings" />
+        </a>
+      </nav>
+
+      <div class="content">
+        <iframe
+          v-for="{ id, url } in opened"
+          v-show="id === current.app"
+          :key="id"
+          :ref="(frame) => keepFrame(id, frame)"
+          :src="url"
+          :title="apps?.find((other) => other.id === id)?.title"
+          allow="microphone; camera; fullscreen; clipboard-write; autoplay"
+          @load="onLoad(id)"
+        />
+        <AdminView v-if="current.app === HOME" :path="current.path" />
+        <p v-else-if="apps && !app" class="dim empty">
+          {{ current.app ? "This app is not here, or has been turned off." : "No plugin has a web app." }}
+        </p>
+      </div>
+
+      <footer :class="{ quiet: !STATUS_TEXT[status] && !(isAdmin && needsRestart) }">
         <span v-if="STATUS_TEXT[status]" class="status" role="status">{{ STATUS_TEXT[status] }}</span>
+        <span v-else class="online">Connected</span>
+        <a v-if="waitingCount > 0" :href="`#/${HOME}/devices`">{{ waitingCount === 1 ? "1 device waits" : `${waitingCount} devices wait` }} for approval</a>
+        <span class="space" />
         <button
           v-if="isAdmin && needsRestart"
           type="button"
@@ -127,105 +185,151 @@ function onLoad(id: string): void {
         >
           {{ isRestarting ? "Restarting…" : "New version: restart" }}
         </button>
-        <a v-if="isAdmin" :href="`#/${HOME}`" :aria-current="current.app === HOME ? 'page' : undefined">
-          Administration
-          <span v-if="waitingCount > 0" class="badge" :title="`${waitingCount} waiting for approval`">{{ waitingCount }}</span>
-        </a>
-      </nav>
-
-      <iframe
-        v-for="{ id, url } in opened"
-        v-show="id === current.app"
-        :key="id"
-        :ref="(frame) => keepFrame(id, frame)"
-        :src="url"
-        :title="apps?.find((other) => other.id === id)?.title"
-        allow="microphone; camera; fullscreen; clipboard-write; autoplay"
-        @load="onLoad(id)"
-      />
-      <AdminView v-if="current.app === HOME" :path="current.path" />
-      <p v-else-if="apps && !app" class="dim empty">
-        {{ current.app ? "This app is not here, or has been turned off." : "No plugin has a web app." }}
-      </p>
+      </footer>
     </div>
   </ApprovalGate>
 </template>
 
 <style scoped>
 .page {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr);
   height: 100dvh;
+  --workbench: 100%;
 }
 nav {
   display: flex;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 0.3rem 0.8rem;
-  overflow-x: auto;
-  white-space: nowrap;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
+  flex-direction: column;
+  width: 3.2rem;
+  padding: 0.35rem 0;
+  overflow: hidden auto;
+  background: var(--bar);
+  border-right: 1px solid var(--line);
+  scrollbar-width: none;
 }
 nav a {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.25rem 0.65rem;
-  border-radius: 0.45rem;
-  color: inherit;
-  text-decoration: none;
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  height: 2.9rem;
+  color: var(--dim);
+  --icon: 1.55rem;
 }
 nav a:hover {
-  background: var(--back);
+  color: var(--text);
+}
+nav a:focus-visible {
+  outline-offset: -3px;
 }
 nav a[aria-current] {
   color: var(--accent);
-  background: var(--accent-back);
 }
-.logo {
-  margin-right: 0.6rem;
-  padding-left: 0.2rem;
+nav a[aria-current]::before {
+  content: "";
+  position: absolute;
+  inset: 0.55rem auto 0.55rem 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+.letter {
+  font-size: 1.2rem;
   font-weight: 600;
-}
-.logo svg {
-  color: var(--accent);
-}
-nav img {
-  border-radius: 0.25rem;
 }
 .space {
   flex: 1;
 }
-.status {
-  color: var(--warn);
-  font-size: 0.85rem;
-}
-.update {
-  padding-block: 0.15rem;
-  border-color: var(--warn);
-  color: var(--warn);
-}
 .badge {
-  padding: 0 0.45rem;
+  position: absolute;
+  top: 0.25rem;
+  right: 0.4rem;
+  min-width: 1.1rem;
+  padding: 0 0.25rem;
   border-radius: 1rem;
   background: var(--warn);
   color: var(--panel);
-  font-size: 0.78rem;
+  font-size: 0.7rem;
+  line-height: 1.1rem;
+  text-align: center;
+}
+.content {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
 }
 iframe {
-  flex: 1;
+  display: block;
   width: 100%;
-  min-height: 0;
+  height: 100%;
   border: 0;
 }
 .empty {
   padding: 2rem;
 }
-@media (max-width: 40rem) {
-  .logo span {
+footer {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 1.2rem;
+  min-height: 1.6rem;
+  padding: 0 0.8rem;
+  background: var(--bar);
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 0.8rem;
+}
+.online::before {
+  content: "";
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+  background: var(--good);
+}
+.status {
+  color: var(--warn);
+}
+.update {
+  margin: 0.15rem 0;
+  padding-block: 0;
+  border-color: var(--warn);
+  color: var(--warn);
+}
+@media (max-width: 50rem) {
+  .page {
+    grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  }
+  .content {
+    grid-row: 1;
+  }
+  footer {
+    grid-row: 2;
+  }
+  footer.quiet {
     display: none;
+  }
+  nav {
+    flex-direction: row;
+    grid-row: 3;
+    width: auto;
+    padding: 0 0 env(safe-area-inset-bottom);
+    overflow: auto hidden;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  nav a {
+    flex: 1 0 2.9rem;
+  }
+  nav .space {
+    display: none;
+  }
+  nav a[aria-current]::before {
+    inset: 0 25% auto;
+    width: auto;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
   }
 }
 </style>

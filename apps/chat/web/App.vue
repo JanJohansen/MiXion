@@ -13,6 +13,7 @@ import NewView from "./NewView.vue";
 import OutsideItem from "./OutsideItem.vue";
 import OutsideView from "./OutsideView.vue";
 import { useChat } from "./store";
+import Workbench from "@mixion/ui/Workbench.vue";
 
 const { manager, isOnline, agents, outsideAgents } = useChat();
 const status = useStatus();
@@ -36,13 +37,12 @@ const BUSY = ["loading", "working"];
 
 <template>
   <ApprovalGate>
-    <div class="app">
-      <nav class="side" aria-label="Conversations">
-        <header>
-          <h1>Chat</h1>
-          <span v-if="status !== 'online'" class="warn">No connection</span>
-          <span v-else-if="!isOnline" class="warn">Not running</span>
-        </header>
+    <Workbench title="Chat" label="Conversations">
+      <template #status>
+        <span v-if="status !== 'online'" class="warn">No connection</span>
+        <span v-else-if="!isOnline" class="warn">Not running</span>
+      </template>
+      <template #side>
         <a :href="addressOf('new')" class="new">New conversation</a>
         <input v-model="search" type="search" placeholder="Search" aria-label="Search" />
         <div class="list">
@@ -107,44 +107,20 @@ const BUSY = ["loading", "working"];
           </a>
           <a :href="addressOf('clean')" class="item" :class="{ selected: isChosen('clean') }">Clean up</a>
         </section>
-      </nav>
+      </template>
 
-      <main>
-        <ConversationView v-if="address.page === 'session'" :id="address.id" :key="address.id" />
-        <AgentForm v-else-if="address.page === 'agent'" :id="address.id" :key="`agent ${address.id}`" />
-        <OutsideView v-else-if="address.page === 'outside'" :id="address.id" :key="`outside ${address.id}`" />
-        <FilesView v-else-if="address.page === 'files'" />
-        <FileForm v-else-if="address.page === 'file'" :id="address.id" :key="`file ${address.id}`" />
-        <CleanUpView v-else-if="address.page === 'clean'" />
-        <NewView v-else />
-      </main>
-    </div>
+      <ConversationView v-if="address.page === 'session'" :id="address.id" :key="address.id" />
+      <AgentForm v-else-if="address.page === 'agent'" :id="address.id" :key="`agent ${address.id}`" />
+      <OutsideView v-else-if="address.page === 'outside'" :id="address.id" :key="`outside ${address.id}`" />
+      <FilesView v-else-if="address.page === 'files'" />
+      <FileForm v-else-if="address.page === 'file'" :id="address.id" :key="`file ${address.id}`" />
+      <CleanUpView v-else-if="address.page === 'clean'" />
+      <NewView v-else />
+    </Workbench>
   </ApprovalGate>
 </template>
 
 <style scoped>
-.app {
-  display: grid;
-  grid-template-columns: 18rem minmax(0, 1fr);
-  height: 100dvh;
-}
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-height: 0;
-  padding: 1rem;
-  border-right: 1px solid var(--line);
-  background: var(--panel);
-}
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-h1 {
-  font-size: 1.2rem;
-}
 h2 {
   padding: 0 0.5rem 0.2rem;
   font-size: 0.85rem;
@@ -157,46 +133,21 @@ h2 {
   color: light-dark(white, #10131a);
   text-align: center;
 }
-.warn {
-  color: var(--warn);
-}
-small {
-  font-size: 0.82rem;
-  color: var(--dim);
-}
 small b:not(.warn) {
   color: var(--accent);
 }
-.list,
-section {
-  margin: 0 -0.5rem;
-  overflow-y: auto;
-}
 .list {
-  flex: 1;
   min-height: 6rem;
 }
 section {
   flex-shrink: 0;
   max-height: 30vh;
-}
-.item {
-  display: grid;
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.45rem;
-  color: inherit;
+  overflow-y: auto;
 }
 .item > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-a.item:hover {
-  background: var(--back);
-  text-decoration: none;
-}
-a.item.selected {
-  background: var(--accent-back);
 }
 summary {
   padding: 0.35rem 0.5rem;
@@ -204,26 +155,5 @@ summary {
 }
 details .item {
   margin-left: 1rem;
-}
-main {
-  min-height: 0;
-  overflow-y: auto;
-}
-@media (max-width: 50rem) {
-  .app {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .side {
-    max-height: 35dvh;
-    overflow-y: auto;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .list {
-    flex: none;
-    min-height: 0;
-    overflow: visible;
-  }
 }
 </style>

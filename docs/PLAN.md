@@ -314,11 +314,11 @@ Agreed on 2026-12-18:
 ### 11C. A better user interface
 Wanted since 2026-12-18. It comes after 11B, so that the agent gets its place in the flow editor and the screen is not made twice. There is a [mockup](mockups/workbench.html), and the details are in [PROPOSALS.md](PROPOSALS.md), section 4.
 
-- [ ] The frame, which has been agreed on: icons to the far left, a side bar that can be hidden and made wider, administration and settings at the bottom
+- [x] The frame, which has been agreed on: icons to the far left, a side bar that can be hidden and made wider, administration and settings at the bottom. All apps have the same side bar, and Settings has light and dark (2026-12-18, DESIGN 14.2)
 - [ ] A tree of flows, with folders
 - [ ] Icons from Phosphor on nodes and functions, a colour for each kind of node, and a look of our own. Agreed on 2026-12-18
 - [ ] The size of nodes in a flow can be changed
-- [ ] The other apps, Settings, and phones
+- [ ] The other apps. Settings and phones are built (2026-12-18), but flows are still hard to draw on a phone
 - [ ] "Help me change this flow" in the flow editor
 
 ### 11D. Dashboards

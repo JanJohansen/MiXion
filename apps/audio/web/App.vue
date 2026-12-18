@@ -9,6 +9,7 @@ import TalkView from "./TalkView.vue";
 import TryView from "./TryView.vue";
 import VoiceForm from "./VoiceForm.vue";
 import VoicesView from "./VoicesView.vue";
+import Workbench from "@mixion/ui/Workbench.vue";
 
 const hub = useHub();
 const status = useStatus();
@@ -43,13 +44,12 @@ const section = computed(() => (["voice", "new-voice"].includes(route.value.view
 
 <template>
   <ApprovalGate>
-    <div class="app">
-      <nav class="side" aria-label="Contents">
-        <header>
-          <h1>Audio</h1>
-          <span v-if="status !== 'online'" class="warn">No connection</span>
-          <span v-else-if="station?.state.isTalking" class="on">Microphone on</span>
-        </header>
+    <Workbench title="Audio" label="Contents" is-page>
+      <template #status>
+        <span v-if="status !== 'online'" class="warn">No connection</span>
+        <span v-else-if="station?.state.isTalking" class="on">Microphone on</span>
+      </template>
+      <template #side>
         <a
           v-for="{ view, title } in pages"
           :key="view"
@@ -59,21 +59,19 @@ const section = computed(() => (["voice", "new-voice"].includes(route.value.view
         >
           {{ title }}
         </a>
-      </nav>
-      <main>
-        <TryView v-if="route.view === 'try'" />
-        <VoicesView v-else-if="route.view === 'voices'" />
-        <NewVoice v-else-if="route.view === 'new-voice'" />
-        <VoiceForm
-          v-else-if="route.view === 'voice'"
-          :id="route.id"
-          :key="route.id"
-          :is-there="voices.some(({ id }) => id === route.id)"
-        />
-        <ModelsView v-else-if="route.view === 'models'" />
-        <TalkView v-else />
-      </main>
-    </div>
+      </template>
+      <TryView v-if="route.view === 'try'" />
+      <VoicesView v-else-if="route.view === 'voices'" />
+      <NewVoice v-else-if="route.view === 'new-voice'" />
+      <VoiceForm
+        v-else-if="route.view === 'voice'"
+        :id="route.id"
+        :key="route.id"
+        :is-there="voices.some(({ id }) => id === route.id)"
+      />
+      <ModelsView v-else-if="route.view === 'models'" />
+      <TalkView v-else />
+    </Workbench>
   </ApprovalGate>
 </template>
 
@@ -109,70 +107,8 @@ const section = computed(() => (["voice", "new-voice"].includes(route.value.view
 }
 </style>
 <style scoped>
-.app {
-  display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
-  height: 100vh;
-}
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 1rem;
-  border-right: 1px solid var(--line);
-  background: var(--panel);
-}
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 0.5rem;
-}
-.side h1 {
-  font-size: 1.2rem;
-}
-header span {
-  font-size: 0.85rem;
-}
 .on {
   color: var(--bad);
-}
-.item {
-  margin: 0 -0.5rem;
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.45rem;
-  color: inherit;
-}
-.item:hover {
-  background: var(--back);
-  text-decoration: none;
-}
-.item.selected {
-  background: var(--accent-back);
-}
-main {
-  overflow-y: auto;
-  padding: 1.5rem 2rem 4rem;
-}
-@media (max-width: 45rem) {
-  .app {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .side {
-    flex-flow: row wrap;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  header {
-    width: 100%;
-    margin: 0;
-  }
-  .item {
-    margin: 0;
-  }
-  main {
-    padding: 1rem;
-  }
+  font-size: 0.85rem;
 }
 </style>
