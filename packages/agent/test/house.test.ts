@@ -72,6 +72,7 @@ async function furnish(broker = new Broker({ onWarning: () => {} })) {
   const player = await devices.share(radio, { key: "radio", name: "Radio", outs: { song: "One" } });
   player.calls.skip.handle(({ count }: { count: number }) => ({ song: `${count} later` }));
   await devices.share("Agent@1", { key: "agent", name: "Desk agent" });
+  await devices.share("Flow@1", { key: "flow", name: "Desk flow" });
   await devices.share("Lamp@1", { key: "node", name: "Desk node", internal: true });
   return { broker, devices, desk, hall };
 }
@@ -88,7 +89,7 @@ test("an agent finds, reads and changes what its rules allow", async () => {
   expect(house.tools({ all: { access: "read" } }).map(({ name }) => name)).toEqual(["mixion_find", "mixion_read"]);
 
   const tools = house.tools({ all: { access: "use" }, hall: { select: { object: "ha/hall" }, access: "read" } });
-  // Not the agent, and nothing that belongs to a flow.
+  // Not the agent or the flow, and nothing that belongs to a flow.
   expect((await use(tools, "find", {})).map(({ object }: any) => object)).toEqual(["ha/desk", "ha/hall", "ha/radio"]);
   const [found] = await use(tools, "find", { words: "desk office", type: "Lamp" });
   expect(found).toMatchObject({ object: "ha/desk", name: "Desk lamp", canSet: { on: { type: "boolean" } } });
@@ -103,8 +104,9 @@ test("an agent finds, reads and changes what its rules allow", async () => {
   await expect(use(tools, "set", { object: "ha/hall", name: "on", value: true })).rejects.toThrow("only read Hall lamp");
   await expect(use(tools, "set", { object: "ha/desk", name: "colour", value: "red" })).rejects.toThrow("It has: on");
   await expect(use(tools, "call", { object: "ha/radio", name: "stop" })).rejects.toThrow("It has: skip");
-  for (const object of ["ha/agent", "ha/node", "ha/nothing"]) {
+  for (const object of ["ha/agent", "ha/flow", "ha/node", "ha/nothing"]) {
     await expect(use(tools, "read", { object })).rejects.toThrow("There is no object");
+    await expect(use(tools, "call", { object, name: "deploy" })).rejects.toThrow("There is no object");
   }
 });
 

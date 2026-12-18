@@ -415,6 +415,8 @@ export const STANDARD_TYPES = [
     name: "Flow",
     version: 1,
     description: "Nodes and links that together do a job",
+    // An agent may not use one as an ordinary object, since a flow can do everything.
+    tags: ["system"],
     ins: {
       draft: { ...FLOW, default: { nodes: {}, links: {}, layout: {} } },
       autostart: { type: "boolean", default: true },
