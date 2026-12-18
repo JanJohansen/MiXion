@@ -10,9 +10,9 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 > Read docs/STARTFROMHERE.md and continue with the next task.
 
-Last updated 2026-12-17. This file tells where the work stopped, and what is next.
+Last updated 2026-12-18. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, is built, and has been used at home. A new model for speech begins to speak after about 0.8 seconds instead of 1.8. The doorbell can be seen through Home Assistant, with 3 pictures each second, and the new plugin Cameras gets H.264 and sound straight from a camera. It has only been tried with a pretended camera, and the real doorbell is tried next. Removing noise from voice samples with RNNoise does not take away a small sound between words, so other models for that are looked into.
+**In short:** step 10, audio and voice, is built, and has been used at home. A new model for speech begins to speak after about 0.8 seconds instead of 1.8. The doorbell can be seen through Home Assistant, with 3 pictures each second, and the new plugin Cameras gets H.264 and sound straight from a camera. It has only been tried with a pretended camera, and the real doorbell is tried next. Other models for removing noise from voice samples were compared with RNNoise, and none was clearly better in copied voices. The cleaning had two mistakes, which are corrected.
 
 ## First, when you are back
 
@@ -60,7 +60,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Data from the version before Pi still works.** Old agents and conversations were opened with the new version in a browser.
 - **The tests follow the changes** since 2026-12-17: `bun run check --changed`. The slowest tests were made faster, and the long browser tests have parts. `skills.mjs` and `real-pi.mjs` have not been divided, since they need a real model to be tried.
 - **The Recorder could show a gap after the first event or record that followed it.** This was found by a test that sometimes failed, and is corrected. What was recorded before is not changed.
-- Everything is committed on `main`, and the full check passes with 795 tests.
+- Everything is committed on `main`, and the full check passes with 797 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -103,13 +103,28 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 20. **OmniVoice works with a voice without text,** which was tried with a sample in another language (2026-12-17).
 21. **RNNoise is not good enough for voice samples:** "Quieter pauses" did not remove the small sound between words. Other models are looked into (2026-12-17).
 22. **H.264 comes straight from the cameras,** with a new connector Cameras that reads RTSP itself (DESIGN 14.15). The camera in Home Assistant stays. The small stream comes first, with its sound. Sound is decoded with FAAD2, which has the licence GPL-2.0 (2026-12-17).
+23. **Quieter pauses reach short gaps** (2026-12-18). Speech was held for 100 ms on each side, so gaps of up to 200 ms were never changed. Now it is 30 ms. RNNoise's result also came 20 ms late, which gave an echo when "Remove noise" was below 100%.
 
 ## Next tasks, in this order
 
 1. **Try the doorbell with the plugin Cameras** together, see "First, when you are back", and then the large stream as a higher quality.
-2. **Look into other models for removing noise** from voice samples. RNNoise, also with "Quieter pauses", leaves a small sound between words, which copied voices repeat. Candidates to compare, such as DeepFilterNet, which runs on the processor: what they remove, how large they are, their licences, and whether they can run in the browser or in a plugin. Agree on one before building.
+2. **Find out if the small sound between words is still there** in a voice that is made again, with "Remove noise" at 100%. If it is, try the models below with that recording, since the sounds in the comparison were added to public recordings and may be different. Agree on a model before building.
 3. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
 4. **The rest of step 11,** video and direct streams. Agree on the details first.
+
+**Models for removing noise, compared on 2026-12-18.** Breaths, mouth sounds, clicks, hum and a faint voice were put between the words of 12 recordings, 30 dB under the speech. Then Pocket copied voices from some of them.
+
+| Model | Size, licence | Between words in a copied voice, against RNNoise | Change of clean speech, 0 to 8 kHz | Work for 1 second of sound, 4 threads |
+|---|---|---|---|---|
+| RNNoise | in the page now | | 2.2 dB | 0.2 s, 1 thread |
+| DPDFNet, large, 48 kHz | 15 MB, Apache-2.0 | 1.3 dB louder, ± 3.0 | 1.0 dB | 0.5 s |
+| Voice Isolator | 260 MB, Apache-2.0 | 0.4 dB louder, ± 2.8 | 1.4 dB | 11 s |
+| DeepFilterNet3 | 27 MB as a program, MIT or Apache-2.0 | not tried, leaves most quiet sounds | 0.9 dB | 0.1 s, 1 thread |
+| GTCRN | 0.5 MB, MIT | not tried, only has 16 kHz | 3.2 dB | 0.06 s |
+
+- **Any cleaning helped:** the sound between words became 6 to 7 dB quieter in copied voices than without it. Making everything silent that is 25 dB under the speech gave no clear gain there.
+- **RNNoise leaves faint voices,** at 32 dB under the speech. DPDFNet leaves them at 36 and Voice Isolator at 37.
+- **DPDFNet changes the voice less,** and runs in `sherpa-onnx`, which the plugin "Speech on the processor" has already. It would be the one to add, as a choice.
 
 What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node.
 
