@@ -15,6 +15,16 @@ export {
   type Wants,
 } from "@mixion/core";
 export type { Approval, Status } from "./client";
+export {
+  type HistoryPort,
+  isGap,
+  type Item,
+  type Loaded,
+  loadHistory,
+  type Moment,
+  type Period,
+  startOf,
+} from "./history";
 export { createHub, Discovery, findHub, Hub, type HubOptions, LinkHandle } from "./hub";
 export { type KeyStore, memoryKey } from "./keys";
 export type { ShareOptions } from "./owned";

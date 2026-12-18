@@ -127,6 +127,47 @@ test.concurrent("values are read and converted, and follow what happens", async 
   await until(() => at("light.kitchen outs.brightness") === null);
 });
 
+test.concurrent("it tells what an entity was earlier, in the units of the port", async () => {
+  const home = new FakeHome();
+  const { user } = await connected({}, home);
+  const start = 1_765_627_200_000;
+  const at = (minute: number) => start + minute * 60_000;
+  home.past.set("sensor.outside", [
+    ...[[-60, "32"], [10, "50"], [20, "unavailable"], [30, "50"], [40, "unknown"], [50, "68"]].map(([minute, state]) => ({
+      ...{ time: at(minute as number), state: state as string },
+    })),
+  ]);
+  const { outs, ins } = user.object("plugin-homeassistant/sensor.outside") as any;
+  expect(ins).toBeDefined();
+  const { entries, next } = await outs.temperature.history({ from: at(0), to: at(60) });
+  expect(next).toBe("");
+  expect(entries.map((entry: any) => ("gap" in entry ? [entry.from, entry.to] : [entry.time, entry.value]))).toEqual([
+    [at(0), 0],
+    [at(10), 10],
+    [at(20), at(30)],
+    [at(30), 10],
+    [at(40), null],
+    [at(50), 20],
+  ]);
+  // What was true at a time.
+  expect((await outs.temperature.history({ last: 1, to: at(15) })).entries).toMatchObject([{ value: 10 }]);
+  expect((await outs.temperature.history({ last: 2, to: at(60) })).entries).toMatchObject([{ value: null }, { value: 20 }]);
+
+  // The values of a lamp are not in its state, and the same value twice is told once.
+  home.past.set("light.hall", [
+    { time: at(1), state: "on", attributes: { brightness: 255 } },
+    { time: at(2), state: "on", attributes: { brightness: 255, effect: "x" } },
+    { time: at(3), state: "off", attributes: { brightness: null } },
+  ]);
+  const lampOuts = user.object("plugin-homeassistant/light.hall").port("outs.brightness");
+  expect((await lampOuts.history({ from: at(0), to: at(5) })).entries).toMatchObject([
+    { time: at(1), value: 100 },
+    { time: at(3), value: null },
+  ]);
+  const pressed = user.object("plugin-homeassistant/event.remote").port("events.single");
+  await expect(pressed.history({ last: 1 })).rejects.toMatchObject({ code: "no_history" });
+});
+
 test.concurrent("nothing is changed when it starts", async () => {
   const home = new FakeHome();
   home.set("light.hall", "on", { color_mode: "brightness", brightness: 77 });

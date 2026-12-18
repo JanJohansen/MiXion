@@ -2,7 +2,8 @@
 // Numbers, or on and off, over time. Nothing is drawn where nothing was recorded.
 import type { PortType } from "@mixion/core";
 import { computed, onMounted, onScopeDispose, ref } from "vue";
-import { isGap, type Item, itemAt, pathOf, spansOf, timeTicks, valueTicks } from "./history";
+import { isGap, type Item } from "@mixion/sdk";
+import { itemAt, pathOf, spansOf, timeTicks, valueTicks } from "./history";
 import { formatNumber, shortText } from "./text";
 
 const props = defineProps<{ items: Item[]; from: number; to: number; type: PortType; label: string }>();

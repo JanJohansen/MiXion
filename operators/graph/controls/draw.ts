@@ -4,10 +4,21 @@ import { axisBottom, axisLeft } from "d3-axis";
 import { scaleLinear, scaleTime } from "d3-scale";
 import { select } from "d3-selection";
 import { curveLinear, curveStepAfter, line as lineOf } from "d3-shape";
-import { fewTicks, type Line, numberText, pointAt, rangeOf, timeText } from "./lines";
+import { fewTicks, latestOf, type Line, numberText, type Place, pointAt, rangeOf, stopsOf, textOf, timeText } from "./lines";
 
-/** In a fixed order, so that a line keeps its colour when another one is added. */
-const COLORS = ["var(--accent)", "light-dark(#f47230, #e76624)", "light-dark(#00b894, #00a888)", "light-dark(#f2a600, #d28e05)"];
+/** In this order, neighbours can also be told apart by people who are colour-blind. */
+const COLORS = [
+  "var(--accent)",
+  "light-dark(#f47230, #e76624)",
+  "light-dark(#00b894, #00a888)",
+  "light-dark(#f2a600, #d28e05)",
+  "light-dark(#ee7fac, #e24d8b)",
+  "light-dark(#008a17, #0aac23)",
+  "light-dark(#6a4ce2, #9887ef)",
+  "light-dark(#ec4647, #eb6263)",
+];
+/** The same colour twice would be wrong, so lines after those are grey. */
+const colorOf = ({ order }: Line) => COLORS[order] ?? "var(--dim)";
 const EDGE = { top: 8, right: 12, bottom: 20 };
 
 const STYLE = `
@@ -18,7 +29,12 @@ const STYLE = `
   .mx-graph .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
   .mx-graph .cross { stroke: var(--dim); }
   .mx-graph circle { stroke: var(--panel); stroke-width: 2; }
-  .mx-graph-tip { position: absolute; top: 4px; padding: 2px 8px; font-size: 12px; line-height: 1.4; white-space: nowrap;
+  .mx-graph-names { display: flex; flex-wrap: wrap; gap: 0 12px; max-height: 58px; overflow-y: auto; padding: 4px 12px 0;
+    font-size: 12px; line-height: 18px; color: var(--dim); }
+  .mx-graph-names:empty { display: none; }
+  .mx-graph-names > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mx-graph-mark { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
+  .mx-graph-tip { position: absolute; padding: 2px 8px; font-size: 12px; line-height: 1.4; white-space: nowrap;
     pointer-events: none; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
   .mx-graph-tip small { color: var(--dim); }
   .mx-graph-none { position: absolute; inset: 0; display: grid; place-content: center; font-size: 13px; color: var(--dim); }
@@ -27,6 +43,7 @@ const STYLE = `
 export function drawLines(area: HTMLElement) {
   const root = select(area);
   root.append("style").text(STYLE);
+  const names = root.append("div").attr("class", "mx-graph-names");
   const svg = root.append("svg").attr("class", "mx-graph").attr("role", "img").attr("tabindex", 0);
   const grid = svg.append("g").attr("class", "grid");
   const below = svg.append("g").attr("class", "below");
@@ -42,8 +59,25 @@ export function drawLines(area: HTMLElement) {
   let toPlace = (_x: number): number => 0;
 
   function draw(): void {
-    const { clientWidth: width, clientHeight: height } = area;
     const isEmpty = lines.length === 0;
+    // A number without a name, such as from Collect, needs no explanation.
+    names
+      .selectAll("span.name")
+      .data(lines.some(({ name }) => name) ? lines : [])
+      .join((enter) => {
+        const name = enter.append("span").attr("class", "name");
+        name.append("i").attr("class", "mx-graph-mark");
+        name.append("span");
+        return name;
+      })
+      .attr("title", (line) => textOf(line, latestOf(line)))
+      .each(function (line) {
+        select(this).select("i").style("background", colorOf(line));
+        select(this).select("span").text(textOf(line, latestOf(line)));
+      });
+    const above = names.node()!.offsetHeight;
+    const { clientWidth: width, clientHeight } = area;
+    const height = clientHeight - above;
     none.style("display", isEmpty ? "grid" : "none");
     svg.style("display", isEmpty ? "none" : "block").attr("width", width).attr("height", height);
     if (isEmpty || width === 0) {
@@ -72,32 +106,37 @@ export function drawLines(area: HTMLElement) {
       .tickFormat((tick) => (isTime ? timeText(Number(tick), to - from) : String(tick)));
     below.attr("transform", `translate(0,${height - EDGE.bottom})`).call(bottom);
 
-    const path = lineOf<Line["points"][number]>((point) => x(point.at), (point) => y(point.value)).curve(
-      steps ? curveStepAfter : curveLinear,
-    );
+    const path = lineOf<Place>((place) => x(place.at), (place) => y(place.value!))
+      .defined(({ value }) => value !== null)
+      .curve(steps ? curveStepAfter : curveLinear);
     drawn
       .selectAll("path")
       .data(lines)
       .join("path")
       .attr("class", "line")
-      .attr("stroke", (_, index) => COLORS[index % COLORS.length]!)
+      .attr("stroke", colorOf)
       .attr("d", ({ points }) => path(points));
-    const latest = lines.map(({ points }) => numberText(points.at(-1)!.value)).join(", ");
-    svg.attr("aria-label", `Graph with ${lines[0]!.points.length} values. The latest is ${latest}`);
+    const isOne = lines.length === 1;
+    const latest = lines.map((line) => textOf(line, latestOf(line))).join(", ");
+    svg.attr("aria-label", `Graph with ${isOne ? `${lines[0]!.points.length} values` : `${lines.length} lines`}. The latest is ${latest}`);
 
     // The latest has a dot, since nobody knows yet how long it will be true.
     const at = pointed;
-    const marks = lines.flatMap((line, index) => {
-      const point = at === null ? line.points.at(-1) : pointAt(line, at, steps);
-      return point ? [{ ...point, name: line.name, color: COLORS[index % COLORS.length]! }] : [];
+    const marks = lines.flatMap((line) => {
+      const place = at === null ? line.points.at(-1) : pointAt(line, at, steps);
+      if (!place || place.value === null) return [];
+      // Several lines are read at the same time, also if each of them changed at another one.
+      const isHeld = at !== null && !isOne && steps && place.at <= at;
+      return [{ at: isHeld ? at : place.at, value: place.value, line }];
     });
+    const cross = at === null ? null : isOne ? (marks[0]?.at ?? null) : at;
     pointer
       .selectAll("line")
-      .data(at === null ? [] : marks.slice(0, 1))
+      .data(cross === null ? [] : [cross])
       .join("line")
       .attr("class", "cross")
-      .attr("x1", (mark) => x(mark.at))
-      .attr("x2", (mark) => x(mark.at))
+      .attr("x1", (place) => x(place))
+      .attr("x2", (place) => x(place))
       .attr("y1", EDGE.top)
       .attr("y2", height - EDGE.bottom);
     pointer
@@ -105,27 +144,37 @@ export function drawLines(area: HTMLElement) {
       .data(marks)
       .join("circle")
       .attr("r", 4.5)
-      .attr("fill", ({ color }) => color)
+      .attr("fill", ({ line }) => colorOf(line))
       .attr("cx", (mark) => x(mark.at))
       .attr("cy", (mark) => y(mark.value));
 
-    const first = at === null ? undefined : marks[0];
-    tip.style("display", first ? "block" : "none");
-    if (!first) return;
-    const place = x(first.at);
+    tip.style("display", cross === null || marks.length === 0 ? "none" : "block");
+    if (cross === null) return;
+    const place = x(cross);
     tip
+      .style("top", `${above + 4}px`)
       .style("left", place > width / 2 ? "auto" : `${place + 10}px`)
       .style("right", place > width / 2 ? `${width - place + 10}px` : "auto");
     tip
       .selectAll("div")
       .data(marks)
-      .join("div")
-      .text(({ name, value }) => [numberText(value), name].filter(Boolean).join(" "));
+      .join((enter) => {
+        const row = enter.append("div");
+        row.append("i").attr("class", "mx-graph-mark");
+        row.append("span");
+        return row;
+      })
+      .each(function ({ line, value }) {
+        select(this).select("i").style("display", isOne ? "none" : "inline-block").style("background", colorOf(line));
+        select(this).select("span").text(textOf(line, value));
+      });
+    // It comes last, also when a line has been added.
     tip
       .selectAll("small")
-      .data([isTime ? new Date(first.at).toLocaleString() : `number ${first.at}`])
+      .data([isTime ? new Date(cross).toLocaleString() : `number ${cross}`])
       .join("small")
-      .text((text) => text);
+      .text((text) => text)
+      .raise();
   }
 
   const point = (at: number | null) => {
@@ -141,13 +190,13 @@ export function drawLines(area: HTMLElement) {
     .on("pointerleave blur", () => point(null))
     .on("keydown", (event: KeyboardEvent) => {
       const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-      const points = lines[0]?.points;
-      if (!by || !points) return;
+      const stops = stopsOf(lines);
+      if (!by || stops.length === 0) return;
       // The arrows move the node otherwise.
       event.preventDefault();
       event.stopPropagation();
-      const now = pointed === null ? points.length : points.indexOf(pointAt(lines[0]!, pointed, steps)!);
-      point(points[Math.min(points.length - 1, Math.max(0, now + by))]!.at);
+      const now = pointed === null ? stops.length : Math.max(0, stops.findLastIndex((stop) => stop <= pointed!));
+      point(stops[Math.min(stops.length - 1, Math.max(0, now + by))]!);
     });
   const observer = new ResizeObserver(draw);
   observer.observe(area);

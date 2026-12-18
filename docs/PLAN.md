@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Step 11, video and direct streams, is next. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Steps 11B and 11C are next. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
 
 ## Approach
 
@@ -269,8 +269,8 @@ Still to do:
 
 **Decided on 2026-12-17:** a voice may be without its text, since only OmniVoice uses it. A sample is cleaned when a voice is made, with RNNoise and an even level of speech. Speech that a model makes is not changed. Since 2026-12-18, DPDFNet removes the noise when it is installed.
 
-### 11. Video and direct streams
-The direct route with temporary URLs, a video library, then Plex. Live JPEG from cameras, then H.264 in a low and a high quality. Long lists through `Collection`.
+### 11. Video from cameras
+Live JPEG from cameras, then H.264 in a low and a high quality. Films, Plex and the direct route for them were a part of this step, and were moved to "Later" on 2026-12-18, as was talking through the doorbell.
 
 **Agreed on 2026-12-17:** begin with one camera, the Reolink doorbell at home, which has power from a cable and sends its pictures by Wi-Fi. In this order:
 1. **Through Home Assistant,** which has it already. The connector shares each camera as an object with the out `video`, and asks for pictures only while somebody watches. This works for all cameras in Home Assistant, without another password. It gives single JPEG pictures, so perhaps a few each second, which must be measured.
@@ -278,20 +278,23 @@ The direct route with temporary URLs, a video library, then Plex. Live JPEG from
 3. **The picture is shown** in the Explorer, and by a node in flows.
 4. **Cameras are off until they are turned on** in the settings of the connector, as locks and alarms are.
 5. **A flow that shows it:** somebody rings, the picture is shown, and "Somebody is at the door" is said with the voice from step 10.
-6. **Then H.264,** straight from the camera, for a smooth picture. Talking through the doorbell comes after that.
+6. **Then H.264,** straight from the camera, for a smooth picture.
 
 1 to 5 are built (DESIGN 11.8, 13.3 and 14.5), and were tried in a browser with a pretended Home Assistant. The real doorbell gives 3 pictures each second, so H.264 is next.
 
 **Agreed on 2026-12-17 for H.264:** a new connector, Cameras, with a list of cameras as in Model servers, which reads RTSP from each camera itself (DESIGN 14.15). The camera in Home Assistant stays, as an object of its own. The small stream comes first, and its sound comes with it. Still to do:
 - [x] H.264 from the connector Cameras, shown in the Explorer and by the node in flows. Tried in a browser with a pretended camera
-- [ ] The real doorbell
+- [x] The real doorbell, with video and sound (2026-12-18)
 - [ ] The large stream as a higher quality
-- [ ] A choice of routes, formats and quality, when there is more than one
+- [ ] A choice of quality, when there is more than one
 
-**Done when**
-- a film can be paused and searched through, and two viewers do not affect each other
-- a camera and a film can be linked to the same player type
-- a library of 5,000 titles can be browsed without downloading all of it, and an open page is updated when the library changes
+**Done when** the doorbell can be seen and heard in a flow, and the camera rests when nobody watches. This works at home since 2026-12-18.
+
+### 11B. Flows and nodes that an agent makes
+Wanted since 2026-12-18. Somebody says what they want, and an agent makes the flow, and the nodes that are missing. Today, agents can use a flow as a tool, but never see or change one (DESIGN 14.7). The design must be agreed on first.
+
+### 11C. A better user interface
+Wanted since 2026-12-18. What it is about must be agreed on first. It comes after 11B, so that the agent gets its place in the flow editor and the screen is not made twice.
 
 ### 12. Internet gateway
 Public hub, outbound connection, approval per object.
@@ -317,13 +320,18 @@ Decided on 2026-12-14:
 **Done when** a plugin in its own repository has a node with a control of its own, and a mistake in that control does not stop the editor.
 
 Still to come:
-- [ ] Several lines in one graph, with names and colours
-- [ ] A history node that fills its list from what the Recorder has about the node that is linked to it, with a graph like the one in the Recorder
+- [x] Several lines in one graph, with names and colours (2026-12-18)
+- [x] Lines that begin with what happened earlier, from the Recorder, Home Assistant or Energinet. Graph does this itself, so there is no history node
+- [ ] Names and colours that somebody chooses
+- [ ] The history of on and off, such as from a motion sensor, in a graph
+- [ ] "History" in the Explorer also when the owner has it, and not only the Recorder
 - [ ] A template for the whole node, where the plugin decides where ports and controls are, and which are shown
 - [ ] Nodes whose ports depend on a setting. Their program decides that, not the page
 - [ ] The same controls on dashboards
 
 ### Later
+- **Films and Plex** (moved from step 11 on 2026-12-18): the direct route with temporary URLs, a video library, then Plex, and long lists through `Collection`. Done when a film can be paused and searched through without affecting another viewer, a camera and a film can be linked to the same player type, and a library of 5,000 titles can be browsed without downloading all of it, in a page that follows its changes
+- **Talking through the doorbell** (moved from step 11 on 2026-12-18)
 - Nodes for a microphone and a speaker that are connected to a machine, without a browser
 - A node that records sound
 - GitHub Copilot and Claude as harnesses (AI.md, sections 2, 3 and 8)

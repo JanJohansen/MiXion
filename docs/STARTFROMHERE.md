@@ -12,37 +12,38 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 Last updated 2026-12-18. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, is built, and has been used at home. A new model for speech begins to speak after about 0.8 seconds instead of 1.8. The doorbell can be seen through Home Assistant, with 3 pictures each second, and the new plugin Cameras gets H.264 and sound straight from a camera. It works with the real doorbell, also its sound, which the node Screen can play. The soft "k" before each sentence comes from a soft sound in the voice sample, which RNNoise keeps and OmniVoice copies. Samples are now cleaned with DPDFNet, which removes most of it, and it can be chosen what is said in one go, which makes it come less often. The cleaning of samples had two mistakes, which are corrected.
+**In short:** step 10, audio and voice, and the camera in step 11 are built, and are used at home: the doorbell works with video and sound. A voice that was made again with DPDFNet is much better, also with the "k" before sentences. The node Graph can now draw several lines, which begin with what happened earlier, and two flows show it. Films, Plex and talking through the doorbell wait. Flows and nodes that an agent makes come next, and then a better user interface.
 
 ## First, when you are back
 
-1. **Run `bun install`, and restart MiXion.** The core and the SDK have been changed for video, the core also for speech, the node Screen has got sound, and there are new plugins.
-2. **Turn cameras on:** Administration, Home Assistant, "Include cameras", and save. It needs no new approval. Open the camera in the Explorer and press Receive: it tells how many pictures come each second. Of a Reolink camera, Home Assistant only has "Fluent" from the start, which is enough.
-3. **Import the flow for the doorbell** in Flows, from [examples/flows/somebody-at-the-door.json](../examples/flows/somebody-at-the-door.json). Choose the "Visitor" sensor, the camera and this browser instead of those in the file, then deploy. When somebody rings, the picture is shown for a minute, and "Somebody is at the door" is said. The app Audio must be open in the browser that speaks.
-4. **A smooth picture from the doorbell, with sound:** turn RTSP on in the Reolink app, under the settings for the network. Approve "Cameras" in Administration, add a camera named Doorbell with the address `rtsp://<the doorbell's address>/h264Preview_01_sub`, a user of the doorbell and its password, and save. Open it in the Explorer and press Receive on `video` and on `audio`. Then import [examples/flows/somebody-at-the-door-video.json](../examples/flows/somebody-at-the-door-video.json), which is the flow from 3 with this camera. Remove or stop the flow from 3 first, since only one flow can speak in the browser.
-5. **Let it speak sooner:** approve "Pocket by Kyutai" in Administration. To copy voices, accept the terms at https://huggingface.co/kyutai/pocket-tts, make a token that may read at https://huggingface.co/settings/tokens, and write it in the settings of the plugin. Then press Install on "Pocket 100M" and "Pocket 18M" in Audio, under "Models". They are about 220 and 110 MB. Compare them with the others on the page of a voice.
-
-6. **Remove the "k" from the voice:** approve "Speech on the processor" again in Administration, since it now also asks to share what removes noise. Until then, it does not run, and nothing writes what is said. Press Install on "DPDFNet" in Audio, under "Models": 15 MB. Then make the voice again from the same file, and check the text, since a word can be written differently when the noise is gone.
-7. **Choose what is said in one go** in Audio, under "Voices". With OmniVoice, try "The first sentence, then the rest together".
+1. **Restart MiXion.** The SDK has been changed for the history, and Home Assistant, Energinet and Graph with it.
+2. **See the graphs with Danish electricity:** approve Energinet in Administration, if it is not, and import [examples/flows/danish-electricity.json](../examples/flows/danish-electricity.json) in Flows. Press Import, then Deploy. The last day is there at once.
+3. **See temperatures at home:** import [examples/flows/temperatures-at-home.json](../examples/flows/temperatures-at-home.json), choose three of your own sensors, then deploy. The last three days come from Home Assistant, or from the Recorder if it records the sensor. More sensors can be linked to `numbers` of the Graph.
+4. **Choose what is said in one go** in Audio, under "Voices". With OmniVoice, try "The first sentence, then the rest together".
+5. **See if Pocket 100M is installed:** in Audio, under "Models", it is called "Pocket 100M", from the plugin "Pocket by Kyutai", and is another one than "Pocket". If it has the button Install, it is not. To copy voices with it, accept the terms at https://huggingface.co/kyutai/pocket-tts, make a token that may read at https://huggingface.co/settings/tokens, and write it in the settings of the plugin.
 
 If these have not been done already:
 
-8. **Approve "Speech on the processor" and "OmniVoice"** in Administration. Then open **Audio**, choose "Models", and press Install on each: about 660 MB, 200 MB, 15 MB and 9 GB. If there is a Python with OmniVoice already, give its whole path in the setting "Python" of OmniVoice instead.
-9. **Try it** in Audio, under "Try it", then make a voice under "Voices", and talk in Chat with the new button beside the field for messages.
-10. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The app Audio must be open in the browser, and has the button. Stop the flow after trying it.
-11. **Browsers that are known already** ask for a new permission, to share their microphone and speaker. If Audio or the button in Chat says that it is denied, approve the browser again in Administration.
-12. **Approve Pi again** in Administration. It now also asks to share skills. Until then, agents that use it do not answer.
-13. **Approve "Outside agents (MCP)"** in Administration, if programs outside MiXion should use the things in it. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
+6. **Approve "Speech on the processor" and "OmniVoice"** in Administration. Then open **Audio**, choose "Models", and press Install on each: about 660 MB, 200 MB, 15 MB and 9 GB. If there is a Python with OmniVoice already, give its whole path in the setting "Python" of OmniVoice instead.
+7. **Try it** in Audio, under "Try it", then make a voice under "Voices", and talk in Chat with the new button beside the field for messages.
+8. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The app Audio must be open in the browser, and has the button. Stop the flow after trying it.
+9. **Browsers that are known already** ask for a new permission, to share their microphone and speaker. If Audio or the button in Chat says that it is denied, approve the browser again in Administration.
+10. **Approve Pi again** in Administration. It now also asks to share skills. Until then, agents that use it do not answer.
+11. **Approve "Outside agents (MCP)"** in Administration, if programs outside MiXion should use the things in it. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
 
 ## Questions to be answered
 
 Answer by number. Each has a suggestion.
 
-1. **Should the large stream of the doorbell come next,** as a higher quality? Suggestion: yes. It is `h264Preview_01_main`, and can already be tried by changing the address in the settings of the camera.
+1. **What may an agent do with flows?** Suggestion: it makes and changes drafts, and only a person deploys them, after seeing what is different.
+2. **What may an agent make when a node is missing?** Suggestion: functions and scripts in the flow editor, which a person reads and saves. Whole plugins come later.
+3. **Where does one ask for it?** Suggestion: in Chat first, with the agents that are there, and in the flow editor with the new user interface.
+4. **What is the better user interface about?** The looks, the flow editor, dashboards for the house, or use on a phone? Suggestion: dashboards and the looks first.
+5. **Should the large stream of the doorbell come,** as a higher quality? Suggestion: wait until the small one is not good enough. It is `h264Preview_01_main`, and can already be tried by changing the address in the settings of the camera.
 
 ## Where we are
 
-Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, [AI.md](AI.md), is for later. Step 11, video and direct streams, is next.
+Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, [AI.md](AI.md), is for later. Of step 11, the camera is built, and films wait.
 
 - **MiXion can hear and speak** (DESIGN 14.11 to 14.13): the app Audio, the nodes "Speech to text" and "Text to speech", a button in Chat, voices, and models with priorities. It was tested in a browser with the real models for speech, but the person was a computer voice and the language model was pretended. The first sound came 1.3 seconds after the button was released. It has been used at home since, with a real microphone and Qwen on Seppia.
 - **Streams work** (DESIGN 10 and 13.3): text, records, sound and video through the hub, while somebody receives them, and nothing is kept. They can be linked in the Explorer and in flows, and the Recorder keeps `records`. `bun examples/streams.ts` shows how it works, and `bun scripts/load-test.ts` measures it.
@@ -54,7 +55,8 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Instructions and skills are files that objects show** (DESIGN 14.7). They are made and changed in Chat, under "Instructions and skills", or in an editor, and are chosen on each agent. Skills that Pi makes itself are there too. It was tested in a browser with the real model.
 - **Programs outside MiXion can use it with MCP** (DESIGN 14.10). Each has a token and rules, only reads from the start, and what it has done is shown in Chat. It was tested in a browser with Pi as the program outside, and a pretend model: refusing, asking for more than a minute, giving up, a restart, a new token and removing. It has not been tried with Claude Code or a real model.
 - **Agents have rules** for what they may do, and ask people in the chat (DESIGN 14.7). The new permission `system` is needed to let them use files and commands.
-- **Nodes have controls** (DESIGN 11.7): a Text box, Show, buttons and a countdown. A type only marks its ports, so plugins can use it too. **A plugin can also show its nodes in its own way** (DESIGN 11.8), which Graph does with D3: sensor → Collect → Graph. It was tested in a browser, also with a faulty control.
+- **Nodes have controls** (DESIGN 11.7): a Text box, Show, buttons and a countdown. A type only marks its ports, so plugins can use it too. **A plugin can also show its nodes in its own way** (DESIGN 11.8), which Graph does with D3. It was tested in a browser, also with a faulty control.
+- **Graph draws several lines** since 2026-12-18 (DESIGN 11.8): sensors are linked to its in `numbers`, and each line has a name and a colour. They begin with the history from the Recorder, or else from Home Assistant or Energinet, which now answer for it (DESIGN 6.4). It was tested in a browser with a pretended Home Assistant and the real Energinet, but not with the real Home Assistant.
 - **Agents and conversations work in flows** (DESIGN 14.7): Text box → Conversation with Basic → Show, with an Agent linked to the conversation. It was tested in a browser with a pretend model server, also after a restart, but not yet with the real Seppia.
 - **Seppia is a plugin.** It has the modes `off`, `auto` and `on` (DESIGN 14.6). With `auto`, it starts when somebody asks a question, and stops when it has not been used for 30 minutes. It was tested with the real model, and its files are in [connectors/seppia/](../connectors/seppia/).
 - **Other model servers are a plugin too,** "Model servers" (DESIGN 14.8), for LM Studio, Ollama, OpenRouter and others. It was tested in a browser with the real LM Studio, and with a pretend server that needs a key. The first answer from LM Studio came after 14 seconds, while the model was loaded.
@@ -63,7 +65,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Data from the version before Pi still works.** Old agents and conversations were opened with the new version in a browser.
 - **The tests follow the changes** since 2026-12-17: `bun run check --changed`. The slowest tests were made faster, and the long browser tests have parts. `skills.mjs` and `real-pi.mjs` have not been divided, since they need a real model to be tried.
 - **The Recorder could show a gap after the first event or record that followed it.** This was found by a test that sometimes failed, and is corrected. What was recorded before is not changed.
-- Everything is committed on `main`, and the full check passes with 803 tests.
+- Everything is committed on `main`, and the full check passes with 815 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -110,13 +112,14 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 24. **What is said in one go can be chosen** (2026-12-18): each sentence, the first one and then the rest together, or everything (DESIGN 14.11). Each sentence is still what is used if nothing is chosen.
 25. **DPDFNet cleans samples of voices** when it is installed, and RNNoise otherwise (2026-12-18, DESIGN 14.11). Both can be chosen. Samples for the older Pocket begin with 350 ms of silence. A sound before the first word is not cut from what a model says yet.
 26. **The node Screen plays the sound of a camera** in the page that shows it, so it does not take the speaker that a voice uses (2026-12-18, DESIGN 11.8). It is off until somebody presses "Sound off" on the node. A flow that was imported before this needs a link from `audio` of the camera to `audio` of the Screen.
+27. **Films, Plex and talking through the doorbell are for later** (2026-12-18).
+28. **Graphs have several lines** (2026-12-18). Sensors are linked straight to the Graph, which asks for the history itself, so no history node is needed.
 
 ## Next tasks, in this order
 
-1. **The large stream of the doorbell** as a higher quality, when the question above is answered.
-2. **Hear if the "k" is gone** in a voice that is made again with DPDFNet. If some of it is left, cutting a sound that stands alone before the first word can be looked into. It waits, since it could cut real speech.
+1. **Flows and nodes that an agent makes** (PLAN 11B). Answer questions 1 to 3, agree on the design, then build it.
+2. **A better user interface** (PLAN 11C), when question 4 is answered.
 3. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
-4. **The rest of step 11,** video and direct streams. Agree on the details first.
 
 **Where the "k" comes from, found on 2026-12-18.** A recording that is used at home has a soft sound between its first two sentences. OmniVoice read 60 sentences with each version of it:
 
@@ -153,7 +156,7 @@ In a text of five pieces, it came this many times:
 - **RNNoise leaves faint voices,** at 32 dB under the speech. DPDFNet leaves them at 36 and Voice Isolator at 37.
 - **DPDFNet changes the voice less,** and runs in `sherpa-onnx`, which the plugin "Speech on the processor" has already. It is the one that was added.
 
-What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node.
+What is left for controls and graphs is in PLAN, "Own controls on nodes".
 
 ## Good to know
 

@@ -3,7 +3,8 @@
 import type { Entry, PortType } from "@mixion/core";
 import type { RemoteObject } from "@mixion/sdk";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
-import { addItem, isGap, type Item, loadHistory } from "./history";
+import { isGap, type Item, loadHistory } from "@mixion/sdk";
+import { addItem } from "./history";
 import HistoryGraph from "./HistoryGraph.vue";
 import { isMoment } from "./recording";
 import { formatNumber, formatTime } from "./text";

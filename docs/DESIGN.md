@@ -383,6 +383,18 @@ for await (const entry of log.events.line.follow({ last: 100 })) {
 
 The Recorder is only a role: any client with the `record` permission can fill it, so it can be replaced by another database later. Home Assistant answers for its own entities only. If you want to keep those for longer than Home Assistant does, let the Recorder record them too.
 
+An owner that can find out what its ports were earlier says how when it shares the object. It only gives the moments of a period, and the SDK makes the pages:
+
+```ts
+hub.share("TemperatureSensor@1", {
+  history: async (port, { from, to, last }) => [{ time: 1765627200000, value: 21.5 }],
+});
+```
+
+- The moments are in order, and a gap is `{ gap: true, from, to }`. `undefined` means that there is no history of the port.
+- `to` is always there. Without `from`, the owner chooses how far back it looks, and `last` tells how many are wanted. With `last: 1`, that is the value that was true at `to`.
+- These entries have a `run` of their own, since the live ones are numbered by the program. `follow` may therefore give the last value twice.
+
 A client that fills the role tells the hub which ports it has history for (`history.provide`, 13.2). If it answers `no_history`, the owner is asked. Discovery shows these ports as `recorded` (7.1), so an editor knows where there is a graph to show.
 
 The client does not need to know which one it was. The request goes to the hub, which checks that the client has `read` permission for the port before passing it on. The Recorder can therefore not be used to get around permissions.
@@ -745,6 +757,8 @@ Start and Send together set an in once at startup. If the in also follows a sens
 
 **Settings** are ordinary ins. A changed setting is used without restarting the node.
 
+**An operator with `run` also gets the hub,** as `run(node, { hub })`, for what its own ports cannot tell, such as the history of what is linked to it. Operators are trusted with that (11.5).
+
 **How operators compute:**
 
 - An operator computes again when any of its ins changes.
@@ -848,7 +862,19 @@ export default defineControls({
 - **It is not in a sandbox.** It runs in the page once the plugin has been approved, and can do what the browser may do. Administration says so before the approval.
 - The Host makes it into one file with everything that it uses, so a plugin needs no build. An editor that is open uses a new version within 10 seconds.
 
-The node **Graph** is made in this way, with D3. It draws its in `points`, such as those from Collect, or `values` without times. It remembers nothing, so everything that has a list can be shown.
+The node **Graph** is made in this way, with D3. It draws what is linked to three ins:
+
+- **`numbers` gives one line for each link,** such as from five sensors. The line is called what the object is called, or the port if all lines are from one object. With several lines, their names, colours and latest values are above them.
+- **`points`** is a list with the time of each value, such as from Collect, and is drawn as a line too.
+- **`values`** is a list without times, and is drawn if there is nothing else.
+
+**The lines of `numbers` begin with what happened earlier.** The node asks for the history (6.4) of what is linked to it, for the last 24 hours or what is chosen in `hours`. The Recorder answers if it records the port, and otherwise the owner, such as Home Assistant or Energinet. If nobody knows, the line begins now.
+
+- The history is read when somebody looks at the graph for the first time. If it cannot be read, it is tried again for a few minutes, since the Recorder may start later than the flow.
+- A value is true until the next one, so a line goes on until now. There is a hole where nobody knows what the value was.
+- The lines are in the out `lines`, which pages draw. It has at most 600 points for each line. Where there are more values, the lowest and the highest of each short period are kept. It is only worked out while somebody receives it, and at most once each second.
+- A line keeps its colour when others are added or removed. There are eight colours, and lines after that are grey.
+- All lines have the same axis. Things that are measured in different units, such as °C and W, should have a graph each.
 
 The node **Screen** shows the `video` that is linked to it, with the time of the picture. It receives only while its in `on` is true and the node can be seen in a page, so a camera rests otherwise. A flow can turn it on, such as when somebody rings at the door.
 
@@ -1237,6 +1263,7 @@ The connector `energinet` shares public data about electricity in Denmark from [
 
 - **The price** is the spot price in DKK per kWh, without tariffs, taxes and VAT. It changes every 15 minutes, by a clock in the connector, and prices for the next day come at about 13.
 - **Energinet's rules are followed:** data is asked for as often as it is updated and not more, and the connector waits as long as it is told to if that is too often. Prices are asked for only when those of the next day are missing.
+- **It answers for the history** (6.4) of `price`, `co2` and the power system, for at most 7 days. The first question covers the last 26 hours, and what has been read is kept, so a graph of a day asks for nothing. Energinet refuses to tell about the same data twice in a minute.
 - **Old data does not look new.** If nothing newer arrives, values are marked stale, and a price that is not known is `null`.
 
 ### 14.5 Home Assistant
@@ -1273,6 +1300,7 @@ The connector `homeassistant` makes the devices in [Home Assistant](https://www.
 - **A link sends only what is new.** Home Assistant gets a command when the wanted value differs from the actual one, and only the newest if several wait.
 - **New and removed entities** are noticed while it runs. An object is removed when its entity has been gone for 10 minutes, so that links survive a restart of Home Assistant. If the id of an entity is changed, that is a new object.
 - **Without a connection,** or if a device is unavailable, the values are stale and calls fail. The connector tries again by itself, but not if the token is refused, because Home Assistant can block addresses with many failed attempts.
+- **It answers for the history of its entities** (6.4), with what Home Assistant has, which is 10 days if nothing else is set up there. A time when a device could not be reached is a gap. Events have no history.
 - **Cameras give single JPEG pictures,** which are asked for one at a time, and only while somebody watches. There are at most 5 each second, and fewer if the camera needs longer. If one fails, the out `problem` tells why, and it is tried again after 1 second, then 2, 4 and so on, up to 30. If Home Assistant refuses the token for a picture, it is not tried again until somebody else begins to watch, since it can block the address. Only the picture is shared, and not its address or the token.
 - **A camera needs no new approval,** only the setting. Its type has no standard type above it, since the connector would then need another permission, and the lamps would stop until somebody had given it. Links only need the out `video` to fit.
 - `homeassistant.Connection@1` shows whether it works, and why not. It also counts the entities that are left out, by kind.

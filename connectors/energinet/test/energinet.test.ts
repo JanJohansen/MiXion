@@ -99,6 +99,48 @@ test("shares where the power comes from", async () => {
   expect(await out("power-system.co2").get()).toBe(241.5);
 });
 
+test("the last day is kept, so nobody is asked again for a graph of it", async () => {
+  const power = (ANSWERS.PowerSystemRightNow as Record<string, unknown>[])[0]!;
+  const minute = (ago: number, SolarPower: number | null) => ({ ...power, Minutes1UTC: iso(-ago), SolarPower });
+  const answers = { ...ANSWERS, PowerSystemRightNow: [minute(38, null), minute(39, 2), minute(40, 2), minute(50, 1), minute(70, 0)] };
+  const { out, asked } = await start(answers);
+  // Asked at once, when nothing has been read yet.
+  const [from, to] = [NOW - 60 * MINUTE, NOW];
+  const [solar, wind, atStart] = await Promise.all([
+    out("power-system.solar").history({ from, to }),
+    out("power-system.onshoreWind").history({ from: from + 5, to }),
+    out("power-system.solar").history({ last: 1, to: from }),
+  ]);
+  expect(solar.entries).toMatchObject([
+    { time: NOW - 50 * MINUTE, value: 1 },
+    { time: NOW - 40 * MINUTE, value: 2 },
+  ]);
+  expect(wind.entries).toEqual([]);
+  expect(atStart.entries).toMatchObject([{ value: 0 }]);
+  const price = await out("DK2.price").history({ from: NOW - 20 * MINUTE, to: NOW });
+  expect(price.entries).toMatchObject([{ time: NOW - 7 * MINUTE, value: 0.8011 }]);
+  await expect(out("DK2.prices").history({ last: 1 })).rejects.toMatchObject({ code: "no_history" });
+  // Only the regular questions.
+  expect(asked).toHaveLength(4);
+  expect(asked.find(({ pathname }) => pathname.endsWith("CO2Emis"))!.searchParams.get("startOffset")).toBe("-PT1560M");
+
+  // Those who look further back cause one more, also if several ask for nearly the same.
+  const days = { from: NOW - 3 * 24 * 60 * MINUTE, to: NOW };
+  await Promise.all(["solar", "imported"].map((name) => out(`power-system.${name}`).history(days)));
+  await out("power-system.solar").history({ last: 1, to: days.from });
+  expect(asked).toHaveLength(5);
+  expect(Object.fromEntries(asked[4]!.searchParams)).toMatchObject({ timezone: "UTC", start: "2026-12-10T18:07" });
+});
+
+test("the price of yesterday is not among those of today", async () => {
+  const yesterday = { TimeUTC: "2026-12-12T22:45:00", PriceArea: "DK1", DayAheadPriceDKK: 500 };
+  const { out } = await start({ ...ANSWERS, DayAheadPrices: [yesterday, ...ANSWERS.DayAheadPrices!] });
+  await waitFor(out("DK1.price"), 0.8001);
+  expect(await out("DK1.prices").get()).toHaveLength(192);
+  const before = Date.parse("2026-12-12T23:00:00Z");
+  expect((await out("DK1.price").history({ last: 1, to: before })).entries).toMatchObject([{ value: 0.5 }]);
+});
+
 test("the price follows the clock, and is null when it is not known", async () => {
   const next = await start(ANSWERS, { startAt: Date.parse("2026-12-13T19:15:00Z") - 300 });
   await waitFor(next.out("DK1.price"), 0.8001);

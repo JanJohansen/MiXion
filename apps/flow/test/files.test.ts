@@ -4,8 +4,10 @@ import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CAMERA } from "@mixion/connector-cameras/types";
+import { POWER_SYSTEM, PRICE_AREA } from "@mixion/connector-energinet/types";
 import { TYPES as HOME } from "@mixion/connector-homeassistant/types";
 import { TypeRegistry } from "@mixion/core";
+import graph from "@mixion/operators-graph";
 import logic from "@mixion/operators-logic";
 import time from "@mixion/operators-time";
 import video from "@mixion/operators-video";
@@ -159,8 +161,8 @@ test("a device is replaced by one that fits the links", () => {
 test("the flows in examples can be imported and have no problems", () => {
   const folder = join(import.meta.dir, "../../../examples/flows");
   const standard = new TypeRegistry();
-  for (const { type } of [...logic, ...time, ...video]) standard.define(type);
-  for (const type of [...HOME, CAMERA]) standard.define(type);
+  for (const { type } of [...graph, ...logic, ...time, ...video]) standard.define(type);
+  for (const type of [...HOME, CAMERA, PRICE_AREA, POWER_SYSTEM]) standard.define(type);
   standard.define({ name: "basic.Session", version: 1, extends: "Session@1" });
   const names = readdirSync(folder);
   expect(names.length).toBeGreaterThan(0);

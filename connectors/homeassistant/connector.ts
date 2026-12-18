@@ -1,9 +1,9 @@
 // Shares the entities of Home Assistant in MiXion, for as long as it can be reached (DESIGN 14.5).
 
-import type { Hub } from "@mixion/sdk";
+import { type Hub, MixionError } from "@mixion/sdk";
 import { takePicture } from "./camera";
 import { Connection, Refused } from "./connection";
-import { Entity } from "./entity";
+import { Entity, type PastState } from "./entity";
 import { type Choices, type Command, isAvailable, type Kind, kindOf, POSITION } from "./kinds";
 import { applyEvent, type EntityState, matterSwitches, pairSwitches, type Place, readPlaces } from "./states";
 import { CONNECTION, TYPES } from "./types";
@@ -55,6 +55,27 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
     await connection.request("call_service", { domain, service, service_data: data, target: { entity_id: id } });
   }
 
+  /** Of these, only the state changes, and what else there is about them is much to read. */
+  const PLAIN = ["sensor", "binary_sensor", "switch", "input_boolean"];
+
+  async function past(id: string, from: number, to: number): Promise<PastState[]> {
+    if (!connection) throw new MixionError("offline", "There is no connection to Home Assistant");
+    const isPlain = PLAIN.includes(id.split(".")[0]!);
+    const answer = await connection.request<Record<string, { s: string; a?: Record<string, unknown>; lu: number }[]>>(
+      "history/history_during_period",
+      {
+        ...{ start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(), entity_ids: [id] },
+        ...{ significant_changes_only: isPlain, no_attributes: isPlain, minimal_response: false },
+      },
+    );
+    const { attributes = {} } = states.get(id) ?? {};
+    return (answer?.[id] ?? []).map(({ s: state, a, lu }) => ({
+      ...{ state, attributes: isPlain || !a ? attributes : a },
+      // The first one is told with the start of the period. In seconds, with more decimals than ours.
+      time: Math.max(from, Math.floor(lu * 1000)),
+    }));
+  }
+
   function labelsOf(id: string, { label }: Kind): Record<string, string> {
     const { room, device } = places.get(id) ?? {};
     return { ...(room && { room }), ...(device && { device }), ...(label && { kind: label }) };
@@ -92,7 +113,8 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
     doAlone(id, async () => {
       const send_ = (command: Command) => send(command, id);
       const take = (signal: AbortSignal) => takePicture(options, id, signal);
-      const shared = { hub, id, kind, labels: labelsOf(id, kind), send: send_, take, log, ...(confirmMs && { confirmMs }) };
+      const about = { hub, id, kind, labels: labelsOf(id, kind), log, ...(confirmMs && { confirmMs }) };
+      const shared = { ...about, send: send_, take, past: (from: number, to: number) => past(id, from, to) };
       entities.set(id, await Entity.share(shared, state));
     });
   }

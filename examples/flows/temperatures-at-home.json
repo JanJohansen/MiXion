@@ -1,0 +1,26 @@
+{
+  "mixion": "flow",
+  "version": 1,
+  "name": "Temperatures at home, the last three days",
+  "draft": {
+    "nodes": {
+      "outside": { "object": "plugin-homeassistant/sensor.outside" },
+      "living": { "object": "plugin-homeassistant/sensor.living_temperature" },
+      "freezer": { "object": "plugin-homeassistant/sensor.freezer_temperature" },
+      "graph": { "create": "graph.Graph@1", "ins": { "hours": 72 } }
+    },
+    "links": {
+      "first": { "from": "outside.temperature", "to": "graph.numbers" },
+      "second": { "from": "living.temperature", "to": "graph.numbers" },
+      "third": { "from": "freezer.temperature", "to": "graph.numbers" }
+    },
+    "layout": { "outside": [0, 0], "living": [0, 160], "freezer": [0, 320], "graph": [380, 40] }
+  },
+  "devices": {
+    "plugin-homeassistant/sensor.outside": { "name": "A sensor for the temperature outside", "type": "TemperatureSensor@1" },
+    "plugin-homeassistant/sensor.living_temperature": { "name": "A sensor in the living room", "type": "TemperatureSensor@1" },
+    "plugin-homeassistant/sensor.freezer_temperature": { "name": "A sensor in the freezer, or anywhere else", "type": "TemperatureSensor@1" }
+  },
+  "plugins": [],
+  "code": {}
+}

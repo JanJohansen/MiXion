@@ -276,7 +276,8 @@ test.concurrent("it connects again when the connection is lost, or when no pictu
   await until(() => count >= 15 && camera.playing === 1);
   // It stops sending, but keeps the connection.
   await until(() => camera.playing === 2, "asked again", 4000);
-  expect(at("outs.problem")).toBe("");
+  // The problem is gone when the first picture comes.
+  await until(() => at("outs.problem") === "");
   camera.cut();
   await until(() => camera.playing === 3);
 });

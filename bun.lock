@@ -80,7 +80,9 @@
       },
       "devDependencies": {
         "@mixion/connector-cameras": "workspace:*",
+        "@mixion/connector-energinet": "workspace:*",
         "@mixion/connector-homeassistant": "workspace:*",
+        "@mixion/operators-graph": "workspace:*",
         "@mixion/operators-logic": "workspace:*",
         "@mixion/operators-math": "workspace:*",
         "@mixion/operators-time": "workspace:*",

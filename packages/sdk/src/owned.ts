@@ -23,7 +23,7 @@ import {
   updateFor,
 } from "@mixion/core";
 import type { Client } from "./client";
-import { readEntries } from "./history";
+import { type Moment, type PastReader, readEntries, readMoments } from "./history";
 import { callHandle, RemoteObjectHandle, RemotePort } from "./remote";
 import { StreamSource } from "./streams";
 import type { Caller, Cause } from "./typed";
@@ -35,6 +35,8 @@ export interface ShareOptions extends Partial<Omit<ShareMessage, "created">> {
   outs?: Record<string, unknown>;
   /** How many entries of history to keep in memory, by port: { "events.line": 1000 }. */
   keep?: Record<string, number>;
+  /** Tells what a value was earlier, for a program that can find that out, such as from a server. */
+  history?: PastReader;
   /** It was made from an offer before this program restarted, so others may remove it. */
   created?: boolean;
   /** Called when it has been removed, but not when the connection is lost. */
@@ -43,6 +45,7 @@ export interface ShareOptions extends Partial<Omit<ShareMessage, "created">> {
 
 type SetMessage = Extract<HubMessage, { op: "set" }>;
 type CallMessage = Extract<HubMessage, { op: "call" }>;
+type HistoryMessage = Extract<HubMessage, { op: "history" }>;
 
 /** A port with numbered values or events that others can subscribe to. */
 abstract class SourcePort extends RemotePort {
@@ -111,7 +114,7 @@ export class ValuePort extends SourcePort {
   readonly #updateListeners = new Set<() => void>();
   /** A change that arrived before anybody listened. */
   #unheard: Cause | null = null;
-  readonly sources = new Map<string, { value: Json; stale: boolean }>();
+  readonly sources = new Map<string, { value: Json; stale: boolean; isDefault?: boolean }>();
 
   constructor(
     client: Client,
@@ -179,10 +182,11 @@ export class ValuePort extends SourcePort {
       refuse(checkValue(this.valueType, message.value), this.ref);
       value = message.value;
     }
+    const isDefault = value === null && this.type.default !== undefined;
     value ??= this.type.default ?? null;
     const { by, source, stale = false } = message;
     const isMulti = this.type.multi === true && source !== undefined;
-    if (isMulti) this.sources.set(source, { value, stale });
+    if (isMulti) this.sources.set(source, { value, stale, ...(isDefault && { isDefault }) });
     const wasStale = this.#isStale;
     const isChanged = this.#commit(value, stale) || isMulti;
     const cause = { by, ...(source && { source }), stale };
@@ -292,6 +296,8 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
   readonly #handlers = new Map<string, CallHandler>();
   #stopSharing: (() => void) | null = null;
   #toggling: Promise<void> = Promise.resolve();
+  /** What was found out last, since it is sent in pages. */
+  #past: { key: string; moments: Moment[] } | null = null;
   onRemove: (() => void) | null = null;
 
   constructor(
@@ -335,7 +341,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
   }
 
   async share(): Promise<void> {
-    const { ins: _, outs: __, keep: ___, onRemove: ____, ...options } = this.options;
+    const { ins: _, outs: __, keep: ___, onRemove: ____, history: _____, ...options } = this.options;
     const { result, stop } = this.client.declare({
       subject: this.id,
       build: () => ({ op: "share", type: this.type, ...options }),
@@ -400,7 +406,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
         return this.#value(message.port).receiveUnlinked(message.source);
       case "history":
         if (this.#isStream(message.port)) throw new MixionError("no_history", `${message.port} has no history`);
-        return { ...this.#source(message.port).readHistory(message) };
+        return this.#readHistory(message);
       case "call":
         return this.#call(message);
       case "remove":
@@ -421,6 +427,21 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
       return true;
     }
     return false;
+  }
+
+  async #readHistory({ port, last, from, to, cursor }: HistoryMessage): Promise<Record<string, unknown>> {
+    const source = this.#source(port);
+    if (source.keep > 0 || !this.options.history) return { ...source.readHistory({ last, from, to, cursor }) };
+    const key = JSON.stringify([port, last, from, to]);
+    if (!cursor || this.#past?.key !== key) {
+      const period = { to: to ?? this.client.now() + 1, ...(from !== undefined && { from }), ...(last !== undefined && { last }) };
+      const moments = await this.options.history(port, period);
+      if (!moments) throw new MixionError("no_history", `${source.ref} has no history`);
+      this.#past = { key, moments };
+    }
+    const page = readMoments(this.#past!.moments, { last, from, to, cursor });
+    if (!page.next) this.#past = null;
+    return { ...page };
   }
 
   async #call({ call, args, by, may = [], source }: CallMessage): Promise<Record<string, unknown>> {

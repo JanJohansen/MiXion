@@ -220,8 +220,11 @@ type PortFor<P, Stream, Value> = [StreamData<P>] extends [never] ? Value : Strea
 export interface OwnedIn<T> extends RemoteIn<T> {
   readonly value: T | null;
   readonly stale: boolean;
-  /** For ins with `multi`: the latest value from each link. */
-  readonly sources: ReadonlyMap<string, { value: T | null; stale: boolean }>;
+  /**
+   * For ins with `multi`: the latest value from each link. `isDefault` tells that what is linked
+   * has no value, so that this is the default of the in.
+   */
+  readonly sources: ReadonlyMap<string, { value: T | null; stale: boolean; isDefault?: boolean }>;
   /**
    * Calls `listener` each time the value changes, but not with the value it has now. A change
    * that came before the first listener is not lost: that listener is told about it.

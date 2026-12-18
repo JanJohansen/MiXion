@@ -1,68 +1,7 @@
 // What a graph of the history of a port needs (DESIGN 6.4).
 
-import { type Entry, type Gap, type HistoryPage, type HistoryQuery, type Json } from "@mixion/core";
-
-export interface HistoryPort {
-  history(query?: HistoryQuery): Promise<HistoryPage>;
-}
-export type Item = Entry | Gap;
-export const isGap = (item: Item): item is Gap => "gap" in item;
-const startOf = (item: Item) => (isGap(item) ? item.from : item.time);
-
-export interface Loaded {
-  /** Oldest first. The first one can be older than the period, since its value held until then. */
-  items: Item[];
-  /** Set if there was too much: what came before this time was not read. */
-  since: number | null;
-}
-
-/** A browser can draw more than this, but nobody can see it. */
-const MOST = 40_000;
-const PART = 5_000;
-
-/** Reads a period from its end, so that the newest entries are there if there are too many. */
-export async function loadHistory(
-  port: HistoryPort,
-  from: number,
-  to: number,
-  { most = MOST, part = PART, isStopped = (): boolean => false } = {},
-): Promise<Loaded> {
-  let items: Item[] = [];
-  let count = 0;
-  let end = to;
-  while (!isStopped()) {
-    const read = await readAll(port, { from, to: end, last: part });
-    const size = read.filter((item) => !isGap(item)).length;
-    // The parts meet within one millisecond, so what happened in it comes twice.
-    const known = items.filter((item) => startOf(item) === end - 1);
-    const added = read.filter((item) => !known.some((other) => isSameItem(item, other)));
-    items = [...added, ...items];
-    count += size;
-    if (size < part || added.length === 0) {
-      const before = (await readAll(port, { to: from, last: 1 })).slice(-2);
-      const latest = before.at(-1);
-      // If it ends with a gap, nobody knows what was true when the period began.
-      if (latest && !isGap(latest)) items = [latest, ...items];
-      return { items, since: null };
-    }
-    const first = startOf(added[0]!);
-    if (count >= most) return { items, since: first };
-    end = first + 1;
-  }
-  return { items, since: null };
-}
-
-async function readAll(port: HistoryPort, query: HistoryQuery): Promise<Item[]> {
-  const all: Item[] = [];
-  for (let cursor = ""; ; ) {
-    const page = await port.history(cursor ? { ...query, cursor } : query);
-    all.push(...page.entries);
-    if (!(cursor = page.next)) return all;
-  }
-}
-
-const isSameItem = (a: Item, b: Item) =>
-  isGap(a) || isGap(b) ? startOf(a) === startOf(b) && isGap(a) === isGap(b) : a.time === b.time && a.run === b.run && a.seq === b.seq;
+import type { Entry, Json } from "@mixion/core";
+import { isGap, type Item, startOf } from "@mixion/sdk";
 
 /** Adds something that has just happened. A value ends a gap that lasted until now. */
 export function addItem(items: Item[], entry: Entry): Item[] {

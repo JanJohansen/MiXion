@@ -19,6 +19,7 @@ node pi.mjs              a test
 | `upgrade.mjs` | data from an earlier version. First `node copy.mjs <version> old` | | what is stored by `packages/hub`, `packages/agent` or `apps/chat` | pretended |
 | `models.mjs` | the plugin Model servers, with a key | | `connectors/models`, settings in `packages/host` | pretended |
 | `graph.mjs` | nodes with a look of their own, also with mistakes | | `operators/graph`, controls in `apps/flow` and `packages/sdk` | none |
+| `history.mjs` | graphs with several lines that begin with what happened earlier, in the flows from `examples/flows`. Home Assistant is pretended, and Energinet is the real one, on the internet | `home`, `electricity` | `operators/graph`, `connectors/homeassistant`, `connectors/energinet`, history in `packages/sdk` | none |
 | `agentflow.mjs` | an agent and a conversation in a flow | | `apps/flow`, `apps/basic`, `packages/agent` | pretended |
 | `streams.mjs` | streams in the Explorer, the Recorder and a flow | `explorer`, `recorder`, `flow` | streams in `packages/core`, `packages/hub` and `packages/sdk`, `apps/explorer`, `apps/recorder` | none |
 | `camera.mjs` | a camera from a pretended Home Assistant, in the Explorer and in the flow from `examples/flows`, then a pretended RTSP camera with H.264 and sound in the plugin Cameras | `explorer`, `flow`, `h264` | `connectors/homeassistant`, `connectors/cameras`, `operators/video`, video in `packages/core`, `packages/sdk` and `packages/ui` | none |

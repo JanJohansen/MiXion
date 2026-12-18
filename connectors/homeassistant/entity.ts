@@ -1,7 +1,7 @@
 // One entity of Home Assistant as an object in MiXion.
 
 import { isEqual, type Json, MixionError } from "@mixion/core";
-import type { Hub, OwnedObject } from "@mixion/sdk";
+import type { Hub, Moment, OwnedObject, Period } from "@mixion/sdk";
 import { Pictures, type TakePicture } from "./camera";
 import { type Command, isAvailable, isSame, type Kind, type Values } from "./kinds";
 import type { EntityState } from "./states";
@@ -14,6 +14,8 @@ export interface EntityOptions {
   labels: Record<string, string>;
   /** Asks Home Assistant to do something, and resolves when it has been done. */
   send(command: Command): Promise<void>;
+  /** What Home Assistant has kept of it, oldest first. The first one is what it was at `from`. */
+  past(from: number, to: number): Promise<PastState[]>;
   /** Gets one picture, if it is a camera. */
   take: TakePicture;
   log(text: string): void;
@@ -21,7 +23,12 @@ export interface EntityOptions {
   confirmMs?: number;
 }
 
+/** What an entity was from a time on. */
+export type PastState = EntityState & { time: number };
+
 const CONFIRM_MS = 10_000;
+/** What Home Assistant keeps, unless something else is set up there. */
+const KEPT_MS = 10 * 24 * 3_600_000;
 /** Several values often change together. */
 const SETTLE_MS = 250;
 /** Some buttons are only there while they are pressed, so this is not something old. */
@@ -115,7 +122,10 @@ export class Entity {
     // The ins ask for what is the case already, so nothing changes because of a start.
     const ins = Object.fromEntries([...this.#ins].map(([port, value]) => [port, actual[port] ?? value]));
     const name = String(this.#state.attributes.friendly_name ?? id);
-    const object = (await hub.share(kind.type, { key: id, name, labels, ins, outs: actual })) as OwnedObject;
+    const object = (await hub.share(kind.type, {
+      ...{ key: id, name, labels, ins, outs: actual },
+      history: (port, period) => this.#past(port, period),
+    })) as OwnedObject;
     this.#object = object;
     if (kind.hasPictures) {
       this.#pictures = new Pictures(object.outs.video, (problem) => object.outs.problem!.set(problem), this.#options.take);
@@ -137,6 +147,29 @@ export class Entity {
       });
     }
     this.#show();
+  }
+
+  // --- History ---
+
+  async #past(port: string, { from, to, last }: Period): Promise<Moment[] | undefined> {
+    const [kind, name = ""] = port.split(".");
+    if (kind !== "outs" || this.#kind.hasPictures || !Object.hasOwn(this.#kind.read(this.#state), name)) return undefined;
+    const states = await this.#options.past(from ?? to - (last === 1 ? 1 : KEPT_MS), to);
+    const moments: Moment[] = [];
+    let before: Json | undefined;
+    states.forEach((state, index) => {
+      if (!isAvailable(state)) {
+        moments.push({ gap: true, from: state.time, to: states[index + 1]?.time ?? to });
+        before = undefined;
+        return;
+      }
+      const value = this.#kind.read(state)[name] ?? null;
+      // Something else about the entity has changed.
+      if (before !== undefined && isEqual(value, before)) return;
+      moments.push({ time: state.time, value });
+      before = value;
+    });
+    return moments;
   }
 
   // --- Events ---

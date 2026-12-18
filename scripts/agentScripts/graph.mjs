@@ -23,7 +23,7 @@ try {
   const add = async (search, name) => { await find.fill(search); await sleep(200); await pal.locator(".item > button:first-child").filter({ hasText: name }).first().click(); await sleep(250); };
   await add("Dial", /^\s*Dial/); await add("Bad", /^\s*Bad/); await add("Collect", /^\s*Collect/); await add("Graph", /^\s*Graph/);
   const nodes = page.locator("section.node"), ids = await nodes.evaluateAll((l) => l.map((e) => e.dataset.node)); ok("nodes:", ids.join()); const [D, B, C, G] = ["dial", "bad", "coll", "graph"].map((k) => ids.find((x) => x.toLowerCase().includes(k)));
-  await page.getByRole("button", { name: "Show all" }).click(); await sleep(300);
+  await page.getByRole("button", { name: "Show all", exact: true }).click(); await sleep(300);
   const link = async (from, to) => { await page.locator(`.dot[data-side="from"][data-end="${from}"]`).focus(); await page.keyboard.press("Enter"); await page.locator(`.dot[data-side="to"][data-end="${to}"]`).focus(); await page.keyboard.press("Enter"); await sleep(200); };
   await link(`${D}.level`, `${C}.input`); await link(`${C}.points`, `${G}.points`); await page.screenshot({ path: here + "/g1.png" });
   await page.getByRole("button", { name: "Deploy" }).click(); await sleep(2500); ok("problems:", (await page.locator(".problem").allInnerTexts()).join(" | ") || "none");

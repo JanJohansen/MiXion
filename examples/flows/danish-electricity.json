@@ -1,0 +1,41 @@
+{
+  "mixion": "flow",
+  "version": 1,
+  "name": "Danish electricity, the last day",
+  "draft": {
+    "nodes": {
+      "system": { "object": "plugin-energinet/power-system" },
+      "west": { "object": "plugin-energinet/DK1" },
+      "east": { "object": "plugin-energinet/DK2" },
+      "power": { "create": "graph.Graph@1", "ins": { "hours": 24 } },
+      "price": { "create": "graph.Graph@1", "ins": { "hours": 24 } },
+      "co2": { "create": "graph.Graph@1", "ins": { "hours": 24 } }
+    },
+    "links": {
+      "solar": { "from": "system.solar", "to": "power.numbers" },
+      "onshore": { "from": "system.onshoreWind", "to": "power.numbers" },
+      "offshore": { "from": "system.offshoreWind", "to": "power.numbers" },
+      "stations": { "from": "system.powerStations", "to": "power.numbers" },
+      "imported": { "from": "system.imported", "to": "power.numbers" },
+      "priceWest": { "from": "west.price", "to": "price.numbers" },
+      "priceEast": { "from": "east.price", "to": "price.numbers" },
+      "co2West": { "from": "west.co2", "to": "co2.numbers" },
+      "co2East": { "from": "east.co2", "to": "co2.numbers" }
+    },
+    "layout": {
+      "system": [0, 0],
+      "west": [0, 340],
+      "east": [0, 560],
+      "power": [420, 0],
+      "price": [420, 400],
+      "co2": [420, 800]
+    }
+  },
+  "devices": {
+    "plugin-energinet/power-system": { "name": "Danish power system", "type": "energinet.PowerSystem@1" },
+    "plugin-energinet/DK1": { "name": "Electricity west (DK1)", "type": "energinet.PriceArea@1" },
+    "plugin-energinet/DK2": { "name": "Electricity east (DK2)", "type": "energinet.PriceArea@1" }
+  },
+  "plugins": [],
+  "code": {}
+}

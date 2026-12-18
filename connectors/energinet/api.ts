@@ -2,6 +2,7 @@
 
 const ADDRESS = "https://api.energidataservice.dk/dataset/";
 const TIMEOUT_MS = 30_000;
+const MINUTE = 60_000;
 
 export const AREAS = ["DK1", "DK2"] as const;
 export type Area = (typeof AREAS)[number];
@@ -36,34 +37,50 @@ export interface PowerNow {
 
 type Row = Record<string, unknown>;
 
-/** In DKK per kWh, from the start of today in Denmark. */
+/** In DKK per kWh, from the start of yesterday in Denmark, since graphs show the last day. */
 export async function readPrices(fetch: Fetch): Promise<AreaValue[]> {
   const rows = await read(fetch, "DayAheadPrices", {
-    start: "StartOfDay",
+    start: "StartOfDay-P1D",
     limit: "0",
     sort: "TimeUTC",
     filter: JSON.stringify({ PriceArea: AREAS }),
   });
-  // They are in DKK per MWh.
-  return areaValues(rows, "TimeUTC", "DayAheadPriceDKK").map((row) => ({ ...row, value: round(row.value / 1000, 4) }));
+  return inKwh(areaValues(rows, "TimeUTC", "DayAheadPriceDKK"));
 }
 
-/** The newest first. */
-export async function readCo2(fetch: Fetch): Promise<AreaValue[]> {
-  const rows = await read(fetch, "CO2Emis", { start: "now", startOffset: "-PT15M", sort: "Minutes5UTC desc" });
-  return areaValues(rows, "Minutes5UTC", "CO2Emission");
+/** They are in DKK per MWh. */
+const inKwh = (rows: AreaValue[]) => rows.map((row) => ({ ...row, value: round(row.value / 1000, 4) }));
+
+/** The last minutes, with the newest first. */
+export async function readCo2(fetch: Fetch, minutes: number): Promise<AreaValue[]> {
+  return areaValues(await read(fetch, "CO2Emis", latest(minutes, "Minutes5UTC")), "Minutes5UTC", "CO2Emission");
 }
+
+const latest = (minutes: number, column: string) => ({
+  ...{ start: "now", startOffset: `-PT${minutes}M`, limit: "0", sort: `${column} desc` },
+});
 
 export async function readCo2Forecast(fetch: Fetch): Promise<AreaValue[]> {
   const rows = await read(fetch, "CO2EmisProg", { start: "now", limit: "0", sort: "Minutes5UTC" });
   return areaValues(rows, "Minutes5UTC", "CO2Emission");
 }
 
-/** Null if there is nothing from the last minutes. */
-export async function readPower(fetch: Fetch): Promise<PowerNow | null> {
-  const rows = await read(fetch, "PowerSystemRightNow", { start: "now", startOffset: "-PT5M", sort: "Minutes1UTC desc" });
-  const row = rows[0];
-  if (!row) return null;
+/** The last minutes, with the newest first. Those where something is missing are left out. */
+export async function readPower(fetch: Fetch, minutes: number): Promise<PowerNow[]> {
+  return powerIn(await read(fetch, "PowerSystemRightNow", { ...latest(minutes, "Minutes1UTC"), columns: COLUMNS }));
+}
+
+const POWER_COLUMNS = [
+  ...["CO2Emission", "ProductionGe100MW", "ProductionLt100MW", "SolarPower"],
+  ...["OffshoreWindPower", "OnshoreWindPower", "Exchange_Sum"],
+];
+
+const COLUMNS = ["Minutes1UTC", ...POWER_COLUMNS].join();
+
+const powerIn = (rows: Row[]) =>
+  rows.filter((row) => POWER_COLUMNS.every((column) => typeof row[column] === "number")).map(powerOf);
+
+function powerOf(row: Row): PowerNow {
   const mw = (...columns: string[]) => round(columns.reduce((sum, column) => sum + numberIn(row, column), 0), 1);
   return {
     time: timeIn(row, "Minutes1UTC"),
@@ -74,6 +91,27 @@ export async function readPower(fetch: Fetch): Promise<PowerNow | null> {
     imported: mw("Exchange_Sum"),
     co2: round(numberIn(row, "CO2Emission"), 1),
   };
+}
+
+// --- Earlier ---
+
+const period = (from: number, to: number, column: string) => {
+  // Whole minutes are all that it understands.
+  const text = (time: number) => new Date(time).toISOString().slice(0, 16);
+  return { start: text(from), end: text(to + MINUTE), timezone: "UTC", limit: "0", sort: column };
+};
+
+export async function readEarlierPrices(fetch: Fetch, from: number, to: number): Promise<AreaValue[]> {
+  const query = { ...period(from, to, "TimeUTC"), filter: JSON.stringify({ PriceArea: AREAS }) };
+  return inKwh(areaValues(await read(fetch, "DayAheadPrices", query), "TimeUTC", "DayAheadPriceDKK"));
+}
+
+export async function readEarlierCo2(fetch: Fetch, from: number, to: number): Promise<AreaValue[]> {
+  return areaValues(await read(fetch, "CO2Emis", period(from, to, "Minutes5UTC")), "Minutes5UTC", "CO2Emission");
+}
+
+export async function readEarlierPower(fetch: Fetch, from: number, to: number): Promise<PowerNow[]> {
+  return powerIn(await read(fetch, "PowerSystemRightNow", { ...period(from, to, "Minutes1UTC"), columns: COLUMNS }));
 }
 
 async function read(fetch: Fetch, dataset: string, query: Record<string, string>): Promise<Row[]> {

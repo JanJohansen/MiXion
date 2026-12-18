@@ -1,38 +1,9 @@
 import { expect, test } from "bun:test";
-import type { Entry, HistoryQuery } from "@mixion/core";
-import { addItem, itemAt, loadHistory, pathOf, spansOf, timeTicks, valueTicks } from "../src/history";
+import type { Entry } from "@mixion/core";
+import { addItem, itemAt, pathOf, spansOf, timeTicks, valueTicks } from "../src/history";
 import { rulesFor, readRules } from "../src/recording";
 
 const entry = (seq: number, time: number, value: number | boolean = seq): Entry => ({ run: "a", seq, time, value });
-
-/** Answers as a hub does, in pages of three. */
-function portWith(all: Entry[]) {
-  const queries: HistoryQuery[] = [];
-  return {
-    queries,
-    async history(query: HistoryQuery = {}) {
-      queries.push(query);
-      const { from = -Infinity, to = Infinity, last, cursor } = query;
-      let entries = all.filter(({ time }) => time >= from && time < to);
-      if (last !== undefined) entries = entries.slice(-last);
-      const start = Number(cursor ?? 0);
-      return { entries: entries.slice(start, start + 3), next: start + 3 < entries.length ? String(start + 3) : "" };
-    },
-  };
-}
-
-test("a period is read from its end, with the value that held when it began", async () => {
-  const all = Array.from({ length: 50 }, (_, index) => entry(index + 1, 100 + Math.floor(index / 3) * 10));
-  for (const part of [4, 5, 10, 100]) {
-    const { items, since } = await loadHistory(portWith(all), 150, 240, { part });
-    expect(since).toBeNull();
-    expect(items).toEqual([all[14]!, ...all.filter(({ time }) => time >= 150 && time < 240)]);
-  }
-  const { items, since } = await loadHistory(portWith(all), 0, 1000, { part: 10, most: 20 });
-  expect(items.at(-1)).toEqual(all.at(-1)!);
-  expect(items.length).toBeLessThan(30);
-  expect(since).toBe((items[0] as Entry).time);
-});
 
 test("a line holds each value until the next one, and stops at a gap", () => {
   const items = [entry(1, 0, 5), entry(2, 20, 7), { gap: true, from: 30, to: 50 } as const, entry(3, 50, 6)];

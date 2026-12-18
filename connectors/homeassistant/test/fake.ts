@@ -104,6 +104,9 @@ export class FakeHome {
   token = TOKEN;
   /** How many have tried to connect. */
   attempts = 0;
+  /** What an entity was earlier, oldest first. */
+  readonly past = new Map<string, { time: number; state: string; attributes?: Record<string, any> }[]>();
+  historyAsked = 0;
   /** Services answer, but nothing happens, as for a lamp without power. */
   isDeaf = false;
   /** What a service takes before it answers. */
@@ -257,6 +260,21 @@ export class FakeHome {
         return void result(this.devices);
       case "config/area_registry/list":
         return void result(this.areas);
+      case "history/history_during_period": {
+        this.historyAsked++;
+        const [from, to] = [Date.parse(message.start_time), Date.parse(message.end_time)];
+        const of = (entity: string) => {
+          const all = this.past.get(entity) ?? [];
+          const before = all.findLast(({ time }) => time <= from);
+          return [...(before ? [{ ...before, time: from }] : []), ...all.filter(({ time }) => time > from && time < to)];
+        };
+        const write = (entity: string) =>
+          of(entity).map(({ time, state, attributes = this.states.get(entity)!.attributes }) => ({
+            ...{ s: state, a: message.no_attributes ? {} : attributes, lu: time / 1000 + 0.0001 },
+          }));
+        const found = message.entity_ids.map((entity: string) => [entity, write(entity)]).filter(([, all]: any) => all.length > 0);
+        return void result(Object.fromEntries(found));
+      }
       case "subscribe_events":
         client.data.events.set(message.event_type, id);
         return void result();
@@ -327,6 +345,18 @@ if (import.meta.main) {
     const attributes = { friendly_name: `Sensor ${index}`, device_class: "temperature", unit_of_measurement: "°C" };
     home.set(`sensor.more_${index}`, String(index % 40), attributes);
   }
+  // The last day of some sensors, for a graph.
+  const temperatures = { outside: 46, living: 69, freezer: 1 };
+  for (const [index, [name, degrees]] of Object.entries(temperatures).entries()) {
+    const id = name === "outside" ? "sensor.outside" : `sensor.${name}_temperature`;
+    const words = { friendly_name: name[0]!.toUpperCase() + name.slice(1), device_class: "temperature", unit_of_measurement: "°F" };
+    const at = (quarter: number) => String(Math.round((degrees + (9 - 3 * index) * Math.sin(quarter / 15)) * 10) / 10);
+    const start = Date.now() - 96 * 900_000;
+    const quarters = Array.from({ length: 96 }, (_, quarter) => ({ time: start + quarter * 900_000, state: at(quarter) }));
+    if (name === "freezer") for (const quarter of quarters.slice(40, 52)) quarter.state = "unavailable";
+    home.past.set(id, quarters);
+    home.set(id, at(95), words);
+  }
   // Somebody rings every 20 seconds.
   home.set("camera.doorbell_fluent", "idle", { friendly_name: "Doorbell fluent" });
   home.set("binary_sensor.doorbell_visitor", "off", { friendly_name: "Doorbell visitor" });
@@ -336,5 +366,5 @@ if (import.meta.main) {
   }, 20_000);
   setInterval(() => home.press("event.remote", "short_release"), 7000);
   let degrees = 50;
-  setInterval(() => home.set("sensor.outside", String(++degrees)), 5000);
+  setInterval(() => home.set("sensor.outside", String(46 + (++degrees % 8))), 5000);
 }

@@ -24,7 +24,13 @@ interface Labels {
 export interface Operator extends Labels {
   type: TypeDef;
   /** Called for each new node. It may return a function that cleans up. */
-  run(node: OwnedObject<any>): void | (() => void);
+  run(node: OwnedObject<any>, around: Around): void | (() => void);
+}
+
+/** What a node can use besides its own ports. */
+export interface Around {
+  /** For what the ports cannot tell, such as the history of what is linked to the node. */
+  hub: Hub;
 }
 
 /** An in with `multi` gives a list with the value of each link. */
@@ -44,7 +50,7 @@ type Outputs<D> = { [K in keyof PortValues<D, "outs">]: PortValues<D, "outs">[K]
  */
 export function defineOperator<const D extends TypeDef>(
   type: D,
-  options: Labels & ({ compute(ins: Inputs<D>): Outputs<D> } | { run(node: OwnedObject<D>): void | (() => void) }),
+  options: Labels & ({ compute(ins: Inputs<D>): Outputs<D> } | { run(node: OwnedObject<D>, around: Around): void | (() => void) }),
 ): Operator {
   const { label, category, keep } = options;
   const run =
@@ -97,7 +103,7 @@ export function computeOuts(node: OwnedObject<any>, compute: Compute): void {
 export async function offerOperators(hub: Hub, operators: readonly Operator[]): Promise<void> {
   const offerOne = async ({ type, label, category, keep, run }: Operator) => {
     try {
-      await hub.offer(await hub.defineType(type), { label, category, ...(keep && { keep }) }, run);
+      await hub.offer(await hub.defineType(type), { label, category, ...(keep && { keep }) }, (node) => run(node, { hub }));
     } catch (error) {
       hub.onWarning(`The operator ${type?.name ?? "without a name"} is not used: ${(error as Error).message}`);
     }
