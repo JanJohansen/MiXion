@@ -236,6 +236,19 @@ try {
     ok("problems:", (await page.locator(".problem").allInnerTexts()).join(" | ") || "none");
     await page.getByRole("link", { name: "Voices" }).click();
     ok("the usual voice:", await textOf(page.locator(".panel label:has(input:checked)")));
+    // What is said in one go. The choice is kept, and each of them says the text.
+    for (const way of ["all", "first", "sentences"]) {
+      await page.getByLabel("Usually").selectOption(way);
+      await page.reload();
+      await page.waitForFunction((way) => [...document.querySelectorAll("select")].some(({ value }) => value === way), way);
+      await page.getByRole("link", { name: "Reader" }).or(page.getByRole("link", { name: "Change" })).first().click();
+      await page.getByRole("heading", { name: "Reader" }).waitFor();
+      await page.getByRole("button", { name: "Read aloud" }).click();
+      await page.getByRole("button", { name: "Stop" }).waitFor({ timeout: 120_000 });
+      await page.getByRole("button", { name: "Stop" }).waitFor({ state: "detached", timeout: 120_000 });
+      ok(`in one go, ${way}:`, await textOf(page.getByText(/began after/)));
+      await page.getByRole("link", { name: "Voices" }).click();
+    }
     await picture("voices");
   });
 

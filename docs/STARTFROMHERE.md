@@ -12,30 +12,35 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 Last updated 2026-12-18. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, is built, and has been used at home. A new model for speech begins to speak after about 0.8 seconds instead of 1.8. The doorbell can be seen through Home Assistant, with 3 pictures each second, and the new plugin Cameras gets H.264 and sound straight from a camera. It has only been tried with a pretended camera, and the real doorbell is tried next. Other models for removing noise from voice samples were compared with RNNoise, and none was clearly better in copied voices. The cleaning had two mistakes, which are corrected.
+**In short:** step 10, audio and voice, is built, and has been used at home. A new model for speech begins to speak after about 0.8 seconds instead of 1.8. The doorbell can be seen through Home Assistant, with 3 pictures each second, and the new plugin Cameras gets H.264 and sound straight from a camera. It has only been tried with a pretended camera, and the real doorbell is tried next. The soft "k" before each sentence comes from a soft sound in the voice sample, which RNNoise keeps and OmniVoice copies. It can now be chosen what is said in one go, which makes it come less often, and DPDFNet would remove most of it. The cleaning of samples had two mistakes, which are corrected.
 
 ## First, when you are back
 
-1. **Run `bun install`, and restart MiXion.** The core and the SDK have been changed for video, and there are new plugins.
+1. **Run `bun install`, and restart MiXion.** The core and the SDK have been changed for video, the core also for what is said in one go, and there are new plugins.
 2. **Turn cameras on:** Administration, Home Assistant, "Include cameras", and save. It needs no new approval. Open the camera in the Explorer and press Receive: it tells how many pictures come each second. Of a Reolink camera, Home Assistant only has "Fluent" from the start, which is enough.
 3. **Import the flow for the doorbell** in Flows, from [examples/flows/somebody-at-the-door.json](../examples/flows/somebody-at-the-door.json). Choose the "Visitor" sensor, the camera and this browser instead of those in the file, then deploy. When somebody rings, the picture is shown for a minute, and "Somebody is at the door" is said. The app Audio must be open in the browser that speaks.
 4. **A smooth picture from the doorbell, with sound:** turn RTSP on in the Reolink app, under the settings for the network. Approve "Cameras" in Administration, add a camera named Doorbell with the address `rtsp://<the doorbell's address>/h264Preview_01_sub`, a user of the doorbell and its password, and save. Open it in the Explorer and press Receive on `video` and on `audio`. Then import [examples/flows/somebody-at-the-door-video.json](../examples/flows/somebody-at-the-door-video.json), which is the flow from 3 with this camera. Remove or stop the flow from 3 first, since only one flow can speak in the browser.
 5. **Let it speak sooner:** approve "Pocket by Kyutai" in Administration. To copy voices, accept the terms at https://huggingface.co/kyutai/pocket-tts, make a token that may read at https://huggingface.co/settings/tokens, and write it in the settings of the plugin. Then press Install on "Pocket 100M" and "Pocket 18M" in Audio, under "Models". They are about 220 and 110 MB. Compare them with the others on the page of a voice.
 
+6. **Choose what is said in one go** in Audio, under "Voices". With OmniVoice, try "The first sentence, then the rest together".
+
 If these have not been done already:
 
-6. **Approve "Speech on the processor" and "OmniVoice"** in Administration. Then open **Audio**, choose "Models", and press Install on each: about 660 MB, 200 MB and 9 GB. If there is a Python with OmniVoice already, give its whole path in the setting "Python" of OmniVoice instead.
-7. **Try it** in Audio, under "Try it", then make a voice under "Voices", and talk in Chat with the new button beside the field for messages.
-8. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The app Audio must be open in the browser, and has the button. Stop the flow after trying it.
-9. **Browsers that are known already** ask for a new permission, to share their microphone and speaker. If Audio or the button in Chat says that it is denied, approve the browser again in Administration.
-10. **Approve Pi again** in Administration. It now also asks to share skills. Until then, agents that use it do not answer.
-11. **Approve "Outside agents (MCP)"** in Administration, if programs outside MiXion should use the things in it. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
+7. **Approve "Speech on the processor" and "OmniVoice"** in Administration. Then open **Audio**, choose "Models", and press Install on each: about 660 MB, 200 MB and 9 GB. If there is a Python with OmniVoice already, give its whole path in the setting "Python" of OmniVoice instead.
+8. **Try it** in Audio, under "Try it", then make a voice under "Voices", and talk in Chat with the new button beside the field for messages.
+9. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The app Audio must be open in the browser, and has the button. Stop the flow after trying it.
+10. **Browsers that are known already** ask for a new permission, to share their microphone and speaker. If Audio or the button in Chat says that it is denied, approve the browser again in Administration.
+11. **Approve Pi again** in Administration. It now also asks to share skills. Until then, agents that use it do not answer.
+12. **Approve "Outside agents (MCP)"** in Administration, if programs outside MiXion should use the things in it. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
 
 ## Questions to be answered
 
 Answer by number. Each has a suggestion.
 
 1. **How does the doorbell's H.264 look,** and how many pictures come each second? It is tried on 2026-12-18. The Explorer tells it. If it shows a problem, it tells what is wrong, such as H.265 or a refused password. Suggestion: if it works, the large stream comes next, as a higher quality.
+2. **Should DPDFNet clean voice samples?** It removed the soft sound that RNNoise keeps, see "Next tasks". Suggestion: yes, as the usual one when "Speech on the processor" is there, and RNNoise otherwise.
+3. **Should a sound that stands alone before the first word be cut from what a model says?** Suggestion: not yet. First hear if DPDFNet and the new choice are enough.
+4. **Should samples for the older Pocket begin with 350 ms of silence?** It then said the first word right in 24 of 25 tries, against 9 with the 90 ms of now. Suggestion: yes, only for that model.
 
 ## Where we are
 
@@ -60,7 +65,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Data from the version before Pi still works.** Old agents and conversations were opened with the new version in a browser.
 - **The tests follow the changes** since 2026-12-17: `bun run check --changed`. The slowest tests were made faster, and the long browser tests have parts. `skills.mjs` and `real-pi.mjs` have not been divided, since they need a real model to be tried.
 - **The Recorder could show a gap after the first event or record that followed it.** This was found by a test that sometimes failed, and is corrected. What was recorded before is not changed.
-- Everything is committed on `main`, and the full check passes with 797 tests.
+- Everything is committed on `main`, and the full check passes with 799 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -104,13 +109,33 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 21. **RNNoise is not good enough for voice samples:** "Quieter pauses" did not remove the small sound between words. Other models are looked into (2026-12-17).
 22. **H.264 comes straight from the cameras,** with a new connector Cameras that reads RTSP itself (DESIGN 14.15). The camera in Home Assistant stays. The small stream comes first, with its sound. Sound is decoded with FAAD2, which has the licence GPL-2.0 (2026-12-17).
 23. **Quieter pauses reach short gaps** (2026-12-18). Speech was held for 100 ms on each side, so gaps of up to 200 ms were never changed. Now it is 30 ms. RNNoise's result also came 20 ms late, which gave an echo when "Remove noise" was below 100%.
+24. **What is said in one go can be chosen** (2026-12-18): each sentence, the first one and then the rest together, or everything (DESIGN 14.11). Each sentence is still what is used if nothing is chosen.
 
 ## Next tasks, in this order
 
 1. **Try the doorbell with the plugin Cameras** together, see "First, when you are back", and then the large stream as a higher quality.
-2. **Find out if the small sound between words is still there** in a voice that is made again, with "Remove noise" at 100%. If it is, try the models below with that recording, since the sounds in the comparison were added to public recordings and may be different. Agree on a model before building.
+2. **Remove the soft sound before each sentence,** when questions 2 to 4 are answered. Change DESIGN 14.11 first.
 3. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
 4. **The rest of step 11,** video and direct streams. Agree on the details first.
+
+**Where the "k" comes from, found on 2026-12-18.** A recording that is used at home has a soft sound between its first two sentences. OmniVoice read 60 sentences with each version of it:
+
+| Sample | Sentences with a sound alone before the first word | How loud it is | First word after |
+|---|---|---|---|
+| cleaned as now, with RNNoise | 49 of 60 | -20 dB | 0.63 s |
+| the same, with the soft sound cut out | 21 of 60 | -33 dB | |
+| cleaned with DPDFNet | 14 to 19 of 60 | -33 dB | 0.23 to 0.29 s |
+
+In a text of five pieces, it came this many times:
+
+| What is said in one go | Cleaned as now | With DPDFNet |
+|---|---|---|
+| each sentence | 3.6 | 0.7 |
+| the first, then the rest | 1.8 | 0.2 |
+| everything | 0.6 | 0 |
+
+- **The words were as clear in all three ways,** and the first sound came after 0.6 seconds in each of them when the whole text was there already.
+- **The text of the sample should be there for OmniVoice.** Without it, 39% of the words were wrong with this recording.
 
 **Models for removing noise, compared on 2026-12-18.** Breaths, mouth sounds, clicks, hum and a faint voice were put between the words of 12 recordings, 30 dB under the speech. Then Pocket copied voices from some of them.
 
@@ -122,9 +147,10 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 | DeepFilterNet3 | 27 MB as a program, MIT or Apache-2.0 | not tried, leaves most quiet sounds | 0.9 dB | 0.1 s, 1 thread |
 | GTCRN | 0.5 MB, MIT | not tried, only has 16 kHz | 3.2 dB | 0.06 s |
 
+- **These are public recordings with added sounds,** and in copied voices no model was clearly better there. With the recording above, DPDFNet was.
 - **Any cleaning helped:** the sound between words became 6 to 7 dB quieter in copied voices than without it. Making everything silent that is 25 dB under the speech gave no clear gain there.
 - **RNNoise leaves faint voices,** at 32 dB under the speech. DPDFNet leaves them at 36 and Voice Isolator at 37.
-- **DPDFNet changes the voice less,** and runs in `sherpa-onnx`, which the plugin "Speech on the processor" has already. It would be the one to add, as a choice.
+- **DPDFNet changes the voice less,** and runs in `sherpa-onnx`, which the plugin "Speech on the processor" has already. It would be the one to add.
 
 What is left for controls and graphs is in PLAN, "Own controls on nodes", such as several lines and a history node.
 

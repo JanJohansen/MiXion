@@ -1538,6 +1538,16 @@ The app Audio has the microphones, the speakers, and what turns speech into text
 - **Speech to text:** takes sound, and has the event `heard` with the text, which fits `send` of a conversation.
 - **Text to speech:** takes a stream of text, such as `writing` of a conversation, or the call `say`. It begins with the first sentence while the rest is being written. Code is left out, and signs for headings and bold text are not read. Sound is sent at most 400 ms before it is heard, so `stop` works with any speaker.
 
+**What is said in one go** is the choice `divide` of "Text to speech". Models begin anew each time, so a sound that a model puts before its first word comes as often as that. `divide` of the object `Voices@1` is the usual choice, and is made in Audio, under "Voices".
+
+| Choice | What happens |
+|---|---|
+| `sentences` | Each sentence by itself, and the first may end at a comma. Speech begins early, and follows a text that is being written. It is used if nothing is chosen. |
+| `first` | The first one by itself, and then the rest together. If more is still being written when only 1.5 seconds are left to hear, what is complete is said, so that nobody waits. |
+| `all` | Everything together. Nothing is heard until all of it has been written. |
+
+At most about 400 letters are said in one go, since OmniVoice divides a longer text by itself. The older Pocket (14.12) always divides a text into sentences.
+
 `examples/flows/talk-with-an-agent.json` is a flow with both, and can be imported in Flows. A model must then be chosen on its agent.
 
 **In Chat,** a button beside the field for messages does the same without a flow. The page makes the same two nodes for itself, which are removed when it is closed. What is said is sent as a message, and the answer is read aloud. The answer to a typed question is not. Pressing the button also stops the answer in the conversation that is shown. "Be silent" only stops the voice, and the rest can be read.

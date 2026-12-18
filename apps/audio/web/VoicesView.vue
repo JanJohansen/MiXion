@@ -7,15 +7,24 @@ import { addressOf, useAudio } from "./store";
 const { voices, maker } = useAudio();
 const { value: usual } = useValue(() => maker.value?.ins.voice);
 const known = computed(() => (voices.value.some(({ id }) => id === usual.value) ? usual.value! : ""));
+const { value: divide } = useValue(() => maker.value?.ins.divide);
+const WAYS = [
+  ["sentences", "Each sentence by itself"],
+  ["first", "The first sentence, then the rest together"],
+  ["all", "Everything at once, when it has been written"],
+] as const;
+type Way = (typeof WAYS)[number][0];
 const problem = ref("");
-async function choose(id: string) {
+async function attempt(action: () => Promise<unknown>) {
   problem.value = "";
   try {
-    await maker.value!.ins.voice.set(id || null);
+    await action();
   } catch (error) {
     problem.value = (error as Error).message;
   }
 }
+const choose = (id: string) => attempt(() => maker.value!.ins.voice.set(id || null));
+const chooseWay = (event: Event) => attempt(() => maker.value!.ins.divide.set((event.target as HTMLSelectElement).value as Way));
 </script>
 
 <template>
@@ -38,6 +47,20 @@ async function choose(id: string) {
         </label>
         <a :href="addressOf('voice', id)">Change</a>
       </div>
+    </section>
+    <section class="panel">
+      <h2>What is said in one go</h2>
+      <label class="row">
+        Usually
+        <select :value="divide ?? 'sentences'" :disabled="!maker" @change="chooseWay">
+          <option v-for="[way, label] in WAYS" :key="way" :value="way">{{ label }}</option>
+        </select>
+      </label>
+      <p class="dim">
+        Sentence by sentence, speech begins early, but a sound that a model puts before its first word comes in each of
+        them. Together, they sound more like one text. With everything at once, nothing is heard until all of it has
+        been written. Each "Text to speech" in a flow can have its own choice.
+      </p>
     </section>
     <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
     <p v-if="!maker" class="warn">The program of the Audio app is not running.</p>

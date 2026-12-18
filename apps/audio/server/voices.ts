@@ -12,6 +12,7 @@ const LONGEST = 15;
 const LONGEST_TEXT = 1000;
 const MOST = 100;
 
+export type Divide = "sentences" | "first" | "all";
 type Settings = Record<string, Record<string, Json>>;
 interface Voice {
   name: string;
@@ -63,6 +64,11 @@ export class Voices {
   /** The voice that somebody has chosen, or the usual one. Null if the model should use its own. */
   choose(wanted: string | null): VoiceChoice | null {
     return this.#known.get(wanted || this.#maker?.ins.voice.value || "")?.choice ?? null;
+  }
+
+  /** What is said in one go, if the node has not chosen. */
+  get divide(): Divide {
+    return this.#maker?.ins.divide.value ?? "sentences";
   }
 
   async #create(name: string, text: string, base64: string): Promise<{ object: string }> {

@@ -631,7 +631,15 @@ export const STANDARD_TYPES = [
     version: 1,
     description: "Makes voices, and knows which one is used if nothing else is chosen",
     tags: ["ai", "system"],
-    ins: { voice: { type: "ref", of: "Voice@1", description: "The usual voice. Without one, each model has its own" } },
+    ins: {
+      voice: { type: "ref", of: "Voice@1", description: "The usual voice. Without one, each model has its own" },
+      divide: {
+        type: "enum",
+        options: ["sentences", "first", "all"],
+        default: "sentences",
+        description: "What is usually said in one go: each sentence, the first one and then the rest together, or everything",
+      },
+    },
     calls: {
       create: {
         args: {
@@ -673,6 +681,13 @@ export const STANDARD_TYPES = [
       text: { type: "text", description: "Such as `writing` of a conversation" },
       voice: { type: "ref", of: "Voice@1", setting: true, description: "Without one, the usual voice" },
       model: { type: "ref", of: "TextToSpeechModel@1", setting: true, description: "Without one, the one with the highest priority" },
+      divide: {
+        type: "enum",
+        options: ["usual", "sentences", "first", "all"],
+        default: "usual",
+        setting: true,
+        description: "What is said in one go: each sentence, the first one and then the rest together, or everything when it has been written",
+      },
     },
     outs: {
       audio: { type: "audio", description: "It works only while somebody receives this" },

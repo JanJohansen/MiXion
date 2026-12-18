@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Sentences, speakable } from "../server/sentences";
+import { Sentences, speakable, together } from "../server/sentences";
 
 /** As it comes from a model: a few letters at a time. */
 function divide(text: string, size = 3): string[] {
@@ -51,4 +51,12 @@ test.each([
   ["Outside,", "Outside,"],
 ])("%j is read as %j", (text, spoken) => {
   expect(speakable(text)).toBe(spoken);
+});
+
+test("pieces are said together, up to a length, and lines without a sign at the end are kept apart", () => {
+  const pieces = ["Here:", "one", "two", "It is late,", '"and dark."', "Bye"];
+  expect(together(pieces, 20)).toBe("Here: one. two.");
+  expect(together(pieces, 100)).toBe('It is late, "and dark." Bye');
+  expect(pieces).toEqual([]);
+  expect(together(["A very long sentence.", "More."], 5)).toBe("A very long sentence.");
 });

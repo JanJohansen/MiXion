@@ -78,6 +78,17 @@ export class Sentences {
   }
 }
 
+/** Takes as many pieces as can be said in one go, and at least one. Each must end with a sign, or they would be said as one sentence. */
+export function together(pieces: string[], most: number): string {
+  let text = "";
+  while (pieces.length > 0 && (!text || text.length + pieces[0]!.length < most)) {
+    const piece = pieces.shift()!;
+    const isLast = pieces.length === 0;
+    text += `${text && " "}${piece}${isLast || /[.!?…,;:–]["'”’)]*$/.test(piece) ? "" : "."}`;
+  }
+  return text;
+}
+
 /** Without what is only for the eye, since models write Markdown. */
 export function speakable(text: string): string {
   return (

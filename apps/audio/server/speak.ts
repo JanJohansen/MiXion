@@ -4,8 +4,8 @@ import type { Sound } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import type { ModelList, ReadyModel } from "@mixion/speech";
 import { leaveWithParent } from "./parent";
-import { Sentences } from "./sentences";
-import type { Voices } from "./voices";
+import { Sentences, together } from "./sentences";
+import type { Divide, Voices } from "./voices";
 
 /** Sound is sent so long before it is to be heard. What has been sent can still be heard after `stop`. */
 const AHEAD_MS = 400;
@@ -15,13 +15,20 @@ const MOST_READY_MS = 20_000;
 const PAUSE_MS = 120;
 /** If nothing more comes, what there is of a sentence is read. */
 const QUIET_MS = 3000;
+/** In one go, when sentences are said together. With more than 30 seconds of sound, OmniVoice would divide it by itself. */
+const MOST_LETTERS = 400;
+/** With `first`, the rest is made when only this much can still be heard, even if more is being written. */
+const SOON_MS = 1500;
 
 type Node = OwnedObject<DefinitionOf<"TextToSpeech@1">>;
 
 /** One text, which may still be being written. */
 interface Text {
+  /** What has not been said yet. */
   pieces: string[];
   isComplete: boolean;
+  /** Nothing has been added for a while, so it may be over. */
+  isQuiet: boolean;
   begun: number;
 }
 
@@ -106,15 +113,17 @@ class Speaker {
     if (!text) return;
     let last = this.#texts.at(-1);
     if (!last || last.isComplete) {
-      last = { pieces: [], isComplete: false, begun: performance.now() };
+      last = { pieces: [], isComplete: false, isQuiet: false, begun: performance.now() };
       this.#texts.push(last);
       void this.#work();
     }
+    last.isQuiet = false;
     last.pieces.push(...this.#sentences.add(text));
     this.#wake();
     clearTimeout(this.#quietTimer);
     this.#quietTimer = setTimeout(() => {
       last.pieces.push(...this.#sentences.end());
+      last.isQuiet = true;
       this.#wake();
     }, QUIET_MS);
   }
@@ -150,6 +159,34 @@ class Speaker {
     this.#isWorking = false;
   }
 
+  /** What is said in one go now. It waits until that has been written. Null when there is no more. */
+  async #next(text: Text, isFirst: boolean, player: Player, signal: AbortSignal): Promise<string | null> {
+    const wanted = this.node.ins.divide.value ?? "usual";
+    const divide: Divide = wanted === "usual" ? this.voices.divide : wanted;
+    const { pieces } = text;
+    while (!signal.aborted) {
+      let soon: ReturnType<typeof setTimeout> | undefined;
+      const woken = new Promise<void>((resolve) => {
+        this.#wake = resolve;
+        if (divide === "first" && pieces.length > 0) soon = setTimeout(resolve, Math.max(0, player.leftMs - SOON_MS) + 10);
+      });
+      if (pieces.length > 0) {
+        if (divide === "sentences" || (divide === "first" && isFirst)) {
+          clearTimeout(soon);
+          return pieces.shift()!;
+        }
+        const isEnough = text.isComplete || text.isQuiet || pieces.join(" ").length >= MOST_LETTERS;
+        if (isEnough || (divide === "first" && player.leftMs <= SOON_MS)) {
+          clearTimeout(soon);
+          return together(pieces, MOST_LETTERS);
+        }
+      } else if (text.isComplete) return null;
+      await woken;
+      clearTimeout(soon);
+    }
+    return null;
+  }
+
   /** Makes the speech and sends it at the same time, since making it is faster. */
   async #read(text: Text, signal: AbortSignal): Promise<void> {
     const player = new Player(this.node, signal, () => {
@@ -161,16 +198,14 @@ class Speaker {
     let model: ReadyModel | null = await this.models.use(this.node.ins.model.value);
     let problem = "";
     try {
-      for (let index = 0; ; index++) {
-        while (index >= text.pieces.length && !text.isComplete && !signal.aborted) {
-          await new Promise<void>((resolve) => (this.#wake = resolve));
-        }
-        if (signal.aborted || index >= text.pieces.length) break;
+      for (let isFirst = true; ; isFirst = false) {
+        const piece = await this.#next(text, isFirst, player, signal);
+        if (piece === null) break;
         const voice = this.voices.choose(this.node.ins.voice.value);
         while (model && !signal.aborted) {
           let hasSound = false;
           try {
-            for await (const sound of model.speak(text.pieces[index]!, voice, signal)) {
+            for await (const sound of model.speak(piece, voice, signal)) {
               hasSound = true;
               this.node.outs.usedModel.set(model.name);
               await player.add(sound);
@@ -214,6 +249,11 @@ class Player {
   ) {
     signal.addEventListener("abort", () => this.#wake());
     this.#sending = this.#send();
+  }
+
+  /** How long there is still something to hear. */
+  get leftMs(): number {
+    return this.#readyMs + Math.max(0, this.#at - performance.now());
   }
 
   /** Waits if there is much already. */

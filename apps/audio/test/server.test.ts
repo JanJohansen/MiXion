@@ -179,6 +179,51 @@ test("it is sent only a little before it is heard, and can be interrupted", asyn
   expect(said[1]).toBe("But this.");
 });
 
+test("it can be chosen what is said in one go", async () => {
+  const { user } = await setUp(["TextToSpeechModel@1"]);
+  const writer = await user.share(await user.defineType({ name: "test.Writer", version: 1, outs: { text: "text" } }), { key: "writer" });
+  const node = await user.create("TextToSpeech@1");
+  await user.link(writer.outs.text, node.ins.text);
+  const { said, isOver } = listenTo(node.outs.audio);
+  await until(() => writer.outs.text.isActive);
+  const isSaid = (count: number) => until(() => said.length === count && isOver());
+  // A space is only there between sentences that are said together.
+  await node.calls.say({ text: "One. Two. Three." });
+  await isSaid(1);
+  expect(said[0]).toBe("One.Two.Three.");
+
+  // The usual choice is used, until the node has its own.
+  const usual = user.object("plugin-audio/voices", "Voices@1").ins.divide;
+  await usual.set("first");
+  await node.calls.say({ text: "One. Two. Three." });
+  await isSaid(2);
+  expect(said[1]).toBe("One.Two. Three.");
+  // If the rest is not complete when the first is nearly over, what there is of it is said.
+  writer.outs.text.write("One. Two. Three. Fo", { start: true });
+  await until(() => said[2] === "One.Two. Three.");
+  writer.outs.text.write("ur.", { end: true });
+  await isSaid(3);
+  expect(said[2]).toBe("One.Two. Three.Four.");
+
+  await node.ins.divide.set("all");
+  writer.outs.text.write("One. Two. ", { start: true });
+  await Bun.sleep(200);
+  expect(said).toHaveLength(3);
+  writer.outs.text.write("Three", { end: true });
+  await isSaid(4);
+  expect(said[3]).toBe("One. Two. Three");
+  // A text that never ends is said when nothing more comes.
+  writer.outs.text.write("One. Two", { start: true });
+  await until(() => said[4] === "One. Two");
+  // Somebody interrupts while it waits.
+  writer.outs.text.write(" More. ");
+  await node.calls.stop();
+  await until(isOver);
+  await node.calls.say({ text: "Last. One." });
+  await isSaid(6);
+  expect(said[5]).toBe("Last. One.");
+});
+
 test("another model goes on when one fails", async () => {
   const { user, connect, data } = await setUp(["TextToSpeechModel@1"]);
   const other = await serveModel(connect("better"), {
