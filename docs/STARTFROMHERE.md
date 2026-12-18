@@ -128,7 +128,7 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 ## Next tasks, in this order
 
 1. **Measure how well real models make flows** (PLAN 11B), with `bun scripts/flow-models --url <address of a model server>`. This needs a model on the graphics card, so ask first.
-2. **The rest of dashboards** (PLAN 11D). Next is the dashboard as a node in flows, and then the microphone with the certificate.
+2. **The rest of dashboards** (PLAN 11D). Next is the dashboard as a node in flows, and then the microphone with the certificate. **To decide first:** DESIGN 14.16 says that the type of each dashboard extends `Dashboard@1`. It would then also have the tag `system`, so no agent could use it in a flow, and the dashboard would be offline for a moment each time a button is added. Proposed instead: an object of its own beside each dashboard, with only the ports that its tiles give, and with the dashboard's name.
 3. **Drawing flows on a phone,** which is what is left of PLAN 11C.
 4. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
 
