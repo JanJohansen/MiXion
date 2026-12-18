@@ -17,6 +17,7 @@
       "rung": { "from": "bell.on", "to": "aMinute.input" },
       "show": { "from": "aMinute.output", "to": "screen.on" },
       "picture": { "from": "camera.video", "to": "screen.video" },
+      "sound": { "from": "camera.audio", "to": "screen.audio" },
       "change": { "from": "bell.on", "to": "rings.input" },
       "tell": { "from": "rings.turnedOn", "to": "words.send" },
       "say": { "from": "words.sent", "to": "mouth.say" },

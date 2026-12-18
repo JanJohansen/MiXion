@@ -841,7 +841,7 @@ export default defineControls({
 - **`body` is an area below the ports and the standard controls.** The plugin gets an empty element, and can fill it with any library, or none. Standard controls stay, so a port that the area has a control for is not marked with `control`.
 - **The size is known before anything is drawn,** since the editor places nodes and links by it. The `height` is fixed, and `width` is the least width of the node.
 - **`node` has only the ports of its own object:** `watch` for ins and outs, `on` for events, `set` for ins, `call`, and `listen` for streams. Watching and listening end when the area goes away.
-- **A stream runs while somebody listens,** so a control should only do so while it can be seen. `showVideo` draws the pictures of a `video` stream in an element. As in 11.7, nothing that a flow depends on is kept in the page.
+- **A stream runs while somebody listens,** so a control should only do so while it can be seen. `showVideo` draws the pictures of a `video` stream in an element, and `Speaker` plays the pieces of an `audio` stream. As in 11.7, nothing that a flow depends on is kept in the page.
 - **The ports come from the type, and never from the page.** Links and flows also work when no browser is open.
 - **The same code is used in the Explorer,** where the area is wider, and later on dashboards.
 - **A mistake is shown in the area.** The rest of the node and the editor go on. Code that never ends can still stop the page.
@@ -851,6 +851,8 @@ export default defineControls({
 The node **Graph** is made in this way, with D3. It draws its in `points`, such as those from Collect, or `values` without times. It remembers nothing, so everything that has a list can be shown.
 
 The node **Screen** shows the `video` that is linked to it, with the time of the picture. It receives only while its in `on` is true and the node can be seen in a page, so a camera rests otherwise. A flow can turn it on, such as when somebody rings at the door.
+
+**Screen also plays the `audio` that is linked to it,** in the page that shows it, so it does not take the speaker that a voice uses. Sound is off in each page until somebody presses "Sound" on the node, since browsers allow none before that, and several pages can show the same node. It comes only while the picture does. If it falls more than half a second behind, some of it is left out.
 
 Later, a plugin may change more of a node than the `body`, with a template for the whole node. The editor will still draw the ends of links.
 

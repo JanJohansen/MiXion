@@ -58,6 +58,15 @@ const coloursOf = async (canvas) => {
 const openPage = async (context) => {
   const opened = await context.newPage();
   opened.setDefaultTimeout(15_000);
+  // Counts the pieces of sound that are played, if they are not silent.
+  await opened.addInitScript(() => {
+    window.played = 0;
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.context.state === "running" && this.buffer.getChannelData(0).some((sample) => Math.abs(sample) > 0.01)) window.played++;
+      return start.apply(this, args);
+    };
+  });
   opened.on("pageerror", (error) => errors.push(error.stack));
   return opened;
 };
@@ -226,7 +235,19 @@ try {
     await picture.waitFor();
     await sleep(500);
     check("the node shows H.264", await picture.isVisible());
+    // The sound of the camera, without the speaker that the voice uses.
+    const played = () => page.evaluate(() => window.played);
+    check("no sound before somebody turns it on", (await played()) === 0);
+    await screen.getByRole("button", { name: "Sound off" }).click();
+    await page.waitForFunction(() => window.played > 10);
+    check("then the sound of the camera is heard", (await screen.getByRole("button", { name: "Sound on" }).count()) === 1);
     await page.screenshot({ path: `${here}/camera-h264-flow.png` });
+    await screen.getByRole("switch").or(screen.getByRole("checkbox")).first().click();
+    await screen.getByText("Off", { exact: true }).waitFor();
+    await sleep(500);
+    const before = await played();
+    await sleep(1000);
+    check("and it ends with the picture", (await played()) === before);
   });
 
   check("no page errors", errors.length === 0, errors.join("\n"));

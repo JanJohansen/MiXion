@@ -12,11 +12,11 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 Last updated 2026-12-18. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, is built, and has been used at home. A new model for speech begins to speak after about 0.8 seconds instead of 1.8. The doorbell can be seen through Home Assistant, with 3 pictures each second, and the new plugin Cameras gets H.264 and sound straight from a camera. It has only been tried with a pretended camera, and the real doorbell is tried next. The soft "k" before each sentence comes from a soft sound in the voice sample, which RNNoise keeps and OmniVoice copies. Samples are now cleaned with DPDFNet, which removes most of it, and it can be chosen what is said in one go, which makes it come less often. The cleaning of samples had two mistakes, which are corrected.
+**In short:** step 10, audio and voice, is built, and has been used at home. A new model for speech begins to speak after about 0.8 seconds instead of 1.8. The doorbell can be seen through Home Assistant, with 3 pictures each second, and the new plugin Cameras gets H.264 and sound straight from a camera. It works with the real doorbell, also its sound, which the node Screen can play. The soft "k" before each sentence comes from a soft sound in the voice sample, which RNNoise keeps and OmniVoice copies. Samples are now cleaned with DPDFNet, which removes most of it, and it can be chosen what is said in one go, which makes it come less often. The cleaning of samples had two mistakes, which are corrected.
 
 ## First, when you are back
 
-1. **Run `bun install`, and restart MiXion.** The core and the SDK have been changed for video, the core also for speech, and there are new plugins.
+1. **Run `bun install`, and restart MiXion.** The core and the SDK have been changed for video, the core also for speech, the node Screen has got sound, and there are new plugins.
 2. **Turn cameras on:** Administration, Home Assistant, "Include cameras", and save. It needs no new approval. Open the camera in the Explorer and press Receive: it tells how many pictures come each second. Of a Reolink camera, Home Assistant only has "Fluent" from the start, which is enough.
 3. **Import the flow for the doorbell** in Flows, from [examples/flows/somebody-at-the-door.json](../examples/flows/somebody-at-the-door.json). Choose the "Visitor" sensor, the camera and this browser instead of those in the file, then deploy. When somebody rings, the picture is shown for a minute, and "Somebody is at the door" is said. The app Audio must be open in the browser that speaks.
 4. **A smooth picture from the doorbell, with sound:** turn RTSP on in the Reolink app, under the settings for the network. Approve "Cameras" in Administration, add a camera named Doorbell with the address `rtsp://<the doorbell's address>/h264Preview_01_sub`, a user of the doorbell and its password, and save. Open it in the Explorer and press Receive on `video` and on `audio`. Then import [examples/flows/somebody-at-the-door-video.json](../examples/flows/somebody-at-the-door-video.json), which is the flow from 3 with this camera. Remove or stop the flow from 3 first, since only one flow can speak in the browser.
@@ -38,9 +38,7 @@ If these have not been done already:
 
 Answer by number. Each has a suggestion.
 
-1. **How does the doorbell's H.264 look,** and how many pictures come each second? It is tried on 2026-12-18. The Explorer tells it. If it shows a problem, it tells what is wrong, such as H.265 or a refused password. Suggestion: if it works, the large stream comes next, as a higher quality.
-2. **Does the camera give sound?** Neither flow for the doorbell plays it: they only say "Somebody is at the door". Press Receive on `audio` of the camera in the Explorer, which shows the format and how much comes each second, but does not play it. To hear it, stop the flow for the doorbell, and link `audio` of the camera to `audio` of a browser with the Audio app open.
-3. **Should the node Screen also play sound?** It would get an in `audio`, and play it in the browser that shows the picture, while it is on and somebody has turned the sound on. Now a speaker only takes one link, so a camera and a voice cannot share it. Suggestion: yes.
+1. **Should the large stream of the doorbell come next,** as a higher quality? Suggestion: yes. It is `h264Preview_01_main`, and can already be tried by changing the address in the settings of the camera.
 
 ## Where we are
 
@@ -49,7 +47,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **MiXion can hear and speak** (DESIGN 14.11 to 14.13): the app Audio, the nodes "Speech to text" and "Text to speech", a button in Chat, voices, and models with priorities. It was tested in a browser with the real models for speech, but the person was a computer voice and the language model was pretended. The first sound came 1.3 seconds after the button was released. It has been used at home since, with a real microphone and Qwen on Seppia.
 - **Streams work** (DESIGN 10 and 13.3): text, records, sound and video through the hub, while somebody receives them, and nothing is kept. They can be linked in the Explorer and in flows, and the Recorder keeps `records`. `bun examples/streams.ts` shows how it works, and `bun scripts/load-test.ts` measures it.
 - **Cameras in Home Assistant can be watched** (DESIGN 14.5), in the Explorer and on the new node Screen, once they are turned on in the settings. A camera only works while somebody sees it. The real doorbell gives 3 pictures each second this way.
-- **Cameras give H.264 and sound straight from the camera** (DESIGN 14.15), with the new plugin Cameras, which reads RTSP itself. Browsers decode the video with WebCodecs, and the sound becomes samples with FAAD2. It was tested in a browser with a pretended camera that sends a test picture and a tone, in the Explorer and on the node Screen, but not with the real doorbell.
+- **Cameras give H.264 and sound straight from the camera** (DESIGN 14.15), with the new plugin Cameras, which reads RTSP itself. Browsers decode the video with WebCodecs, and the sound becomes samples with FAAD2. It was tested in a browser with a pretended camera that sends a test picture and a tone, in the Explorer and on the node Screen. The real doorbell works too, with sound (2026-12-18).
 - **A flow can ask an agent, and an agent can use a flow** (DESIGN 14.7): the nodes "Ask an agent" and "Tool for agents". It was tested in a browser with Pi and a pretend model, without the internet and after a restart, but not with a real model.
 - **There is a chat app.** It has conversations, agents and cleaning up, and is described in DESIGN 14.7. It was tested with `basic`, the harness without tools, in a browser with Seppia: two windows in the same conversation, stopping, a restart in the middle of an answer, and Seppia turned off.
 - **Pi is a plugin** (DESIGN 14.9). Its agents can find, read and change things in MiXion, and use files and commands after a person has said yes. It is configured with Pi's normal files and can extend itself. It was tested in a browser with a pretend model server: a lamp, a command, a tool that it wrote itself, a restart in the middle, and an agent that does not ask. It was also tried with Qwen on Seppia: it used the tools as it should, said so when a lamp was not there, accepted a no, and made itself a tool and a skill that worked.
@@ -111,10 +109,11 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 23. **Quieter pauses reach short gaps** (2026-12-18). Speech was held for 100 ms on each side, so gaps of up to 200 ms were never changed. Now it is 30 ms. RNNoise's result also came 20 ms late, which gave an echo when "Remove noise" was below 100%.
 24. **What is said in one go can be chosen** (2026-12-18): each sentence, the first one and then the rest together, or everything (DESIGN 14.11). Each sentence is still what is used if nothing is chosen.
 25. **DPDFNet cleans samples of voices** when it is installed, and RNNoise otherwise (2026-12-18, DESIGN 14.11). Both can be chosen. Samples for the older Pocket begin with 350 ms of silence. A sound before the first word is not cut from what a model says yet.
+26. **The node Screen plays the sound of a camera** in the page that shows it, so it does not take the speaker that a voice uses (2026-12-18, DESIGN 11.8). It is off until somebody presses "Sound off" on the node. A flow that was imported before this needs a link from `audio` of the camera to `audio` of the Screen.
 
 ## Next tasks, in this order
 
-1. **Try the doorbell with the plugin Cameras** together, see "First, when you are back", and then the large stream as a higher quality.
+1. **The large stream of the doorbell** as a higher quality, when the question above is answered.
 2. **Hear if the "k" is gone** in a voice that is made again with DPDFNet. If some of it is left, cutting a sound that stands alone before the first word can be looked into. It waits, since it could cut real speech.
 3. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
 4. **The rest of step 11,** video and direct streams. Agree on the details first.
@@ -172,6 +171,7 @@ What is left for controls and graphs is in PLAN, "Own controls on nodes", such a
 - **A browser test must choose its pretend model server by name.** LM Studio is found by itself, and a question to it loads a real model.
 - **The browser tests are in [scripts/agentScripts](../scripts/agentScripts/README.md).** They work in a copy of the repository, also with what is not committed. The long ones have parts, such as `node voice.mjs chat`.
 - **`voice.mjs` needs models for speech.** Without `SPEECH_MODELS` it installs them, about 880 MB. Those that were used on 2026-12-17 were in a temporary folder, which may be gone. Its part `voices` needs `VOICE_SAMPLE`, of at most 12 seconds. Pocket by Kyutai is only tried if `KYUTAI` tells where its files are, and OmniVoice if `OMNIVOICE` tells where a Python that has it is.
+- **A browser is only in the list of nodes in Flows while its Audio app is open.** It is in a group named `browser-` and some letters. Another browser, or another address of MiXion such as `localhost` instead of a name, is another object, so a node in a flow must be replaced then.
 - **A call has at most 1 MB,** which a test with a short sound does not show. Larger things are sent in parts or as a stream.
 - **An agent in a flow waits until somebody answers it,** so give it rules that do not ask.
 - **LM Studio** answers on port 1234, also when no model is loaded. `/api/v0/models` has more details than `/v1/models`. Ollama is installed, but was not running.

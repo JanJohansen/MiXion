@@ -17,6 +17,7 @@ import type { Json } from "@mixion/core";
 import type { StreamListener, StreamOptions } from "./typed";
 
 export type { Picture, Sound } from "@mixion/core";
+export { apart, Speaker, stereoOf } from "./speaker";
 export { showVideo, type VideoView } from "./video";
 
 /** The object that is shown. Everything that a control does goes through its ports. */

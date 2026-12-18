@@ -6,7 +6,7 @@ import { whileSeen } from "../controls/seen";
 test("the program of the node does not receive the video, so a camera can rest", async () => {
   const { node, stop } = await tryOperator(operators[0]!, {});
   expect(await node.ins.on!.get()).toBe(true);
-  expect(operators[0]!.type.ins).toHaveProperty("video");
+  expect(Object.keys(operators[0]!.type.ins!)).toEqual(["video", "audio", "on"]);
   await stop();
 });
 
