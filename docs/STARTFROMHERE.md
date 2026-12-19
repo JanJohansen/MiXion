@@ -20,13 +20,13 @@ Last updated 2026-12-19. This file tells where the work stopped, and what is nex
 - **A real model makes dashboards well,** 17 of 18, see "What was measured" below. No question waits for an answer.
 - **Films, Plex, users, and talking through the doorbell wait.**
 
-[DESIGN.md](DESIGN.md) is what is built, [PLAN.md](PLAN.md) the order, and [PROPOSALS.md](PROPOSALS.md) what was agreed on for the look, the dashboards and the agents. [GUIDE.md](GUIDE.md) is for those who use MiXion.
+[DESIGN.md](DESIGN.md) is what is built, [PLAN.md](PLAN.md) the order, and [PROPOSALS.md](PROPOSALS.md) what was agreed on for the look, the dashboards and the agents. [GUIDE.md](userguides/GUIDE.md) is for those who use MiXion.
 
 ## First, when you are back
 
 1. **Restart MiXion,** if it says that there is a new version, and then **approve Pi again** in Administration. It asks for a new permission, to act for whoever asks. Until then, its agents do not answer.
 2. **Turn on the microphone and the speaker** in Settings, at the bottom left, in each browser that flows use or that you want to talk with. The app Audio does not do it any more, so a flow that speaks in a browser is silent until then. The nodes in flows stay as they are. Then hold the microphone among the icons, and ask something. Browsers that may not talk with agents yet ask for that permission by themselves, after the restart.
-3. **Let a tablet use MiXion,** when there is time for it. [TABLETS.md](TABLETS.md) tells how, step by step.
+3. **Let a tablet use MiXion,** when there is time for it. [TABLETS.md](userguides/TABLETS.md) tells how, step by step.
 4. **Give a tablet or a guest the profile User** in Administration, when its browser is approved. It can then use everything, but not change dashboards, flows or agents, and neither can an agent that it asks. Browsers that are known already keep what they can do. A new browser asks for the profile User from the start.
 5. **Deploy your flows again,** one by one. Those from before 2026-12-19 go on as they are, but may do everything. Flows shows a line about it at the top. After a deploy, a flow may do what the one who deployed it may do. Administration shows them under "Flows and agents".
 6. **Put a dashboard into a flow.** Add a tile of the kind "A button for flows" or "A text from a flow", and find the dashboard under the devices in Flows.
@@ -37,15 +37,14 @@ Last updated 2026-12-19. This file tells where the work stopped, and what is nex
 11. **Let an agent make a dashboard.** Restart MiXion first. In Chat, write "Help me make a dashboard for the kitchen, with the lamps and a graph of the temperature". It shows what will be on it, and asks. The agent needs "Things in MiXion" to be more than reading.
 12. **Try what is new in Chat,** after MiXion has been restarted: the button with a speaker beside "Hold to talk" reads all answers aloud, the one with a picture sends pictures, and the list beside it chooses how much the model thinks. The last two are only there if the model server says that the model can. The agent has the usual choices.
 13. **Choose what is said in one go** in Audio, under "Voices". With OmniVoice, try "The first sentence, then the rest together".
-14. **Copy a voice with Pocket 100M,** which is installed. For that, accept the terms at https://huggingface.co/kyutai/pocket-tts, make a token that may read at https://huggingface.co/settings/tokens, and write it in the settings of the plugin.
 
 If these have not been done already:
 
-15. **Approve "Speech on the processor" and "OmniVoice"** in Administration. Then open **Audio**, choose "Models", and press Install on each: about 660 MB, 200 MB, 15 MB and 9 GB. If there is a Python with OmniVoice already, give its whole path in the setting "Python" of OmniVoice instead.
-16. **Try it** in Audio, under "Try it", then make a voice under "Voices", and talk in Chat with the new button beside the field for messages.
-17. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The sound of the browser must be turned on in Settings, where the button must talk with the flows. Stop the flow after trying it.
-18. **Browsers that are known already** ask for a new permission, to share their microphone and speaker. If Settings or the button in Chat says that it is denied, approve the browser again in Administration.
-19. **Approve "Outside agents (MCP)"** in Administration, if programs outside MiXion should use the things in it. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
+14. **Approve "Speech on the processor" and "OmniVoice"** in Administration. Then open **Audio**, choose "Models", and press Install on each: about 660 MB, 200 MB, 15 MB and 9 GB. If there is a Python with OmniVoice already, give its whole path in the setting "Python" of OmniVoice instead.
+15. **Try it** in Audio, under "Try it", then make a voice under "Voices", and talk in Chat with the new button beside the field for messages.
+16. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The sound of the browser must be turned on in Settings, where the button must talk with the flows. Stop the flow after trying it.
+17. **Browsers that are known already** ask for a new permission, to share their microphone and speaker. If Settings or the button in Chat says that it is denied, approve the browser again in Administration.
+18. **Approve "Outside agents (MCP)"** in Administration, if programs outside MiXion should use the things in it. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
 
 ## Questions to be answered
 
@@ -156,13 +155,14 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 47. **The profile User may create the two nodes for speech** (2026-12-19), since it could not talk with an agent without them.
 48. **"New conversation" is beside the answer** that the button to talk shows, and on the tile of a dashboard (2026-12-19). The 10 minutes stay.
 49. **Only one voice reads aloud at a time in a browser** (2026-12-19, DESIGN 14.11). An answer goes on when its conversation is opened in Chat, where "Be silent" stops it. Before this, Chat and the button both read the same answer. What is shown beside the button also goes away then, and stays away while the conversation goes on in Chat.
-50. **A short guide for users** is in [GUIDE.md](GUIDE.md) (2026-12-19). It is kept short for now.
+50. **A short guide for users** is in [GUIDE.md](userguides/GUIDE.md) (2026-12-19). It is kept short for now.
 51. **MiXion should work with many models** (2026-12-19), so a model need not be measured before it is used.
+52. **Pocket 100M works well** at home (2026-12-19), so that task is done.
+53. **What is written for users is in [userguides/](userguides/)** (2026-12-19).
 
 ## Next tasks, in this order
 
-1. **See how it is to talk with an agent while standing at a tablet,** when one has been set up with [TABLETS.md](TABLETS.md).
-2. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
+1. **See how it is to talk with an agent while standing at a tablet,** when one has been set up with [TABLETS.md](userguides/TABLETS.md).
 
 **What was measured about dashboards on 2026-12-19,** with `qwen4-35b-a3b` on Seppia, and six sentences three times each (`bun scripts/dashboard-models`):
 
@@ -237,11 +237,14 @@ What is left for controls and graphs is in PLAN, "Own controls on nodes".
 
 Everything with Claude or GitHub Copilot, choosing a licence for MiXion (then check FAAD2 in the connector Cameras, which is GPL-2.0, and the licences of other parts), the review of the API from step 2, registering the names, and the list "Later" in [PLAN.md](PLAN.md).
 
-**Reminder: try MiXion on a real tablet** with [TABLETS.md](TABLETS.md) (put off on 2026-12-19). Use one tablet first, in Chrome and then in the kiosk browser. To find out: whether the kiosk browser opens MiXion without a warning. An app that shows web pages may not use the file, and then needs a setting in the app, or a certificate from Let's Encrypt.
+**Reminder: try MiXion on a real tablet** with [TABLETS.md](userguides/TABLETS.md) (put off on 2026-12-19). Use one tablet first, in Chrome and then in the kiosk browser. To find out: whether the kiosk browser opens MiXion without a warning. An app that shows web pages may not use the file, and then needs a setting in the app, or a certificate from Let's Encrypt.
 
 **A certificate from Let's Encrypt,** if guests or an app need one that everybody trusts (looked into on 2026-12-19). There is a domain name, whose provider has no way for a program to change its records, a static address, and a port can be opened. The choices, with the suggested one first:
 
-1. **MiXion answers the question itself.** Let's Encrypt asks for a DNS record, `_acme-challenge.home.<domain>`, each time a certificate is renewed. An NS record, added once by hand, can say that the static address answers for that one name. MiXion then has a very small DNS server, on port 53, that only knows this record and only runs during a renewal. It works today, and gives a certificate for `*.home.<domain>`. To find out first: whether the internet provider lets port 53 in.
-2. **Port 80, with a file** (HTTP-01). It works today too, but not for `*`, so the names become public. The router must give another answer inside the home.
-3. **The permanent record, with Google's authority.** It needs a project at Google Cloud and a key that is used once, within 7 days. Google uses version 01 of the standard, and version 04 has another record.
-4. **The permanent record, with Let's Encrypt.** Version 04 of the standard is in its last call, and their server is being changed to it. They have given no date.
+1. **Another DNS provider answers for that one record.** A CNAME, added once by hand, points `_acme-challenge.home.<domain>` to a name at a provider that programs can change, such as deSEC. Let's Encrypt follows it. A ready-made program such as `lego` then gets and renews a certificate for `*.home.<domain>`, and MiXion uses the files with `--hostname`, `--cert` and `--key`, as it can today. No port is opened, and nothing must be built. Not tried yet. Later, MiXion could do this itself.
+2. **MiXion answers the question itself.** Let's Encrypt asks for a DNS record, `_acme-challenge.home.<domain>`, each time a certificate is renewed. An NS record, added once by hand, can say that the static address answers for that one name. MiXion then has a very small DNS server, on port 53, that only knows this record and only runs during a renewal. It works today, and gives a certificate for `*.home.<domain>`. To find out first: whether the internet provider lets port 53 in.
+3. **Port 80, with a file** (HTTP-01). It works today too, but not for `*`, so the names become public. The router must give another answer inside the home.
+4. **The permanent record, with Google's authority.** It needs a project at Google Cloud and a key that is used once, within 7 days. Google uses version 01 of the standard, and version 04 has another record.
+5. **The permanent record, with Let's Encrypt.** Version 04 of the standard is in its last call, and their server is being changed to it. They have given no date.
+
+Certificates from Let's Encrypt last for 90 days, for 64 from 2027-02-10, and for 45 from 2028-02-16, so renewing by hand is only good for a try.

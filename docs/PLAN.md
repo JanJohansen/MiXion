@@ -331,7 +331,7 @@ Wanted since 2026-12-18. A dashboard is a page in MiXion, with an editor where t
 - [x] MiXion's own scenes, with brightness and colour temperature for the lamps. What a slider changes counts until a scene is chosen again, and "Save" keeps it (2026-12-18, DESIGN 14.17)
 - [x] Making groups with scenes, and a tile for them (2026-12-18)
 - [x] Graph and camera (2026-12-18)
-- [x] A certificate that tablets and phones trust, which the microphone and H.264 need (2026-12-19, DESIGN 12.6). MiXion makes it, and one file is installed on each tablet, as [TABLETS.md](TABLETS.md) tells. Trying it on a real one is under "Later"
+- [x] A certificate that tablets and phones trust, which the microphone and H.264 need (2026-12-19, DESIGN 12.6). MiXion makes it, and one file is installed on each tablet, as [TABLETS.md](userguides/TABLETS.md) tells. Trying it on a real one is under "Later"
 - [x] The microphone and the speaker of a browser on every page, and a button to talk with an agent, also as a tile (2026-12-19, DESIGN 14.11 and 14.16)
 - [x] Dashboards that an agent makes, after a person has said yes (2026-12-19, DESIGN 14.16)
 - [x] Measuring how well a real model makes them, with `bun scripts/dashboard-models` (2026-12-19): `qwen4-35b-a3b` made 17 of 18 right, in about 2 seconds each
@@ -372,7 +372,7 @@ Still to come:
 - [ ] The same controls on dashboards
 
 ### Later
-- **Trying MiXion on a real tablet** with its own certificate, in Chrome and in a kiosk browser. [TABLETS.md](TABLETS.md) tells how
+- **Trying MiXion on a real tablet** with its own certificate, in Chrome and in a kiosk browser. [TABLETS.md](userguides/TABLETS.md) tells how
 - **Drawing flows on a phone** (moved from step 11C on 2026-12-19). Flows are made on a computer, which needs a proper place to work, and maybe on a tablet
 - **Users and groups** (moved from step 11E on 2026-12-18, prepared in DESIGN 12.4). Until then, a tablet is approved as a device, as today. It needs a design of its own first, and the first thoughts are in [PROPOSALS.md](PROPOSALS.md), section 6. Agreed: each person can log in, and each tablet has a user of its own. People use a password, and a short PIN to change the user on a tablet that is approved. Done when a tablet that is logged in as a guest can use the light in the living room, and can neither see nor open a lock
 - **Films and Plex** (moved from step 11 on 2026-12-18): the direct route with temporary URLs, a video library, then Plex, and long lists through `Collection`. Done when a film can be paused and searched through without affecting another viewer, a camera and a film can be linked to the same player type, and a library of 5,000 titles can be browsed without downloading all of it, in a page that follows its changes

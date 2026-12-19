@@ -52,7 +52,7 @@ Use a computer, since flows are hard to draw on a phone.
 4. Choose a node to change its settings to the right, such as how many seconds it waits.
 5. Press **Deploy**. Nothing happens in the house before that.
 
-If no node does what you need, "New function" and "New script" let you write one. There are flows to import in [examples/flows](../examples/flows).
+If no node does what you need, "New function" and "New script" let you write one. There are flows to import in [examples/flows](../../examples/flows).
 
 ## Let an agent help
 
