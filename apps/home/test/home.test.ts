@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { type Descriptor, EVERYTHING, NOTHING, type Offer } from "@mixion/core";
-import { addressIn, hashOf, parseAddress, urlInFrame } from "../web/address";
+import { addressIn, hashOf, HOME, parseAddress, SETTINGS, urlInFrame } from "../web/address";
 import { changesOf, choicesFor, contentsOf, describePermissions, entriesToAdd, profileOf, temporaryId, withProfile } from "../web/logic";
 
 test("the address of the page leads to what an app shows, and back", () => {
@@ -16,6 +16,8 @@ test("the address of the page leads to what an app shows, and back", () => {
     expect(addressIn(origin + url, origin)).toEqual(address);
     expect(hashOf(address)).toBe(hash);
   }
+  // A link from an app to Settings.
+  expect(addressIn("/apps/home/#/home/settings", origin)).toEqual({ app: HOME, path: SETTINGS });
   expect(parseAddress("")).toEqual({ app: "", path: "" });
   expect(parseAddress("#/../evil")).toEqual({ app: "", path: "" });
   // Somewhere in an app that it has no address for.
@@ -36,7 +38,7 @@ test("permissions are described in words", () => {
 });
 
 test("a profile is recognised by its permissions, and keeps what a device shares", () => {
-  const wants = { ...NOTHING, share: ["AudioStation"], read: ["*"], control: ["*"] };
+  const wants = { ...NOTHING, share: ["AudioStation"], read: ["*"], control: ["*"], create: ["SpeechToText", "TextToSpeech"] };
   expect(profileOf(wants)).toBe("user"); // What a browser asks for.
   for (const name of ["user", "developer"] as const) {
     expect(withProfile(name, wants)).toMatchObject({ share: ["AudioStation"], admin: false });

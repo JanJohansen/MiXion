@@ -2,6 +2,7 @@
 // An agent: which model answers, and how it should behave.
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { useHub } from "@mixion/sdk/vue";
+import type { ReadAloud } from "@mixion/ui/talk-logic";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
 import {
   addressOf,
@@ -9,7 +10,6 @@ import {
   type Model,
   modelChoices,
   type Provider,
-  type ReadAloud,
   type Rules,
   rulesFor,
   type Things,

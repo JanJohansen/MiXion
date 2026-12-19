@@ -6,7 +6,7 @@ import FormDialog from "@mixion/ui/FormDialog.vue";
 import { useLists } from "@mixion/ui/lists";
 import { newId } from "@mixion/ui/text";
 import { computed, ref, watch } from "vue";
-import { type Content, isFlowKind, mainPorts, newPort, numberOuts, placeNew, shownOuts, SIZES, suggest } from "../shared/tiles";
+import { canShow, type Content, isFlowKind, newPort, numberOuts, placeNew, shownOuts, SIZES, suggest } from "../shared/tiles";
 import ObjectPicker from "./ObjectPicker.vue";
 
 const props = defineProps<{
@@ -20,8 +20,7 @@ const emit = defineEmits<{ close: [] }>();
 const { objects, types } = useLists();
 const controls = useControls();
 const hasArea = (type: ResolvedType) => controls?.bodies.value.has(type.id) ?? false;
-const fits = (type: ResolvedType) =>
-  hasArea(type) || shownOuts(type).length > 0 || Object.keys(mainPorts(type)).length > 0;
+const fits = (type: ResolvedType) => hasArea(type) || canShow(type);
 
 const was = props.tile ? props.content.tiles?.[props.tile] : undefined;
 const KINDS = { object: "One thing", graph: "A graph", button: "A button for flows", text: "A text from a flow" };

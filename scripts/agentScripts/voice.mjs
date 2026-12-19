@@ -102,7 +102,7 @@ async function talk(file) {
   const button = page.getByRole("button", { name: /Hold to talk|Wait|Speak now/ });
   await button.hover();
   await page.mouse.down();
-  await page.getByText("Speak now").waitFor();
+  await page.getByText("Speak now").first().waitFor();
   const isSaid = page.evaluate((sound) => window.say(sound), readFileSync(file, "base64"));
   await sleep(500);
   await picture("talking");
@@ -180,7 +180,7 @@ try {
     const button = page.getByRole("button", { name: "Hold to talk" });
     await button.hover();
     await page.mouse.down();
-    await page.getByText("Speak now").waitFor();
+    await page.getByText("Speak now").first().waitFor();
     await sleep(2600);
     await page.mouse.up();
     await page.locator(".heard").waitFor({ timeout: 60_000 });
@@ -190,7 +190,8 @@ try {
     await sleep(300);
     await picture("try");
 
-    await page.getByRole("link", { name: "Microphone and speaker" }).click();
+    await page.goto(`${HOST}/#/home/settings`);
+    await page.getByLabel("Use the microphone").check();
     await page.getByRole("button", { name: "Play a sound" }).click();
     await page.getByText("Playing.").waitFor();
     await picture("station");
@@ -324,12 +325,14 @@ try {
   // --- The flow from examples ---
   await part("flow", async () => {
     const station = page;
-    await station.goto(`${HOST}/apps/audio/`);
-    await station.getByRole("button", { name: "Hold to talk" }).waitFor();
+    await station.goto(`${HOST}/#/home/settings`);
+    await station.getByLabel("Use the microphone").check();
+    await station.getByLabel("The button talks with").selectOption("");
+    await station.getByText("Flows know it as").waitFor();
     page = watched(await context.newPage());
     await page.goto(`${HOST}/apps/flow/`);
     await page.locator('input[type="file"]').setInputFiles(join(root, "examples/flows/talk-with-an-agent.json"));
-    const choice = page.getByLabel("Instead of A browser with the Audio app");
+    const choice = page.getByLabel("Instead of A browser with its sound turned on");
     await choice.selectOption({ index: 1 });
     await picture("import");
     await page.getByRole("button", { name: "Import", exact: true }).last().click();
@@ -346,7 +349,7 @@ try {
     const flow = page;
     page = station;
     await page.bringToFront();
-    ok("the station:", await textOf(page.getByRole("status").last()), "|", (await page.locator(".panel p").allInnerTexts()).join(" "));
+    ok("the station:", await textOf(page.getByText("Flows know it as")));
     await talk(question);
     const released = Date.now();
     await page.getByText("Playing.").waitFor({ timeout: 60_000 });

@@ -2,15 +2,16 @@
 // The icons of all web apps, and the chosen one in a frame beside them. An app that has been opened
 // stays open while others are shown, so nothing in it is lost.
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
-import { firstApp, isSideKey, toggleSideIn } from "@mixion/ui/frame";
+import { firstApp, hasSound, isSideKey, toggleSideIn } from "@mixion/ui/frame";
 import Icon from "@mixion/ui/Icon.vue";
 import { computed, ref, watch, watchEffect } from "vue";
 import { type Address, addressIn, hashOf, HOME, isSameAddress, parseAddress, SETTINGS, urlInFrame } from "./address";
 import { useRestart } from "./restart";
 import { useStore } from "./store";
+import TalkCorner from "./TalkCorner.vue";
 import AdminView from "./views/AdminView.vue";
 
-const { apps, isAdmin, needsRestart, waitingCount } = useStore();
+const { apps, isAdmin, needsRestart, sound, waitingCount } = useStore();
 const { problem, isRestarting, restart } = useRestart();
 const status = useStatus();
 const STATUS_TEXT = { online: "", waiting: "", connecting: "Connecting…", offline: "No connection" };
@@ -90,6 +91,18 @@ function follow(id: string): void {
   chosen.value = shown;
 }
 
+/** A link to an app is shown in its frame here. `id` is the app that the link is in, if it is in one. */
+function openLink(event: MouseEvent, id = ""): void {
+  const link = (event.target as Element).closest?.("a");
+  if (!link || event.defaultPrevented || event.button !== 0) return;
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.hasAttribute("download")) return;
+  const target = addressIn(link.href, location.origin);
+  if (!target || target.app === id) return;
+  event.preventDefault();
+  location.hash = hashOf(target);
+}
+window.addEventListener("click", sound.allow);
+
 function onLoad(id: string): void {
   const shown = shownIn(id);
   const page = frames.get(id)?.contentWindow;
@@ -102,15 +115,8 @@ function onLoad(id: string): void {
   }
   follow(id);
   page.addEventListener("hashchange", () => follow(id));
-  page.document.addEventListener("click", (event) => {
-    const link = (event.target as Element).closest?.("a");
-    if (!link || event.defaultPrevented || event.button !== 0) return;
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.hasAttribute("download")) return;
-    const target = addressIn(link.href, location.origin);
-    if (!target || target.app === id) return;
-    event.preventDefault();
-    location.hash = hashOf(target);
-  });
+  page.document.addEventListener("click", (event) => openLink(event, id));
+  page.document.addEventListener("click", sound.allow);
 }
 </script>
 
@@ -131,6 +137,7 @@ function onLoad(id: string): void {
           <span v-else class="letter" aria-hidden="true">{{ title.slice(0, 1).toUpperCase() }}</span>
         </a>
         <span class="space" />
+        <TalkCorner v-if="hasSound" @click="openLink" />
         <a
           v-if="isAdmin"
           :href="`#/${HOME}`"

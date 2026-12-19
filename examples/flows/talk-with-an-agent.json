@@ -32,7 +32,7 @@
       "mouth": [960, 60]
     }
   },
-  "devices": { "browser/station": { "name": "A browser with the Audio app", "type": "AudioStation@1" } },
+  "devices": { "browser/station": { "name": "A browser with its sound turned on", "type": "AudioStation@1" } },
   "plugins": [],
   "code": {}
 }

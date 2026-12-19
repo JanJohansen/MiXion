@@ -1,40 +1,27 @@
 <script setup lang="ts">
-// Microphones, speakers and voices (DESIGN 14.11).
-import { ApprovalGate, useHub, useStatus } from "@mixion/sdk/vue";
-import { computed, ref, watch } from "vue";
+// Voices, and the models for speech (DESIGN 14.11).
+import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
+import { SETTINGS_URL } from "@mixion/ui/frame";
+import { computed, ref } from "vue";
 import ModelsView from "./ModelsView.vue";
 import NewVoice from "./NewVoice.vue";
-import { addressOf, startStation, station, useAudio } from "./store";
-import TalkView from "./TalkView.vue";
+import { addressOf, useAudio } from "./store";
 import TryView from "./TryView.vue";
 import VoiceForm from "./VoiceForm.vue";
 import VoicesView from "./VoicesView.vue";
 import Workbench from "@mixion/ui/Workbench.vue";
 
-const hub = useHub();
 const status = useStatus();
 const { voices } = useAudio();
 
 const readAddress = () => {
   const [view = "", ...id] = location.hash.slice(1).split("/");
-  return { view: view || "talk", id: id.join("/") };
+  return { view: view || "try", id: id.join("/") };
 };
 const route = ref(readAddress());
 window.addEventListener("hashchange", () => (route.value = readAddress()));
 
-// It is there for as long as the app is open, whichever page is shown.
-const isStarted = ref(false);
-watch(
-  status,
-  (status) => {
-    if (status !== "online" || isStarted.value) return;
-    isStarted.value = true;
-    void startStation(hub);
-  },
-  { immediate: true },
-);
 const pages = [
-  { view: "talk", title: "Microphone and speaker" },
   { view: "try", title: "Try it" },
   { view: "voices", title: "Voices" },
   { view: "models", title: "Models" },
@@ -47,7 +34,6 @@ const section = computed(() => (["voice", "new-voice"].includes(route.value.view
     <Workbench title="Audio" label="Contents" is-page>
       <template #status>
         <span v-if="status !== 'online'" class="warn">No connection</span>
-        <span v-else-if="station?.state.isTalking" class="on">Microphone on</span>
       </template>
       <template #side>
         <a
@@ -59,9 +45,9 @@ const section = computed(() => (["voice", "new-voice"].includes(route.value.view
         >
           {{ title }}
         </a>
+        <a :href="SETTINGS_URL" class="item">Microphone and speaker</a>
       </template>
-      <TryView v-if="route.view === 'try'" />
-      <VoicesView v-else-if="route.view === 'voices'" />
+      <VoicesView v-if="route.view === 'voices'" />
       <NewVoice v-else-if="route.view === 'new-voice'" />
       <VoiceForm
         v-else-if="route.view === 'voice'"
@@ -70,7 +56,7 @@ const section = computed(() => (["voice", "new-voice"].includes(route.value.view
         :is-there="voices.some(({ id }) => id === route.id)"
       />
       <ModelsView v-else-if="route.view === 'models'" />
-      <TalkView v-else />
+      <TryView v-else />
     </Workbench>
   </ApprovalGate>
 </template>
@@ -104,11 +90,5 @@ const section = computed(() => (["voice", "new-voice"].includes(route.value.view
 }
 .warn {
   color: var(--warn);
-}
-</style>
-<style scoped>
-.on {
-  color: var(--bad);
-  font-size: 0.85rem;
 }
 </style>

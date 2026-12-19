@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Whether answers are read aloud, beside "Hold to talk".
 import Icon from "@mixion/ui/Icon.vue";
+import type { ReadAloud } from "@mixion/ui/talk-logic";
 import { computed } from "vue";
-import type { ReadAloud } from "./logic";
 import { useVoice } from "./voice";
 
 /** What the conversation says itself, and what counts. */

@@ -3,7 +3,7 @@
 import { onScopeDispose, ref } from "vue";
 import type { StationState } from "./station";
 
-const { state, disabled = false } = defineProps<{ state: StationState | null; disabled?: boolean; isLarge?: boolean }>();
+const { state, disabled = false } = defineProps<{ state: StationState | null; disabled?: boolean; isLarge?: boolean; isIcon?: boolean }>();
 const emit = defineEmits<{ press: []; release: [] }>();
 
 const isHeld = ref(false);
@@ -34,7 +34,7 @@ onScopeDispose(() => {
   <button
     type="button"
     class="talk"
-    :class="{ held: isHeld, on: state?.isTalking, large: isLarge }"
+    :class="{ held: isHeld, on: state?.isTalking, large: isLarge, icon: isIcon }"
     :style="{ '--level': state?.level ?? 0 }"
     :disabled
     :aria-pressed="isHeld"
@@ -80,6 +80,21 @@ svg {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.icon {
+  justify-content: center;
+}
+.icon .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.icon.on {
+  box-shadow: none;
+  background: color-mix(in srgb, var(--bad) calc(15% + var(--level) * 45%), transparent);
 }
 .large {
   flex-direction: column;

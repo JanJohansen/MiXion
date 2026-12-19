@@ -1,6 +1,7 @@
 // The connection of our web apps. All of them share the key of the browser, so an administrator
 // sees one device, whichever app it was that connected last.
 
+import { PROFILES } from "@mixion/core";
 import { createHub, findHub, type Hub } from "@mixion/sdk";
 import "./frame"; // Light or dark, from the start.
 
@@ -14,8 +15,7 @@ export async function connectBrowser(): Promise<Hub> {
   return createHub({
     url: await findHub(),
     name: browserName(),
-    // The profile User, with its microphone and speaker for the apps Audio and Chat. Whoever approves it
-    // can choose another profile.
-    wants: { share: ["AudioStation"], read: ["*"], control: ["*"] },
+    // The profile User, with its microphone and speaker. Whoever approves it can choose another one.
+    wants: { ...PROFILES.user, share: ["AudioStation"] },
   });
 }

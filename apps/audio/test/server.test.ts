@@ -9,7 +9,7 @@ import { Broker, type Sound } from "@mixion/core";
 import { createHub } from "@mixion/sdk";
 import { waitFor } from "@mixion/sdk/testing";
 import { type ModelOptions, serveModel, writeWav } from "@mixion/speech";
-import { transcribe } from "@mixion/ui/voice-line";
+import { transcribe } from "@mixion/ui/transcribe";
 import { leaveWithParent } from "../server/parent";
 import { startServer } from "../server/server";
 

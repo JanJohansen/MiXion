@@ -15,7 +15,11 @@
     "./recording": "./src/recording.ts",
     "./sound": "./src/sound.ts",
     "./station": "./src/station.ts",
+    "./talk": "./src/talk.ts",
+    "./talk-logic": "./src/talk-logic.ts",
     "./text": "./src/text.ts",
+    "./transcribe": "./src/transcribe.ts",
+    "./voice": "./src/voice.ts",
     "./voice-line": "./src/voice-line.ts",
     "./style.css": "./src/style.css",
     "./*.vue": "./src/*.vue"

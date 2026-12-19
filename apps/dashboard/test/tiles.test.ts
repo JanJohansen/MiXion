@@ -39,6 +39,7 @@ test("an object gets the tile that fits its type", () => {
   expect(suggest(typeOf("acme.Camera@1"), false)).toMatchObject({ kind: "value", port: "outs.video" });
   expect(numberOuts(typeOf("acme.Camera@1")).map(([name]) => name)).toEqual(["frames"]);
   expect(suggest(typeOf("Scenes@1"), false).kind).toBe("scenes");
+  expect(suggest(typeOf("Agent@1"), false).kind).toBe("talk");
   expect(suggest(typeOf("Lamp@1"), false).kind).toBe("object");
 });
 

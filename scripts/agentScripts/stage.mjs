@@ -14,8 +14,10 @@ export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 export let page, lamp, mixion;
 const env = { ...process.env, MIXION_KEYS: `${data}/keys` };
 const errors = [];
-const run = (...args) => {
+const children = [];
+export const run = (...args) => {
   const child = spawn("bun", args, { cwd: root, env: { ...env, MIXION_URL: "ws://127.0.0.1:7499" } });
+  children.push(child);
   child.text = "";
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (piece) => (child.text += piece));
   return child;
@@ -136,8 +138,7 @@ export async function play(test) {
     console.log("page errors:", errors);
     console.log("told by MiXion:", mixion?.text.split("\n").filter((line) => /\[(pi|chat|mcp)\]/.test(line)).join(" / ") || "nothing");
     await page?.context().browser()?.close();
-    if (mixion) kill(mixion);
-    if (lamp) kill(lamp);
+    for (const child of children) if (child.exitCode === null) kill(child);
     await sleep(1500);
     rmSync(data, { recursive: true, force: true, maxRetries: 5 });
     process.exit();

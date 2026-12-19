@@ -62,7 +62,8 @@ export const EVERYTHING: Permissions = {
 
 /** Named sets of permissions, for people (DESIGN 12.4). Only the permissions count, and not the name. */
 export const PROFILES = {
-  user: { ...NOTHING, read: ["*"], control: ["*"] },
+  // The two nodes for speech let somebody talk with an agent (DESIGN 14.11).
+  user: { ...NOTHING, read: ["*"], control: ["*"], create: ["SpeechToText", "TextToSpeech"] },
   developer: { ...NOTHING, read: ["*"], control: ["*"], edit: ["*"], create: ["*"], code: true },
   administrator: { ...EVERYTHING, act: [] },
 } as const satisfies Record<string, Permissions>;

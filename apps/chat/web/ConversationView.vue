@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { useHub, useValue } from "@mixion/sdk/vue";
+import { readAloudNow } from "@mixion/ui/talk-logic";
 import { computed, nextTick, ref, shallowRef, watch } from "vue";
 import Composer from "./Composer.vue";
-import { addPiece, addressOf, mergeSaved, type Messages, type Piece, readAloudNow, usualLevel } from "./logic";
+import { addPiece, addressOf, mergeSaved, type Messages, type Piece, usualLevel } from "./logic";
 import MessageView from "./MessageView.vue";
 import { useDrafts } from "./pictures";
 import ReadAloudButton from "./ReadAloudButton.vue";

@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Step 11B is built, except that no real model has been measured. Steps 11C and 11D are next, and [PROPOSALS.md](PROPOSALS.md) has the details. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Step 11B is built, except that no real model has been measured. Step 11C is built, except for drawing flows on a phone, and 11D is built, except that it has not been tried on a real tablet. [PROPOSALS.md](PROPOSALS.md) has the details. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
 
 ## Approach
 
@@ -332,7 +332,7 @@ Wanted since 2026-12-18. A dashboard is a page in MiXion, with an editor where t
 - [x] Making groups with scenes, and a tile for them (2026-12-18)
 - [x] Graph and camera (2026-12-18)
 - [x] A certificate that tablets and phones trust, which the microphone and H.264 need (2026-12-19, DESIGN 12.6). MiXion makes it, and one file is installed on each tablet, as [TABLETS.md](TABLETS.md) tells. Trying it on a real one is under "Later"
-- [ ] The microphone and the speaker of a browser on every page, and a button to talk with an agent
+- [x] The microphone and the speaker of a browser on every page, and a button to talk with an agent, also as a tile (2026-12-19, DESIGN 14.11 and 14.16)
 - [x] Dashboards that an agent makes, after a person has said yes (2026-12-19, DESIGN 14.16)
 
 **Done when** a tablet in the kitchen can choose a scene, change its brightness and colour temperature, show the temperature and the humidity, and talk with an agent.

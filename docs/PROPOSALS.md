@@ -106,7 +106,7 @@ Asked: a button for each scene, with brightness and colour temperature within it
 
 ### A browser with sound
 
-The microphone and the speaker of a browser are an object today, but only while the app Audio is open. They move to the frame, so that they are there on every page, also on a dashboard in full screen. It is turned on once for each browser, in Settings, and has a name such as "Tablet in the kitchen".
+**Built on 2026-12-19, see DESIGN 14.11.** The microphone and the speaker of a browser were an object before, but only while the app Audio was open. They move to the frame, so that they are there on every page, also on a dashboard in full screen. It is turned on once for each browser, in Settings, and has a name such as "Tablet in the kitchen".
 
 A browser only gives its microphone to a page with a certificate that it trusts (DESIGN 12.6). The same is true for decoding H.264, so a camera on a tablet has only JPEG pictures without it. **A certificate is therefore needed before dashboards on tablets can talk.**
 

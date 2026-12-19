@@ -7,7 +7,7 @@ import ValueControl from "@mixion/ui/ValueControl.vue";
 import { VoiceLine } from "@mixion/ui/voice-line";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { adviceOn } from "./recording";
-import { addressOf, station, useAudio } from "./store";
+import { addressOf, listenTo, useAudio } from "./store";
 
 const { id } = defineProps<{ id: string; isThere: boolean }>();
 type Settings = Record<string, Record<string, Json>>;
@@ -68,11 +68,9 @@ function remove() {
 }
 const listen = () =>
   attempt(async () => {
-    await station.value!.allowSound();
     const { wav } = await voice.value!.calls.listen();
     line.value?.hush();
-    station.value!.silence();
-    station.value!.play(readWav(Uint8Array.from(atob(wav), (letter) => letter.charCodeAt(0))));
+    await listenTo(readWav(Uint8Array.from(atob(wav), (letter) => letter.charCodeAt(0))));
   });
 
 // --- Trying it ---
@@ -117,7 +115,7 @@ const say = () =>
       </label>
       <p v-if="adviceOn(text ?? '', 5)" class="warn">{{ adviceOn(text ?? "", 5) }}</p>
       <div class="row">
-        <button type="button" :disabled="!station" @click="listen">Listen to the sample</button>
+        <button type="button" @click="listen">Listen to the sample</button>
         <span class="dim">{{ seconds }} s</span>
       </div>
     </section>

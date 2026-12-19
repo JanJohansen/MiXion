@@ -3,7 +3,7 @@
 
 import { MixionError, type ResolvedType } from "@mixion/core";
 import { type Cell, place, readGrid, without, writeCell } from "./grid";
-import { type Content, mainPorts, newPort, numberOuts, placeNew, shownOuts, SIZES, suggest, type TileContent } from "./tiles";
+import { canShow, type Content, newPort, numberOuts, placeNew, shownOuts, SIZES, suggest, type TileContent } from "./tiles";
 
 /** What is empty or left out stays as it is. */
 export interface Wish {
@@ -87,9 +87,8 @@ function newLook(id: string, wish: Wish, before: TileContent | undefined, tiles:
   const shows = object || (port ? before?.object : "");
   if (!shows) return null;
   const type = typeIn(shows);
-  const outs = shownOuts(type);
-  if (port) return { tile: { kind: "value", object: shows, port: `outs.${outOf(id, shows, port, outs, "can be shown")}` }, ...SIZES.value };
-  if (outs.length === 0 && Object.keys(mainPorts(type)).length === 0) throw wrong(`The tile "${id}": ${shows} has nothing that a tile can show`);
+  if (port) return { tile: { kind: "value", object: shows, port: `outs.${outOf(id, shows, port, shownOuts(type), "can be shown")}` }, ...SIZES.value };
+  if (!canShow(type)) throw wrong(`The tile "${id}": ${shows} has nothing that a tile can show`);
   const { kind, port: own, w, h } = suggest(type, false);
   return { tile: { kind, object: shows, ...(own && { port: own }) }, w, h };
 }

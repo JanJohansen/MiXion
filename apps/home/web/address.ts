@@ -25,6 +25,8 @@ export const urlInFrame = ({ app, path }: Address): string => `/apps/${app}/${pa
 export function addressIn(url: string, origin: string): Address | null {
   if (!URL.canParse(url, origin)) return null;
   const { origin: site, pathname, hash } = new URL(url, origin);
+  // This page itself already has the whole address behind the #.
+  if (site === origin && pathname === `/apps/${HOME}/`) return parseAddress(hash);
   const [, app] = /^\/apps\/([a-z0-9][a-z0-9-]*)\//.exec(pathname) ?? [];
   if (site !== origin || !app) return null;
   return { app, path: hash.startsWith("#/") && hash.length > 2 ? hash.slice(1) : "" };

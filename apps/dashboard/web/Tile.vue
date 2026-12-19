@@ -13,6 +13,7 @@ import { FLOW_KINDS, isFlowKind, mainPorts, type TileContent } from "../shared/t
 import GraphTile from "./GraphTile.vue";
 import ScenesTile from "./ScenesTile.vue";
 import { useSetting } from "./setting";
+import TalkTile from "./TalkTile.vue";
 import VideoTile from "./VideoTile.vue";
 
 const props = defineProps<{
@@ -128,6 +129,7 @@ const trouble = computed(() => problem.value || toggleProblem.value || settingPr
     <p v-else-if="!flowKind && !item" class="dim">It is not there, or you may not see it.</p>
     <p v-else-if="!flowKind && !isOnline" class="dim">Offline</p>
     <ScenesTile v-else-if="tile.kind === 'scenes'" :object="item!.object" />
+    <TalkTile v-else-if="tile.kind === 'talk'" :agent="tile.object!" :name />
     <PluginArea v-else-if="tile.kind === 'area' && body" :body :object="item!.object" :extra="height - body.height" />
     <VideoTile v-else-if="isVideo" :object="item!.object" :port="shown" />
     <template v-else-if="!flowKind">

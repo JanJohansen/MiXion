@@ -122,7 +122,8 @@ test("the last day is kept, so nobody is asked again for a graph of it", async (
   await expect(out("DK2.prices").history({ last: 1 })).rejects.toMatchObject({ code: "no_history" });
   // Only the regular questions.
   expect(asked).toHaveLength(4);
-  expect(asked.find(({ pathname }) => pathname.endsWith("CO2Emis"))!.searchParams.get("startOffset")).toBe("-PT1560M");
+  // 26 hours, or a minute more if the clock has moved since the question was made.
+  expect(asked.find(({ pathname }) => pathname.endsWith("CO2Emis"))!.searchParams.get("startOffset")).toMatch(/^-PT156[01]M$/);
 
   // Those who look further back cause one more, also if several ask for nearly the same.
   const days = { from: NOW - 3 * 24 * 60 * MINUTE, to: NOW };

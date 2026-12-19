@@ -36,7 +36,7 @@
   "devices": {
     "plugin-homeassistant/binary_sensor.doorbell_visitor": { "name": "Somebody rings at the door", "type": "homeassistant.BinarySensor@1" },
     "plugin-homeassistant/camera.doorbell_fluent": { "name": "The camera at the door", "type": "homeassistant.Camera@1" },
-    "browser/station": { "name": "A browser with the Audio app", "type": "AudioStation@1" }
+    "browser/station": { "name": "A browser with its sound turned on", "type": "AudioStation@1" }
   },
   "plugins": [],
   "code": {}

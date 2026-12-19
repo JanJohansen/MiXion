@@ -2,6 +2,7 @@
 // What somebody chooses for this browser alone. It is kept here, and not on the hub.
 import { firstApp, theme, THEMES } from "@mixion/ui/frame";
 import { useStore } from "../store";
+import SoundPanel from "./SoundPanel.vue";
 
 const { apps } = useStore();
 </script>
@@ -23,9 +24,7 @@ const { apps } = useStore();
         <option v-for="{ id, title } in apps" :key="id" :value="id">{{ title }}</option>
       </select>
     </label>
-    <p v-if="apps?.some(({ id }) => id === 'audio')" class="panel">
-      The microphone and the speaker of this browser are in <a href="#/audio">Audio</a>.
-    </p>
+    <SoundPanel />
   </article>
 </template>
 

@@ -41,12 +41,6 @@ export const nameOfLevel = (level: string): string => LEVELS[level] ?? level.cha
 export const usualLevel = (ofAgent: string, levels: readonly string[]): string =>
   ofAgent && levels.includes(ofAgent) ? `As the agent: ${nameOfLevel(ofAgent).toLowerCase()}` : "Usual thinking";
 
-/** Which answers are read aloud: those to what was spoken, all of them, or none. */
-export type ReadAloud = "spoken" | "always" | "never";
-/** What a conversation says itself counts before its agent. */
-export const readAloudNow = (own: string | null | undefined, ofAgent: string | null | undefined): ReadAloud =>
-  own === "always" || own === "never" ? own : ofAgent === "always" || ofAgent === "never" ? ofAgent : "spoken";
-
 const PARTS = ["text", "thinking"] as const;
 
 /**

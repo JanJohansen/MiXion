@@ -3,10 +3,10 @@
 import type { Sound } from "@mixion/core";
 import { useHub } from "@mixion/sdk/vue";
 import { secondsOf, writeWav } from "@mixion/speech/wav";
-import { transcribe } from "@mixion/ui/voice-line";
+import { transcribe } from "@mixion/ui/transcribe";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { adviceOn, type Better, clean, cleanBetter, cut, LONGEST, type Recording, readFile, record, type Sample, SHORTEST, toBase64, trim } from "./recording";
-import { addressOf, station, useAudio } from "./store";
+import { addressOf, listenTo, useAudio } from "./store";
 
 const hub = useHub();
 const { maker } = useAudio();
@@ -105,11 +105,7 @@ async function write() {
   text.value = await transcribe(hub, part.value!);
 }
 
-async function listen() {
-  await station.value!.allowSound();
-  station.value!.silence();
-  station.value!.play(part.value!);
-}
+const listen = () => listenTo(part.value!);
 const save = () =>
   attempt("saving", async () => {
     const { object } = await maker.value!.calls.create({
@@ -174,7 +170,7 @@ onScopeDispose(() => void recording?.stop().catch(() => {}));
         <label class="row">
           to <input v-model.number="to" type="number" :min="from" :max="total.toFixed(1)" step="0.1" /> seconds
         </label>
-        <button type="button" :disabled="!station" @click="listen">Listen</button>
+        <button type="button" @click="listen">Listen</button>
         <button type="button" :disabled="isBusy || seconds > LONGEST_TO_WRITE" @click="attempt('writing', write)">
           Write the text again
         </button>

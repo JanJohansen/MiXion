@@ -9,7 +9,7 @@ const registry = new TypeRegistry();
 const ROOM: TypeDef = { name: "acme.Room", version: 1, outs: { temperature: "number", humidity: "number", forecast: "string" } };
 registry.define(ROOM);
 registry.define({ name: "acme.Silent", version: 1, events: { rang: {} } });
-const TYPES: Record<string, string> = { "a/lamp": "Lamp@1", "a/room": "acme.Room@1", "a/group": "Scenes@1", "a/silent": "acme.Silent@1" };
+const TYPES: Record<string, string> = { "a/lamp": "Lamp@1", "a/room": "acme.Room@1", "a/group": "Scenes@1", "a/house": "Agent@1", "a/silent": "acme.Silent@1" };
 const typeOf = (id: string) => registry.get(TYPES[id] ?? "") ?? undefined;
 const change = (content: Content, wishes: Record<string, Wish>, remove: string[] = []) => arrange(content, wishes, remove, typeOf);
 
@@ -30,6 +30,10 @@ test("each tile fits what it shows, and gets a place", () => {
     night: { kind: "button", port: "events.goodNight", name: "Good night" },
   });
   expect(KITCHEN.grid).toEqual({ lamp: [0, 0, 3, 2], scenes: [3, 0, 6, 3], humidity: [9, 0, 3, 2], day: [0, 3, 6, 4], night: [0, 2, 3, 1] });
+});
+
+test("an agent is somebody to talk with", () => {
+  expect(change({}, { talk: { object: "a/house" } }).tiles).toEqual({ talk: { kind: "talk", object: "a/house" } });
 });
 
 test("what is left out stays as it is", () => {

@@ -1084,7 +1084,7 @@ Version 1 has one person, the administrator. Several users come later, and these
 
 | Profile | May |
 |---|---|
-| User | `read` and `control` everything, and so also ask agents |
+| User | `read` and `control` everything, and so also ask agents. It may also `create` the two nodes for speech, so that it can talk with them (14.11) |
 | Developer | also `edit` and `create` everything, and `code` |
 | Administrator | everything |
 
@@ -1395,7 +1395,7 @@ export default async function detect(settings) {
 
 **Each kind of node has a colour:** devices, time, logic, AI, show, shared values and own code. It comes from the category that a type is offered with, and from what it extends, such as `Agent`. What nobody offers to make is a device, and a category that only a plugin has counts as logic. It is the same in all apps. The colour is never alone, since the icon and the name say the same. A type without an icon is shown with one for its kind.
 
-**Settings** are for one browser, and everybody has them: light, dark or as the machine has it, and which app to begin with.
+**Settings** are for one browser, and everybody has them: light, dark or as the machine has it, which app to begin with, and its microphone and speaker (14.11).
 
 **Administration** is a part of this page, for those with `admin`: plugins, devices, how tablets and phones reach MiXion (12.6), and a button that restarts all of it, for example after an update. The hub, the Host and all programs then start again, and web apps that have changed are built.
 
@@ -1741,15 +1741,22 @@ Flows that are tools are listed too, while they run. All tools are always listed
 
 ### 14.11 Sound and voice
 
-The app Audio has the microphones, the speakers, and what turns speech into text and text into speech. It is one of our own apps, and its program offers the nodes.
+The app Audio has the voices, and what turns speech into text and text into speech. It is one of our own apps, and its program offers the nodes. The microphone and the speaker of a browser belong to the page around the apps (14.2).
 
-**A browser is an object.** While the app is open, this browser is an `AudioStation@1`, with the out `audio` from its microphone and the in `audio` for its speaker. A flow uses it like any other device.
+**A browser is an object,** once somebody has turned that on in Settings, in that browser. While MiXion is open in it, on any page, it is an `AudioStation@1`, with the out `audio` from its microphone and the in `audio` for its speaker. A flow uses it like any other device.
+
+- **It is turned on once for each browser,** and has a name, such as "Tablet in the kitchen", and a volume. The browser remembers all three. It also asks for the microphone then, so that it does not have to later.
+- **If MiXion is open in two tabs,** the first one has the station. The other one takes over when the first is closed.
+- **An app that is opened alone,** at an address such as `/apps/audio/`, has no station, since the page around it is not there.
+- **Browsers are silent until somebody has pressed something** on the page, also after it has been loaded again. The page says so if a sound comes before that.
+
+**How it works:**
 
 - **Push to talk:** sound is sent only while somebody holds the button. The first piece has `start` and the last has `end`, so nobody has to guess when a sentence is over.
 - **The microphone is on only when it is used.** It is turned on by the first press, and off 30 seconds after the last one, or at once when nobody receives the sound. Browsers allow it only on `localhost` or with a certificate (12.6).
 - **Pressing the button interrupts.** The speaker is silent at once, and the event `began` of "Speech to text" can be linked to `stop` of "Text to speech", and to `stop` of the conversation. Then the agent also stops its answer, and forgets the questions that wait, so that it is ready for what is said now (14.7). Without the second link, it writes the rest of its answer first.
 
-**Two nodes** do the work, in flows and in Chat:
+**Two nodes** do the work, in flows, in Chat and for the button on every page:
 
 - **Speech to text:** takes sound, and has the event `heard` with the text, which fits `send` of a conversation.
 - **Text to speech:** takes a stream of text, such as `writing` of a conversation, or the call `say`. It begins with the first sentence while the rest is being written. Code is left out, and signs for headings and bold text are not read. Sound is sent at most 400 ms before it is heard, so `stop` works with any speaker.
@@ -1767,6 +1774,13 @@ At most about 400 letters are said in one go, since OmniVoice divides a longer t
 `examples/flows/talk-with-an-agent.json` is a flow with both, and can be imported in Flows. A model must then be chosen on its agent.
 
 **In Chat,** a button beside the field for messages does the same without a flow. The page makes the same two nodes for itself, which are removed when it is closed. What is said is sent as a message, and the answer is read aloud. Pressing the button also stops the answer in the conversation that is shown. "Be silent" only stops the voice, and the rest can be read.
+
+**On every page,** a button with a microphone is among the icons of the apps, once the microphone has been turned on. Somebody holds it and speaks, and the answer is read aloud and shown beside it. Settings tells what it talks with:
+
+- **An agent,** which is the first one unless another has been chosen. The same conversation goes on if the last question or answer was less than 10 minutes ago, and otherwise a new one begins. All of them are in Chat too, with a link to the one that is shown. If the agent asks for something, such as permission to turn on a lamp, the answers are buttons there. A function or a script can only be answered in Chat, where the code can be read.
+- **The flows that listen to this browser.** The sound then goes to whatever the station is linked to, and the page starts no conversation. Only one of the two hears what is said, so that nobody answers twice.
+
+A dashboard can have such a button too, with an agent of its own (14.16). Chat, that tile and the button on every page each make their own two nodes, which are removed when the page is closed.
 
 **Which answers are read aloud** is decided by the in `readAloud` of the agent: those to what somebody has said, which it is from the start, all of them, or none. The button with a speaker beside "Hold to talk" turns all of them on or off for one conversation, which remembers it. An answer is only read aloud in the browser that asked, so that a tablet on a wall does not begin to speak because somebody types on a phone. Each answer also has a small button that reads it aloud.
 
@@ -1878,6 +1892,7 @@ A dashboard is a page in MiXion with tiles that show and set things. It is not m
 | `object` | an object: its controls (11.7), or its value. A lamp has a switch and a slider |
 | `value` | one out, large, such as a temperature, or the picture of a camera |
 | `scenes` | a button for each scene, with brightness and colour temperature (14.17) |
+| `talk` | a button to talk with the agent that was chosen, and its latest answer (14.11) |
 | `area` | what a plugin has made for its type (11.8) |
 | `graph` | lines for any number of outs, without a flow. They begin with what is known of earlier, as in the node Graph |
 | `button`, `text` | what a flow decides, see below |

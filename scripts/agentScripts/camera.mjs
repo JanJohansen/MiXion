@@ -16,13 +16,14 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const errors = [];
 const started = [];
 let page;
-/** A browser with the app Audio, which the flows speak in. */
+/** A page with its sound turned on, which the flows speak in. */
 let station;
 const openStation = async () => {
   if (station) return;
   station = await openPage(page.context());
-  await station.goto(`${HOST}/apps/audio/`);
-  await station.getByRole("button", { name: "Hold to talk" }).waitFor();
+  await station.goto(`${HOST}/#/home/settings`);
+  await station.getByLabel("Use the microphone").check();
+  await station.getByText("Flows know it as").waitFor();
   await page.bringToFront();
 };
 const part = divide(["explorer", "dashboard", "flow", "h264"], (name) => page?.screenshot({ path: `${here}/failed-${name}.png` }));
@@ -157,7 +158,7 @@ try {
     await openStation();
     await page.goto(`${HOST}/apps/flow/`);
     await page.locator('input[type="file"]').setInputFiles(join(root, "examples/flows/somebody-at-the-door.json"));
-    await page.getByLabel("Instead of A browser with the Audio app").selectOption({ index: 1 });
+    await page.getByLabel("Instead of A browser with its sound turned on").selectOption({ index: 1 });
     await page.screenshot({ path: `${here}/camera-import.png` });
     await page.getByRole("button", { name: "Import", exact: true }).last().click();
     await page.locator("section.node").first().waitFor();
@@ -256,7 +257,7 @@ try {
     await openStation();
     await page.goto(`${HOST}/apps/flow/`);
     await page.locator('input[type="file"]').setInputFiles(join(root, "examples/flows/somebody-at-the-door-video.json"));
-    await page.getByLabel("Instead of A browser with the Audio app").selectOption({ index: 1 });
+    await page.getByLabel("Instead of A browser with its sound turned on").selectOption({ index: 1 });
     await page.getByRole("button", { name: "Import", exact: true }).last().click();
     await page.locator("section.node").first().waitFor();
     await page.getByRole("button", { name: "Show all" }).click();

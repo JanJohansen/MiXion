@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // A new conversation. The first time, an agent must be made first.
+import { readAloudNow } from "@mixion/ui/talk-logic";
 import { computed, ref, watch } from "vue";
 import AgentForm from "./AgentForm.vue";
 import Composer from "./Composer.vue";
-import { addressOf, readAloudNow, usualLevel } from "./logic";
+import { addressOf, usualLevel } from "./logic";
 import { useDrafts } from "./pictures";
 import ReadAloudButton from "./ReadAloudButton.vue";
 import { latestAgent, useAgent, useChat, useModel } from "./store";

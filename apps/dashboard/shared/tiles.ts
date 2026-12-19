@@ -4,7 +4,7 @@ import { isStream, type Port, type ResolvedType } from "@mixion/core";
 import { newId } from "@mixion/ui/text";
 import { type Cell, COLUMNS, freeCell, type Grid, readGrid, writeCell } from "./grid";
 
-export type TileKind = "object" | "value" | "scenes" | "area" | "graph" | "button" | "text";
+export type TileKind = "object" | "value" | "scenes" | "talk" | "area" | "graph" | "button" | "text";
 export interface TileContent {
   kind: string;
   object?: string;
@@ -95,9 +95,16 @@ export const numberOuts = (type: ResolvedType) =>
 /** How large new tiles are, in cells. */
 export const SIZES = { value: { w: 3, h: 2 }, graph: { w: 6, h: 4 }, button: { w: 3, h: 1 }, text: { w: 3, h: 2 } } as const;
 
+/** Somebody can talk with it, so its settings are not what a tile is for. */
+const isAgent = (type: ResolvedType) => type.lineage.includes("Agent@1");
+/** Whether there is a tile for it, without what a plugin has made for its type. */
+export const canShow = (type: ResolvedType): boolean =>
+  isAgent(type) || shownOuts(type).length > 0 || Object.keys(mainPorts(type)).length > 0;
+
 /** The tile that an object gets when it is chosen, and its size. */
 export function suggest(type: ResolvedType, hasArea: boolean): { kind: TileKind; port: string; w: number; h: number } {
   if (type.lineage.includes("Scenes@1")) return { kind: "scenes", port: "", w: 6, h: 3 };
+  if (isAgent(type)) return { kind: "talk", port: "", w: 4, h: 3 };
   if (hasArea) return { kind: "area", port: "", w: 6, h: 4 };
   const video = shownOuts(type).find(([, port]) => port.type === "video")?.[0];
   if (video) return { kind: "value", port: `outs.${video}`, w: 4, h: 4 };

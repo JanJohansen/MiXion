@@ -11,7 +11,6 @@ import {
   modelChoices,
   nameOfLevel,
   parseAddress,
-  readAloudNow,
   rulesFor,
   thingsOf,
   usualLevel,
@@ -62,13 +61,6 @@ test("what a model can do, also when its server tells less", () => {
   expect(["off", "low", "xhigh"].map(nameOfLevel)).toEqual(["No thinking", "Low", "Very high"]);
   expect(usualLevel("high", ["off", "high"])).toBe("As the agent: high");
   expect(usualLevel("low", ["off", "high"])).toBe("Usual thinking");
-});
-
-test("a conversation decides about its voice before its agent does", () => {
-  expect(readAloudNow("agent", "always")).toBe("always");
-  expect(readAloudNow("never", "always")).toBe("never");
-  expect(readAloudNow("always", "never")).toBe("always");
-  expect(readAloudNow(undefined, null)).toBe("spoken");
 });
 
 test("conversations from the same node are one group", () => {
