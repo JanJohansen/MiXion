@@ -10,7 +10,7 @@ Each thing is told in one place. The others refer to it.
 | what is not built yet, and what nobody has tried | [PLAN.md](PLAN.md) |
 | what was chosen, when and why | [DECISIONS.md](DECISIONS.md) |
 | what was measured, and what it taught | [MEASUREMENTS.md](MEASUREMENTS.md) |
-| how to work on the code, and what to watch out for | [DEVELOPMENT.md](DEVELOPMENT.md), after [CLAUDE.md](../CLAUDE.md) |
+| how to work on the code, and what to watch out for | [DEVELOPMENT.md](DEVELOPMENT.md), after [AGENTS.md](../AGENTS.md) |
 | how something was planned and tested at the time | [archive/](archive/) |
 
 ## Where something new goes

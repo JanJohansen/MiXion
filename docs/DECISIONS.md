@@ -71,7 +71,7 @@ What was chosen, with the newest at the end. [DESIGN.md](DESIGN.md) tells how it
 ## 2026-12-17
 
 - **Pressing the button to talk also stops the agent's answer.** "Be silent" only stops the voice.
-- **Only what a change can affect is tested while working,** everything before each commit, and browser tests for the folders that were changed. [CLAUDE.md](../CLAUDE.md) has the details.
+- **Only what a change can affect is tested while working,** everything before each commit, and browser tests for the folders that were changed. [AGENTS.md](../AGENTS.md) has the details.
 - **Everything with Claude or GitHub Copilot is for later,** also trying the MCP server with Claude Code. So is voice on an Android phone and watch.
 - **The first camera is the doorbell,** through Home Assistant and with JPEG pictures first. Then H.264 comes straight from the cameras, with a connector that reads RTSP itself. The camera in Home Assistant stays. Sound is decoded with FAAD2, which has the licence GPL-2.0.
 - **Cameras are off until they are turned on** in the settings, as locks and alarms are.

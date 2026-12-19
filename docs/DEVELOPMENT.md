@@ -1,6 +1,6 @@
 # Working on MiXion
 
-[CLAUDE.md](../CLAUDE.md) has the commands, what to run when, and the main rules. This file has where things are, and what has cost time before.
+[AGENTS.md](../AGENTS.md) has the commands, what to run when, and the main rules. This file has where things are, and what has cost time before.
 
 ## Folders
 
