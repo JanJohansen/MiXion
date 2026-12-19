@@ -17,6 +17,7 @@ export interface Call {
 type Message = Record<string, any>;
 interface Client {
   isKnown: boolean;
+  isLost?: boolean;
   entities?: number;
   events: Map<string, number>;
 }
@@ -111,7 +112,10 @@ export class FakeHome {
   isDeaf = false;
   /** What a service takes before it answers. */
   delayMs = 0;
+  /** Nothing is heard. As in a network, what a connection has lost does not come later, so it stays silent. */
   isSilent = false;
+  /** How many messages it was silent about. */
+  ignored = 0;
   /** How a camera answers, if not with a picture, and how often it was asked. */
   pictureStatus = 200;
   pictures = 0;
@@ -233,7 +237,8 @@ export class FakeHome {
       client.send(JSON.stringify({ type: "auth_ok", ha_version: "2026.11.0" }));
       return;
     }
-    if (this.isSilent) return;
+    client.data.isLost ||= this.isSilent;
+    if (client.data.isLost) return void this.ignored++;
     const { id, type } = message;
     const result = (value: unknown = null) =>
       client.send(JSON.stringify({ id, type: "result", success: true, result: value }));

@@ -443,6 +443,8 @@ test.concurrent("a connection that is dead without telling is noticed", async ()
   home.isSilent = true;
   await until(() => at("connection outs.status") === "connecting");
   await until(() => at("connection outs.problem")?.includes("does not answer"));
+  // It has connected again, and nobody heard its first question either.
+  await until(() => home.ignored > 1);
   home.isSilent = false;
   await until(() => at("connection outs.status") === "connected");
 });
