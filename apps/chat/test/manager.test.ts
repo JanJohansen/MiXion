@@ -91,10 +91,15 @@ test("conversations are started in the right harness, listed and removed", async
   }
   const finished: unknown[] = [];
   events.finished.subscribe((data) => finished.push(data));
+  // One that cannot be asked is not left behind.
+  await expect(calls.start({ agent: agent.id, text: "", pictures: [{ data: "AAAA" }] })).rejects.toThrow("Pictures cannot be sent");
+  expect(Object.keys((await outs.sessions.get()) ?? {})).toEqual([]);
   const { session: first } = await calls.start({ agent: agent.id, text: "Hi" });
   expect(first).toStartWith("one/");
   await agent.ins.harness.set("two/harness");
-  const { session: second } = await calls.start({ agent: agent.id, text: "Hello\nthere" });
+  const { session: second } = await calls.start({ agent: agent.id, text: "Hello\nthere", thinking: "low", readAloud: "never" });
+  const { ins } = user.object(second, "Session@1");
+  expect([await ins.thinking.get(), await ins.readAloud.get()]).toEqual(["low", "never"]);
   expect(second).toStartWith("two/");
   await until(() => finished.length === 2);
   expect(finished[1]).toEqual({ session: second, text: "two answers" });

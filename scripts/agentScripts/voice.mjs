@@ -292,7 +292,32 @@ try {
     await page.keyboard.press("Enter");
     await page.locator(".message.assistant").nth(2).waitFor();
     await sleep(2500);
-    ok("a typed question is read aloud:", (await silent.count()) > 0, "| problems:", (await page.locator(".problem").allInnerTexts()).join(" | ") || "none");
+    check("a typed question is not read aloud", (await silent.count()) === 0);
+    // Until somebody turns it on, beside "Hold to talk".
+    const aloud = page.getByRole("button", { name: "Read answers aloud" });
+    const type = async (text, count) => {
+      await page.getByLabel("Message").fill(text);
+      await page.keyboard.press("Enter");
+      await page.locator(".message.assistant").nth(count).waitFor();
+    };
+    await aloud.click();
+    await page.waitForFunction(() => document.querySelector('[aria-label="Read answers aloud"]').ariaPressed === "true");
+    await type("Typed, and read aloud", 3);
+    await silent.waitFor({ timeout: 60_000 });
+    check("then it is read aloud", true);
+    await picture("chat-aloud");
+    await aloud.click();
+    await silent.waitFor({ state: "detached" });
+    check("turning it off makes it silent at once", true);
+    await type("Typed, and only written", 4);
+    await sleep(2500);
+    check("and the next one is only written", (await silent.count()) === 0);
+    const heard = page.waitForFunction(() => [...document.querySelectorAll("button")].some((button) => button.textContent.includes("Be silent")), null, { timeout: 60_000 });
+    await page.getByRole("button", { name: "Read this answer aloud" }).first().click();
+    await heard;
+    check("one answer can be read aloud", true);
+    await silent.waitFor({ state: "detached", timeout: 60_000 });
+    ok("problems:", (await page.locator(".problem").allInnerTexts()).join(" | ") || "none");
     ok("the microphone was turned on", await page.evaluate(() => window.opened), "times");
   });
 

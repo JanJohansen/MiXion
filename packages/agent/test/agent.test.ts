@@ -1,6 +1,9 @@
 // Conversations with a harness that does what the test says.
 
 import { afterEach, expect, test } from "bun:test";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Broker } from "@mixion/core";
 import { createHub, type Hub } from "@mixion/sdk";
 import { waitFor } from "@mixion/sdk/testing";
@@ -37,11 +40,11 @@ function manual() {
   return { program, questions, ends, opened, closed: () => closed };
 }
 
-async function setUp({ program, broker = new Broker({ onWarning: () => {} }) }: { program: HarnessProgram; broker?: Broker }) {
+async function setUp({ program, folder, broker = new Broker({ onWarning: () => {} }) }: { program: HarnessProgram; folder?: string; broker?: Broker }) {
   const models = connect(broker, "models");
   const provider = await models.share("ModelProvider@1", {
     key: "server",
-    outs: { url: "http://models/v1", models: { small: { name: "Small", context: 100 }, large: { name: "Large" } } },
+    outs: { url: "http://models/v1", models: { small: { name: "Small", context: 100 }, large: { name: "Large", images: true, thinking: ["off", "high"] } } },
   });
   let prepared = 0;
   let prepare = (): { isReady: boolean } | Promise<{ isReady: boolean }> => ({ isReady: true });
@@ -55,7 +58,7 @@ async function setUp({ program, broker = new Broker({ onWarning: () => {} }) }: 
   });
   const user = connect(broker, "user");
   const harness = connect(broker, "basic");
-  await offerSessions(harness, { name: "Test", type: "test.Session", program, saveMs: 20 });
+  await offerSessions(harness, { name: "Test", type: "test.Session", program, saveMs: 20, folder });
   const start = async (ins = {}) => (await user.create("test.Session@1", { ins: { agent: "owner/agent", ...ins } })) as any;
   return { broker, provider, agent, user, harness, start, prepared: () => prepared, setPrepare: (next: typeof prepare) => (prepare = next) };
 }
@@ -91,6 +94,7 @@ test("a question is answered piece by piece, and others see it", async () => {
     harness: "",
     model: { provider: "models/server" },
     instructions: "Be kind",
+    thinking: "",
   });
 
   await expect(session.calls.send({ text: "  " })).rejects.toThrow("empty");
@@ -99,7 +103,7 @@ test("a question is answered piece by piece, and others see it", async () => {
   expect(prepared()).toBe(1);
   expect(opened).toEqual(["Be kind"]);
   // Without a name, the first model is used.
-  expect(questions[0]!.model).toEqual({ url: "http://models/v1", format: "openai", name: "small", context: 100, token: "" });
+  expect(questions[0]!.model).toEqual({ url: "http://models/v1", format: "openai", name: "small", context: 100, images: false, thinking: [], token: "" });
   await waitFor(session.outs.state, "working");
   questions[0]!.answer.thinking("Hmm");
   questions[0]!.answer.text("Copen");
@@ -361,3 +365,66 @@ test("the oldest messages are forgotten when there are too many", async () => {
   expect(messages.join("").length).toBeLessThan(600_000);
   expect(messages.at(-2)).toBe("user long 4");
 }, 20_000);
+
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+test("pictures are kept as files, and only a model that can see gets them", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "mixion-pictures-"));
+  closing.push({ close: () => rmSync(folder, { recursive: true, force: true }) });
+  const { program, questions, ends } = manual();
+  const { agent, start, broker } = await setUp({ program, folder });
+  const files = () => readdirSync(folder, { recursive: true }).filter((name) => /\.\w+$/.test(String(name)));
+  const session = await start();
+  for (const data of ["PHN2Zz48L3N2Zz4=", ""]) await expect(session.calls.send({ text: "?", pictures: [{ data }] })).rejects.toThrow("must be a JPEG");
+  await expect(session.calls.send({ text: "?", pictures: Array(5).fill({ data: PNG }) })).rejects.toThrow("At most 4");
+  expect(files()).toEqual([]);
+
+  // The first model cannot see.
+  await session.calls.send({ text: "", pictures: [{ data: PNG }] });
+  await waitFor(session.outs.state, "failed");
+  await waitFor(session.outs.problem, "small cannot see pictures. Choose another model for the agent, or ask without them");
+  expect(questions).toHaveLength(0);
+  await agent.ins.model.set({ provider: "models/server", name: "large" });
+  await waitFor(session.outs.outdated, true);
+  await session.calls.update();
+  await session.calls.retry();
+  await until(() => questions.length === 1);
+  expect(questions[0]).toMatchObject({ text: "", pictures: [{ type: "image/png", data: PNG }], thinking: "" });
+
+  // One that waits keeps its own, and they are forgotten if it is never asked.
+  await session.calls.send({ text: "plain" });
+  await session.calls.send({ text: "and this", pictures: [{ data: Buffer.from("GIF89a and more").toString("base64") }] });
+  const queued = await session.outs.queuedPictures.get();
+  expect(queued).toEqual([[], [expect.stringMatching(/\.gif$/)]]);
+  expect(files()).toHaveLength(2);
+  await session.calls.stop();
+  await until(() => files().length === 1);
+  await expect(session.calls.picture({ name: queued[1][0] })).rejects.toThrow("not there");
+  const [{ pictures }] = Object.values(await session.outs.messages.get()) as any[];
+  expect(await session.calls.picture({ name: pictures[0] })).toEqual({ type: "image/png", data: PNG });
+  for (const name of ["../../secret.png", "..\\x.png", "C:/x.png"]) await expect(session.calls.picture({ name })).rejects.toThrow("not there");
+
+  // A level that the model does not have is not used, and the conversation's own counts first.
+  await waitFor(session.outs.state, "idle");
+  for (const [own, expected] of [["high", "high"], ["low", ""], ["", "off"]] as const) {
+    await session.ins.thinking.set(own);
+    if (!own) {
+      await agent.ins.thinking.set("off");
+      await waitFor(session.outs.outdated, true);
+      await session.calls.update();
+    }
+    const count = questions.length;
+    await session.calls.send({ text: "Think" });
+    await until(() => questions.length === count + 1);
+    expect(questions.at(-1)!.thinking).toBe(expected);
+    questions.at(-1)!.answer.text("Yes");
+    ends.at(-1)!.resolve();
+    await waitFor(session.outs.state, "idle");
+  }
+  expect(questions.at(-1)!.pictureOf(pictures[0])).toEqual({ type: "image/png", data: PNG });
+
+  const user = connect(broker, "remover");
+  await user.removeObject(session.id);
+  await until(() => files().length === 0);
+  expect(existsSync(folder)).toBe(true);
+});

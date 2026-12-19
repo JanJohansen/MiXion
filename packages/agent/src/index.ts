@@ -2,6 +2,7 @@
 // The harness only translates. The ports, the queue, the messages and what happens after a restart
 // are the same for all of them (DESIGN 14.7).
 
+import { join } from "node:path";
 import type { Hub } from "@mixion/sdk";
 import { Agents } from "./agents";
 import { House } from "./house";
@@ -10,6 +11,7 @@ import { SessionRunner } from "./runner";
 
 export { type FilesOptions, requireCode, SharedFiles, shareFiles, skillText } from "./files";
 export { People } from "./people";
+export { effortOf } from "./model";
 export { shorten } from "./runner";
 export { ABOUT_FLOWS, FlowAuthor, type FlowMode } from "./flow-author";
 export { ABOUT_TOOLS, accessTo, fitValue, House, type Rules } from "./house";
@@ -23,11 +25,13 @@ export interface HarnessOptions {
   program: HarnessProgram;
   /** It can use tools, so it may read and change other objects for its agents. */
   usesTools?: boolean;
+  /** Where the pictures that people send are kept. Without it, none can be sent. */
+  folder?: string;
   /** How often an answer is saved while it is being written. */
   saveMs?: number;
 }
 
-export async function offerSessions(hub: Hub, { name, type, program, usesTools = false, saveMs = 1000 }: HarnessOptions): Promise<void> {
+export async function offerSessions(hub: Hub, { name, type, program, usesTools = false, folder, saveMs = 1000 }: HarnessOptions): Promise<void> {
   const agents = new Agents(hub);
   const house = usesTools ? new House(hub) : null;
   await house?.ready();
@@ -39,7 +43,7 @@ export async function offerSessions(hub: Hub, { name, type, program, usesTools =
   });
   // The earlier conversations have come back when this is done.
   await hub.offer(id, { label: `Conversation with ${name}`, category: "AI", persist: true }, async (node) => {
-    const runner = new SessionRunner(hub, node as never, agents, house, program, saveMs);
+    const runner = new SessionRunner(hub, node as never, agents, house, program, saveMs, folder ? join(folder, "pictures") : "");
     await runner.begin();
     return () => {
       runner.close();

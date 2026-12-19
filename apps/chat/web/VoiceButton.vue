@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Hold it to ask something, and the answer is read aloud. Pressing it interrupts the voice and the answer.
+// Hold it to ask something. Pressing it interrupts the voice and the answer.
 import TalkButton from "@mixion/ui/TalkButton.vue";
 import { type Ask, useVoice } from "./voice";
 

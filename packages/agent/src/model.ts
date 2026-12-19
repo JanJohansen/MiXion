@@ -24,8 +24,12 @@ export async function prepareModel(hub: Hub, { provider, name }: Definition["mod
   }
   const needsToken = await unlessStopped(server.outs.needsToken.get(), signal);
   const { token } = needsToken ? await unlessStopped(server.calls.token(), signal) : { token: "" };
-  return { url, format: format ?? "openai", name: chosen, context: all[chosen]!.context ?? 0, token };
+  const { context = 0, images = false, thinking = [] } = all[chosen]!;
+  return { url, format: format ?? "openai", name: chosen, context, images, thinking, token };
 }
+
+/** How a level is written in a request in the format of OpenAI. Some models can only think or not, and take any level as a yes. */
+export const effortOf = (level: string): string => (({ off: "none", on: "medium" }) as Record<string, string>)[level] ?? level;
 
 /** Gives up at once when somebody stops the answer, also if the other side does not. */
 export function unlessStopped<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {

@@ -21,6 +21,32 @@ export interface Model {
   name?: string;
 }
 
+/** What a provider tells about a model. An earlier version tells less. */
+export interface ModelInfo {
+  name?: string;
+  images?: boolean;
+  thinking?: readonly string[];
+}
+/** Without a name, it is the first that the provider has. */
+export function aboutModel(models: Record<string, ModelInfo> | null | undefined, name = ""): { canSee: boolean; levels: readonly string[] } {
+  const chosen = name || Object.keys(models ?? {})[0] || "";
+  const { images = false, thinking = [] } = (models && Object.hasOwn(models, chosen) && models[chosen]) || {};
+  return { canSee: images, levels: thinking };
+}
+
+const LEVELS: Record<string, string> = { off: "No thinking", on: "Thinking", xhigh: "Very high", max: "The most" };
+/** "low" is shown as "Low". */
+export const nameOfLevel = (level: string): string => LEVELS[level] ?? level.charAt(0).toUpperCase() + level.slice(1);
+/** What is used when nothing has been chosen in the conversation. */
+export const usualLevel = (ofAgent: string, levels: readonly string[]): string =>
+  ofAgent && levels.includes(ofAgent) ? `As the agent: ${nameOfLevel(ofAgent).toLowerCase()}` : "Usual thinking";
+
+/** Which answers are read aloud: those to what was spoken, all of them, or none. */
+export type ReadAloud = "spoken" | "always" | "never";
+/** What a conversation says itself counts before its agent. */
+export const readAloudNow = (own: string | null | undefined, ofAgent: string | null | undefined): ReadAloud =>
+  own === "always" || own === "never" ? own : ofAgent === "always" || ofAgent === "never" ? ofAgent : "spoken";
+
 const PARTS = ["text", "thinking"] as const;
 
 /**

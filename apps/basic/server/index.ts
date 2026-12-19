@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { offerSessions } from "@mixion/agent";
 import { createHub } from "@mixion/sdk";
 import { basic } from "./basic";
@@ -9,4 +10,5 @@ const hub = createHub({
   key: process.env.MIXION_KEY,
   wants: { share: ["basic.*", "Session", "Harness"], read: ["Agent", "ModelProvider"], control: ["ModelProvider"] },
 });
-await offerSessions(hub, { name: "Basic", type: "basic.Session", program: basic });
+const folder = process.env.MIXION_DATA ?? join(import.meta.dir, "../data");
+await offerSessions(hub, { name: "Basic", type: "basic.Session", program: basic, folder });

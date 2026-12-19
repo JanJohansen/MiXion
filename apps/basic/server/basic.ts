@@ -1,17 +1,22 @@
 // The smallest harness there can be: it sends the conversation, and shows the answer.
 
-import type { HarnessProgram, Message } from "@mixion/agent";
+import { effortOf, type HarnessProgram, type Message, type Question } from "@mixion/agent";
+
+/** The latest ones. Each question sends all of the conversation again, and servers only take some. */
+const MOST_PICTURES = 8;
 
 export const basic: HarnessProgram = {
   open: ({ definition: { instructions } }) => ({
-    async ask({ messages, model, answer, signal }) {
+    async ask(question) {
+      const { model, answer, signal, thinking } = question;
       if (model.format !== "openai") throw new Error(`Basic cannot use a model server with the format ${model.format}`);
       const response = await fetch(`${model.url}/chat/completions`, {
         method: "POST",
         headers: { "content-type": "application/json", ...(model.token && { authorization: `Bearer ${model.token}` }) },
         body: JSON.stringify({
           model: model.name,
-          messages: [...(instructions ? [{ role: "system", content: instructions }] : []), ...messages.flatMap(forModel)],
+          messages: [...(instructions ? [{ role: "system", content: instructions }] : []), ...messagesFor(question)],
+          ...(thinking && { reasoning_effort: effortOf(thinking) }),
           stream: true,
           stream_options: { include_usage: true },
         }),
@@ -38,8 +43,18 @@ export const basic: HarnessProgram = {
   }),
 };
 
-function forModel({ role, text = "" }: Message) {
-  return role === "tool" || !text ? [] : [{ role, content: text }];
+function messagesFor({ messages, model, pictureOf }: Question): object[] {
+  const sent = new Set(model.images ? messages.flatMap(({ pictures = [] }, at) => pictures.map((_, index) => `${at} ${index}`)).slice(-MOST_PICTURES) : []);
+  return messages.flatMap(({ role, text = "", pictures = [] }: Message, at): object[] => {
+    if (role === "tool") return [];
+    if (pictures.length === 0) return text ? [{ role, content: text }] : [];
+    const seen = pictures.flatMap((name, index) => (sent.has(`${at} ${index}`) ? (pictureOf(name) ?? []) : []));
+    const missing = pictures.length - seen.length;
+    const words = [text, missing > 0 && `(${missing} of the pictures sent with this cannot be seen any more)`].filter(Boolean).join("\n");
+    if (seen.length === 0) return [{ role, content: words }];
+    const urls = seen.map(({ type, data }) => ({ type: "image_url", image_url: { url: `data:${type};base64,${data}` } }));
+    return [{ role, content: [...(words ? [{ type: "text", text: words }] : []), ...urls] }];
+  });
 }
 
 const textOf = (value: unknown) => (typeof value === "string" ? value : "");

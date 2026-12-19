@@ -3,10 +3,13 @@ import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { useHub, useValue } from "@mixion/sdk/vue";
 import { computed, nextTick, ref, shallowRef, watch } from "vue";
 import Composer from "./Composer.vue";
-import { addPiece, addressOf, mergeSaved, type Messages, type Piece } from "./logic";
+import { addPiece, addressOf, mergeSaved, type Messages, type Piece, readAloudNow, usualLevel } from "./logic";
 import MessageView from "./MessageView.vue";
+import { useDrafts } from "./pictures";
+import ReadAloudButton from "./ReadAloudButton.vue";
 import RequestView from "./RequestView.vue";
-import { useChat } from "./store";
+import { useAgent, useChat, useHas, useModel } from "./store";
+import ThinkingSelect from "./ThinkingSelect.vue";
 import ToolView from "./ToolView.vue";
 import { type Ask, useVoice } from "./voice";
 import VoiceButton from "./VoiceButton.vue";
@@ -77,16 +80,32 @@ async function attempt(action: (session: RemoteObject<DefinitionOf<"Session@1">>
     failure.value = (error as Error).message;
   }
 }
-const { leave } = useVoice();
-const send = (text: string) => {
+const has = useHas(() => id);
+const { drafts, add, remove: removeDrafts, sendWith } = useDrafts();
+const about = useModel(() => definition.value?.model);
+const canSee = computed(() => has("calls", "picture") && about.value.canSee);
+const load = (name: string) => session.value!.calls.picture({ name });
+const { value: queuedPictures } = useValue(() => (has("outs", "queuedPictures") ? session.value?.outs.queuedPictures : undefined));
+
+const { value: thinking } = useValue(() => (has("ins", "thinking") ? session.value?.ins.thinking : undefined));
+const { value: ownReadAloud } = useValue(() => (has("ins", "readAloud") ? session.value?.ins.readAloud : undefined));
+const { readAloud: ofAgent } = useAgent(() => agent.value);
+const readAloud = computed(() => readAloudNow(ownReadAloud.value, ofAgent.value));
+
+const { leave, read: readTyped, say, isThere: canRead } = useVoice();
+const post = (text: string) =>
+  sendWith((pictures) => session.value!.calls.send({ text, ...(pictures.length > 0 && { pictures }) }));
+const send = async (text: string) => {
   isAtEnd = true;
-  leave();
-  return session.value!.calls.send({ text });
+  if (readAloud.value === "always") await readTyped(id);
+  else leave();
+  return post(text);
 };
 const ask: Ask = async (text, read) => {
   isAtEnd = true;
-  await read(id);
-  await session.value!.calls.send({ text });
+  if (readAloud.value === "never") leave();
+  else await read(id);
+  await post(text);
 };
 
 /** Somebody who begins to speak seldom wants the rest of the answer. */
@@ -177,7 +196,15 @@ function remove() {
       <div class="inner">
         <template v-for="(message, key) in messages" :key="key">
           <ToolView v-if="message.role === 'tool'" :text="message.text" :use="uses?.[key]" />
-          <MessageView v-else :message :is-writing="isAnswering && key === latest" />
+          <MessageView
+            v-else
+            :message
+            :load
+            :is-online
+            :can-read
+            :is-writing="isAnswering && key === latest"
+            @read="say(message.text ?? '')"
+          />
         </template>
         <template v-if="isOnline">
           <RequestView
@@ -199,7 +226,9 @@ function remove() {
             <button type="button" @click="attempt(({ calls }) => calls.retry())">Try again</button>
           </div>
         </div>
-        <p v-for="(text, index) in queued ?? []" :key="index" class="queued">{{ text }}</p>
+        <p v-for="(text, index) in queued ?? []" :key="index" class="queued">
+          <small v-if="queuedPictures?.[index]?.length">(with {{ queuedPictures[index].length === 1 ? "a picture" : `${queuedPictures[index].length} pictures` }}) </small>{{ text }}
+        </p>
       </div>
     </div>
     <footer>
@@ -213,8 +242,25 @@ function remove() {
       <p v-if="!isOnline" class="warn">What runs this conversation is not running, so it can only be read.</p>
       <p v-if="failure" class="problem" role="alert">{{ failure }}</p>
       <VoiceStatus />
-      <Composer :send :disabled="!isOnline">
+      <Composer :send :disabled="!isOnline" :drafts :can-see :add-pictures="add" @remove="(draft) => removeDrafts([draft])">
+        <template #tools>
+          <ThinkingSelect
+            v-if="has('ins', 'thinking') && about.levels.length > 0"
+            :model-value="thinking ?? ''"
+            :levels="about.levels"
+            :usual="usualLevel(definition?.thinking ?? '', about.levels)"
+            :disabled="!isOnline"
+            aria-label="How much it thinks"
+            @update:model-value="(level) => attempt(({ ins }) => ins.thinking.set(level))"
+          />
+        </template>
         <button v-if="isBusy" type="button" @click="attempt(({ calls }) => calls.stop())">Stop</button>
+        <ReadAloudButton
+          v-if="has('ins', 'readAloud')"
+          :now="readAloud"
+          :disabled="!isOnline"
+          @choose="(value) => attempt(({ ins }) => ins.readAloud.set(value))"
+        />
         <VoiceButton :ask :interrupt :disabled="!isOnline" />
       </Composer>
     </footer>

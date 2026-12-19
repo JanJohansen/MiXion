@@ -13,7 +13,10 @@ type Asking = Session | RemoteObject<DefinitionOf<"OutsideAgent@1">>;
 
 export interface Manager {
   /** Makes a conversation, without a question. `maySystem` is about whoever wants it. */
-  open(agent: string, about: { startedBy: { device: string; node: string }; maySystem: boolean }): Promise<Session>;
+  open(
+    agent: string,
+    about: { startedBy: { device: string; node: string }; maySystem: boolean; ins?: { thinking?: string; readAloud?: "always" | "never" } },
+  ): Promise<Session>;
   stop(): void;
 }
 
@@ -119,7 +122,7 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
     return online.find((_, index) => fits[index]) ?? online[0];
   };
 
-  const open: Manager["open"] = async (id, { startedBy, maySystem }) => {
+  const open: Manager["open"] = async (id, { startedBy, maySystem, ins = {} }) => {
     await Promise.all([agents.ready, harnesses.ready]);
     const agent = agents.objects.find((object) => object.id === id);
     if (!agent) throw new MixionError("not_found", `There is no agent ${id}`);
@@ -134,15 +137,22 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
     }
     const type = await harness.outs.sessionType.get();
     if (!type) throw new MixionError("offline", `${harness.descriptor.name} cannot start conversations`);
-    const session = (await hub.create(type, { ins: { agent: id, startedBy } })) as unknown as Session;
+    const session = (await hub.create(type, { ins: { agent: id, startedBy, ...ins } })) as unknown as Session;
     events.started.emit({ session: session.id });
     return session;
   };
-  calls.start.handle(async ({ agent, text }, { by, may, source }) => {
-    if (!text.trim()) throw new MixionError("invalid_value", "The question is empty");
+  calls.start.handle(async ({ agent, text, pictures = [], thinking = "", readAloud = "agent" }, { by, may, source }) => {
+    if (!text.trim() && pictures.length === 0) throw new MixionError("invalid_value", "The question is empty");
     const startedBy = { device: by.device, node: source?.split("#")[0] ?? "" };
-    const session = await open(agent, { startedBy, maySystem: may.includes("system") });
-    await session.calls.send({ text });
+    const ins = { ...(thinking && { thinking }), ...(readAloud !== "agent" && { readAloud }) };
+    const session = await open(agent, { startedBy, maySystem: may.includes("system"), ins });
+    try {
+      await session.calls.send({ text, ...(pictures.length > 0 && { pictures }) });
+    } catch (error) {
+      // Nobody asked for an empty conversation.
+      await hub.removeObject(session.id).catch(() => {});
+      throw error;
+    }
     return { session: session.id };
   });
 

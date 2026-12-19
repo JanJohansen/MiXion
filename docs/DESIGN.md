@@ -1444,7 +1444,7 @@ The fifth is the model provider (14.6), which the harness sends its requests to.
 | `messages` | the latest 200 messages, with what the model thought. One with the role `tool` is something that was done |
 | `uses` | for those: what the tool was given, what it returned, and whether it worked. Long texts are cut |
 | `requests` | what it asks a person |
-| `queued` | questions that wait for their turn |
+| `queued` | questions that wait for their turn. `queuedPictures` has the pictures of each |
 | `definition` | what it got from its agent |
 | `outdated` | its agent has been changed since |
 | `usage`, `lastUsed`, `problem` | tokens in this conversation, when it was last used, and why it failed |
@@ -1452,7 +1452,8 @@ The fifth is the model provider (14.6), which the harness sends its requests to.
 
 | Calls | Meaning |
 |---|---|
-| `send` | a question. It returns at once, and waits for its turn if an answer is being written |
+| `send` | a question, perhaps with pictures. It returns at once, and waits for its turn if an answer is being written |
+| `picture` | a picture that was sent with a message, by its name |
 | `reply` | answers a request |
 | `stop` | stops the answer, and forgets the questions that wait |
 | `retry` | asks the latest question again |
@@ -1467,6 +1468,20 @@ The event `piece` is a part of an answer and where in the text it belongs, and `
 - **Everybody with `read` can see a conversation.**
 - **The chat app shows the `warning` of the model server,** since people notice there that something is slow.
 - **An answer is never shown as HTML.** A model can be fooled into writing anything, so the chat app shows no HTML or pictures from it.
+
+**Pictures** can be sent with a question, if the provider says that the model can see. They are chosen, pasted or dropped in the chat app.
+
+- **At most 4 at a time.** The browser makes them smaller, since a call can have 1 MB in all. They are sent as JPEG, so what was transparent is white.
+- **They are files,** in the data folder of the harness, and a message only has their names. They are removed together with the last message that has them. What a file is is decided by its first bytes, and only JPEG, PNG, WebP and GIF are taken.
+- **A model that cannot see** never gets them. If the agent was given such a model after the question was asked, the conversation says so instead of answering as if there were none.
+- **Basic sends the latest 8** of a conversation again with each question, and tells the model about the others. Pi has its own copy of the conversation.
+- Somebody who may only read a conversation cannot see its pictures, since that is a call.
+
+**How much a model thinks** can be chosen for models whose provider tells which levels they have: `off`, `on`, `minimal`, `low`, `medium`, `high`, `xhigh` and `max`.
+
+- **The agent has a level** in its in `thinking`, which is a part of the definition. The in with the same name on a conversation counts before it, from the next question. Without any, nothing is sent about it, and the model does as it usually does.
+- **A level that the model does not have is not used,** such as after another model was chosen.
+- It is sent as `reasoning_effort`, where `off` is `none`. For a model that can only think or not, `on` is sent as `medium`, which such servers take as a yes.
 
 **What an agent may do**
 
@@ -1550,7 +1565,7 @@ The operator `ai.Tool` has a `name` and a `description`, which the model reads. 
 
 **The session manager**
 
-- **`start`** takes an agent and a first question, and returns the session. `sessions` has the title, agent, model, harness, state and last use of each.
+- **`start`** takes an agent and a first question, perhaps with pictures, a level of thinking and whether to read aloud, and returns the session. If the question cannot be sent, no conversation is left behind. `sessions` has the title, agent, model, harness, state and last use of each.
 - **What started a session is remembered:** a person, or a node in a flow. Nobody has to mark the recurring ones. All from the same node are one group, which the chat app shows as one line, such as "Should the heating be on? (212)".
 - **Old sessions are removed** when they have not been used for `keepDays`, which is 30 from the start. 0 means never.
 - **Never removed by itself:** a session with its in `keep` on, and one that is working or waiting for a person.
@@ -1575,7 +1590,7 @@ The operator `ai.Tool` has a `name` and a `description`, which the model reads. 
 The connector `models` uses model servers that run already: LM Studio, Ollama, OpenRouter, and others with the same format as OpenAI. Each server in its settings has a name, an address, perhaps a key, and perhaps the only models that should be shown. It is shared as a `ModelProvider`, such as `plugin-models/openrouter`.
 
 - **LM Studio and Ollama are found** while they run, at their usual ports. OpenRouter can be added with a button, and needs a key.
-- **The models come from the server's own list.** LM Studio, Ollama and OpenRouter also tell which models can see pictures, and which cannot answer questions. Those are left out. Ollama does not tell how long a conversation can be, so `context` is 0. The same is true of LM Studio until a model is loaded, since it can load one with much less than the model's own limit.
+- **The models come from the server's own list.** LM Studio, Ollama and OpenRouter also tell which models can see pictures, and which cannot answer questions. Those are left out. They also tell how much a model can be told to think: OpenRouter and the newer LM Studio and Ollama with the exact levels, and an older Ollama only that it can. A server that tells nothing has models without pictures and levels in MiXion, also if they could use them. Ollama does not tell how long a conversation can be, so `context` is 0. The same is true of LM Studio until a model is loaded, since it can load one with much less than the model's own limit.
 - **The list is read every 15 seconds** from a server on the same machine, and every 10 minutes from others. A server that does not answer has a `problem` and no models until it is there again.
 - **It does not start or stop a server.** LM Studio and Ollama load a model when a question needs it, and have their own settings for when it is removed. Two large models seldom fit on one graphics card, also when one of them is in Seppia. MiXion does not keep them apart yet.
 
@@ -1653,7 +1668,9 @@ At most about 400 letters are said in one go, since OmniVoice divides a longer t
 
 `examples/flows/talk-with-an-agent.json` is a flow with both, and can be imported in Flows. A model must then be chosen on its agent.
 
-**In Chat,** a button beside the field for messages does the same without a flow. The page makes the same two nodes for itself, which are removed when it is closed. What is said is sent as a message, and the answer is read aloud. The answer to a typed question is not. Pressing the button also stops the answer in the conversation that is shown. "Be silent" only stops the voice, and the rest can be read.
+**In Chat,** a button beside the field for messages does the same without a flow. The page makes the same two nodes for itself, which are removed when it is closed. What is said is sent as a message, and the answer is read aloud. Pressing the button also stops the answer in the conversation that is shown. "Be silent" only stops the voice, and the rest can be read.
+
+**Which answers are read aloud** is decided by the in `readAloud` of the agent: those to what somebody has said, which it is from the start, all of them, or none. The button with a speaker beside "Hold to talk" turns all of them on or off for one conversation, which remembers it. An answer is only read aloud in the browser that asked, so that a tablet on a wall does not begin to speak because somebody types on a phone. Each answer also has a small button that reads it aloud.
 
 **Models are objects,** of the types `SpeechToTextModel@1` and `TextToSpeechModel@1`. Any plugin can share one, and both nodes use what is there. A `SoundCleaner@1` is a model too, which removes noise. The call `clean` of `Voices@1` uses the best one, for a page that makes a voice.
 

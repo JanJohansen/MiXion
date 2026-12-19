@@ -80,8 +80,11 @@ function setUp(replies: Reply[], { folder = newFolder(), instructions = "Be kind
     const request = async (about: PersonRequest) => (asked.push(about), answers.shift() ?? "");
     await conversation.ask({
       text,
+      pictures: [],
+      pictureOf: () => null,
+      thinking: "",
       messages: [],
-      model: { url: server.url, format: "openai", name: "small", context: 100_000, token: "secret" },
+      model: { url: server.url, format: "openai", name: "small", context: 100_000, images: true, thinking: [], token: "secret" },
       isRetry: false,
       access: { ownTools: "off", folder: "", tools: [], skills: [], ...access },
       answer: {
@@ -173,6 +176,27 @@ test("a retry forgets the first try, also when Pi never got the question", async
   expect(questionsIn(requests[2])).toEqual(["First", "Second"]);
   expect(await ask(conversation, "Third", {}, { isRetry: true })).toBe("three");
   expect(questionsIn(requests[3])).toEqual(["First", "Second", "Third"]);
+});
+
+test("pictures and the level of thinking reach the model, and a retry does not double them", async () => {
+  const { open, ask, requests } = setUp([{ error: "out of memory" }, { text: "red" }, { text: "fine" }, { text: "usual" }, { text: "toggled" }]);
+  const conversation = open();
+  const pictures = [{ type: "image/png", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" }];
+  await expect(ask(conversation, "What is this?", {}, { pictures, thinking: "xhigh" })).rejects.toThrow("out of memory");
+  expect(await ask(conversation, "What is this?", {}, { pictures, thinking: "xhigh", isRetry: true })).toBe("red");
+  const partsIn = (request: any) => request.messages.filter(({ role }: any) => role === "user").flatMap(({ content }: any) => content);
+  expect(partsIn(requests[1])).toEqual([
+    { type: "text", text: "What is this?" },
+    { type: "image_url", image_url: { url: `data:image/png;base64,${pictures[0]!.data}` } },
+  ]);
+  expect(requests.slice(0, 2).map((request) => request.reasoning_effort)).toEqual(["xhigh", "xhigh"]);
+  expect(requests[1].messages[0].role).toBe("system"); // Many servers do not know "developer".
+  await ask(conversation, "Quickly", {}, { thinking: "off" });
+  expect(requests[2].reasoning_effort).toBe("none");
+  await ask(conversation, "As you like");
+  expect(requests[3]).not.toHaveProperty("reasoning_effort");
+  await ask(conversation, "Think", {}, { thinking: "on" });
+  expect(requests[4].reasoning_effort).toBe("medium");
 });
 
 test("an answer can be stopped while a person is asked", async () => {

@@ -1,9 +1,20 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import Icon from "@mixion/ui/Icon.vue";
 import type { Message } from "./logic";
 import { toHtml } from "./markdown";
+import SentPicture from "./SentPicture.vue";
 
-const { message } = defineProps<{ message: Message; isWriting: boolean }>();
+const { message } = defineProps<{
+  message: Message;
+  isWriting: boolean;
+  /** Gets one of its pictures. */
+  load: (name: string) => Promise<{ type: string; data: string }>;
+  isOnline: boolean;
+  /** It can be read aloud here. */
+  canRead: boolean;
+}>();
+defineEmits<{ read: [] }>();
 const html = computed(() => (message.role === "assistant" ? toHtml(message.text ?? "") : ""));
 </script>
 
@@ -15,8 +26,23 @@ const html = computed(() => (message.role === "assistant" ? toHtml(message.text 
     </details>
     <!-- It has no HTML from the model, see markdown.ts. -->
     <div v-if="message.role === 'assistant'" class="text answer" v-html="html" />
-    <p v-else class="text">{{ message.text }}</p>
+    <template v-else>
+      <div v-if="message.pictures?.length" class="pictures">
+        <SentPicture v-for="name in message.pictures" :key="name" :name :load :is-online />
+      </div>
+      <p v-if="message.text" class="text">{{ message.text }}</p>
+    </template>
     <small v-if="message.isStopped" class="dim">This answer is not complete.</small>
+    <button
+      v-if="canRead && message.role === 'assistant' && message.text && !isWriting"
+      type="button"
+      class="quiet read"
+      title="Read this answer aloud"
+      aria-label="Read this answer aloud"
+      @click="$emit('read')"
+    >
+      <Icon name="speaker-high" />
+    </button>
   </div>
 </template>
 
@@ -37,6 +63,16 @@ const html = computed(() => (message.role === "assistant" ? toHtml(message.text 
 .thinking p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.read {
+  justify-self: start;
+  padding: 0.2rem 0.4rem;
+  color: var(--dim);
 }
 .thinking {
   color: var(--dim);

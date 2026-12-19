@@ -27,4 +27,4 @@ process.env.PI_OFFLINE = "1";
 const program = pi({ folder, config: configFolder, onWarning: (text) => hub.onWarning(text) });
 // What Pi has taught itself can be used by other agents. Somebody else's Pi is not ours to change.
 await shareFiles(hub, { folder: configFolder, kinds: ["skill"], canEdit: !config, trash: join(folder, "trash") });
-await offerSessions(hub, { name: "Pi", type: "pi.Session", program, usesTools: true });
+await offerSessions(hub, { name: "Pi", type: "pi.Session", program, usesTools: true, folder });

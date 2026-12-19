@@ -28,6 +28,8 @@ const WORKED_MS = 60_000;
 const VERY_SLOW = 5;
 /** Fewer tokens than this say nothing about the speed. */
 const ENOUGH_TOKENS = 10;
+/** It takes these with any model, and does not tell which of them the model knows. */
+const THINKING = ["off", "low", "medium", "high", "xhigh"];
 /** Below this, Windows begins to move what is on the graphics card in and out. */
 const ALMOST_FULL = 512 * 1024 * 1024;
 const TURNED_OFF = "Seppia has been turned off";
@@ -278,7 +280,7 @@ async function ask(url: string): Promise<Found | "other" | "silent" | null> {
       models: Object.fromEntries(
         models.map(({ id, max_model_len, input_modalities }) => [
           id,
-          { name: id, context: Number(max_model_len) || 0, images: input_modalities?.includes("image") === true },
+          { name: id, context: Number(max_model_len) || 0, images: input_modalities?.includes("image") === true, thinking: THINKING },
         ]),
       ),
     };

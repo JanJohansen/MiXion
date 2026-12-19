@@ -7,7 +7,7 @@ import type { FlowMode } from "./flow-author";
 import type { Rules } from "./house";
 import type { Access, Definition, SkillFolder } from "./program";
 
-const PORTS = ["harness", "model", "instructions"] as const;
+const PORTS = ["harness", "model", "instructions", "thinking"] as const;
 type Listener = (now: Definition) => void;
 
 /** What an agent may do now, before its rules have become tools. */
@@ -33,14 +33,16 @@ export class Agents {
     await this.#found.ready;
     const agent = this.#found.objects.find((object) => object.id === id);
     if (!agent) throw new MixionError("not_found", `There is no agent ${id}`);
-    const [harness, model, instructions] = await Promise.all([
+    const [harness, model, instructions, thinking] = await Promise.all([
       agent.ins.harness.get(),
       agent.ins.model.get(),
       agent.ins.instructions.get(),
+      // An agent that an earlier version shares does not have it.
+      agent.has("ins.thinking") ? agent.ins.thinking.get() : "",
     ]);
     const { name } = agent.descriptor;
     if (!model) throw new MixionError("invalid_value", `${name} has no model yet`);
-    return { name, harness: harness ?? "", model, instructions: instructions ?? "" };
+    return { name, harness: harness ?? "", model, instructions: instructions ?? "", thinking: thinking ?? "" };
   }
 
   /**
@@ -118,4 +120,4 @@ export class Agents {
 }
 
 export const isSame = (a: Definition, b: Definition) =>
-  isEqual(a.model, b.model) && a.instructions === b.instructions && a.harness === b.harness;
+  isEqual(a.model, b.model) && a.instructions === b.instructions && a.harness === b.harness && (a.thinking ?? "") === (b.thinking ?? "");

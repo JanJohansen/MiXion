@@ -1,4 +1,4 @@
-// Talking with an agent in Chat: what is said is sent as a message, and the answer is read aloud
+// Talking with an agent in Chat: what is said is sent as a message, and answers are read aloud
 // (DESIGN 14.11). There is one microphone and one voice for the whole page.
 
 import type { Hub } from "@mixion/sdk";
@@ -31,6 +31,29 @@ function open(hub: Hub): Promise<VoiceLine> {
 export function useVoice() {
   const hub = useHub();
   const { objects, offers } = useLists();
+  const isThere = computed(() => [...offers.value.values()].some(({ type }) => type === "SpeechToText@1"));
+
+  async function ready(): Promise<VoiceLine> {
+    // Its parts are gone if the connection was away for long, or if the Audio app has been removed.
+    if (line.value && !objects.value.has(line.value.ear.id)) {
+      void line.value.close();
+      line.value = null;
+    }
+    return line.value ?? (await open(hub));
+  }
+  /** Somebody has pressed something, which browsers want before they make a sound. */
+  async function attempt(action: (line: VoiceLine) => Promise<unknown>): Promise<void> {
+    if (!isThere.value) return;
+    problem.value = "";
+    try {
+      const opened = await ready();
+      void opened.station.allowSound();
+      opened.hush();
+      await action(opened);
+    } catch (error) {
+      tell(error); // The question is still asked, and the answer can be read.
+    }
+  }
 
   return {
     line,
@@ -38,7 +61,7 @@ export function useVoice() {
       () => problem.value || line.value?.station.state.problem || line.value?.state.problem || "",
     ),
     /** The Audio app runs, and this browser may use it. */
-    isThere: computed(() => [...offers.value.values()].some(({ type }) => type === "SpeechToText@1")),
+    isThere,
 
     /** `interrupt` stops what the agent is writing, so that it is ready for what is said now. */
     async press(how: Ask, interrupt?: () => void): Promise<void> {
@@ -47,12 +70,7 @@ export function useVoice() {
       isHeld = true;
       problem.value = "";
       try {
-        // Its parts are gone if the connection was away for long, or if the Audio app has been removed.
-        if (line.value && !objects.value.has(line.value.ear.id)) {
-          void line.value.close();
-          line.value = null;
-        }
-        const opened = line.value ?? (await open(hub));
+        const opened = await ready();
         if (isHeld) opened.press();
       } catch (error) {
         tell(error);
@@ -66,7 +84,15 @@ export function useVoice() {
     hush(): void {
       line.value?.hush();
     },
-    /** A question that was written gets an answer that is only written. */
+    /** The answers in this conversation are read aloud, also to a question that was written. */
+    read: (session: string) => attempt((line) => line.read(`${session}#outs.writing`)),
+    /** Reads one text, and not what comes after it. */
+    say: (text: string) =>
+      attempt(async (line) => {
+        await line.read(null);
+        await line.say(text);
+      }),
+    /** The answer is only written. */
     leave(): void {
       line.value?.hush();
       line.value?.read(null).catch(tell);

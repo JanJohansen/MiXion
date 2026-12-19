@@ -15,7 +15,7 @@ test("runs while its mode is on", async () => {
   await server.port("ins.mode").set("on");
   await waitFor(server.port("outs.status"), "running", LONG);
   await waitFor(server.port("outs.url"), `http://127.0.0.1:${port}/v1`);
-  await waitFor(server.port("outs.models"), { qwen: { name: "qwen", context: 256000, images: false } });
+  await waitFor(server.port("outs.models"), { qwen: { name: "qwen", context: 256000, images: false, thinking: ["off", "low", "medium", "high", "xhigh"] } });
   await waitFor(server.port("outs.busy"), true);
   await waitFor(server.port("outs.waiting"), 2);
   await waitFor(server.port("outs.outside"), false);

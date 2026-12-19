@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import type { Question } from "@mixion/agent";
 import { basic, eventsIn } from "../server/basic";
 
 const servers: { stop(force: boolean): unknown }[] = [];
@@ -16,18 +17,21 @@ const stream = (...events: unknown[]) =>
   new Response(events.map((event) => `data: ${typeof event === "string" ? event : JSON.stringify(event)}\n\n`).join(""));
 const piece = (delta: object, finish_reason: string | null = null) => ({ choices: [{ delta, finish_reason }] });
 
-async function ask(url: string, { instructions = "", signal = new AbortController().signal, format = "openai" as const } = {}) {
+async function ask(url: string, { instructions = "", signal = new AbortController().signal, format = "openai" as const, rest = {} as Partial<Question> } = {}) {
   const got = { text: "", thinking: "", usage: {} as { input?: number; output?: number; seconds?: number } };
   const definition = { name: "", model: { provider: "x" }, instructions };
   const conversation = await basic.open({ key: "one", agent: "", definition });
   await conversation.ask({
     text: "And now?",
+    pictures: [],
+    pictureOf: () => null,
+    thinking: "",
     messages: [
       { role: "user", text: "Hi", time: 1 },
       { role: "assistant", text: "Hello", thinking: "a greeting", time: 2 },
       { role: "user", text: "And now?", time: 3 },
     ],
-    model: { url, format, name: "small", context: 0, token: "" },
+    model: { url, format, name: "small", context: 0, images: false, thinking: [], token: "" },
     isRetry: false,
     access: { ownTools: "off", folder: "", tools: [], skills: [] },
     allow: async () => {},
@@ -39,6 +43,7 @@ async function ask(url: string, { instructions = "", signal = new AbortControlle
       usage: (tokens) => void (got.usage = tokens),
     },
     signal,
+    ...rest,
   });
   return got;
 }
@@ -71,6 +76,34 @@ test("the conversation is sent, and the answer comes in pieces", async () => {
   ]);
   await ask(url);
   expect(requests[1].messages[0].role).toBe("user");
+});
+
+test("pictures are sent to a model that can see, and the level of thinking only if one is chosen", async () => {
+  const requests: any[] = [];
+  const url = serve((request) => (requests.push(request), stream(piece({ content: "A cat" }, "stop"), "[DONE]")));
+  const messages = [
+    { role: "user", text: "What is this?", time: 1, pictures: ["a.png", "gone.png"] },
+    { role: "assistant", text: "A dog", time: 2 },
+    { role: "user", text: "", time: 3, pictures: ["b.png"] },
+  ] as const;
+  const pictureOf = (name: string) => (name === "gone.png" ? null : { type: "image/png", data: name });
+  const about = { messages: messages as never, pictureOf };
+  const model = { url, format: "openai" as const, name: "small", context: 0, token: "", images: true, thinking: [] };
+  await ask(url, { rest: { ...about, model, thinking: "off" } });
+  const image = (name: string) => ({ type: "image_url", image_url: { url: `data:image/png;base64,${name}` } });
+  expect(requests[0].messages).toEqual([
+    { role: "user", content: [{ type: "text", text: "What is this?\n(1 of the pictures sent with this cannot be seen any more)" }, image("a.png")] },
+    { role: "assistant", content: "A dog" },
+    { role: "user", content: [image("b.png")] },
+  ]);
+  expect(requests[0].reasoning_effort).toBe("none");
+
+  await ask(url, { rest: { ...about, model: { ...model, images: false }, thinking: "on" } });
+  expect(JSON.stringify(requests[1].messages)).not.toContain("image_url");
+  expect(requests[1].messages[2].content).toContain("cannot be seen");
+  expect(requests[1].reasoning_effort).toBe("medium");
+  await ask(url);
+  expect(requests[2]).not.toHaveProperty("reasoning_effort");
 });
 
 test("the time that the model takes to write is measured, without the time before it begins", async () => {

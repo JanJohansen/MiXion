@@ -175,6 +175,22 @@ const MODEL = {
   },
 } as const;
 
+/** For a model that can see. The hub refuses a call with more than 1 MB. */
+const PICTURES = {
+  type: "list",
+  items: { type: "struct", fields: { data: { type: "string", description: "A JPEG, PNG, WebP or GIF in base64" } } },
+  default: [],
+  description: "At most 4, for a model that can see. A call can have 1 MB in all",
+} as const;
+
+/** The choice of one conversation. */
+const READ_ALOUD = {
+  type: "enum",
+  options: ["agent", "always", "never"],
+  default: "agent",
+  description: "Whether Chat reads its answers aloud, or does as its agent says",
+} as const;
+
 /** What started a conversation. The node is empty if it was a person. */
 const STARTED_BY = {
   type: "struct",
@@ -574,6 +590,13 @@ export const STANDARD_TYPES = [
             name: "string",
             context: { type: "integer", default: 0, description: "The longest conversation, in tokens. 0 if not known" },
             images: { type: "boolean", default: false, description: "Whether it can see pictures" },
+            thinking: {
+              type: "list",
+              items: "string",
+              default: [],
+              description:
+                "How much it can be told to think: off, on, minimal, low, medium, high, xhigh or max. Empty if that cannot be chosen",
+            },
           },
         },
       },
@@ -957,6 +980,19 @@ export const STANDARD_TYPES = [
       harness: { type: "ref", of: "Harness@1", setting: true, description: "Without one, the first that fits" },
       model: { ...MODEL, setting: true },
       instructions: { type: "string", default: "", setting: true, description: "What it is, and how it should answer" },
+      thinking: {
+        type: "string",
+        default: "",
+        setting: true,
+        description: "How much the model thinks first, such as `low`. Without one, as the model usually does",
+      },
+      readAloud: {
+        type: "enum",
+        options: ["spoken", "always", "never"],
+        default: "spoken",
+        setting: true,
+        description: "Which answers Chat reads aloud: those to what somebody has said, all of them, or none",
+      },
       tools: { ...RULES, default: {}, setting: true, description: "What it may do with other objects. Nothing from the start" },
       ownTools: {
         type: "enum",
@@ -1102,6 +1138,8 @@ export const STANDARD_TYPES = [
       agent: { type: "ref", of: "Agent@1" },
       keep: { type: "boolean", default: false, setting: true, description: "Never remove it by itself" },
       startedBy: { ...STARTED_BY, setting: true },
+      thinking: { type: "string", default: "", setting: true, description: "How much the model thinks first. Without one, as its agent says" },
+      readAloud: { ...READ_ALOUD, setting: true },
     },
     outs: {
       state: {
@@ -1129,6 +1167,7 @@ export const STANDARD_TYPES = [
             thinking: { type: "string", default: "", description: "What the model thought before it answered" },
             time: "time",
             isStopped: { type: "boolean", default: false, description: "It ended before it was complete" },
+            pictures: { type: "list", items: "string", default: [], description: "What was sent with it, by names for the call `picture`" },
           },
         },
       },
@@ -1148,6 +1187,13 @@ export const STANDARD_TYPES = [
       },
       requests: REQUESTS,
       queued: { type: "list", items: "string", default: [], detail: true, description: "Questions that wait for their turn" },
+      queuedPictures: {
+        type: "list",
+        items: { type: "list", items: "string" },
+        default: [],
+        detail: true,
+        description: "The pictures of each question in `queued`",
+      },
       definition: {
         type: "struct",
         detail: true,
@@ -1157,6 +1203,7 @@ export const STANDARD_TYPES = [
           harness: { type: "string", default: "" },
           model: MODEL,
           instructions: { type: "string", default: "" },
+          thinking: { type: "string", default: "" },
         },
       },
       outdated: { type: "boolean", default: false, persist: false, detail: true, description: "Its agent has been changed since" },
@@ -1184,7 +1231,16 @@ export const STANDARD_TYPES = [
       answered: { data: { text: "string" } },
     },
     calls: {
-      send: { description: "Ask something. It waits for its turn if an answer is being written", args: { text: "string" } },
+      send: {
+        description: "Ask something. It waits for its turn if an answer is being written",
+        args: { text: "string", pictures: PICTURES },
+      },
+      picture: {
+        detail: true,
+        description: "A picture that was sent with a message",
+        args: { name: "string" },
+        result: { type: "string", data: { type: "string", description: "In base64" } },
+      },
       reply: REPLY,
       stop: { detail: true, description: "Stop the answer, and forget the questions that wait" },
       retry: { detail: true, description: "Ask the latest question again" },
@@ -1331,7 +1387,13 @@ export const STANDARD_TYPES = [
     calls: {
       start: {
         description: "Start a conversation, with a first question",
-        args: { agent: "string", text: "string" },
+        args: {
+          agent: "string",
+          text: "string",
+          pictures: PICTURES,
+          thinking: { type: "string", default: "", description: "As the in of the conversation" },
+          readAloud: READ_ALOUD,
+        },
         result: { session: "string" },
       },
       remove: {

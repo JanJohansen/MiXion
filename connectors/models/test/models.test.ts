@@ -64,22 +64,34 @@ test("LM Studio and Ollama tell more about their models", async () => {
         { id: "search", type: "embeddings" },
       ],
     },
+    "/api/v1/models": {
+      models: [
+        { key: "big", capabilities: { reasoning: { allowed_options: ["on", "high", "low", "off"], default: "on" } } },
+        { key: "eyes", capabilities: { reasoning: { allowed_options: ["on"], default: "on" } } },
+      ],
+    },
   });
   expect(await readModels(`${studio.address}/v1`, "")).toEqual({
-    big: { name: "big", context: 4000, images: false },
-    eyes: { name: "eyes", context: 0, images: true }, // Not loaded, so nobody knows.
+    big: { name: "big", context: 4000, images: false, thinking: ["off", "low", "high"] },
+    eyes: { name: "eyes", context: 0, images: true, thinking: [] }, // Not loaded, so nobody knows.
   });
 
-  const can: Record<string, string[]> = { "see:1b": ["completion", "vision"], "search:1b": ["embedding"] };
+  const can: Record<string, string[]> = { "see:1b": ["completion", "vision", "thinking"], "new:1b": ["completion", "thinking"], "search:1b": ["embedding"] };
   const ollama = serve({
     "/v1/models": list(...Object.keys(can)),
     "/api/tags": { models: Object.keys(can).map((name) => ({ name, digest: `digest of ${name}` })) },
-    "/api/show": (_: Request, body: string) => Response.json({ capabilities: can[JSON.parse(body).model] }),
+    "/api/show": (_: Request, body: string) => {
+      const { model } = JSON.parse(body);
+      return Response.json({ capabilities: can[model], ...(model === "new:1b" && { thinking: { values: [false, "max", "low"], default: "low" } }) });
+    },
   });
   for (let i = 0; i < 2; i++) {
-    expect(await readModels(`${ollama.address}/v1`, "")).toEqual({ "see:1b": { name: "see:1b", context: 0, images: true } });
+    expect(await readModels(`${ollama.address}/v1`, "")).toEqual({
+      "see:1b": { name: "see:1b", context: 0, images: true, thinking: ["off", "on"] },
+      "new:1b": { name: "new:1b", context: 0, images: false, thinking: ["off", "low", "max"] },
+    });
   }
-  expect(ollama.requests.filter(({ path }) => path === "/api/show")).toHaveLength(2); // Only asked once for each.
+  expect(ollama.requests.filter(({ path }) => path === "/api/show")).toHaveLength(3); // Only asked once for each.
 });
 
 test("a list like that of OpenRouter is read, and some can be chosen", async () => {
@@ -87,7 +99,10 @@ test("a list like that of OpenRouter is read, and some can be chosen", async () 
   const { address } = serve({
     "/v1/models": {
       data: [
-        { id: "lab/one", name: "Lab: One", context_length: 5000, architecture: modalities(["text", "image"], ["text"]) },
+        { id: "lab/one", name: "Lab: One", context_length: 5000, architecture: modalities(["text", "image"], ["text"]), reasoning: { mandatory: false, supported_efforts: ["xhigh", "low", "none"] } },
+        { id: "lab/must", reasoning: { mandatory: true, supported_efforts: ["high", "low"] } },
+        { id: "lab/simple", reasoning: { mandatory: false } },
+        { id: "lab/always", reasoning: { mandatory: true } },
         { id: "lab/painter", name: "Painter", architecture: modalities(["text"], ["image"]) },
         { id: "other/two" },
         { name: "no id" },
@@ -96,11 +111,14 @@ test("a list like that of OpenRouter is read, and some can be chosen", async () 
   });
   const models = await readModels(`${address}/v1`, "");
   expect(models).toEqual({
-    "lab/one": { name: "Lab: One", context: 5000, images: true },
-    "other/two": { name: "other/two", context: 0, images: false },
+    "lab/one": { name: "Lab: One", context: 5000, images: true, thinking: ["off", "low", "xhigh"] },
+    "lab/must": { name: "lab/must", context: 0, images: false, thinking: ["low", "high"] },
+    "lab/simple": { name: "lab/simple", context: 0, images: false, thinking: ["off", "on"] },
+    "lab/always": { name: "lab/always", context: 0, images: false, thinking: [] },
+    "other/two": { name: "other/two", context: 0, images: false, thinking: [] },
   });
   expect(Object.keys(onlyThese(models, ["LAB:", " "]))).toEqual(["lab/one"]);
-  expect(Object.keys(onlyThese(models, [""]))).toHaveLength(2);
+  expect(Object.keys(onlyThese(models, [""]))).toHaveLength(5);
 });
 
 test("a server is shared with its models, also when it starts later", async () => {
@@ -117,7 +135,7 @@ test("a server is shared with its models, also when it starts later", async () =
 
   const server = serve({ "/v1/models": list("a") }, gone.port);
   await waitFor(box.port("outs.url"), `${gone.address}/v1`);
-  await waitFor(box.port("outs.models"), { a: { name: "a", context: 0, images: false } });
+  await waitFor(box.port("outs.models"), { a: { name: "a", context: 0, images: false, thinking: [] } });
   await waitFor(box.port("outs.problem"), "");
   await waitFor(box.port("outs.needsToken"), false);
   expect(await box.port("calls.prepare")()).toEqual({ isReady: true });
@@ -143,7 +161,7 @@ test("a key is never shown, and only this program uses it", async () => {
   await waitFor(object("bad").port("outs.problem"), "It does not accept the key");
   await waitFor(object("none").port("outs.problem"), "It needs a key");
   const good = object("good");
-  await waitFor(good.port("outs.models"), { a: { name: "a", context: 0, images: false } });
+  await waitFor(good.port("outs.models"), { a: { name: "a", context: 0, images: false, thinking: [] } });
   await waitFor(good.port("outs.needsToken"), true);
   const url = await good.port("outs.url").get();
   expect(url).not.toContain(String(server.port));

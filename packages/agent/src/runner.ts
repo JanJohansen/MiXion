@@ -8,6 +8,7 @@ import type { FlowAuthor } from "./flow-author";
 import type { House } from "./house";
 import { People } from "./people";
 import { prepareModel, unlessStopped } from "./model";
+import { Pictures } from "./pictures";
 import type { Conversation, Definition, HarnessProgram, Message, PersonRequest, Question, ToolUse } from "./program";
 
 /** It has examples, for agents that make flows. */
@@ -21,6 +22,12 @@ const LONGEST_DETAIL = 1000;
 /** When the hub has had time to remove an object. */
 const REMOVED_MS = 2000;
 
+/** A question that waits, with the names of its pictures. */
+interface Queued {
+  text: string;
+  names: string[];
+}
+
 export class SessionRunner {
   #conversation: Conversation | null = null;
   #abort: AbortController | null = null;
@@ -28,6 +35,7 @@ export class SessionRunner {
   #isClosed = false;
   readonly #people: People;
   readonly #flows: FlowAuthor | undefined;
+  readonly #pictures: Pictures;
   #stopWatching = (): void => {};
 
   constructor(
@@ -37,7 +45,10 @@ export class SessionRunner {
     readonly house: House | null,
     readonly program: HarnessProgram,
     readonly saveMs: number,
+    /** Empty if pictures cannot be sent. */
+    pictureFolder = "",
   ) {
+    this.#pictures = new Pictures(pictureFolder, this.#key);
     this.#flows = house?.flowAuthor();
     const { requests, state } = node.outs;
     this.#people = new People({
@@ -62,16 +73,23 @@ export class SessionRunner {
     ins.agent.onChange(() => this.#watchAgent());
     this.#watchAgent();
 
-    calls.send.handle(async ({ text }, caller) => {
-      if (!text.trim()) throw new MixionError("invalid_value", "The question is empty");
+    calls.send.handle(async ({ text, pictures = [] }, caller) => {
+      if (!text.trim() && pictures.length === 0) throw new MixionError("invalid_value", "The question is empty");
       await this.#requireRight(caller);
-      outs.queued.set([...(outs.queued.value ?? []), text]);
+      const names = this.#pictures.save(pictures);
+      this.#setQueued([...this.#queued, { text, names }]);
       outs.lastUsed.set(this.hub.now());
       void this.#work();
     });
     calls.stop.handle(() => {
-      outs.queued.set([]);
+      this.#setQueued([]);
+      this.#forgetPictures();
       this.#abort?.abort();
+    });
+    calls.picture.handle(({ name }) => {
+      const picture = this.#pictures.read(name);
+      if (!picture) throw new MixionError("not_found", "This picture is not there any more");
+      return picture;
     });
     calls.reply.handle((given, caller) => this.#people.reply(given, caller));
     calls.retry.handle(async (_, caller) => {
@@ -104,11 +122,12 @@ export class SessionRunner {
   /** Removes what the harness has saved, if the conversation is really gone, and not only out of reach. */
   async forget(): Promise<void> {
     const { program, hub } = this;
-    if (!program.forget) return;
     await new Promise((resolve) => setTimeout(resolve, REMOVED_MS));
     try {
       const { values } = await hub.request({ op: "stored", key: this.#key });
-      if (!values || Object.keys(values).length === 0) await program.forget(this.#key);
+      if (values && Object.keys(values).length > 0) return;
+      this.#pictures.keepOnly([]);
+      await program.forget?.(this.#key);
     } catch (error) {
       hub.onWarning(`What was saved about ${this.node.id} is still there: ${(error as Error).message}`);
     }
@@ -121,12 +140,13 @@ export class SessionRunner {
   /** The hub has saved everything, and nothing has changed while this program was away. */
   #restore(): void {
     const { outs } = this.node;
-    for (const name of ["problem", "answer", "messages", "queued", "uses", "definition", "lastUsed", "usage", "speed"] as const) {
+    for (const name of ["problem", "answer", "messages", "queuedPictures", "queued", "uses", "definition", "lastUsed", "usage", "speed"] as const) {
       outs[name].set(outs[name].value as never);
     }
     const isInterrupted = !["idle", "failed"].includes(outs.state.value ?? "idle");
     if (isInterrupted) outs.problem.set("MiXion was restarted before the answer was complete");
     this.#endUses();
+    this.#forgetPictures();
     outs.state.set(isInterrupted ? "failed" : outs.state.value);
   }
 
@@ -194,9 +214,9 @@ export class SessionRunner {
     try {
       let isGood = !isRetry || (await this.#answer(true));
       while (isGood && !this.#isClosed && outs.queued.value?.length) {
-        const [text, ...others] = outs.queued.value;
-        this.#add({ role: "user", text: text!, time: this.hub.now() });
-        outs.queued.set(others);
+        const [{ text, names }, ...others] = this.#queued as [Queued, ...Queued[]];
+        this.#add({ role: "user", text, time: this.hub.now(), ...(names.length > 0 && { pictures: names }) });
+        this.#setQueued(others);
         isGood = await this.#answer(false);
       }
     } catch (error) {
@@ -251,6 +271,10 @@ export class SessionRunner {
     try {
       const definition = await this.#currentDefinition();
       const model = await prepareModel(this.hub, definition.model, signal);
+      const asked = messages.at(-1)!;
+      if (asked.pictures?.length && !model.images) {
+        throw new Error(`${model.name} cannot see pictures. Choose another model for the agent, or ask without them`);
+      }
       const agent = this.node.ins.agent.value;
       const { rules, flows, missing, ...access } = await this.agents.readAccess(agent);
       // An agent that lacks its tools may pretend that it used them.
@@ -290,8 +314,14 @@ export class SessionRunner {
           outs.speed.set(seconds > 0 ? Math.round((output / seconds) * 10) / 10 : 0);
         },
       };
+      const pictureOf = (name: string) => this.#pictures.read(name);
+      // Another model may not have the level that was chosen.
+      const level = this.node.ins.thinking.value || definition.thinking || "";
       const question: Question = {
-        text: messages.at(-1)!.text ?? "",
+        text: asked.text ?? "",
+        pictures: (asked.pictures ?? []).flatMap((name) => pictureOf(name) ?? []),
+        pictureOf,
+        thinking: model.thinking.includes(level) ? level : "",
         messages,
         model,
         isRetry,
@@ -357,6 +387,23 @@ export class SessionRunner {
 
   // --- Messages ---
 
+  get #queued(): Queued[] {
+    const { queued, queuedPictures } = this.node.outs;
+    return (queued.value ?? []).map((text, index) => ({ text, names: [...(queuedPictures.value?.[index] ?? [])] }));
+  }
+
+  #setQueued(all: Queued[]): void {
+    const { queued, queuedPictures } = this.node.outs;
+    queuedPictures.set(all.map(({ names }) => names));
+    queued.set(all.map(({ text }) => text));
+  }
+
+  /** Those that no message has any more. */
+  #forgetPictures(): void {
+    const messages = Object.values(this.node.outs.messages.value ?? {});
+    this.#pictures.keepOnly([...messages.flatMap(({ pictures = [] }) => pictures), ...this.#queued.flatMap(({ names }) => names)]);
+  }
+
   /** Adds a message, and forgets the oldest ones if there are too many. Returns its name. */
   #add(message: Message): string {
     const { outs } = this.node;
@@ -364,7 +411,7 @@ export class SessionRunner {
     const ids = Object.keys(before);
     // With zeros, since a name that is a number would not keep its place.
     const id = `m${String(Number(ids.at(-1)?.slice(1) ?? 0) + 1).padStart(6, "0")}`;
-    if (ids.length === 0) this.#giveTitle(message.text ?? "");
+    if (ids.length === 0) this.#giveTitle(message.text || "A picture");
     let size = 0;
     const tooOld = ids.filter((_, index) => {
       const at = ids.length - 1 - index;
@@ -373,6 +420,7 @@ export class SessionRunner {
       return index >= MOST_MESSAGES - 1 || size > MOST_TEXT;
     }).length;
     outs.messages.set({ ...this.#without(ids.slice(0, tooOld)), [id]: message });
+    if (ids.slice(0, tooOld).some((id) => before[id]!.pictures?.length)) this.#forgetPictures();
     return id;
   }
 

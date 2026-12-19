@@ -9,16 +9,18 @@ import {
   type Model,
   modelChoices,
   type Provider,
+  type ReadAloud,
   type Rules,
   rulesFor,
   type Things,
   thingsOf,
 } from "./logic";
-import { latestAgent, useChat } from "./store";
+import { latestAgent, useChat, useModel } from "./store";
 import ThingsSelect from "./ThingsSelect.vue";
+import ThinkingSelect from "./ThinkingSelect.vue";
 
 const { id } = defineProps<{ id: string; isFirst?: boolean }>();
-const { harnesses, providers, objects, links, instructions: shared, skills } = useChat();
+const { harnesses, providers, objects, types, links, instructions: shared, skills } = useChat();
 const hub = useHub();
 const item = computed(() => objects.value.get(id));
 const agent = computed(() => item.value?.object as RemoteObject<DefinitionOf<"Agent@1">> | undefined);
@@ -28,6 +30,11 @@ const model = shallowRef<Model | null>(null);
 const instructions = ref(
   id ? "" : "You are a friendly assistant in somebody's home. Answer briefly, in the language of the question.",
 );
+const thinking = ref("");
+const readAloud = ref<ReadAloud>("spoken");
+/** The page can be newer than the server behind it. */
+const hasChoices = computed(() => "readAloud" in (types.value.get("Agent@1")?.ins ?? {}));
+const about = useModel(() => model.value);
 const harness = ref<string | null>(null);
 /** What it may do. A new agent may use things, and asks before it uses files and commands. */
 const rules = shallowRef<Rules>({});
@@ -60,11 +67,13 @@ const stopWaiting = watch(
     if (!agent || isLoaded.value) return;
     void attempt(async () => {
       const { ins, outs } = agent;
-      const [first, about, mayFlows] = await Promise.all([
+      const [first, about, mayFlows, level, aloud] = await Promise.all([
         Promise.all([ins.model.get(), ins.instructions.get(), ins.harness.get()]),
         Promise.all([ins.tools.get(), ins.ownTools.get(), ins.folder.get(), outs.isTrusted.get(), ins.skills.get()]),
         // An agent from an earlier version does not have it before its server has been restarted.
         agent.has("ins.flows") ? ins.flows.get() : null,
+        agent.has("ins.thinking") ? ins.thinking.get() : null,
+        agent.has("ins.readAloud") ? ins.readAloud.get() : null,
       ]);
       model.value = first[0];
       instructions.value = first[1] ?? "";
@@ -74,6 +83,8 @@ const stopWaiting = watch(
       wasTrusted.value = about[3] ?? false;
       own.value = about[1] === "ask" && wasTrusted.value ? "on" : (about[1] ?? "ask");
       flows.value = mayFlows ?? "off";
+      thinking.value = level ?? "";
+      readAloud.value = aloud ?? "spoken";
       folder.value = about[2] ?? "";
       chosenSkills.value = about[4] ?? [];
       name.value = agent.descriptor.name;
@@ -180,6 +191,7 @@ const save = () =>
         ins.tools.set(may.tools),
         ins.ownTools.set(may.ownTools),
         ins.flows.set(may.flows),
+        ...(hasChoices.value ? [ins.thinking.set(thinking.value), ins.readAloud.set(readAloud.value)] : []),
         ins.folder.set(may.folder),
         ins.skills.set(may.skills),
         title !== item.value?.descriptor.name && calls.rename({ name: title }),
@@ -192,6 +204,7 @@ const save = () =>
         model: value,
         instructions: follows.value ? "" : instructions.value,
         ...(harness.value && { harness: harness.value }),
+        ...(hasChoices.value && { thinking: thinking.value, readAloud: readAloud.value }),
       };
       const made = await hub.create("Agent@1", { name: title, ins });
       latestAgent.set(made.id);
@@ -233,6 +246,22 @@ function remove() {
       </select>
       <span v-else class="warn">There is no model server. Approve one in Administration, such as Model servers.</span>
     </label>
+    <template v-if="hasChoices">
+      <label v-if="about.levels.length > 0 || thinking">
+        <b>Thinking</b>
+        <ThinkingSelect v-model="thinking" :levels="about.levels" usual="As usual" :disabled="!isLoaded" />
+        <small class="dim">More can give better answers, which take longer. It can also be chosen in each conversation.</small>
+      </label>
+      <label>
+        <b>Read answers aloud</b>
+        <select v-model="readAloud" :disabled="!isLoaded">
+          <option value="spoken">Those to what somebody says</option>
+          <option value="always">All of them</option>
+          <option value="never">None</option>
+        </select>
+        <small class="dim">In Chat, by the voice in Audio. The button beside “Hold to talk” changes it for one conversation.</small>
+      </label>
+    </template>
     <div class="part">
       <label>
         <b>Instructions</b>

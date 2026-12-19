@@ -17,7 +17,7 @@ import {
   SettingsManager,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import type { AgentTool, Conversation, Definition, HarnessProgram, Question, ReadyModel, ToolUse } from "@mixion/agent";
+import { type AgentTool, type Conversation, type Definition, effortOf, type HarnessProgram, type Picture, type Question, type ToolUse } from "@mixion/agent";
 import { configState, isInside, problemsIn, skillState } from "./config";
 import { dialogs } from "./dialogs";
 import { describeUse, guard } from "./guard";
@@ -76,16 +76,17 @@ class PiConversation implements Conversation {
     this.#question = question;
     this.#notes = [];
     const { session } = await this.#open(question);
-    const { signal, answer, text } = question;
+    const { signal, answer, text, pictures } = question;
     signal.throwIfAborted();
     const stop = () => void session.abort();
     signal.addEventListener("abort", stop, { once: true });
     const reporter = new Reporter(answer, question.access.tools);
     const unsubscribe = session.subscribe((event) => reporter.receive(event));
     try {
-      if (question.isRetry) await goBack(session, text);
+      if (question.isRetry) await goBack(session, text, pictures);
       const before = session.messages.length;
-      await session.prompt(text, { source: "rpc" });
+      const images = pictures.map(({ type, data }) => ({ type: "image" as const, data, mimeType: type }));
+      await session.prompt(text, { source: "rpc", ...(images.length > 0 && { images }) });
       const last = session.messages.slice(before).findLast((message) => message.role === "assistant");
       if (last?.stopReason === "error") throw new Error(last.errorMessage || "The model failed");
       if (last?.stopReason === "length") throw new Error("The answer became too long for the model");
@@ -118,8 +119,9 @@ class PiConversation implements Conversation {
       opened.config = this.#stateOf(skills); // Pi may have written something itself.
     }
     // The address, the token or the model can be another one each time.
-    runtime.registerProvider(PROVIDER, providerFor(model));
+    runtime.registerProvider(PROVIDER, providerFor(question));
     await session.setModel(runtime.getModel(PROVIDER, model.name)!);
+    session.setThinkingLevel(levelFor(question.thinking));
     if (model.context > 0) limitCompaction(settings, model.context);
     return opened;
   }
@@ -145,7 +147,9 @@ class PiConversation implements Conversation {
     // A folder may contain programs for Pi, which nobody has said yes to.
     const settings = SettingsManager.create(cwd, config, { projectTrusted: false });
     const runtime = await ModelRuntime.create({ authPath: join(config, "auth.json"), modelsPath: join(config, "models.json") });
-    runtime.registerProvider(PROVIDER, providerFor(model));
+    runtime.registerProvider(PROVIDER, providerFor(question));
+    // It would tell the model about it in the question, and they are small already.
+    settings.applyOverrides({ images: { autoResize: false } });
     const ours = access.tools.map(({ name }) => name);
 
     const loader = new DefaultResourceLoader({
@@ -253,7 +257,11 @@ const checkTool = (check: () => Promise<string>): ToolDefinition => ({
   execute: async () => result(await check()),
 });
 
-function providerFor({ url, format, name, context, token }: ReadyModel) {
+type Level = Parameters<AgentSession["setThinkingLevel"]>[0];
+/** Pi has no name for a model that can only think or not. Without a level, nothing is sent about it. */
+const levelFor = (thinking: string) => (thinking === "on" ? "medium" : thinking || "off") as Level;
+
+function providerFor({ model: { url, format, name, context, images, token }, thinking }: Question) {
   const contextWindow = context || UNKNOWN_CONTEXT;
   return {
     baseUrl: format === "anthropic" ? url.replace(/\/v1\/?$/, "") : url,
@@ -263,8 +271,14 @@ function providerFor({ url, format, name, context, token }: ReadyModel) {
       {
         id: name,
         name,
-        reasoning: false,
-        input: ["text" as const],
+        reasoning: thinking !== "",
+        ...(thinking && {
+          thinkingLevelMap: { [levelFor(thinking)]: effortOf(thinking) },
+          ...(format === "openai" && {
+            compat: { supportsDeveloperRole: false, supportsReasoningEffort: true, thinkingFormat: "openai" as const },
+          }),
+        }),
+        input: images ? ["text" as const, "image" as const] : ["text" as const],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         contextWindow,
         maxTokens: Math.min(16_384, Math.floor(contextWindow / 4)),
@@ -285,14 +299,16 @@ function limitCompaction(settings: SettingsManager, context: number): void {
 }
 
 /** Forgets the latest question and what came after it, if Pi has got it. */
-async function goBack(session: AgentSession, text: string): Promise<void> {
+async function goBack(session: AgentSession, text: string, pictures: readonly Picture[]): Promise<void> {
   const last = session.sessionManager
     .getBranch()
     .findLast((entry) => entry.type === "message" && entry.message.role === "user");
   if (last?.type !== "message" || last.message.role !== "user") return;
   const { content } = last.message;
   const asked = typeof content === "string" ? content : content.map((part) => (part.type === "text" ? part.text : "")).join("");
-  if (asked.trim() === text.trim()) await session.navigateTree(last.id, { summarize: false });
+  const seen = typeof content === "string" ? [] : content.flatMap((part) => (part.type === "image" ? [part.data] : []));
+  const isSame = asked.trim() === text.trim() && seen.join() === pictures.map(({ data }) => data).join();
+  if (isSame) await session.navigateTree(last.id, { summarize: false });
 }
 
 /** Tells MiXion what happens in Pi. */

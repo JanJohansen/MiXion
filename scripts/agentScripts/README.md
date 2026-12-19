@@ -16,6 +16,7 @@ node pi.mjs              a test
 | Script | What it tries | Parts | Run it after a change in | Model |
 |---|---|---|---|---|
 | `pi.mjs` | Pi: a lamp, a command, a tool that it makes itself, a restart | `tools`, `extend`, `restart`, `trust` | `connectors/pi`, `packages/agent`, `apps/chat` | pretended |
+| `chat.mjs` | pictures and levels of thinking in Chat, with Pi and with Basic, after a restart, and as on a phone | | `apps/chat`, `apps/basic`, `connectors/pi`, `packages/agent` | pretended |
 | `upgrade.mjs` | data from an earlier version. First `node copy.mjs <version> old` | | what is stored by `packages/hub`, `packages/agent` or `apps/chat` | pretended |
 | `folders.mjs` | the tree of flows: folders, dragging, and other names | | `apps/flow` | none |
 | `icons.mjs` | the icons and colours of nodes, choosing an icon for a function, and the size of nodes | | `apps/flow`, `apps/explorer`, `TypeIcon.vue` and `IconPicker.vue` in `packages/ui`, `icon` in `packages/core` | none |

@@ -1,8 +1,10 @@
 // The objects that the chat app uses. It does not know which harness or model server they are from.
 
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
+import { useValue } from "@mixion/sdk/vue";
 import { useLists } from "@mixion/ui/lists";
 import { computed, shallowRef } from "vue";
+import { aboutModel, type Model } from "./logic";
 
 export function useChat() {
   const { objects, types, links, offers, isA } = useLists();
@@ -41,6 +43,35 @@ export function useChat() {
     ),
     /** Makes new ones. */
     files: computed(() => files.value[0]?.object as RemoteObject<DefinitionOf<"AgentFiles@1">> | undefined),
+  };
+}
+
+/** What the chosen model can do, while its server runs. */
+export function useModel(chosen: () => Model | null | undefined) {
+  const { objects } = useLists();
+  const provider = computed(() => objects.value.get(chosen()?.provider ?? "")?.object as RemoteObject<DefinitionOf<"ModelProvider@1">> | undefined);
+  const { value: models } = useValue(() => provider.value?.outs.models);
+  return computed(() => aboutModel(models.value, chosen()?.name));
+}
+
+/** Whether the type of an object has a port. The page can be newer than the programs behind it. */
+export function useHas(id: () => string | null | undefined) {
+  const { objects, types } = useLists();
+  return (kind: "ins" | "outs" | "calls", name: string): boolean => {
+    const type = types.value.get(objects.value.get(id() ?? "")?.descriptor.type ?? "");
+    return type !== undefined && Object.hasOwn(type[kind], name);
+  };
+}
+
+/** What an agent says about its conversations. */
+export function useAgent(id: () => string | null | undefined) {
+  const { objects } = useLists();
+  const has = useHas(id);
+  const agent = computed(() => objects.value.get(id() ?? "")?.object as RemoteObject<DefinitionOf<"Agent@1">> | undefined);
+  return {
+    model: useValue(() => agent.value?.ins.model).value,
+    thinking: useValue(() => (has("ins", "thinking") ? agent.value?.ins.thinking : undefined)).value,
+    readAloud: useValue(() => (has("ins", "readAloud") ? agent.value?.ins.readAloud : undefined)).value,
   };
 }
 

@@ -3,15 +3,18 @@
 import { computed, ref, watch } from "vue";
 import AgentForm from "./AgentForm.vue";
 import Composer from "./Composer.vue";
-import { addressOf } from "./logic";
-import { latestAgent, useChat } from "./store";
+import { addressOf, readAloudNow, usualLevel } from "./logic";
+import { useDrafts } from "./pictures";
+import ReadAloudButton from "./ReadAloudButton.vue";
+import { latestAgent, useAgent, useChat, useModel } from "./store";
+import ThinkingSelect from "./ThinkingSelect.vue";
 import { type Ask, useVoice } from "./voice";
 import VoiceButton from "./VoiceButton.vue";
 import VoiceStatus from "./VoiceStatus.vue";
 
 /** The flow that somebody wants help with. The flow editor has a link for that. */
 const { flow = "" } = defineProps<{ flow?: string }>();
-const { agents, manager, isOnline, objects } = useChat();
+const { agents, manager, isOnline, objects, types } = useChat();
 const chosen = ref(latestAgent.get());
 const agent = computed(() => agents.value.find(({ id }) => id === chosen.value) ?? agents.value[0]);
 
@@ -36,12 +39,36 @@ watch(
 );
 const cannotHelp = computed(() => agent.value && helpers.value && !helpers.value.includes(agent.value.id));
 
-const { leave } = useVoice();
-async function start(text: string, read?: (session: string) => Promise<void>) {
-  if (!read) leave();
+// --- How it is answered, which the conversation then remembers ---
+
+const { model, thinking: usual, readAloud: ofAgent } = useAgent(() => agent.value?.id);
+const about = useModel(() => model.value);
+/** An earlier version of the server behind the page knows only the text. */
+const canChoose = computed(() => "pictures" in (types.value.get("SessionManager@1")?.calls.start?.args ?? {}));
+const thinking = ref("");
+const own = ref<"agent" | "always" | "never">("agent");
+const readAloud = computed(() => readAloudNow(own.value, ofAgent.value));
+const { drafts, add, remove, sendWith } = useDrafts();
+watch(
+  () => agent.value?.id,
+  () => (thinking.value = ""),
+);
+
+const { leave, read: readTyped } = useVoice();
+async function start(text: string, readSpoken?: (session: string) => Promise<void>) {
+  const isRead = readAloud.value === "always" || (readSpoken && readAloud.value !== "never");
+  if (!isRead) leave();
   const { id } = agent.value!;
-  const { session } = await manager.value!.calls.start({ agent: id, text });
-  await read?.(session);
+  const { session } = await sendWith((pictures) =>
+    manager.value!.calls.start({
+      agent: id,
+      text,
+      ...(pictures.length > 0 && { pictures }),
+      ...(thinking.value && { thinking: thinking.value }),
+      ...(own.value !== "agent" && { readAloud: own.value }),
+    }),
+  );
+  if (isRead) await (readSpoken ?? readTyped)(session);
   latestAgent.set(id);
   location.hash = addressOf("session", session);
 }
@@ -63,7 +90,11 @@ const ask: Ask = (text, read) => start(text, read);
       <a :href="addressOf('agent', agent.id)">its settings</a>.
     </p>
     <VoiceStatus />
-    <Composer v-if="agent" :key="begun" :begun :send="(text) => start(text)" :disabled="!isOnline">
+    <Composer v-if="agent" :key="begun" :begun :send="(text) => start(text)" :disabled="!isOnline" :drafts :can-see="canChoose && about.canSee" :add-pictures="add" @remove="(draft) => remove([draft])">
+      <template #tools>
+        <ThinkingSelect v-if="canChoose && about.levels.length > 0" v-model="thinking" :levels="about.levels" :usual="usualLevel(usual ?? '', about.levels)" aria-label="How much it thinks" />
+      </template>
+      <ReadAloudButton v-if="canChoose" :now="readAloud" :disabled="!isOnline" @choose="own = $event" />
       <VoiceButton :ask :disabled="!isOnline" />
     </Composer>
   </section>

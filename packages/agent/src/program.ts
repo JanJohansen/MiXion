@@ -17,8 +17,20 @@ export interface ReadyModel {
   name: string;
   /** The longest conversation, in tokens. 0 if it is not known. */
   context: number;
+  /** It can see pictures. */
+  images: boolean;
+  /** How much it can be told to think, such as "off" and "high". Empty if that cannot be chosen. */
+  thinking: readonly string[];
   /** For the header "authorization: Bearer …". Empty if the server needs none. */
   token: string;
+}
+
+/** What a person has sent with a question. */
+export interface Picture {
+  /** Such as "image/jpeg". */
+  type: string;
+  /** In base64. */
+  data: string;
 }
 
 /** A function or a script that an agent has written, for a person to read and save. */
@@ -108,7 +120,14 @@ export interface Answer {
 }
 
 export interface Question {
+  /** It can be empty if there are pictures. */
   text: string;
+  /** Those of this question. There are none if the model cannot see. */
+  pictures: readonly Picture[];
+  /** One of those in `messages`, by its name. Null if it is gone. */
+  pictureOf(name: string): Picture | null;
+  /** One of those in `model.thinking`, or empty to let the model do as it usually does. */
+  thinking: string;
   /** The whole conversation, with the question last. Only for a harness that does not save it itself. */
   messages: readonly Message[];
   model: ReadyModel;

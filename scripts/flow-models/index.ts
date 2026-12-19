@@ -94,8 +94,11 @@ async function measure(task: Task, time: number): Promise<Result> {
       };
       const question: Question = {
         text,
+        pictures: [],
+        pictureOf: () => null,
+        thinking: "",
         messages: [],
-        model: { url: options.url, format: "openai", name, context: Number(options.context), token: process.env.MODEL_TOKEN ?? "" },
+        model: { url: options.url, format: "openai", name, context: Number(options.context), images: false, thinking: [], token: process.env.MODEL_TOKEN ?? "" },
         isRetry: false,
         access: { ownTools: "off", folder: "", tools: watched, skills: [SKILL] },
         answer: {
