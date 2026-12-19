@@ -38,11 +38,12 @@ If these have not been done already:
 
 ## Questions to be answered
 
-**How MiXion gets a certificate that tablets trust** (2026-12-19). Two ways need a domain name, and nothing installed on the tablets: one name under it is handed over to a DNS provider that programs can change, or one permanent record is added by hand (`dns-persist-01`). Google's authority is said to offer the second, and Let's Encrypt did not yet in November. The provider of the domain name does accept a record named `_validation-persist`, which was tried on 2026-12-19. Nothing is built before this is agreed on. The choices:
+**How MiXion gets a certificate that tablets trust** (looked into on 2026-12-19). There is a domain name, whose provider accepts all the records below but has no way for a program to change them. There is also a static address, and a port can be opened. Nothing is built before this is agreed on. The choices:
 
-1. **The permanent record, with Google's authority.** It works since September 2026. Google uses an early version of the standard, and says that the record may have to be changed once. It needs an account at Google Cloud.
-2. **The permanent record, with Let's Encrypt,** when they offer it. They have given no date.
-3. **One name under the domain is handed over** to a DNS provider that programs can change. It works with Let's Encrypt today, but needs an account at one more provider, and a key to it at home.
+1. **MiXion answers the question itself (suggested).** Let's Encrypt asks for a DNS record, `_acme-challenge.home.<domain>`, each time a certificate is renewed. An NS record, added once by hand, can say that the static address answers for that one name. MiXion then has a very small DNS server, on port 53, that only knows this record and only runs during a renewal. It works today, gives a certificate for `*.home.<domain>`, and needs no other account. `hub.home.<domain>` can point to the address inside the home. To find out first: whether the internet provider lets port 53 in.
+2. **Port 80, with a file** (HTTP-01). It works today too, but not for `*`, so the names become public. The name must point to the static address, so the router must give another answer inside the home.
+3. **The permanent record, with Google's authority.** It needs a project at Google Cloud and a key that is used once, within 7 days. The certificates are free, and others say that no payment card is needed. Google uses version 01 of the standard. Version 04 has another record, and refuses the old one, so it must be changed later.
+4. **The permanent record, with Let's Encrypt.** They waited for a hole in the standard to be closed, which happened in version 02 on 2026-09-23. Version 04 is from 2026-12-02 and is in its last call in the working group, and their server is being changed to it. They have given no date.
 
 ## Where we are
 
