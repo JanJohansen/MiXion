@@ -14,14 +14,14 @@ Last updated 2026-12-19. [README.md](README.md) tells what is in the other docum
 
 ## Where the work stopped
 
-- **Built and used at home:** devices, flows, the Recorder, agents in Chat, voice, graphs, and the doorbell with video and sound.
-- **Built in the last days, and hardly used yet:** the new look, shared values, flows and dashboards that an agent makes, dashboards with scenes, permissions that follow the person who asks, certificates for tablets, also from Let's Encrypt, and a button on every page to talk with an agent.
-- **The documents were divided on 2026-12-19,** so that a session only reads what it needs.
+- **Built and used at home:** devices, flows, the Recorder, agents in Chat, voice, graphs, and the doorbell with video and sound. Since 2026-12-19 also a tablet with Android, with MiXion's own certificate, talking with an agent, and MiXion as an app.
+- **Built in the last days, and hardly used yet:** the new look, shared values, flows and dashboards that an agent makes, dashboards with scenes, permissions that follow the person who asks, and certificates from Let's Encrypt.
+- **Built last:** a line that tells a browser without the certificate to install it, and MiXion as an app, with light or dark bars.
 - **Nothing is half finished.** Everything is committed on `main`, the full check passes with 1027 tests, and no test is running.
 
 ## Next tasks, in this order
 
-1. **Use the tablet in the kitchen.** It is let in, has the certificate, and has talked with an agent. Left: a dashboard on it, with a scene and the temperature, and a kiosk browser, see [PLAN.md](PLAN.md).
+1. **Use the tablet in the kitchen.** It is let in, has the certificate, and has talked with an agent. MiXion is an app on it. Left: a dashboard on it, with a scene and the temperature, and maybe a kiosk browser, see [PLAN.md](PLAN.md).
 
 Then choose from [PLAN.md](PLAN.md).
 

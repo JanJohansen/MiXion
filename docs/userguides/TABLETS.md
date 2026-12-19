@@ -43,4 +43,4 @@ From then on, other devices at home can reach MiXion. Each browser must still be
 - **The voice goes on while another page or app is shown,** at least in Chrome on Android.
 - **To close MiXion to other devices again,** press "Close to other devices" under System. The tablets need nothing new if they are let in again.
 
-Tried with a Galaxy Tab A9+, Android 16 and Chrome 159: the certificate, and talking with an agent. Not tried yet: a kiosk browser, an iPad, and a voice while the screen is off.
+Tried with a Galaxy Tab A9+, Android 16 and Chrome 159: the certificate, talking with an agent, and MiXion as an app. Not tried yet: a kiosk browser, an iPad, and a voice while the screen is off.

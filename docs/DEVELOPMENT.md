@@ -44,6 +44,7 @@ Tools: Bun, `bun test`, TypeScript in strict mode, and Vue 3 with Vite for the w
 
 - **`bun test --changed` must not be used.** It does not follow imports from one package to another: after a change in `core` it ran 9 of 71 files. `scripts/affected.ts` uses the package.json files instead, and a test makes sure that they tell everything.
 - **Wait for what a test needs, and not for a fixed time.** A test that slept for 50 ms before it counted events only failed when the computer was busy, such as with a game.
+- **Save all that the full check prints,** and not only its end. On 2026-12-19 one of the 1027 tests failed once, and then not in seven runs. Its name was lost, so it is still unknown which one.
 - **Hooks in a file that tests share only work in the first file that uses it,** when `bun test` runs without `--parallel`. So `afterEach(cleanUp)` is written in each test file.
 - **Run browser tests with `node scripts/agentScripts/run.mjs <names>`.** It makes a copy of the repository, since the test would otherwise build the web apps that the MiXion in use is showing. It runs them one after the other on 6 threads. Do not run the full check at the same time. See the [README](../scripts/agentScripts/README.md).
 - **Windows may remove old files from that copy,** so `copy.mjs` installs everything again when some are missing.
