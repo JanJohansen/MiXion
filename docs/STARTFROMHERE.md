@@ -16,11 +16,11 @@ Last updated 2026-12-19. This file tells where the work stopped, and what is nex
 
 - **Built and used at home:** devices, flows, the Recorder, agents in Chat, voice, graphs, and the doorbell with video and sound.
 - **Built in the last days, and hardly used yet:** the new look, shared values, flows and dashboards that an agent makes, dashboards with scenes, permissions that follow the person who asks, a certificate for tablets, and a button on every page to talk with an agent.
-- **Nothing is half finished.** Everything is committed, the full check passes with 1015 tests, and no test is running.
-- **A real model makes dashboards well,** 17 of 18, see "What was measured" below. One question waits for an answer, see "Questions to be answered".
+- **Nothing is half finished.** Everything is committed, the full check passes with 1016 tests, and no test is running.
+- **A real model makes dashboards well,** 17 of 18, see "What was measured" below. No question waits for an answer.
 - **Films, Plex, users, and talking through the doorbell wait.**
 
-[DESIGN.md](DESIGN.md) is what is built, [PLAN.md](PLAN.md) the order, and [PROPOSALS.md](PROPOSALS.md) what was agreed on for the look, the dashboards and the agents.
+[DESIGN.md](DESIGN.md) is what is built, [PLAN.md](PLAN.md) the order, and [PROPOSALS.md](PROPOSALS.md) what was agreed on for the look, the dashboards and the agents. [GUIDE.md](GUIDE.md) is for those who use MiXion.
 
 ## First, when you are back
 
@@ -49,9 +49,7 @@ If these have not been done already:
 
 ## Questions to be answered
 
-Asked on 2026-12-19, and not answered yet.
-
-1. **A guide for users.** Only [TABLETS.md](TABLETS.md) is written for them, and the plan has no guide. Suggested: a short one, with how to begin, how to make flows and dashboards by hand and with an agent, and how to talk with MiXion.
+None.
 
 ## Where we are
 
@@ -88,7 +86,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **MiXion makes its own certificate** since 2026-12-19 (DESIGN 12.6), with `bun mixion certificate`. Clients with Bun, OpenSSL and Java accepted it after they got the file. It was tested in a browser on this computer, which continued in spite of the warning, but not on a real tablet.
 - **An agent can make and change dashboards** since 2026-12-19 (DESIGN 14.16), after a person has said yes. It was tested in a browser with Pi and a pretended model. A real model has made them in a pretended home, 17 of 18 right, but not yet in a browser or with real devices.
 - **The microphone and the speaker of a browser work on every page** since 2026-12-19 (DESIGN 14.11), once they are turned on in Settings. A button among the icons talks with an agent, or with the flows that listen, and a dashboard can have a tile for an agent. It was tested in a browser with pretended models, also as a user on a page as narrow as a phone, but not on a real tablet.
-- Everything is committed on `main`, and the full check passes with 1015 tests.
+- Everything is committed on `main`, and the full check passes with 1016 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -157,7 +155,9 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 46. **Drawing flows on a phone is for later** (2026-12-19). A computer must have a proper place to work, and a tablet may get one too.
 47. **The profile User may create the two nodes for speech** (2026-12-19), since it could not talk with an agent without them.
 48. **"New conversation" is beside the answer** that the button to talk shows, and on the tile of a dashboard (2026-12-19). The 10 minutes stay.
-49. **Only one voice reads aloud at a time in a browser** (2026-12-19, DESIGN 14.11). An answer goes on when its conversation is opened in Chat, where "Be silent" stops it. Before this, Chat and the button both read the same answer.
+49. **Only one voice reads aloud at a time in a browser** (2026-12-19, DESIGN 14.11). An answer goes on when its conversation is opened in Chat, where "Be silent" stops it. Before this, Chat and the button both read the same answer. What is shown beside the button also goes away then, and stays away while the conversation goes on in Chat.
+50. **A short guide for users** is in [GUIDE.md](GUIDE.md) (2026-12-19). It is kept short for now.
+51. **MiXion should work with many models** (2026-12-19), so a model need not be measured before it is used.
 
 ## Next tasks, in this order
 

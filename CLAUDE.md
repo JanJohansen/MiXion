@@ -6,6 +6,7 @@ Read these before changing anything:
 - [docs/PLAN.md](docs/PLAN.md): the build order, and what must be true before each step is done.
 - [docs/STARTFROMHERE.md](docs/STARTFROMHERE.md): where the work stopped, and what is next. Bring it up to date
   when a day's work ends.
+- [docs/GUIDE.md](docs/GUIDE.md): for those who use MiXion. Correct it when something that it tells about changes.
 
 The code follows the design. If something in the design is wrong, unclear or missing, say so and
 agree on a change to the document first. Do not quietly build something else.
