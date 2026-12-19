@@ -35,7 +35,7 @@ If these have not been done already:
 
 ## Questions to be answered
 
-**How an agent acts for whoever asks it** (2026-12-19). The principle is decided, see 40 below. The details are proposed in [PROPOSALS.md](PROPOSALS.md), section 9, and nothing of it is built. It changes DESIGN 12.3, 14.7 and 14.16. Dashboards as nodes, each with a type of its own such as `dashboard.Office@1`, wait for it. A button or text that is added is there at once, and one that is removed gives a new version of the type. Dashboards that exist already keep their tiles.
+**How MiXion gets a certificate that tablets trust** (2026-12-19). Two ways need a domain name, and nothing installed on the tablets: one name under it is handed over to a DNS provider that programs can change, or one permanent record is added by hand (`dns-persist-01`). Google's authority is said to offer the second, and Let's Encrypt did not yet in November. First to find out is whether the provider of the domain name accepts a record named `_validation-persist`. Nothing is built before this is agreed on.
 
 ## Where we are
 
@@ -128,11 +128,13 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 38. **The large stream of the doorbell waits** until the small one is not good enough (2026-12-18).
 39. **Reading aloud can be chosen for each agent and each conversation** (2026-12-19). Only the browser that asked reads the answer.
 40. **Protection follows from the profile of the person,** and an agent acts on behalf of whoever asks it, unless something else has been decided for it (2026-12-19). A general user can have an agent use a dashboard, and a developer or an administrator can also have it changed.
+41. **How that works** (2026-12-19): `edit` is a permission of its own, browsers get a profile now and users come later, an agent asks before it edits, and some things are closed to all agents. In a flow, the one who deployed it counts.
+42. **`qwen4-35b-a3b` is good enough to make flows** (2026-12-19): 62 of 63 were right.
 
 ## Next tasks, in this order
 
-1. **Measure how well real models make flows** (PLAN 11B), with `bun scripts/flow-models --url <address of a model server>`. This needs a model on the graphics card, so ask first.
-2. **The rest of dashboards** (PLAN 11D). Next is the dashboard as a node in flows, when the question above has been answered, and then the microphone with the certificate. The provider of the domain name has no way for a program to change it that certificates can use, so one name under it would be handed over to a provider that has. Certificates can then be renewed without anybody doing something.
+1. **Permissions** (PROPOSALS 9): `edit`, agents that act for whoever asks, and profiles. The design tells how (DESIGN 12.3, 12.4, 13.2 and 14.7), and they are being built.
+2. **The rest of dashboards** (PLAN 11D). Next is the dashboard as a node in flows, with a type of its own for each, such as `dashboard.Office@1`. A button or text that is added is there at once, and one that is removed gives a new version. Then comes the microphone with the certificate, see the question above. The provider of the domain name has no way for a program to change it that certificates can use, so one name under it would be handed over to a provider that has. Certificates can then be renewed without anybody doing something.
 3. **Drawing flows on a phone,** which is what is left of PLAN 11C.
 4. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
 

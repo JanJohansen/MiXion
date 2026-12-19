@@ -307,7 +307,7 @@ Agreed on 2026-12-18:
 - [x] Deploying, after a person has seen what is different
 - [x] Functions and scripts. A function can be tried before it is saved
 - [x] What measures how well models do it: `bun scripts/flow-models` (2026-12-18)
-- [ ] Measuring real models with it
+- [x] Measuring a real model with it (2026-12-19): `qwen4-35b-a3b` made 62 of 63 flows right, in about 4 seconds each
 
 **Done when** "Help me make a flow that turns on the hall lamp for two minutes when somebody walks by at night" gives a draft that works, with a local model, and nothing happens in the house before somebody has said yes.
 
@@ -325,6 +325,7 @@ Wanted since 2026-12-18. It comes after 11B, so that the agent gets its place in
 Wanted since 2026-12-18. A dashboard is a page in MiXion, with an editor where tiles are dragged and made larger. It must fit tablets of several sizes, and phones. The details are in [PROPOSALS.md](PROPOSALS.md), section 5.
 
 - [x] Tiles for devices and shared values, in a grid or placed freely, with a preview while they are dragged (2026-12-18, DESIGN 14.16)
+- [ ] The permission `edit`, agents that act for whoever asks, and profiles (DESIGN 12.3 and 12.4), which the next point needs
 - [ ] The dashboard as a node in flows, with a port for each tile that a flow decides
 - [x] MiXion's own scenes, with brightness and colour temperature for the lamps. What a slider changes counts until a scene is chosen again, and "Save" keeps it (2026-12-18, DESIGN 14.17)
 - [x] Making groups with scenes, and a tile for them (2026-12-18)

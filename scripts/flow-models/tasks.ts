@@ -220,7 +220,7 @@ export const TASKS: Task[] = [
     changes: ["display"],
     async check(home) {
       await home.happens("outdoor-temperature.temperature", 7.5);
-      home.expect("display.text", /^It is 7\.5 degrees outside\.?$/i, "when it was 7.5 degrees");
+      home.expect("display.text", /^It is 7\.5 ?(degrees|°C?) outside\.?$/i, "when it was 7.5 degrees");
     },
     solution: flow("Display", { t: device("outdoor-temperature"), text: node("logic.Text", { text: "It is {a} degrees outside" }), display: device("display") }, [
       "t.temperature text.a",

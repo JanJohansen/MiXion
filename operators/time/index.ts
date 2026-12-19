@@ -11,7 +11,7 @@ const Delay = defineOperator(
   {
     name: "time.Delay",
     version: 1,
-    description: "Passes on everything, but later",
+    description: "Passes on each new value, but later. To wait after an event, such as a button, use Timer",
     icon: "hourglass",
     // Flows may contain a loop if it passes through an operator with this tag.
     tags: ["delay"],

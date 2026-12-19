@@ -996,7 +996,9 @@ A type definition is only a description and needs no approval. But a type name i
 | `share` | share objects of a type, or offer it |
 | `read` | discover objects, read values, events, streams and history |
 | `control` | set ins, make calls |
+| `edit` | set the ins and make the calls that change what something is, see below |
 | `create` | create objects from an offer |
+| `act` | do the same with objects of a type as somebody who has asked for it, see below |
 | `record` | answer history requests for other devices' ports |
 | `code` | see, change and import the code of functions and scripts (11.4), save those that an agent has written (11.10), and change the skills of AI agents (14.7) |
 | `system` | let an AI agent change files and run commands on the machine (14.7) |
@@ -1013,7 +1015,24 @@ A type definition is only a description and needs no approval. But a type name i
 - The hub checks all values, arguments and message sizes. Owners can rely on what they receive matching the type.
 - **Owners are told what a caller may do.** The hub cannot know what a call leads to. With each call, the owner therefore gets `may`: which of `record`, `code`, `system` and `admin` the caller has. A harness uses this to decide who may say yes to a command.
 
-A harness is a device like any other, and its permissions are the limit for all of its agents. It can be given `control` of lamps but not of locks. Within that, each agent has rules of its own (14.7).
+**To use and to edit are two things.** Somebody may press the buttons of a dashboard without being allowed to change its tiles. A type marks such an in or call with `edit: true`, and it then needs `edit` instead of `control`. Examples are the tiles of a dashboard, the nodes of a flow and the members of a group.
+
+- A type that extends another cannot take the mark away. To add or remove it on a port that exists is not a compatible change.
+- A link to such an in or call needs `edit` too.
+- Identities from before `edit` existed have it for what they could `control`.
+
+**Acting for somebody.** An agent acts on behalf of whoever asks it. The hub checks this, so that it does not depend on the harness or the model:
+
+1. When somebody calls an object of a device that has `act`, the hub adds a `pass` to the call. It stands for the one who called.
+2. The device sends the pass along when it sets, calls, creates or removes something. The hub then permits it only if the one who asked may do it, **and** `act` includes the type.
+3. The pass ends with the answer to the call, unless the device says that it needs it for longer. It then ends when the device says so, or when its connection does.
+
+- **The permissions are looked up each time.** If somebody loses one, it counts at once.
+- **A device cannot act for somebody who has not asked it,** since it has no pass.
+- **What a harness may do by itself** is still decided by `control`, which is only model servers for Pi. `act` is the limit for all of its agents: it can include lamps but not locks. Within that, each agent has rules of its own (14.7).
+- **The owner sees who is behind it.** `by` is the one who asked, and `through` the device that acted. The log has both.
+- **An object cannot pass it on.** An object that is called with a pass does not get one itself, unless its device also has `act`.
+- **To read** is not checked in this way. The harness asks the hub what the one who asked may see, with the op `may`, and leaves out the rest.
 
 ### 12.4 Users
 
@@ -1024,6 +1043,16 @@ Version 1 has one person, the administrator. Several users come later, and these
 - **Every action carries the identity behind it.** An object can see who set an in or made a call, and the hub's log records it (13.5).
 - **`hello` has room for a user** next to the device, because several people may share one tablet. How the rights of the user and the device are combined is decided when users are added.
 - **Links, flows and recording rules store who created them.**
+
+**Profiles** are named sets of permissions. The administrator chooses one when a browser is approved, and can still change the details. Users get the same ones when they come.
+
+| Profile | May |
+|---|---|
+| User | `read` and `control` everything, and so also ask agents |
+| Developer | also `edit` and `create` everything, and `code` |
+| Administrator | everything |
+
+A profile only fills in the permissions. The hub does not store its name, and nothing asks for it.
 
 ### 12.5 Internet gateway
 
@@ -1129,6 +1158,7 @@ One message per line here:
 - `subscribe`, `discover` and `watch` start a subscription. Messages that belong to it have the `id` of that request as `sub`, and `stop` ends it.
 - `history.provide` tells that the client answers for the history of these ports, which needs `record`. It replaces what the client said before about the object, and an empty list ends it. The hub remembers it, so that the object stays listed when both are offline.
 - The hub passes `subscribe`, `stop`, `set`, `call`, `create`, `history` and `remove` on to the owner of the object. `set`, `call` and `create` then also have `by`, which tells who is behind them, and `source` if a link did it. `call` also has `may` (12.3).
+- A `call` to a device with `act` has a `pass`. The device can send it with `set`, `call`, `create` and `remove`, and they then have `through` when they reach the owner. `"keep":true` in the result of the call keeps the pass until `{"op":"pass.end","pass":"..."}`. The op `may` with a `pass`, an `action` and a list of `objects` gives those of them that are permitted.
 - `stored` gives the saved values of a persistent object to its owner, such as `{"ins.draft":{}}`. The owner asks before it shares the object. The hub saves what it gets from its own subscription to the ports.
 - `rename` gives an object another name or other labels, and is only for its owner. Its id, links and subscriptions stay the same.
 - `watch` reports types, offers or links with `added`, `changed` and `removed`, in the same way as `discover` does for objects.
@@ -1485,7 +1515,14 @@ The event `piece` is a part of an answer and where in the text it belongs, and `
 
 **What an agent may do**
 
-Some ins of the agent decide this, and also where it works with files and which skills it has. They are not a part of the definition that a conversation keeps: a change counts in all of its conversations from the next question, so that something can be taken away. Without its agent, a conversation may do nothing.
+An agent acts for whoever asks it (12.3). It may do what that person may do, within the rules of the agent and the limits of the harness.
+
+- **Each question has its own asker,** also when several people write in the same conversation. A question that waited while the harness was restarted must be asked again, since nobody is behind it any more.
+- **In a flow nobody asks.** The agent acts for the one who deployed the flow, as its links do.
+- **An administrator can decide otherwise for an agent,** with a profile that it then has for everybody who asks it.
+- **It asks before it edits,** whatever its rules say. The person can answer "always in this conversation", but not for a deploy.
+
+Some ins of the agent also decide what it may do, and also where it works with files and which skills it has. They are not a part of the definition that a conversation keeps: a change counts in all of its conversations from the next question, so that something can be taken away. Without its agent, a conversation may do nothing.
 
 | In | Meaning |
 |---|---|
@@ -1510,7 +1547,7 @@ Some ins of the agent decide this, and also where it works with files and which 
 - **The rule that says most about an object counts:** first one for the object itself, then one with a type, then the one with most labels. If two say as much, the strictest counts.
 - **The chat app shows one choice for everything,** which for a new agent is `use`. An agent made in another way may do nothing from the start. Other rules are written in the Explorer for now.
 - **The rules are checked by MiXion, not by the model.** A name or a text from a device could contain instructions that fool a model, but it still cannot do more than the rules allow.
-- **Never allowed:** objects whose types have the tag `ai` or `system`, such as agents, conversations, model servers, flows, the Host and the hub, and nodes in flows. An agent could otherwise answer its own requests. There are two exceptions: a flow that has been made a tool, which can only be used as that, and the tools that make flows (11.10).
+- **Never allowed:** objects whose types have the tag `ai` or `system`, such as agents, conversations, model servers, flows, the Host and the hub, and nodes in flows. An agent could otherwise answer its own requests, change agents and their rules, or approve devices, plugins and permissions. This counts whoever asks, since a text from a device can fool a model without the person noticing. There are two exceptions: a flow that has been made a tool, which can only be used as that, and the tools that make flows (11.10).
 - **Models send values of the wrong type,** such as `"True"`. What is clear is converted, and the rest is refused with an explanation that the model can use.
 - **An answer never begins without the tools that the agent should have.** A model that lacks a tool may pretend that it used it. The chat app therefore also shows what was done, and not only what the model says about it.
 
@@ -1848,6 +1885,8 @@ A scene is how a group of things should be, such as "Evening" in the kitchen. Mi
 | Where a flow runs | chosen by the user; one flow server for now |
 | Code written in the editor | needs the permission `code` |
 | Files and commands for AI agents | asks each time; saying yes needs the permission `system` |
+| Whose permissions an agent has | those of whoever asks it, within its own rules; checked by the hub |
+| Using and changing something | two permissions, `control` and `edit` |
 | Harnesses made by others | a fixed version in a plugin, configured with their own normal files |
 | Operators | MiXion objects, created from offers |
 | Editing flows | draft, then deploy |

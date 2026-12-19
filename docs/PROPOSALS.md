@@ -1,6 +1,6 @@
 # MiXion – proposals for what comes next
 
-Written on 2026-12-18 for steps 11B to 11D in [PLAN.md](PLAN.md), and changed the same day after the first answers. All of it has been agreed on, except section 6, which is for later, and section 9 from 2026-12-19, where only the principle is. When a part is built, it moves to [DESIGN.md](DESIGN.md), and in the end this file is deleted.
+Written on 2026-12-18 for steps 11B to 11D in [PLAN.md](PLAN.md), and changed the same day after the first answers. All of it has been agreed on, except section 6, which is for later, and section 9 from 2026-12-19, which has been agreed on too. When a part is built, it moves to [DESIGN.md](DESIGN.md), and in the end this file is deleted.
 
 **See it first:** open [mockups/workbench.html](mockups/workbench.html) in a browser. Nothing in it is real. Try to:
 - drag a tile on the dashboard, and see the others make room before you let go
@@ -45,7 +45,9 @@ Built on 2026-12-18, and described in DESIGN 11.10. Two things are not as they w
 - **The person's browser saves the code,** and not the agent. Otherwise every harness would need the permission `code`, which is nearly as much as `admin`.
 - **To deploy, the agent gives the draft that was shown,** and not a version number. The flow server compares it with the draft that is there.
 
-**Left: measuring.** `bun scripts/flow-models` gives a model 21 sentences that begin with "Help me make a …" or "Help me change …", through Pi and with the same tools as in Chat. A check then tries what the result does in a pretended home, where a day passes in a moment. One sentence asks for something that the home does not have. This tells which models are good enough, and if a change in the texts helps. It has only been tried with a pretended model.
+**Left: measuring.** `bun scripts/flow-models` gives a model 21 sentences that begin with "Help me make a …" or "Help me change …", through Pi and with the same tools as in Chat. A check then tries what the result does in a pretended home, where a day passes in a moment. One sentence asks for something that the home does not have. This tells which models are good enough, and if a change in the texts helps. 
+
+**Measured on 2026-12-19** with `qwen4-35b-a3b` on Seppia, three times each: 61 of 63 flows were right, in about 4 seconds each. This is good enough. Two mistakes told something about MiXion. A Delay after a button only works the first time, since the same value again is no change. And a script that only looks at the time when a value changes never notices that time has passed. The skill now tells about both, and the node Delay about the first. After that, 62 of 63 were right, which alone could be chance, but the flow with the button was right in 3 of 3, and in 2 of 4 before.
 
 ## 4. The new look (11C)
 
@@ -168,5 +170,7 @@ Wanted since 2026-12-19: what is protected follows from the person's profile, an
 **What it gives dashboards.** `Dashboard@1` loses the tag `system`, and its content needs `edit`. No maker object is needed. Each dashboard can then have a type of its own, such as `Dashboard@1`, `dashboard.Office@1`, and be a node in flows. Flows and groups with scenes follow in the same way.
 
 **What exists already goes on working.** Browsers that may control something also get `edit` for it, until somebody gives them another profile.
+
+**Agreed on 2026-12-19,** all of it. The details are in DESIGN 12.3, 12.4, 13.2 and 14.7, and are being built.
 
 **The order:** the permission `edit` and acting for somebody, then dashboards as nodes, and then an agent that makes dashboards. Logging in as a user stays in section 6.

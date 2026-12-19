@@ -13,6 +13,7 @@ A flow has **nodes** and **links**. A node is a device that exists, or a kind of
 - **An out gives a value that goes on**, such as `motion.motion` (a boolean). Link it to an in of the same type. The in follows it.
 - **An event happens once**, such as `button.pressed`. Link it to a call, or to an in if the event has one value of the right type.
 - **An event without a value cannot set an in.** Put a `logic.Send` between: the event goes to its call `send`, its setting `value` is what to send, and its event `sent` goes to the in.
+- **Some time after an event**, such as 30 seconds after a button, use `time.Timer`: the event goes to its call `start`, and its event `finished` to a `logic.Send`. Not `time.Delay`, which is for values that change: the same value a second time is no change, so it would only work once.
 - **An in takes only one link from an out.** To combine several, use `logic.Or` or `logic.And`. Their `input` takes any number of links.
 - **Settings** are in `ins` of a node that is created. Give them their real type: `120`, not `"120"`.
 - **Two flows that need the same state**, such as "Somebody is home", use a shared value. `flow_nodes` finds those that exist, as devices.
@@ -142,7 +143,7 @@ A **function** computes its outs each time an in changes. It runs only when all 
 }
 ```
 
-A **script** runs once, when its node starts. It can wait and remember:
+A **script** runs once, when its node starts. It can wait and remember. `onChange` only runs when the value changes, so use `setTimeout` for something that happens while it stays the same, and `clearTimeout` when it changes before that:
 
 ```json
 {
