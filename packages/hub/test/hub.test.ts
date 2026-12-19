@@ -1,4 +1,4 @@
-// Step 3 of docs/PLAN.md: the hub and the network.
+// Step 3 of docs/archive/STEPS.md: the hub and the network.
 
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -191,8 +191,16 @@ describe("slow clients", () => {
       const data = await shareData(url);
       const slow = await stalledClient(port, ["events.line"]);
       let received = 0;
-      client(url, "fast").object("owner/data").port("events.line").subscribe(() => received++);
-      await Bun.sleep(50);
+      let isFollowing = false;
+      client(url, "fast").object("owner/data").port("events.line").subscribe((data) => {
+        if ((data as { text: string }).text) received++;
+        else isFollowing = true;
+      });
+      // Events from before it follows are not sent to it.
+      await until(() => {
+        data.events.line.emit({ text: "" });
+        return isFollowing;
+      });
       slow.pause();
       const text = "x".repeat(500_000);
       for (let i = 1; i <= 80; i++) {

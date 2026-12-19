@@ -1,4 +1,4 @@
-// Step 5 of docs/PLAN.md: what an identity may do.
+// Step 5 of docs/archive/STEPS.md: what an identity may do.
 
 import { describe, expect, test } from "bun:test";
 import {

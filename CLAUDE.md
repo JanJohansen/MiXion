@@ -2,11 +2,15 @@
 
 Read these before changing anything:
 
-- [docs/DESIGN.md](docs/DESIGN.md): what MiXion is and how it works. Section 3 has the vocabulary.
-- [docs/PLAN.md](docs/PLAN.md): the build order, and what must be true before each step is done.
-- [docs/STARTFROMHERE.md](docs/STARTFROMHERE.md): where the work stopped, and what is next. Bring it up to date
-  when a day's work ends.
-- [docs/userguides/](docs/userguides/): for those who use MiXion. Correct them when something that they tell about changes.
+- [docs/STARTFROMHERE.md](docs/STARTFROMHERE.md): where the work stopped, and what is next. Keep it at one page, and
+  bring it up to date when a day's work ends.
+- [docs/DESIGN.md](docs/DESIGN.md): what MiXion is, the vocabulary, and which file in `docs/design/` has which section.
+  Then read the sections about what is to be changed, and those that they refer to. Not all of them.
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): where things are, and what has cost time before.
+
+[docs/README.md](docs/README.md) tells what is in the other documents, and where something new goes. Each thing is told
+in one place. Sections of the design keep their numbers, since the code refers to them as "DESIGN 12.6". Correct
+[docs/userguides/](docs/userguides/) when something that they tell about changes.
 
 The code follows the design. If something in the design is wrong, unclear or missing, say so and
 agree on a change to the document first. Do not quietly build something else.
@@ -34,7 +38,7 @@ agree on a change to the document first. Do not quietly build something else.
   since it needs their name and router, and accepts terms
 - `bun mixion backup [folder]` and `bun mixion restore <folder>`: everything that is stored
 - `bun run demo`: the demo in `examples/demo`
-- `bun scripts/load-test.ts`: the load test of the plan, with a hub of its own on port 7499
+- `bun scripts/load-test.ts`: many clients, streams and views, with a hub of its own on port 7499
 - `bun scripts/flow-models --url http://127.0.0.1:8003/v1`: how well a model makes flows, in a pretended home. The
   model server must run already, so ask before using one
 - `bun scripts/dashboard-models --url http://127.0.0.1:8003/v1`: the same for dashboards, with six of them

@@ -1,4 +1,4 @@
-// Step 2 of docs/PLAN.md: objects in one process.
+// Step 2 of docs/archive/STEPS.md: objects in one process.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHub, type TypeDef } from "../src";

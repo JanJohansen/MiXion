@@ -1,4 +1,4 @@
-// Step 8 of docs/PLAN.md: the Recorder together with a hub.
+// Step 8 of docs/archive/STEPS.md: the Recorder together with a hub.
 
 import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";

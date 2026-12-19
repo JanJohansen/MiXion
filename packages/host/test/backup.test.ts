@@ -1,4 +1,4 @@
-// Step 8 of docs/PLAN.md: backup and restore of everything that is stored.
+// Step 8 of docs/archive/STEPS.md: backup and restore of everything that is stored.
 
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";

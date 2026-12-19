@@ -1,4 +1,4 @@
-// Step 4 of docs/PLAN.md: the Host and the plugin format.
+// Step 4 of docs/archive/STEPS.md: the Host and the plugin format.
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { cpSync, existsSync, rmSync, utimesSync, writeFileSync } from "node:fs";

@@ -1,5 +1,5 @@
 // Stops packages/ from depending on apps/, operators/, connectors/ or anything
-// else outside packages/. See "Planned layout" in docs/PLAN.md.
+// else outside packages/. See "Folders" in docs/DEVELOPMENT.md.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";

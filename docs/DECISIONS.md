@@ -1,6 +1,8 @@
 # Decisions
 
-## The design
+What was chosen, with the newest at the end. [DESIGN.md](DESIGN.md) tells how it works. When something is changed, write a new line at the end, and say in the old one that it was changed.
+
+## The main ones
 
 | Topic | Decision |
 |---|---|
@@ -43,8 +45,65 @@
 | Settings of plugins | filled in by the administrator in the browser, stored by the Host; secrets are never shown again |
 | Plugins | background program, web app and operators in one format, also used by our own apps |
 
-### Still open
+## 2026-12-14
 
-| Question | Proposal | Needed before |
-|---|---|---|
-| Trademarks | search the EU and Danish registers for "MiXion" | publishing or selling it |
+- **A harness made by others runs the agents,** and MiXion gives it models, instructions, skills and tools through what it already supports. Local models come first.
+- **Skills and instructions are files** in the data folder. Objects show them, and can edit them. Other folders can be added.
+- **An agent may use the harness's own tools** for files and commands, but asks each time unless that is changed for the agent. The permission is `system`.
+- **Old conversations are removed** after 30 days, but the time can be changed. One session manager, which is also a node, takes care of it. Recurring conversations are grouped by what started them, and rules can clean up by that, by agent or by model.
+- **Pi has a fixed version in its plugin,** is configured with its own normal files, and can extend itself. Each agent has a folder of its own, unless another one is chosen.
+- **`detect` finds values for settings,** after the plugin has been approved. A model server has the modes `off`, `auto` and `on`.
+- **The other model servers are one plugin,** with a list of servers.
+- **A plugin's own controls run in the page itself,** without a sandbox, since an approved plugin can do more than that already. The ports come from the type, and not from the page.
+
+## 2026-12-15
+
+- **A program outside MiXion may only read,** until it is given more. It has a token and no login, must run on the same machine, and asks for a yes in the chat app.
+- **Streams are not kept by the hub.** Sound and video skip ahead when somebody is slow. Text and records end for that one only.
+- **Questions from one node wait for each other,** each with a conversation of its own.
+- **Removed instructions and skills go to a trash folder.** Files in folders that somebody adds can only be read, unless that is allowed for the folder.
+- **Sound is 16-bit PCM,** with any number of channels. Opus comes when a network needs it. Sound is not kept.
+- **Push to talk,** and English first. Everything must work on a processor alone, and a graphics card is used when it is free.
+- **The model for speech with the highest priority that is ready is used.** Parakeet and Pocket run on the processor, and OmniVoice on the graphics card when it has room.
+- **Voices belong to the app Audio,** with settings for each model, and nodes choose one of them.
+- **The repository is public.** Commits use GitHub's noreply address.
+
+## 2026-12-17
+
+- **Pressing the button to talk also stops the agent's answer.** "Be silent" only stops the voice.
+- **Only what a change can affect is tested while working,** everything before each commit, and browser tests for the folders that were changed. [CLAUDE.md](../CLAUDE.md) has the details.
+- **Everything with Claude or GitHub Copilot is for later,** also trying the MCP server with Claude Code. So is voice on an Android phone and watch.
+- **The first camera is the doorbell,** through Home Assistant and with JPEG pictures first. Then H.264 comes straight from the cameras, with a connector that reads RTSP itself. The camera in Home Assistant stays. Sound is decoded with FAAD2, which has the licence GPL-2.0.
+- **Cameras are off until they are turned on** in the settings, as locks and alarms are.
+- **A voice may be without its text,** since only OmniVoice uses it.
+- **Samples are cleaned when a voice is made,** and what the models say is not changed, since that would have to wait for all of it.
+
+## 2026-12-18
+
+- **DPDFNet cleans samples of voices** when it is installed, and RNNoise otherwise. [MEASUREMENTS.md](MEASUREMENTS.md) tells why.
+- **What is said in one go can be chosen:** each sentence, the first one and then the rest together, or everything.
+- **The node Screen plays the sound of a camera** in the page that shows it, so it does not take the speaker that a voice uses.
+- **The large stream of the doorbell waits** until the small one is not good enough. Films, Plex and talking through the doorbell are for later.
+- **Graphs have several lines.** Sensors are linked straight to the Graph, which asks for the history itself, so no history node is needed.
+- **Shared values are objects of their own,** and the latest change counts.
+- **An agent makes drafts of all flows, and to deploy is a tool of its own,** which always asks a person and shows what is different. It may write functions and scripts, which a person reads and saves. The person's browser saves the code, so no harness needs the permission `code`.
+- **The new look is like VS Code,** as in the [mockup](archive/mockups/workbench.html), with flows in folders. It is a look of our own, and need not be like Home Assistant. Icons are from Phosphor, filled when something is on, and each kind of node has a colour.
+- **Dashboards are pages in MiXion,** and not made for one tablet. Each is a grid or free. They may use what modern browsers can do. Most tiles need no flow, and a dashboard is also a node.
+- **MiXion has its own scenes.** What a slider changes counts until a scene is chosen again, and "Save" keeps it.
+- **Users and groups are for later.** What was agreed on is in the [plan](PLAN.md).
+
+## 2026-12-19
+
+- **Protection follows from the profile of the person,** and an agent acts on behalf of whoever asks it, unless an administrator has given it permissions of its own. `edit` is a permission of its own. An agent asks before it edits, and some things are closed to all agents.
+- **A flow has a mandate from whoever deployed it,** which the hub keeps. Flows from before go on until they are deployed again.
+- **MiXion makes its own certificate,** since tablets that are only used at home need no domain name. One file is installed on each.
+- **MiXion gets certificates from Let's Encrypt itself, through port 80.**
+- **The microphone and the speaker belong to the browser,** and not to the app Audio. A button on every page talks with an agent, and a conversation goes on if it was used in the last 10 minutes. "New conversation" is beside the answer.
+- **Only one voice reads aloud at a time in a browser.** An answer goes on when its conversation is opened in Chat. Reading aloud can be chosen for each agent and each conversation, and only the browser that asked reads the answer.
+- **The profile User may create the two nodes for speech,** since it could not talk with an agent without them.
+- **Drawing flows on a phone is for later.** A computer must have a proper place to work, and a tablet may get one too.
+- **MiXion should work with many models,** so a model need not be measured before it is used. `qwen4-35b-a3b` is good enough to make flows and dashboards.
+- **Pocket 100M works well** at home.
+- **What is written for users is in `userguides/`,** and is kept short for now.
+- **Each document has one purpose,** as [README.md](README.md) tells. The design has one file for each subject, and its sections keep their numbers.
+- **Certificates should be managed in the browser.** A reverse proxy will be used at home too, so what MiXion itself must do is still to be agreed on.

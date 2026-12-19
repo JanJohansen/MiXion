@@ -1,0 +1,34 @@
+# The documents of MiXion
+
+Each thing is told in one place. The others refer to it.
+
+| To find out | Read |
+|---|---|
+| how to use MiXion | [userguides/GUIDE.md](userguides/GUIDE.md) |
+| where the work stopped, and what is next | [STARTFROMHERE.md](STARTFROMHERE.md) |
+| what MiXion is, and how a part of it works | [DESIGN.md](DESIGN.md), and the file in [design/](design/) that it names |
+| what is not built yet, and what nobody has tried | [PLAN.md](PLAN.md) |
+| what was chosen, when and why | [DECISIONS.md](DECISIONS.md) |
+| what was measured, and what it taught | [MEASUREMENTS.md](MEASUREMENTS.md) |
+| how to work on the code, and what to watch out for | [DEVELOPMENT.md](DEVELOPMENT.md), after [CLAUDE.md](../CLAUDE.md) |
+| how something was planned and tested at the time | [archive/](archive/) |
+
+## Where something new goes
+
+| What | Where |
+|---|---|
+| how something works, or is going to | its section in `design/`, before or together with the code |
+| a choice that somebody has made | the end of DECISIONS.md, with the date |
+| something for later, or that has not been tried | PLAN.md. It is removed when it is done |
+| a number, or a lesson from a test | MEASUREMENTS.md |
+| something that cost time, and can do so again | DEVELOPMENT.md |
+| something that people who use MiXion see | `userguides/` |
+
+STARTFROMHERE.md stays at one page. It has nothing that the others tell. Files in `archive/` are not corrected.
+
+## The guides
+
+- [GUIDE.md](userguides/GUIDE.md): the first start, dashboards, flows, agents and talking
+- [MODELS.md](userguides/MODELS.md): models for agents, and for speech
+- [TABLETS.md](userguides/TABLETS.md): tablets and phones, with MiXion's own certificate
+- [LETSENCRYPT.md](userguides/LETSENCRYPT.md): the same with a domain name

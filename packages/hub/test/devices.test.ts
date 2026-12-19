@@ -1,4 +1,4 @@
-// Step 5 of docs/PLAN.md: approval, keys and permissions over the network.
+// Step 5 of docs/archive/STEPS.md: approval, keys and permissions over the network.
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";

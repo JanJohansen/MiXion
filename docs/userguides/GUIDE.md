@@ -15,7 +15,9 @@ MiXion connects the devices at home, so that you can see and control them in a b
 | Cameras | video and sound straight from cameras |
 | Seppia, or Model servers | the AI models that agents use, on this computer or somewhere else |
 | Pi | agents that can do things, and not only answer |
-| Speech on the processor | talking with agents, when its models have been installed in **Audio**, under "Models" |
+| Speech on the processor | talking with agents |
+
+[MODELS.md](MODELS.md) tells how to choose models for agents and for speech.
 
 Another browser must be approved in Administration, under **Devices**. The profile **User** can use everything, but not change dashboards, flows or agents. **Developer** can change them too. [TABLETS.md](TABLETS.md) tells how tablets and phones get in, and [LETSENCRYPT.md](LETSENCRYPT.md) how they can do it with a domain name.
 
@@ -32,7 +34,7 @@ The icons are to the far left, or at the bottom on a phone.
 | Recorder | what happened earlier |
 | Audio | voices, and the models for speech |
 
-**Settings,** at the bottom left, are only for the browser that you use: light or dark, the first app, the microphone and the speaker.
+**Settings,** at the bottom left, are only for the browser that you use: light or dark, the first app, the microphone and the speaker. Ctrl+B hides the side bar.
 
 ## Make a dashboard
 
@@ -41,6 +43,8 @@ The icons are to the far left, or at the bottom on a phone.
 3. Drag a tile to move it, and drag its corner to change its size. Press "Done".
 
 **Scenes:** press "New group", choose the lamps, and save. Set the lamps as you like them, open the group again, write a name such as "Evening", and press "Save as it is now". The group can be a tile too.
+
+**Together with flows:** a tile can be "A button for flows" or "A text from a flow". Find the dashboard among the devices in Flows, and link it there.
 
 ## Make a flow
 
@@ -52,7 +56,13 @@ Use a computer, since flows are hard to draw on a phone.
 4. Choose a node to change its settings to the right, such as how many seconds it waits.
 5. Press **Deploy**. Nothing happens in the house before that.
 
-If no node does what you need, "New function" and "New script" let you write one. There are flows to import in [examples/flows](../../examples/flows).
+If no node does what you need, "New function" and "New script" let you write one.
+
+- **Folders:** drag a flow into a folder in the list. Drag the corner of a node to change its size.
+- **A shared value,** such as "House mode", can be used in many flows, and on dashboards. Press "New shared value". The latest change counts.
+- **Flows to import** are in [examples/flows](../../examples/flows), such as [one that talks with an agent](../../examples/flows/talk-with-an-agent.json).
+- **A flow may do what the one who deployed it may do.** Administration shows them under "Flows and agents", and can end that.
+- **An agent in a flow waits until somebody answers its questions,** so give it rules that do not ask.
 
 ## Let an agent help
 
@@ -72,7 +82,13 @@ Then write what you want in Chat:
 
 The agent shows a dashboard or a flow before it is used, and you answer yes or no. If it writes code, you read it and save it yourself. An agent can never do more than you may do, unless an administrator has given it permissions of its own. "Help me change this flow", to the right in Flows, begins such a conversation.
 
+**In Chat,** there are also buttons to read all answers aloud, to send pictures, and to choose how much the model thinks. The last two are only there if the model can.
+
+**Programs outside MiXion,** such as Claude Code, can use the things in it. Approve "Outside agents (MCP)", choose "New outside agent" in Chat, and paste the text that it shows into the program. It may only read, until you give it more.
+
 ## Talk with MiXion
+
+Install the models for speech first, see [MODELS.md](MODELS.md).
 
 1. In **Settings**, choose "Use the microphone and the speaker of this browser". On other devices, this needs the certificate in [TABLETS.md](TABLETS.md).
 2. **Hold the microphone** among the icons while you speak, and release it. The answer is shown and read aloud.
@@ -81,6 +97,7 @@ The agent shows a dashboard or a flow before it is used, and you answer yes or n
 - "New conversation" begins a new one. This also happens by itself after 10 minutes.
 - "Be silent" stops the voice, and "Open in Chat" shows the whole conversation.
 - A dashboard can have a tile that does the same. Choose an agent as what the tile shows.
+- **In Flows,** a browser is among the devices while MiXion is open in it, and after this has been turned on. Another address of MiXion, such as `localhost` instead of a name, counts as another browser.
 
 ## Good to know
 

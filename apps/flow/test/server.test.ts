@@ -1,4 +1,4 @@
-// Step 6 of docs/PLAN.md: flows that run without an editor.
+// Step 6 of docs/archive/STEPS.md: flows that run without an editor.
 
 import { afterEach, expect, test } from "bun:test";
 import { defineOperator } from "@mixion/sdk/operator";

@@ -1,4 +1,4 @@
-// The load test of docs/PLAN.md: many clients, streams, views and recorded ports on one hub.
+// The load test, with its results in DESIGN 10: many clients, streams, views and recorded ports on one hub.
 //
 //   bun scripts/load-test.ts [--mbps 0.4] [--seconds 20] [--views 200]
 //
