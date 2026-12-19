@@ -21,7 +21,7 @@ Last updated 2026-12-19. [README.md](README.md) tells what is in the other docum
 
 ## Next tasks, in this order
 
-1. **See how it is to talk with an agent while standing at a tablet.** First let it in, in Administration under System, as [TABLETS.md](userguides/TABLETS.md) tells.
+1. **Use the tablet in the kitchen.** It is let in, has the certificate, and has talked with an agent. Left: a dashboard on it, with a scene and the temperature, and a kiosk browser, see [PLAN.md](PLAN.md).
 
 Then choose from [PLAN.md](PLAN.md).
 

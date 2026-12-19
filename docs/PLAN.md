@@ -10,7 +10,7 @@ The steps, with what each should do and how it was tested, are in [archive/STEPS
 |---|---|---|---|
 | 0 to 2 | the repository, types, objects in one process | 4 to 9 | names, a review of the API |
 | 3, 4 | the hub, the network, the Host, the Explorer | 13, 14.1 to 14.3 | |
-| 5 | devices, permissions, certificates | 12 | a real phone or tablet |
+| 5 | devices, permissions, certificates | 12 | a kiosk browser |
 | 6, 6b, 6c | flows, functions, scripts, versions, files to share | 11 | |
 | 7 | Energinet, Home Assistant, administration | 14.2 to 14.5 | |
 | 8 | the Recorder, backup | 6.5, 13.6 | |
@@ -24,7 +24,7 @@ The steps, with what each should do and how it was tested, are in [archive/STEPS
 
 ## Not tried yet
 
-- **A real tablet,** in Chrome and in a kiosk browser, with a certificate. Does the kiosk browser open MiXion without a warning? Step 11D is done when a tablet in the kitchen can choose a scene, change its brightness and colour temperature, show the temperature and the humidity, and talk with an agent
+- **A kiosk browser** on a tablet. Does it open MiXion without a warning? Chrome on Android does, with the certificate, and can talk with an agent. Step 11D is done when a tablet in the kitchen can choose a scene, change its brightness and colour temperature, show the temperature and the humidity, and talk with an agent
 - **The real Let's Encrypt,** and the steps for UniFi in its guide. Only a pretended authority has been used
 - **Dashboards** with real lamps, and one made by a real model in a browser
 - **A picture** to a real language model from Chat, and how much such a model thinks

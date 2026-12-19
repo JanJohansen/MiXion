@@ -59,6 +59,12 @@ Tools: Bun, `bun test`, TypeScript in strict mode, and Vue 3 with Vite for the w
 - **`timeout` in Git Bash does not stop Seppia.** Stop it by its process id after a test, or it keeps the graphics card full.
 - **LM Studio** answers on port 1234, also when no model is loaded. `/api/v0/models` has more details than `/v1/models`.
 
+## Looking into a tablet
+
+- **A page in Chrome on Android can be debugged by USB,** with `adb forward tcp:9333 localabstract:chrome_devtools_remote` and then `http://127.0.0.1:9333/json/list`. `adb` needs `-s <serial>` if an emulator runs too. `adb shell dumpsys audio` tells when Chrome opened its outputs for sound, and when the microphone was on.
+- **Look at whether sound arrives before the speaker is suspected.** On 2026-12-19 a voice that stopped on a tablet had an output that ran all the time, and 79 seconds of sound came in 113. A later answer of 14 minutes had no gap.
+- **An app frame and the page around it have a speaker each,** so "Play a sound" in Settings tells nothing about the voice in Chat.
+
 ## Certificates
 
 - **The microphone and H.264 also work when a browser continues in spite of the warning,** at least in Edge. This is good for a quick try, but such a browser would also accept a stranger.

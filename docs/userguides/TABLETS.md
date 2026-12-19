@@ -14,12 +14,12 @@ From then on, other devices at home can reach MiXion. Each browser must still be
 
 ## On each tablet
 
-`<address>` is the one that System shows.
+`<address>` is the one that System shows. **MiXion does not ask for the certificate by itself,** so begin with the page in step 1. Somebody who opens MiXion at once, and continues in spite of the warning, gets in without it.
 
 1. Open `https://<address>:7401/certificate` in Chrome, or in Safari on an iPad. The browser warns this first time. Continue anyway.
 2. Download the file, and install it as the page says. On Android this is in Settings: search for "CA certificate". The device needs a screen lock.
 3. **Compare the fingerprint** on the tablet with the one under System, on the computer itself. If they are not the same, remove the certificate again.
-4. Close the browser completely, and open `https://<address>:7401`. There must be no warning.
+4. Close the browser completely, and open `https://<address>:7401`. There must be no warning. If MiXion was open while the file was installed, its connection can be broken for a moment, and an answer that is being read aloud then stops.
 5. Approve the tablet in Administration, under **Devices**. The profile **User** can use everything, but not change dashboards, flows or agents.
 6. **Turn on the microphone and the speaker** in MiXion, in **Settings** on the tablet. Give it a name, such as "Tablet in the kitchen", allow the microphone when the browser asks, and press "Play a sound". Then hold the microphone among the icons and ask something.
 7. If the tablet has a kiosk browser, try the same address there.
@@ -31,6 +31,7 @@ From then on, other devices at home can reach MiXion. Each browser must still be
 - **The kiosk browser still warns.** Some apps that show web pages do not use certificates that a person has installed. Look for a setting about certificates in the app. Otherwise a certificate from Let's Encrypt is needed, see [LETSENCRYPT.md](LETSENCRYPT.md).
 - **Firefox on Android** does not use the file either, unless a setting says so.
 - **The tablet is silent after it has been started,** until somebody touches the page. All browsers do that. A kiosk browser may have a setting that lets pages play sound by themselves.
+- **The voice stops for moments, or in the middle of an answer.** The speech may be made too slowly, such as when OmniVoice and a large model for agents share a graphics card. Turn OmniVoice off in Audio and try again, see [MODELS.md](MODELS.md).
 
 ## Good to know
 
@@ -38,6 +39,7 @@ From then on, other devices at home can reach MiXion. Each browser must still be
 - **Other names and addresses** can be used, such as `192.168.1.10, mixion.lan`. If it asks to make a new file, that must be installed on all tablets.
 - **The file is only good for names used at home, and for addresses.** If somebody steals its key, it still cannot be used to imitate an ordinary web site. The key is in the data folder and in backups, so keep both safe.
 - **A browser that continues in spite of the warning** may also get the microphone. That is fine for a quick try, but not every day, since it would also accept a stranger.
+- **The voice goes on while another page or app is shown,** at least in Chrome on Android.
 - **To close MiXion to other devices again,** press "Close to other devices" under System. The tablets need nothing new if they are let in again.
 
-Not tried yet: a real tablet, and a kiosk browser.
+Tried with a Galaxy Tab A9+, Android 16 and Chrome 159: the certificate, and talking with an agent. Not tried yet: a kiosk browser, an iPad, and a voice while the screen is off.
