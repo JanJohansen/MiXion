@@ -6,8 +6,7 @@ import FormDialog from "@mixion/ui/FormDialog.vue";
 import { useLists } from "@mixion/ui/lists";
 import { newId } from "@mixion/ui/text";
 import { computed, ref, watch } from "vue";
-import { freeCell, readGrid, writeCell } from "../shared/grid";
-import { boxBelow, type Content, FLOW_KINDS, isFlowKind, mainPorts, numberOuts, readFree, shownOuts, suggest, TAKEN } from "../shared/tiles";
+import { type Content, isFlowKind, mainPorts, newPort, numberOuts, placeNew, shownOuts, SIZES, suggest } from "../shared/tiles";
 import ObjectPicker from "./ObjectPicker.vue";
 
 const props = defineProps<{
@@ -54,19 +53,15 @@ const isReady = computed(() => {
   return what.value === "graph" ? lines.value.length > 0 : type.value !== undefined;
 });
 
-/** The port keeps its name when the tile gets another, so that no link is lost. */
-function portFor(kind: keyof typeof FLOW_KINDS): string {
-  if (was?.kind === kind && was.port) return was.port;
-  const used = Object.values(props.content.tiles ?? {}).map(({ port = "" }) => port.split(".")[1]);
-  return `${FLOW_KINDS[kind]}.${newId(name.value, (id) => TAKEN.includes(id) || used.includes(id), kind)}`;
-}
-
 function wanted(): { tile: Record<string, Json>; w: number; h: number } {
-  if (what.value === "graph") return { tile: { kind: "graph", ports: lines.value, hours: hours.value }, w: 6, h: 4 };
-  if (isFlowKind(what.value)) return { tile: { kind: what.value, port: portFor(what.value) }, w: 3, h: what.value === "button" ? 1 : 2 };
+  if (what.value === "graph") return { tile: { kind: "graph", ports: lines.value, hours: hours.value }, ...SIZES.graph };
+  if (isFlowKind(what.value)) {
+    const port = was?.kind === what.value && was.port ? was.port : newPort(what.value, name.value, props.content.tiles ?? {});
+    return { tile: { kind: what.value, port }, ...SIZES[what.value] };
+  }
   const { kind, port: shown, w, h } = suggested.value!;
   const object = chosen.value[0]!;
-  if (port.value) return { tile: { kind: "value", object, port: port.value }, w: 3, h: 2 };
+  if (port.value) return { tile: { kind: "value", object, port: port.value }, ...SIZES.value };
   return { tile: { kind, object, ...(shown && { port: shown }) }, w, h };
 }
 function submit(): Promise<unknown> {
@@ -79,15 +74,8 @@ function submit(): Promise<unknown> {
   const tiles = props.content.tiles ?? {};
   const called = own || (what.value === "graph" ? "graph" : item.value!.descriptor.name);
   const id = newId(called, (id) => Object.hasOwn(tiles, id), "tile");
-  const grid = readGrid(Object.keys(tiles), props.content.grid ?? {});
-  const cell = freeCell(grid, w, h);
-  const boxes = readFree(Object.keys(tiles), props.content.free ?? {}, grid);
-  const isFree = props.content.look === "free";
-  return props.save({
-    tiles: { [id]: named },
-    grid: { [id]: writeCell(cell) },
-    ...(isFree && { free: { [id]: writeCell(boxBelow(boxes, cell)) } }),
-  });
+  const { cell, box } = placeNew(props.content, w, h);
+  return props.save({ tiles: { [id]: named }, grid: { [id]: cell }, ...(box && { free: { [id]: box } }) });
 }
 </script>
 

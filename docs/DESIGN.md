@@ -1593,7 +1593,7 @@ Some ins of the agent also decide what it may do, and also where it works with f
 | `skills` | the skills that have been chosen for it, see below |
 | `flows` | whether it can see flows and make drafts of them: `off`, `read` or `draft` (11.10) |
 
-**MiXion's objects.** An agent gets four tools: `mixion_find`, `mixion_read`, `mixion_set` (an in) and `mixion_call`. One tool for each call of each device would be hundreds in a house with Home Assistant. Rules say which objects they work on:
+**MiXion's objects.** An agent gets four tools: `mixion_find`, `mixion_read`, `mixion_set` (an in) and `mixion_call`. Those for flows (11.10) and dashboards (14.16) are extra. One tool for each call of each device would be hundreds in a house with Home Assistant. Rules say which objects they work on:
 
 ```json
 {
@@ -1898,6 +1898,23 @@ A dashboard is a page in MiXion with tiles that show and set things. It is not m
 - **The server of the app makes the type** from the tiles, each time they change (7.4). A button that is added is a compatible addition. If one is removed or gets another label, the type gets a new version, and a link to what was removed shows a problem in the flow.
 - **The tile has the name of its port** in `port`, such as `events.goodNight` or `ins.message`. It stays when the tile gets another name, so that no link is lost.
 - **To press a button** is the call `press` with the name of the button, which anybody who may use the dashboard can make, also an agent.
+
+**Dashboards that an agent makes.** Somebody writes "Help me make a dashboard for the kitchen" in Chat, and the agent makes it, or changes one that is there. An agent that may change things in MiXion (14.7) has two tools for this, if the one who asks may change dashboards:
+
+| Tool | What it does |
+|---|---|
+| `dashboard_read` | lists the dashboards, or reads the tiles of one |
+| `dashboard_change` | makes a dashboard, or adds, changes and removes tiles |
+
+- **The agent says what, and our code decides how.** It gives the id of an object, and gets the tile that fits its type, in the first place with room. It can also choose one value, a graph, a button or a text for flows, and a place and a size in the grid.
+- **A person is asked each time,** and sees which tiles are new, changed and removed. For a dashboard that exists, they can answer "always in this conversation".
+- **Nothing more is needed than the rules it has.** It can only add objects that it may read, and change dashboards that it may change. A new dashboard needs the permission `create` of the one who asks, and a change needs `edit`. The hub checks both.
+- **What somebody said yes to is what is saved.** If the dashboard has been changed since the agent read it, the agent must read it again.
+- **A tile with something that the agent may not see** stays, and the agent is told that it is there, but not what it is.
+- **In a free layout,** an agent can add tiles below the others, but not move them. People place them.
+- **It does not remove a dashboard,** or choose between a grid and a free layout.
+
+The object `Dashboards@1` of the app has the call `arrange`, which works out the tiles and their places, and changes nothing. It has the tag `system`, so agents only use it through the tools.
 
 ### 14.17 Scenes
 

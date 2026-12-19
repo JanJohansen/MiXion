@@ -1,7 +1,8 @@
 // What a tile shows of an object, which is decided from its type (DESIGN 14.16).
 
 import { isStream, type Port, type ResolvedType } from "@mixion/core";
-import { type Cell, COLUMNS, type Grid, readGrid } from "./grid";
+import { newId } from "@mixion/ui/text";
+import { type Cell, COLUMNS, freeCell, type Grid, readGrid, writeCell } from "./grid";
 
 export type TileKind = "object" | "value" | "scenes" | "area" | "graph" | "button" | "text";
 export interface TileContent {
@@ -46,6 +47,12 @@ export function flowPorts(tiles: Readonly<Record<string, TileContent>>): FlowPor
   return ports;
 }
 
+/** A port for a new button or text. It keeps its name when the tile gets another, so that no link is lost. */
+export function newPort(kind: keyof typeof FLOW_KINDS, name: string, tiles: Readonly<Record<string, TileContent>>): string {
+  const used = Object.values(tiles).map(({ port = "" }) => port.split(".")[1]);
+  return `${FLOW_KINDS[kind]}.${newId(name, (id) => TAKEN.includes(id) || used.includes(id), kind)}`;
+}
+
 /** What people use most comes first, where there is more than one. */
 const FIRST = ["on", "value", "brightness", "position", "target", "temperature"];
 const rank = (name: string) => (FIRST.includes(name) ? FIRST.indexOf(name) : FIRST.length);
@@ -84,6 +91,9 @@ export const shownOuts = (type: ResolvedType) =>
 /** What can be a line in a graph. */
 export const numberOuts = (type: ResolvedType) =>
   Object.entries(type.outs).filter(([, port]) => port.type === "number" || port.type === "integer");
+
+/** How large new tiles are, in cells. */
+export const SIZES = { value: { w: 3, h: 2 }, graph: { w: 6, h: 4 }, button: { w: 3, h: 1 }, text: { w: 3, h: 2 } } as const;
 
 /** The tile that an object gets when it is chosen, and its size. */
 export function suggest(type: ResolvedType, hasArea: boolean): { kind: TileKind; port: string; w: number; h: number } {
@@ -150,4 +160,11 @@ export function gridOf(boxes: Readonly<Record<string, Box>>): Grid {
     return [id, [Math.round(x / COLUMN), Math.round(y / (ROW + GAP)), ...size]] as const;
   });
   return readGrid(Object.keys(boxes), Object.fromEntries(cells));
+}
+
+/** The first place with room for a new tile, in both layouts if the dashboard has a free one. */
+export function placeNew({ look, tiles = {}, grid = {}, free = {} }: Content, w: number, h: number): { cell: number[]; box?: number[] } {
+  const cells = readGrid(Object.keys(tiles), grid);
+  const cell = freeCell(cells, w, h);
+  return { cell: writeCell(cell), ...(look === "free" && { box: writeCell(boxBelow(readFree(Object.keys(tiles), free, cells), cell)) }) };
 }

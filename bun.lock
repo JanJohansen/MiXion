@@ -66,6 +66,7 @@
         "vue": "^3.5.47",
       },
       "devDependencies": {
+        "@mixion/agent": "workspace:*",
         "@vitejs/plugin-vue": "^6.1.1",
         "vite": "^8.4.2",
       },

@@ -431,7 +431,7 @@ function* refsIn(type: PortType, value: Json): Generator<string> {
 }
 
 /** Models sometimes send JSON as a text. */
-function parsed(value: unknown): unknown {
+export function parsed(value: unknown): unknown {
   if (typeof value !== "string") return value;
   try {
     return JSON.parse(value);

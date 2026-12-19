@@ -13,6 +13,7 @@ export { type FilesOptions, requireCode, SharedFiles, shareFiles, skillText } fr
 export { People } from "./people";
 export { effortOf } from "./model";
 export { shorten } from "./runner";
+export { DashboardAuthor } from "./dashboard-author";
 export { ABOUT_FLOWS, FlowAuthor, type FlowMode } from "./flow-author";
 export { ABOUT_TOOLS, accessTo, fitValue, House, type Rules } from "./house";
 export type * from "./program";

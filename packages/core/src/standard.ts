@@ -921,6 +921,41 @@ export const STANDARD_TYPES = [
     },
   },
   {
+    name: "Dashboards",
+    version: 1,
+    description: "Works out the tiles of dashboards, for programs that make them",
+    icon: "squares-four",
+    tags: ["system"],
+    calls: {
+      arrange: {
+        edit: true,
+        description: "What a dashboard would be with these changes. It changes nothing",
+        args: {
+          content: DASHBOARD,
+          tiles: {
+            type: "map",
+            description: "By id: new tiles, and changes to others. What is left out stays as it is",
+            items: {
+              type: "struct",
+              fields: {
+                object: { type: "string", default: "", description: "Shows it with the tile that fits it" },
+                port: { type: "string", default: "", description: 'Only this out of it, such as "temperature"' },
+                graph: { type: "list", items: "string", default: [], description: 'Lines, such as "garden/sensor#outs.temperature"' },
+                hours: { type: "number", default: 0, description: "How far back a graph begins" },
+                forFlows: { type: "enum", options: ["none", "button", "text"], default: "none", description: "What a flow decides" },
+                name: { type: "string", default: "" },
+                at: { type: "list", items: "integer", default: [], description: "Column and row" },
+                size: { type: "list", items: "integer", default: [], description: "Width and height, in cells" },
+              },
+            },
+          },
+          remove: { type: "list", items: "string", default: [], description: "The ids of tiles" },
+        },
+        result: { content: DASHBOARD },
+      },
+    },
+  },
+  {
     name: "Scenes",
     version: 1,
     description: 'How a group of things should be, such as "Evening" for the lamps in the kitchen',

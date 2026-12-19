@@ -3,6 +3,7 @@
 
 import { checkValue, type Descriptor, isPlainObject, isStream, type Json, matchesPattern, own, type PortType, type ResolvedType } from "@mixion/core";
 import type { Asker, DefinitionOf, Discovery, Hub, RemoteObject, ValueOf } from "@mixion/sdk";
+import { DashboardAuthor } from "./dashboard-author";
 import { FlowAuthor } from "./flow-author";
 import { Catalog } from "./flow-catalog";
 import { type FlowTool, FlowTools } from "./flow-tools";
@@ -118,6 +119,11 @@ export class House {
   flowAuthor(): FlowAuthor {
     this.#catalog ??= new Catalog(this);
     return new FlowAuthor(this, this.#catalog);
+  }
+
+  /** The tools for dashboards, also for each conversation. */
+  dashboardAuthor(): DashboardAuthor {
+    return new DashboardAuthor(this);
   }
 
   /** The tools that an agent gets. None if the rules allow nothing. */

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { MixionError } from "@mixion/core";
 import type { Asker, Caller, DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import { type Agents, isSame } from "./agents";
+import type { DashboardAuthor } from "./dashboard-author";
 import type { FlowAuthor } from "./flow-author";
 import type { House } from "./house";
 import { People } from "./people";
@@ -39,6 +40,7 @@ export class SessionRunner {
   #askers: (Asker | undefined)[] = [];
   readonly #people: People;
   readonly #flows: FlowAuthor | undefined;
+  readonly #dashboards: DashboardAuthor | undefined;
   readonly #pictures: Pictures;
   #stopWatching = (): void => {};
 
@@ -54,6 +56,7 @@ export class SessionRunner {
   ) {
     this.#pictures = new Pictures(pictureFolder, this.#key);
     this.#flows = house?.flowAuthor();
+    this.#dashboards = house?.dashboardAuthor();
     const { requests, state } = node.outs;
     this.#people = new People({
       patch: (change) => requests.patch(change),
@@ -299,7 +302,11 @@ export class SessionRunner {
         throw new Error("MiXion was restarted before this was answered, and the agent only acts for somebody who asks. Ask again");
       }
       const mode = asker && this.#flows ? await this.#flows.modeFor(flows, asker) : flows;
-      const tools = [...(this.house?.tools(rules, asker) ?? []), ...(this.#flows?.tools(rules, mode, asker) ?? [])];
+      const tools = [
+        ...(this.house?.tools(rules, asker) ?? []),
+        ...((asker && (await this.#dashboards?.tools({ rules, asker }))) ?? []),
+        ...(this.#flows?.tools(rules, mode, asker) ?? []),
+      ];
       const skills = mode === "draft" ? [...access.skills, FLOW_SKILL] : access.skills;
       this.#conversation ??= await this.program.open({ key: this.#key, agent: agent ?? "", definition });
       signal.throwIfAborted();

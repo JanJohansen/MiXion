@@ -190,7 +190,7 @@ const opened = shallowRef<{ group?: { object: Group; name: string } } | null>(nu
         <p v-else-if="chosen && !current" class="dim">
           There is no dashboard with this address, or you may not see it.
         </p>
-        <p v-else-if="!current" class="dim">There are no dashboards yet. Make one with “New dashboard”.</p>
+        <p v-else-if="!current" class="dim">There are no dashboards yet. Make one with “New dashboard”, or ask an agent in Chat.</p>
       </div>
 
       <TileDialog v-if="form && content" :content :tile="form.tile" :save="patch" @close="form = null" />
