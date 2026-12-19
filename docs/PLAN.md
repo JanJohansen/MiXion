@@ -53,14 +53,27 @@ The steps, with what each should do and how it was tested, are in [archive/STEPS
 
 ## Larger things
 
-### Certificates in the browser
+### Behind a reverse proxy
 
-**Being agreed on, since 2026-12-19.** The command for Let's Encrypt works, but belongs in Administration. What is needed depends on the reverse proxy that will be used.
+A proxy such as Nginx Proxy Manager or Caddy, on a server at home, gets certificates for all servers there. Devices then need no file for MiXion, and no port in the address. MiXion does not work behind one yet: pages are told to find the hub at port 7421, where the proxy is not.
+
+**Proposed on 2026-12-19,** and to be explained and agreed on first:
+
+- MiXion uses one address and one port. The Host passes `/hub` on to the hub, so a proxy needs only one ordinary entry.
+- A field under System has the address that the proxy has, such as `https://mixion.<domain>`.
+- Between the proxy and MiXion, MiXion's own certificate encrypts, if they are on two machines.
+- MiXion then needs no certificate manager of its own. The command for Let's Encrypt stays for homes without a proxy.
+
+**Done when** a tablet without any file can talk with an agent through the proxy, and the approval shows the address of the tablet and not of the proxy.
 
 If port 80 should not be open, there are other ways to a certificate, also for `*`:
 
-- **Another DNS provider answers for one record.** A CNAME, added once by hand, points `_acme-challenge.home.<domain>` to a name at a provider that programs can change, such as deSEC. A program such as `lego`, or the proxy, gets the certificate, and MiXion can use the files.
+- **Another DNS provider answers for one record.** A CNAME, added once by hand, points `_acme-challenge.home.<domain>` to a name at a provider that programs can change, such as deSEC. A program such as `lego`, or the proxy, gets the certificate.
 - **A record that is added once and stays,** which Let's Encrypt is preparing. They have given no date.
+
+### MiXion on a server with Docker
+
+MiXion has only been tried on Windows. What needs the graphics card must stay where the card is: model servers are reached by their address, but OmniVoice and starting Seppia expect the same machine as MiXion.
 
 ### Users and groups
 

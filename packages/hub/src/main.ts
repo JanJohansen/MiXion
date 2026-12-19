@@ -10,7 +10,7 @@ import { NOTHING } from "@mixion/core";
 import { startHub } from "./server";
 
 /** The Host gives plugins their keys, and shares itself. */
-const HOST_PERMISSIONS = { ...NOTHING, share: ["mixion.Host", "Plugins"], admin: true };
+const HOST_PERMISSIONS = { ...NOTHING, share: ["mixion.Host", "Plugins", "Network"], admin: true };
 
 const { values } = parseArgs({
   options: {

@@ -6,6 +6,7 @@ import { createHub, type TypeDef } from "@mixion/sdk";
 import { effectOf, follow, type FollowMode } from "./follow";
 import { describe, PluginManager } from "./manager";
 import { ControlFiles } from "./controls";
+import { type NetworkPorts, shareNetwork } from "./network";
 import type { Trust } from "./trust";
 import { serveWeb } from "./web";
 
@@ -29,6 +30,10 @@ export interface HostOptions {
   /** Proves to the hub that this is the Host. */
   hubKey: string;
   network?: HostNetworkOptions;
+  /** The certificate was given at the start, so it cannot be changed in Administration. */
+  isCertificateGiven?: boolean;
+  /** What other machines will use, if they are let in. */
+  networkPorts?: NetworkPorts;
   /** 0 picks a free port. */
   port?: number;
   firstDelayMs?: number;
@@ -110,6 +115,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
   const hub = createHub({ url: hubUrl, uid: HOST_UID, name: "Host", key: options.hubKey, onWarning: log });
   let onFiles = async (_files: string[]): Promise<void> => {};
   let markReady = (): void => {};
+  let stopNetwork = (): void => {};
   const ready = new Promise<void>((resolve) => (markReady = resolve));
   // It begins before anything is built, so that nothing is missed.
   const following =
@@ -168,6 +174,14 @@ export async function startHost(options: HostOptions): Promise<Host> {
       setTimeout(onRestart, 200);
     });
 
+    stopNetwork = await shareNetwork(hub, {
+      data,
+      isOpen: Boolean(network),
+      isGiven: options.isCertificateGiven ?? false,
+      ports: options.networkPorts ?? { port: 7401, hubPort: 7421 },
+      log,
+    });
+
     self.outs.address.set(url);
     manager.onChange = () => {
       const plugins = manager.list();
@@ -216,6 +230,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
     networkUrl: trust.addresses[0] ?? null,
     async stop() {
       following?.stop();
+      stopNetwork();
       await manager.stop();
       hub.close();
       await Promise.all([server.stop(true), outside?.stop()]);

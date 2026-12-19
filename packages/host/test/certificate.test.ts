@@ -147,7 +147,7 @@ test("the hub and the Host use it with each of its names, and a tablet can get t
   const key = "the key of the Host";
   const hub = startHub({
     port: 0,
-    trusted: [{ uid: "host", key, permissions: { ...NOTHING, share: ["mixion.Host", "Plugins"], admin: true } }],
+    trusted: [{ uid: "host", key, permissions: { ...NOTHING, share: ["mixion.Host", "Plugins", "Network"], admin: true } }],
     network: { hostnames, certFile, keyFile, port: 0 },
   });
   const hubPort = Number(new URL(hub.networkUrl!).port);

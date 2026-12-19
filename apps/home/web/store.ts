@@ -49,6 +49,15 @@ export interface OwnPermissions {
   time: number;
 }
 
+/** Who else than this computer can use MiXion, as the Host tells. */
+export interface NetworkState {
+  certificate: "none" | "own" | "letsencrypt" | "files";
+  names: string[];
+  suggested: string[];
+  lost: string[];
+  needsRestart: boolean;
+}
+
 export function createStore(hub: Hub) {
   const lists = createLists(hub);
 
@@ -96,6 +105,12 @@ export function createStore(hub: Hub) {
   const settings = shallowRef<Record<string, PluginSettings>>({});
   const deviceList = hub.object("hub/devices", "Devices@1");
   const pluginList = hub.object("host/plugins", "Plugins@1");
+  const networkObject = hub.object("host/network", "Network@1");
+  /** Null until it is known. */
+  const network = shallowRef<NetworkState | null>(null);
+  const tellNetwork = (change: Partial<NetworkState>) => {
+    network.value = { certificate: "none", names: [], suggested: [], lost: [], needsRestart: false, ...network.value, ...change };
+  };
   let stops: (() => void)[] = [];
   const update = () => {
     const may = hub.status === "online" && hub.permissions.admin;
@@ -108,6 +123,7 @@ export function createStore(hub: Hub) {
     mandates.value = {};
     agents.value = {};
     settings.value = {};
+    network.value = null;
     if (!may) return;
     stops = [
       deviceList.outs.devices.subscribe((value) => (devices.value = (value ?? {}) as typeof devices.value)),
@@ -115,6 +131,9 @@ export function createStore(hub: Hub) {
       deviceList.outs.mandates.subscribe((value) => (mandates.value = (value ?? {}) as typeof mandates.value)),
       deviceList.outs.agents.subscribe((value) => (agents.value = (value ?? {}) as typeof agents.value)),
       pluginList.outs.settings.subscribe((value) => (settings.value = (value ?? {}) as unknown as typeof settings.value)),
+      ...((["certificate", "names", "suggested", "lost", "needsRestart"] as const).map((name) =>
+        networkObject.port(`outs.${name}`).subscribe((value) => value !== null && value !== undefined && tellNetwork({ [name]: value })),
+      )),
     ];
   };
   hub.onStatus(update);
@@ -148,6 +167,8 @@ export function createStore(hub: Hub) {
     waitingCount: computed(() => Object.keys(requests.value).length),
     deviceCalls: deviceList.calls,
     pluginCalls: pluginList.calls,
+    network,
+    networkCalls: networkObject.calls,
   };
 }
 

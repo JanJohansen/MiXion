@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { type HubServer, startHub } from "@mixion/hub";
 import { NOTHING } from "@mixion/core";
 import { createHub, type Hub, memoryKey } from "@mixion/sdk";
-import { Approvals, findPlugins, type Host, startHost } from "../src";
+import { Approvals, findPlugins, type Host, type HostOptions, startHost } from "../src";
 
 const HUB_KEY = "the key of the Host";
 export const REPOSITORY = resolve(import.meta.dir, "../../..");
@@ -24,7 +24,7 @@ export async function prepare(): Promise<void> {
   root = mkdtempSync(join(tmpdir(), "mixion-host-"));
   // Plugins find the SDK in the folders above, as they do in the real repository.
   symlinkSync(join(REPOSITORY, "node_modules"), join(root, "node_modules"), "junction");
-  const permissions = { ...NOTHING, share: ["mixion.Host", "Plugins"], admin: true };
+  const permissions = { ...NOTHING, share: ["mixion.Host", "Plugins", "Network"], admin: true };
   server = startHub({ port: 0, trusted: [{ uid: "host", key: HUB_KEY, permissions }] });
   const onWarning = (text: string) => log.push(text);
   user = createHub({ url: server.url, uid: "user", keys: memoryKey(), onWarning });
@@ -47,7 +47,7 @@ export function write(path: string, content: string | object): void {
   writeFileSync(join(root, path), typeof content === "string" ? content : JSON.stringify(content));
 }
 
-export async function start(): Promise<Host> {
+export async function start(more: Partial<HostOptions> = {}): Promise<Host> {
   host = await startHost({
     root,
     data: join(root, "data"),
@@ -56,6 +56,7 @@ export async function start(): Promise<Host> {
     port: 0,
     firstDelayMs: 50,
     log: (text) => log.push(text),
+    ...more,
   });
   return host;
 }

@@ -118,7 +118,7 @@ test("a saved file is used at once, and the rest goes on", async () => {
   for (const plugin of findPlugins(root, () => {})) approvals.approve(plugin);
 
   const key = "the key of the Host";
-  const permissions = { ...NOTHING, share: ["mixion.Host", "Plugins"], admin: true };
+  const permissions = { ...NOTHING, share: ["mixion.Host", "Plugins", "Network"], admin: true };
   const server = startHub({ port: 0, trusted: [{ uid: "host", key, permissions }] });
   closing.push(() => server.stop());
   const user = createHub({ url: server.url, uid: "user", keys: memoryKey(), onWarning: () => {} });

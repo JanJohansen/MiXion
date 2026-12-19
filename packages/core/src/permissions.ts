@@ -72,6 +72,7 @@ export const PROFILES = {
 const GUARDED_TYPES: ReadonlyMap<string, "admin" | "code"> = new Map([
   ["Devices", "admin"],
   ["Plugins", "admin"],
+  ["Network", "admin"],
   ["Functions", "code"],
 ]);
 

@@ -492,6 +492,38 @@ export const STANDARD_TYPES = [
     },
   },
   {
+    name: "Network",
+    version: 1,
+    description: "Lets other devices at home use MiXion. It needs the permission `admin`",
+    icon: "wifi-high",
+    tags: ["system"],
+    outs: {
+      certificate: {
+        type: "enum",
+        options: ["none", "own", "letsencrypt", "files"],
+        default: "none",
+        description: "Which certificate is used now. Without one, only this computer can use MiXion",
+      },
+      names: { type: "list", items: "string", default: [], description: "The addresses and names in MiXion's own certificate" },
+      suggested: { type: "list", items: "string", default: [], description: "Those that this computer has now" },
+      lost: { type: "list", items: "string", default: [], description: "Addresses that are used, but that this computer no longer has" },
+      needsRestart: { type: "boolean", default: false, description: "Something was changed, which is used after a restart" },
+    },
+    calls: {
+      allow: {
+        description: "Make MiXion's own certificate for these addresses and names. It is used after a restart",
+        args: {
+          names: { type: "list", items: "string" },
+          isNew: { type: "boolean", default: false, description: "Also make a new file, which must be installed on all devices again" },
+        },
+        result: {
+          outside: { type: "list", items: "string", description: "Names that the installed file is not for. If there are any, nothing was made" },
+        },
+      },
+      close: { description: "Let only this computer use MiXion, after a restart. The file on other devices still works if they are let in again" },
+    },
+  },
+  {
     name: "Flow",
     version: 1,
     description: "Nodes and links that together do a job",

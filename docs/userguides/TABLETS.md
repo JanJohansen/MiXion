@@ -4,15 +4,17 @@ Tablets and phones at home need a certificate from MiXion, so that the connectio
 
 ## On the computer where MiXion runs
 
-1. Run `bun mixion certificate` in the folder of MiXion. It chooses the address that this computer has on the network, and prints it with a **fingerprint**.
-2. **Restart MiXion.** If Windows asks, let Bun use private networks. The ports are 7401 and 7421.
+1. Open **Administration**, and then **System**. Under "Tablets and phones" is the address that this computer has on the network, and its name.
+2. Press **Let other devices in, and restart**. If Windows asks, let Bun use private networks. The ports are 7401 and 7421.
 3. **Reserve the address** for this computer in the router, so that it stays the same.
+
+System then shows the addresses, and the **fingerprint** of the file that each device gets. On a computer without a screen, `bun mixion certificate` does the same, and MiXion must be restarted after it.
 
 From then on, other devices at home can reach MiXion. Each browser must still be approved.
 
 ## On each tablet
 
-`<address>` is the one that the command printed. It is also in MiXion, in **Administration**, under **System**.
+`<address>` is the one that System shows.
 
 1. Open `https://<address>:7401/certificate` in Chrome, or in Safari on an iPad. The browser warns this first time. Continue anyway.
 2. Download the file, and install it as the page says. On Android this is in Settings: search for "CA certificate". The device needs a screen lock.
@@ -25,7 +27,7 @@ From then on, other devices at home can reach MiXion. Each browser must still be
 ## If something does not work
 
 - **The page does not open.** The firewall of the computer may stop it. In Windows, let ports 7401 and 7421 in on private networks. Also see that the tablet is on the same network, since a network for guests often cannot reach the others.
-- **MiXion says at the start that the computer no longer has the address.** Run `bun mixion certificate` again, and restart. The tablets keep their file, but must open the new address, and be approved again there.
+- **System says that the computer no longer has the address.** Press "Change the addresses", and use those that were found. The tablets keep their file, but must open the new address, and be approved again there.
 - **The kiosk browser still warns.** Some apps that show web pages do not use certificates that a person has installed. Look for a setting about certificates in the app. Otherwise a certificate from Let's Encrypt is needed, see [LETSENCRYPT.md](LETSENCRYPT.md).
 - **Firefox on Android** does not use the file either, unless a setting says so.
 - **The tablet is silent after it has been started,** until somebody touches the page. All browsers do that. A kiosk browser may have a setting that lets pages play sound by themselves.
@@ -33,9 +35,9 @@ From then on, other devices at home can reach MiXion. Each browser must still be
 ## Good to know
 
 - **MiXion renews its own certificate.** The file on the tablets lasts for 10 years.
-- **Other names and addresses** can be given: `bun mixion certificate 192.168.1.10 mixion.lan`. If it asks for `--new`, the new file must be installed on all tablets.
+- **Other names and addresses** can be used, such as `192.168.1.10, mixion.lan`. If it asks to make a new file, that must be installed on all tablets.
 - **The file is only good for names used at home, and for addresses.** If somebody steals its key, it still cannot be used to imitate an ordinary web site. The key is in the data folder and in backups, so keep both safe.
 - **A browser that continues in spite of the warning** may also get the microphone. That is fine for a quick try, but not every day, since it would also accept a stranger.
-- **To close MiXion to other devices again,** move the folder `certificate` out of the data folder, and restart. Keep it, since the tablets need nothing new if it is put back.
+- **To close MiXion to other devices again,** press "Close to other devices" under System. The tablets need nothing new if they are let in again.
 
 Not tried yet: a real tablet, and a kiosk browser.

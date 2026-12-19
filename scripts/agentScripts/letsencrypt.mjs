@@ -28,8 +28,8 @@ async function stop(program) {
   else program.kill();
   await ended;
 }
-async function check(what, isTrue) {
-  const end = Date.now() + 15_000;
+async function check(what, isTrue, ms = 15_000) {
+  const end = Date.now() + ms;
   while (!(await isTrue())) {
     if (Date.now() > end) throw new Error(`Not true: ${what}`);
     await new Promise((done) => setTimeout(done, 50));
@@ -61,7 +61,7 @@ try {
 
   // Nobody answers now.
   mixion = run("mixion", "start", ...ports);
-  await check("MiXion starts with the old certificate", () => mixion.out.includes(`From other machines: https://${NAME}:7496`));
+  await check("MiXion starts with the old certificate", () => mixion.out.includes(`From other machines: https://${NAME}:7496`), 90_000); // It may build all apps first.
   await check("it tells why there is no new one", () => /could not be renewed[^]*127\.0\.0\.1:7495 did not answer/.test(mixion.out));
   await check("the old one stays", () => certificate() === old);
   browser = await chromium.launch({ channel: "msedge", args: [`--host-resolver-rules=MAP ${NAME} 127.0.0.1`] });

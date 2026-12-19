@@ -54,6 +54,6 @@ Leave port 80 as it is in the router, since MiXion needs it each time it renews 
 - **MiXion renews the certificate by itself,** and tries again every 12 hours if that fails. The old one is used meanwhile.
 - **With a reverse proxy,** port 80 can go to that instead. Let it pass everything under `/.well-known/acme-challenge/` on to port 7480 on the computer where MiXion runs. Only pass on that path.
 - **If another program has port 7480,** add `--check-port` and another number to the command, and use that in the router too.
-- **To go back,** run `bun mixion certificate` and restart, as in [TABLETS.md](TABLETS.md). Then remove the rule for port 80 from the router.
+- **To go back,** run `bun mixion certificate`, and restart. [TABLETS.md](TABLETS.md) tells the rest. Then remove the rule for port 80 from the router.
 
 Not tried yet: the real Let's Encrypt, and the steps in a UniFi router. They follow what [Ubiquiti](https://help.ui.com/hc/en-us/articles/15179064940439) and others write.

@@ -106,4 +106,6 @@ What was chosen, with the newest at the end. [DESIGN.md](DESIGN.md) tells how it
 - **Pocket 100M works well** at home.
 - **What is written for users is in `userguides/`,** and is kept short for now.
 - **Each document has one purpose,** as [README.md](README.md) tells. The design has one file for each subject, and its sections keep their numbers.
-- **Certificates should be managed in the browser.** A reverse proxy will be used at home too, so what MiXion itself must do is still to be agreed on.
+- **MiXion's own certificate is made in Administration,** under System, and is what is used for now. Let's Encrypt and a reverse proxy come later, when there is time to understand them. The command stays for computers without a screen.
+- **MiXion runs on the workstation for now,** since it needs the graphics card, and may move to a server with Docker later.
+- **The instructions for agents are in [AGENTS.md](../AGENTS.md),** which GitHub Copilot and others read too. CLAUDE.md only refers to it.

@@ -19,7 +19,7 @@ MiXion connects the devices at home, so that you can see and control them in a b
 
 [MODELS.md](MODELS.md) tells how to choose models for agents and for speech.
 
-Another browser must be approved in Administration, under **Devices**. The profile **User** can use everything, but not change dashboards, flows or agents. **Developer** can change them too. [TABLETS.md](TABLETS.md) tells how tablets and phones get in, and [LETSENCRYPT.md](LETSENCRYPT.md) how they can do it with a domain name.
+Another browser must be approved in Administration, under **Devices**. The profile **User** can use everything, but not change dashboards, flows or agents. **Developer** can change them too. To let tablets and phones in, press "Let other devices in" under **System**. [TABLETS.md](TABLETS.md) tells the rest.
 
 ## The apps
 

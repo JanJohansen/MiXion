@@ -8,17 +8,33 @@ Keys are sent when connecting, so connections must be encrypted. Browsers also a
 
 **MiXion's own certificate** (decided on 2026-12-19, for tablets that only are used at home). It needs no domain name, open port, account or internet, but one file must be installed once on each phone and tablet.
 
+An administrator makes it in Administration, under System, with "Let other devices in". The command does the same, for a computer without a screen:
+
 ```
 bun mixion certificate                          for the address and the name of this computer
 bun mixion certificate 192.168.1.10 tablet.lan  for others
 ```
 
-- **MiXion is its own certificate authority.** The command makes a **root certificate**, which is the file for the tablets and lasts for 10 years, and a **server certificate**, which the hub and the Host use. They are in `certificate/` in the data folder.
-- **It is used from the next start,** without any options. Until the command has been run, no other machine can reach MiXion (13.1).
-- **An address is enough.** Without names, the certificate is for the address that the computer has on the network, and for its name with `.local`, which newer devices can find. The address should be reserved in the router. MiXion says so at the start if the computer no longer has it. The command can be run again with other names, and the tablets need nothing new.
+- **MiXion is its own certificate authority.** It makes a **root certificate**, which is the file for the tablets and lasts for 10 years, and a **server certificate**, which the hub and the Host use. They are in `certificate/` in the data folder.
+- **It is used from the next start,** which the page does at once. Until then, no other machine can reach MiXion (13.1).
+- **An address is enough.** Without names, the certificate is for the address that the computer has on the network, and for its name with `.local`, which newer devices can find. The address should be reserved in the router. MiXion says so at the start, and under System, if the computer no longer has it. Other names can be chosen later, and the tablets need nothing new.
 - **The server certificate lasts for 90 days,** and the Host makes a new one when 30 days are left. The tablets do not notice, since they trust the root.
-- **The root can only be used for a home.** Whoever has its key could otherwise pretend to be any web site to the tablets. The root therefore has a list of the names it may be used for: those that end with `.local`, `.lan`, `.home`, `.internal` and `.home.arpa`, and any other names that the command was given when the root was made. It is only for web servers, and not for programs or e-mail. Browsers check this. A name outside the list needs a new root, with `--new`, which must be installed again. Addresses are not limited, since Bun and others cannot check such a limit, and then refuse all addresses. Web sites on the internet are opened by their names, so this matters little.
+- **The root can only be used for a home.** Whoever has its key could otherwise pretend to be any web site to the tablets. The root therefore has a list of the names it may be used for: those that end with `.local`, `.lan`, `.home`, `.internal` and `.home.arpa`, and any other names that were given when the root was made. It is only for web servers, and not for programs or e-mail. Browsers check this. A name outside the list needs a new root, which must be installed again. The page asks before it makes one, and the command needs `--new`. Addresses are not limited, since Bun and others cannot check such a limit, and then refuse all addresses. Web sites on the internet are opened by their names, so this matters little.
 - **The key of the root stays in the data folder,** and is in backups, so that a restored MiXion still works with the tablets. A backup already has to be kept where nobody else can read it.
+
+- **It can be closed again,** so that only this computer can use MiXion. The root is kept, so tablets that have its file need nothing new when they are let in again.
+
+**The object `host/network`,** of the standard type `Network@1`, is what the page uses. It needs `admin`, and is closed to agents.
+
+| Port | |
+|---|---|
+| `certificate` | which one is used now: `none`, `own`, `letsencrypt`, or `files` that were given at the start |
+| `names`, `suggested`, `lost` | what is in MiXion's own, what the computer has now, and addresses that are used but that it no longer has |
+| `needsRestart` | something was changed, which is used after a restart |
+| `allow` | a call that makes the certificate for some names. If the installed file is not for one of them, it tells which, and makes nothing until it is called with `isNew`. It is refused if another program has the ports, since MiXion would not start again |
+| `close` | a call that turns it off |
+
+With `files`, both calls are refused, since it was decided where they came from. The keys are only in files, and never in a port.
 
 **How a tablet gets the file.** [TABLETS.md](../userguides/TABLETS.md) is the guide for people. The Host has a page for it, `https://<address>:7401/certificate`, with the file and what to do on Android, iPad and Windows. The browser warns the first time, since it does not trust MiXion yet. Somebody in the network could then give it another file, so the page asks the person to compare the **fingerprint** with the one in Administration, under System, on the computer itself.
 

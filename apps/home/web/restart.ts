@@ -16,8 +16,8 @@ export function useRestart() {
   const { pluginCalls } = useStore();
   const problem = ref("");
   const isRestarting = ref(false);
-  async function restart(): Promise<void> {
-    if (!confirm("Restart MiXion? Flows and plugins stop for a moment.")) return;
+  /** Without asking, for what has been agreed on already. */
+  async function restartNow(): Promise<void> {
     problem.value = "";
     isRestarting.value = true;
     try {
@@ -33,5 +33,8 @@ export function useRestart() {
       isRestarting.value = false;
     }
   }
-  return { problem, isRestarting, restart };
+  async function restart(): Promise<void> {
+    if (confirm("Restart MiXion? Flows and plugins stop for a moment.")) await restartNow();
+  }
+  return { problem, isRestarting, restart, restartNow };
 }

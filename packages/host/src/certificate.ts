@@ -28,6 +28,15 @@ interface Settings {
   names: string[];
   /** Names that the root may be used for, besides those that are private in every home. */
   others: string[];
+  /** Nobody else may use MiXion now. The root is kept for later. */
+  isOff?: boolean;
+}
+
+/** The file that is installed on tablets cannot be used for these names. */
+export class OutsideError extends Error {
+  constructor(readonly names: string[]) {
+    super(`The file that is installed on tablets is not for ${names.join(" and ")}. Add --new to make another one, and install that on all of them`);
+  }
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -74,25 +83,31 @@ export function makeCertificate({ folder, names: given, isNew, now = Date.now() 
   } else {
     const { others } = readSettings(folder);
     const outside = names.filter((name) => !isAllowed([...PRIVATE, ...others], name));
-    if (outside.length > 0) {
-      throw new Error(
-        `The file that is installed on tablets is not for ${outside.join(" and ")}. ` +
-          "Add --new to make another one, and install that on all of them",
-      );
-    }
+    if (outside.length > 0) throw new OutsideError(outside);
     write(settingsFile, jsonOf({ names, others }));
   }
   renew(folder, now);
   return describe(folder);
 }
 
-/** Null if nobody has made one. Makes a new one for the servers when the old one is about to end. */
+/** Null if nobody has made one, or if it is turned off. Makes a new one for the servers when the old one is about to end. */
 export function ownCertificate(folder: string, now = Date.now()): OwnCertificate | null {
   const { certFile, keyFile, settingsFile } = filesIn(folder);
-  if (!existsSync(settingsFile)) return null;
+  if (!existsSync(settingsFile) || readSettings(folder).isOff) return null;
   const isMissing = !existsSync(certFile) || !existsSync(keyFile);
   if (isMissing || endOf(certFile) - now < RENEW_DAYS * DAY) renew(folder, now);
   return describe(folder);
+}
+
+/** Those that it was made for, also if it is turned off. */
+export function namesOf(folder: string): string[] {
+  return existsSync(filesIn(folder).settingsFile) ? readSettings(folder).names : [];
+}
+
+/** Not used from the next start. What tablets have installed still works if it is turned on again. */
+export function turnOff(folder: string): void {
+  const { settingsFile } = filesIn(folder);
+  if (existsSync(settingsFile)) write(settingsFile, jsonOf({ ...readSettings(folder), isOff: true }));
 }
 
 /** The address that this computer has on the network, and its name there. */

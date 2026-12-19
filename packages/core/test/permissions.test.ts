@@ -80,7 +80,7 @@ describe("a permission for a type", () => {
   });
 
   test("only administrators can approve devices and plugins", () => {
-    for (const type of ["Devices@1", "Plugins@1"]) {
+    for (const type of ["Devices@1", "Plugins@1", "Network@1"]) {
       const { lineage } = registry.get(type)!;
       for (const action of ["read", "control", "share", "create"] as const) {
         expect(isPermitted({ ...EVERYTHING, admin: false }, action, lineage, registry)).toBeFalse();

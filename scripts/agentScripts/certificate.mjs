@@ -28,15 +28,15 @@ async function stop() {
   await ended;
 }
 /** Waits until it is true. */
-async function check(what, isTrue) {
-  const end = Date.now() + 10_000;
+async function check(what, isTrue, ms = 15_000) {
+  const end = Date.now() + ms;
   while (!(await isTrue())) {
     if (Date.now() > end) throw new Error(`Not true: ${what}`);
     await sleep(50);
   }
   console.log("ok  ", what);
 }
-const isReady = () => check("MiXion has started", () => out.includes("Open http"));
+const isReady = () => check("MiXion has started", () => out.includes("Open http"), 90_000); // It may build all apps first.
 
 try {
   start();
@@ -56,15 +56,20 @@ try {
   await system();
   const others = page.getByRole("region", { name: "Tablets and phones" });
   await check("System says that only this computer can use it", () => others.getByText("Only this computer").isVisible());
-  await stop();
-
+  const field = others.getByLabel("Addresses and names of this computer");
+  await check("it knows the address of this computer", async () => /\d+\.\d+\.\d+\.\d+/.test(await field.inputValue()));
+  await page.screenshot({ path: `${here}/certificate-closed.png` });
+  const letIn = others.getByRole("button", { name: "Let other devices in, and restart" });
+  await field.fill("https://localhost");
+  await letIn.click();
+  await check("a wrong name is refused", () => others.getByRole("alert").getByText("Leave out https://").isVisible());
+  await field.fill("127.0.0.1, localhost");
+  await letIn.click();
+  await check("MiXion has restarted, and tells where tablets begin", () => out.includes(`${OUTSIDE}/certificate`));
+  await check("System has the fingerprint", () => others.locator("pre").isVisible());
   const told = execFileSync("bun", ["mixion", "certificate", "127.0.0.1", "localhost", "--data", data], { cwd: root, env, encoding: "utf8" });
   const lines = told.match(/^([0-9A-F]{2} ){7}[0-9A-F]{2}$/gm);
   await check("the command tells the fingerprint", () => lines.length === 4);
-  start();
-  await isReady();
-  await check("the start tells where tablets begin", () => out.includes(`${OUTSIDE}/certificate`));
-  await system();
   const shown = async () => (await others.locator("pre").textContent()).trim().split(/\s*\n\s*/).join("|");
   await check("System shows the same fingerprint", async () => (await shown()) === lines.join("|"));
   await check("and the addresses", () => others.getByText(OUTSIDE, { exact: true }).isVisible());
@@ -94,6 +99,18 @@ try {
   await check("it has the microphone and H.264", () => can.every(Boolean));
   await page.goto("http://localhost:7498/apps/home/#/home/devices");
   await check("Administration shows the tablet", () => page.getByText("Browser on Android").first().isVisible());
+
+  page.on("dialog", (dialog) => dialog.accept());
+  await system();
+  await others.getByRole("button", { name: "Change the addresses" }).click();
+  await field.fill("127.0.0.1");
+  await others.getByRole("button", { name: "Use these, and restart" }).click();
+  await check("another list of names is used after a restart", async () => (await others.locator("ul li").count()) === 1);
+  await check("with the same file", async () => (await shown()) === lines.join("|"));
+  await others.getByRole("button", { name: "Close to other devices" }).click();
+  await check("it can be closed again", () => others.getByText("Only this computer").isVisible());
+  await check("and then nobody answers", () => fetch(OUTSIDE).then(() => false, (error) => error.cause?.code === "ECONNREFUSED"));
+  await check("the names are still there", async () => (await field.inputValue()) === "127.0.0.1");
   if (errors.length > 0) throw new Error(errors.join("\n"));
   console.log("Everything works");
 } catch (error) {
