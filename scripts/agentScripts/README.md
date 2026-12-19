@@ -5,6 +5,12 @@ Browser tests that an AI agent, or a person, uses to try MiXion as a whole. They
 ```
 cd scripts/agentScripts
 bun install
+node run.mjs look talk voice:chat,flow     copies the repository, and runs some tests, or parts of them
+```
+
+`run.mjs` runs them one after the other, and on 6 threads, so that the computer can be used meanwhile. It shows what is wrong, and saves the rest in `out-<name>.txt`. To do the same by hand:
+
+```
 node copy.mjs            copies the repository, with what is not committed
 node pi.mjs              a test
 ```

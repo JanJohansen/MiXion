@@ -2,9 +2,9 @@
 
 **To end a day's work, write this in Claude Code:**
 
-> Prepare to shut down and create the startfromhere.md - include this instruction first.
+> Sum up, clean up and prepare to continue later. Especially startfromhere.md. Include this latest instruction. Then push. - ready to resume from scratch.
 
-It then checks that nothing from its tests is still running, commits what is finished, and brings this file up to date, with this instruction at the top.
+It then checks that nothing from its tests is still running, removes what they have left behind, commits what is finished, brings this file up to date with this instruction at the top, and pushes `main` to GitHub. A new session must be able to go on from this file alone.
 
 **To continue, open Claude Code in this folder and write:**
 
@@ -12,7 +12,15 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 Last updated 2026-12-19. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, and the camera in step 11 are built, and are used at home: the doorbell works with video and sound. A voice that was made again with DPDFNet is much better, also with the "k" before sentences. The node Graph can now draw several lines, which begin with what happened earlier, and two flows show it. Ports now say what they are for, and there is a node that knows the time of day. Films, Plex and talking through the doorbell wait. Flows can share values, such as "Somebody is home", and an agent can make flows and functions in Chat, which a person decides about. Qwen on Seppia does it right in 62 of 63 tries. All apps have a new frame, with icons, a side bar and light or dark, and flows are in folders, with icons, colours and nodes that can be made larger. Dashboards are built too, and an agent may now do only what the person who asks it may do. A flow may do what the one who deployed it may do. A dashboard can also be a node in a flow, with buttons and texts. MiXion can make its own certificate, so that tablets at home can use it and their microphone. An agent can also make dashboards. The microphone and the speaker of a browser work on every page, with a button to talk with an agent, so all of the dashboards in the plan is built. Drawing flows on a phone comes next. [PROPOSALS.md](PROPOSALS.md) has the details, which have been agreed on.
+## In short
+
+- **Built and used at home:** devices, flows, the Recorder, agents in Chat, voice, graphs, and the doorbell with video and sound.
+- **Built in the last days, and hardly used yet:** the new look, shared values, flows and dashboards that an agent makes, dashboards with scenes, permissions that follow the person who asks, a certificate for tablets, and a button on every page to talk with an agent.
+- **Nothing is half finished.** Everything is committed and pushed, the full check passes with 997 tests, and no test is running.
+- **Next is drawing flows on a phone.** Three questions wait for an answer first, see below.
+- **Films, Plex, users, and talking through the doorbell wait.**
+
+[DESIGN.md](DESIGN.md) is what is built, [PLAN.md](PLAN.md) the order, and [PROPOSALS.md](PROPOSALS.md) what was agreed on for the look, the dashboards and the agents.
 
 ## First, when you are back
 
@@ -41,7 +49,11 @@ If these have not been done already:
 
 ## Questions to be answered
 
-None now.
+Asked on 2026-12-19, and not answered yet. What is suggested is how it works now.
+
+1. **The profile User may create the two nodes for speech,** since it could not talk with an agent without them (DESIGN 12.4). Browsers that lack this ask for it after the restart. Suggested: yes.
+2. **A conversation by the button goes on if it was used in the last 10 minutes,** and otherwise a new one begins. Suggested: try it first.
+3. **Drawing flows on a phone comes next.** Suggested: yes, and to begin with how it should work, since the design does not tell yet.
 
 ## Where we are
 
@@ -147,7 +159,7 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 
 ## Next tasks, in this order
 
-1. **Drawing flows on a phone,** which is what is left of PLAN 11C.
+1. **Drawing flows on a phone,** which is what is left of PLAN 11C. DESIGN 11.2 describes the editor, and says nothing about this yet, so agree on that first. Flows can already be opened on a narrow page. Begin by trying to add a node, link it and change a setting there, to see what is hard.
 2. **See how well a real model makes dashboards,** and how it is to talk with one while standing at a tablet.
 3. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
 
@@ -202,6 +214,7 @@ What is left for controls and graphs is in PLAN, "Own controls on nodes".
 - **`timeout` in Git Bash does not stop Seppia.** Stop it by its process id after a test, or it keeps the graphics card full.
 - **A browser test must run in a copy of the repository** (`git clone`, and `bun install`) while MiXion is in use. Otherwise it builds the web apps that the other one is showing.
 - **A browser test must choose its pretend model server by name.** LM Studio is found by itself, and a question to it loads a real model.
+- **Run browser tests with `node scripts/agentScripts/run.mjs <names>`.** It makes the copy, and runs them one after the other on 6 threads. Started by hand, they use the whole processor for minutes. Do not run the full check at the same time.
 - **The browser tests are in [scripts/agentScripts](../scripts/agentScripts/README.md).** They work in a copy of the repository, also with what is not committed. Windows may remove old files from that copy, so `copy.mjs` installs everything again when some are missing. The long ones have parts, such as `node voice.mjs chat`.
 - **`voice.mjs` needs models for speech.** Without `SPEECH_MODELS` it installs them, about 880 MB. Those that were used on 2026-12-19 are in `mixion-speech-models` in the temporary folder, which may be gone. Its part `voices` needs `VOICE_SAMPLE`, of at most 12 seconds. Pocket by Kyutai is only tried if `KYUTAI` tells where its files are, and OmniVoice if `OMNIVOICE` tells where a Python that has it is.
 - **A browser is only in the list of nodes in Flows while MiXion is open in it,** and after its sound has been turned on in Settings. It is in a group named `browser-` and some letters. Another browser, or another address of MiXion such as `localhost` instead of a name, is another object, so a node in a flow must be replaced then.

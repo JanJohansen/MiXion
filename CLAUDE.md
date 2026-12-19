@@ -34,7 +34,8 @@ agree on a change to the document first. Do not quietly build something else.
 - `bun scripts/load-test.ts`: the load test of the plan, with a hub of its own on port 7499
 - `bun scripts/flow-models --url http://127.0.0.1:8003/v1`: how well a model makes flows, in a pretended home. The
   model server must run already, so ask before using one
-- `node scripts/agentScripts/<name>.mjs`: browser tests in a copy of the repository, see its README
+- `node scripts/agentScripts/run.mjs <names>`: browser tests in a copy of the repository, one after the other and on
+  few threads, see its README
 - `bun examples/new-type.ts`, `bun examples/lamp.ts <name>`, `bun examples/motion.ts <name>`,
   `bun examples/buttons.ts <name>` and `bun examples/streams.ts`: objects to look at in the Explorer, or to use in a flow
 - `examples/flows/`: flows to import in Flows, such as one that talks with an agent
