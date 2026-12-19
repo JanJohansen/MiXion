@@ -22,7 +22,8 @@ From then on, other devices at home can reach MiXion. Each browser must still be
 4. Close the browser completely, and open `https://<address>:7401`. There must be no warning. If MiXion was open while the file was installed, its connection can be broken for a moment, and an answer that is being read aloud then stops.
 5. Approve the tablet in Administration, under **Devices**. The profile **User** can use everything, but not change dashboards, flows or agents.
 6. **Turn on the microphone and the speaker** in MiXion, in **Settings** on the tablet. Give it a name, such as "Tablet in the kitchen", allow the microphone when the browser asks, and press "Play a sound". Then hold the microphone among the icons and ask something.
-7. If the tablet has a kiosk browser, try the same address there.
+7. **To have MiXion as an app,** without the address bar, choose "Install" or "Add to home screen" in the menu of Chrome. It is approved already. Google makes the package for Android, and is then told the address of MiXion at home. Choose "Create shortcut" if you do not want that.
+8. If the tablet has a kiosk browser, try the same address there.
 
 ## If something does not work
 

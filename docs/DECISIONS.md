@@ -98,6 +98,7 @@ What was chosen, with the newest at the end. [DESIGN.md](DESIGN.md) tells how it
 - **A flow has a mandate from whoever deployed it,** which the hub keeps. Flows from before go on until they are deployed again.
 - **MiXion makes its own certificate,** since tablets that are only used at home need no domain name. One file is installed on each.
 - **MiXion gets certificates from Let's Encrypt itself, through port 80.**
+- **MiXion can be installed as an app** from the browser, without a copy that works offline.
 - **A browser that has continued past the warning is told so,** with a link to the page for the certificate. The first real tablet was used without it, and nobody noticed.
 - **The microphone and the speaker belong to the browser,** and not to the app Audio. A button on every page talks with an agent, and a conversation goes on if it was used in the last 10 minutes. "New conversation" is beside the answer.
 - **Only one voice reads aloud at a time in a browser.** An answer goes on when its conversation is opened in Chat. Reading aloud can be chosen for each agent and each conversation, and only the browser that asked reads the answer.

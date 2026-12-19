@@ -36,6 +36,31 @@ try {
   await page.goto("http://localhost:7498");
   await page.getByLabel("Setup code").fill(/setup code: (\S+)/.exec(out)[1]);
   await page.getByRole("button", { name: "Continue" }).click();
+  // --- As an app ---
+  const browserItself = await page.context().newCDPSession(page);
+  const manifest = await browserItself.send("Page.getAppManifest");
+  await check("the manifest has no mistakes", () => manifest.url.endsWith("/apps/home/manifest.webmanifest") && manifest.errors.length === 0);
+  const { installabilityErrors } = await browserItself.send("Page.getInstallabilityErrors");
+  // The browser of a test is always private.
+  const missing = installabilityErrors.map(({ errorId }) => errorId).filter((id) => id !== "in-incognito");
+  if (missing.length > 0) throw new Error(`MiXion cannot be installed: ${missing.join(", ")}`);
+  console.log("ok  ", "MiXion can be installed");
+  const { start_url, icons } = JSON.parse(manifest.data);
+  const sizes = await page.evaluate(
+    ([icons, base]) =>
+      Promise.all(
+        icons.map(async ({ src }) => {
+          const image = new Image();
+          image.src = new URL(src, base).href;
+          await image.decode();
+          return `${image.naturalWidth}x${image.naturalHeight}`;
+        }),
+      ),
+    [icons, manifest.url],
+  );
+  await check("its icons have the sizes that it tells", () => sizes.join() === icons.map(({ sizes }) => sizes).join());
+  await check("it begins with this page", () => new URL(start_url, manifest.url).href === page.url().split("#")[0]);
+
   const apps = page.getByRole("navigation", { name: "Apps" });
   const app = (name) => apps.getByRole("link", { name, exact: true });
   await app("Flows").click();

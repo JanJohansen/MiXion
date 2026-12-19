@@ -24,6 +24,7 @@ The steps, with what each should do and how it was tested, are in [archive/STEPS
 
 ## Not tried yet
 
+- **MiXion as an app** on a real tablet. Can Google's server make it for an address at home, and does it open without the address bar? On an iPad, does it need an approval of its own?
 - **A kiosk browser** on a tablet. Does it open MiXion without a warning? Chrome on Android does, with the certificate, and can talk with an agent. Step 11D is done when a tablet in the kitchen can choose a scene, change its brightness and colour temperature, show the temperature and the humidity, and talk with an agent
 - **The real Let's Encrypt,** and the steps for UniFi in its guide. Only a pretended authority has been used
 - **Dashboards** with real lamps, and one made by a real model in a browser
