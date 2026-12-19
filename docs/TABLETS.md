@@ -1,0 +1,39 @@
+# Use MiXion on a tablet or a phone
+
+Tablets and phones at home need a certificate from MiXion, so that the connection is encrypted and the browser allows the microphone and H.264 video. It is made once, and one file is installed on each device. [DESIGN.md](DESIGN.md), 12.6, tells how it works.
+
+## On the computer where MiXion runs
+
+1. Run `bun mixion certificate` in the folder of MiXion. It chooses the address that this computer has on the network, and prints it with a **fingerprint**.
+2. **Restart MiXion.** If Windows asks, let Bun use private networks. The ports are 7401 and 7421.
+3. **Reserve the address** for this computer in the router, so that it stays the same.
+
+From then on, other devices at home can reach MiXion. Each browser must still be approved.
+
+## On each tablet
+
+`<address>` is the one that the command printed. It is also in MiXion, in **Administration**, under **System**.
+
+1. Open `https://<address>:7401/certificate` in Chrome, or in Safari on an iPad. The browser warns this first time. Continue anyway.
+2. Download the file, and install it as the page says. On Android this is in Settings: search for "CA certificate". The device needs a screen lock.
+3. **Compare the fingerprint** on the tablet with the one under System, on the computer itself. If they are not the same, remove the certificate again.
+4. Close the browser completely, and open `https://<address>:7401`. There must be no warning.
+5. Approve the tablet in Administration, under **Devices**. The profile **User** can use everything, but not change dashboards, flows or agents.
+6. If the tablet has a kiosk browser, try the same address there.
+
+## If something does not work
+
+- **The page does not open.** The firewall of the computer may stop it. In Windows, let ports 7401 and 7421 in on private networks. Also see that the tablet is on the same network, since a network for guests often cannot reach the others.
+- **MiXion says at the start that the computer no longer has the address.** Run `bun mixion certificate` again, and restart. The tablets keep their file, but must open the new address, and be approved again there.
+- **The kiosk browser still warns.** Some apps that show web pages do not use certificates that a person has installed. Look for a setting about certificates in the app. Otherwise a certificate from Let's Encrypt is needed, see "Waiting for later" in [STARTFROMHERE.md](STARTFROMHERE.md).
+- **Firefox on Android** does not use the file either, unless a setting says so.
+
+## Good to know
+
+- **MiXion renews its own certificate.** The file on the tablets lasts for 10 years.
+- **Other names and addresses** can be given: `bun mixion certificate 192.168.1.10 mixion.lan`. If it asks for `--new`, the new file must be installed on all tablets.
+- **The file is only good for names used at home, and for addresses.** If somebody steals its key, it still cannot be used to imitate an ordinary web site. The key is in the data folder and in backups, so keep both safe.
+- **A browser that continues in spite of the warning** may also get the microphone. That is fine for a quick try, but not every day, since it would also accept a stranger.
+- **To close MiXion to other devices again,** move the folder `certificate` out of the data folder, and restart. Keep it, since the tablets need nothing new if it is put back.
+
+Not tried yet: a real tablet, and a kiosk browser.

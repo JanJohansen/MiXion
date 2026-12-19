@@ -17,7 +17,7 @@ Last updated 2026-12-19. This file tells where the work stopped, and what is nex
 ## First, when you are back
 
 1. **Restart MiXion,** if it says that there is a new version, and then **approve Pi again** in Administration. It asks for a new permission, to act for whoever asks. Until then, its agents do not answer.
-2. **Let a tablet use MiXion.** Run `bun mixion certificate`, restart MiXion, and open the address that it tells on the tablet, which ends with `/certificate`. The page says what to do, and Administration has the fingerprint to compare with, under System. Try one tablet first, in Chrome and then in the kiosk browser.
+2. **Let a tablet use MiXion,** when there is time for it. [TABLETS.md](TABLETS.md) tells how, step by step.
 3. **Give a tablet or a guest the profile User** in Administration, when its browser is approved. It can then use everything, but not change dashboards, flows or agents, and neither can an agent that it asks. Browsers that are known already keep what they can do. A new browser asks for the profile User from the start.
 4. **Deploy your flows again,** one by one. Those from before 2026-12-19 go on as they are, but may do everything. Flows shows a line about it at the top. After a deploy, a flow may do what the one who deployed it may do. Administration shows them under "Flows and agents".
 5. **Put a dashboard into a flow.** Add a tile of the kind "A button for flows" or "A text from a flow", and find the dashboard under the devices in Flows.
@@ -39,7 +39,7 @@ If these have not been done already:
 
 ## Questions to be answered
 
-1. **Does the kiosk browser on the tablets trust MiXion's certificate?** Chrome on Android should, after the file has been installed, but this has not been tried. An app that shows web pages may not, and then needs a setting in the app, or a certificate from Let's Encrypt, see below.
+None now.
 
 ## Where we are
 
@@ -211,6 +211,8 @@ What is left for controls and graphs is in PLAN, "Own controls on nodes".
 ## Waiting for later
 
 Everything with Claude or GitHub Copilot, choosing a licence for MiXion (then check FAAD2 in the connector Cameras, which is GPL-2.0, and the licences of other parts), the review of the API from step 2, registering the names, and the list "Later" in [PLAN.md](PLAN.md).
+
+**Reminder: try MiXion on a real tablet** with [TABLETS.md](TABLETS.md) (put off on 2026-12-19). Use one tablet first, in Chrome and then in the kiosk browser. To find out: whether the kiosk browser opens MiXion without a warning. An app that shows web pages may not use the file, and then needs a setting in the app, or a certificate from Let's Encrypt.
 
 **A certificate from Let's Encrypt,** if guests or an app need one that everybody trusts (looked into on 2026-12-19). There is a domain name, whose provider has no way for a program to change its records, a static address, and a port can be opened. The choices, with the suggested one first:
 
