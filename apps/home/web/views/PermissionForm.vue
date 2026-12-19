@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// Edits what a device may do.
+// Edits what a device may do, or an agent that has permissions of its own.
 import { ACTIONS, parsePermissions, type Permissions } from "@mixion/core";
 import { computed, ref } from "vue";
 import { type Profile, profileOf, withProfile } from "../logic";
 
-const props = defineProps<{ permissions: Permissions; button: string }>();
+const props = defineProps<{ permissions: Permissions; button: string; isAgent?: boolean }>();
 const emit = defineEmits<{ submit: [permissions: Permissions]; cancel: [] }>();
 
 const TEXTS = {
@@ -21,7 +21,10 @@ const PROFILES: Record<Profile, [string, string]> = {
   administrator: ["Administrator", "Also approves devices and plugins, and decides who may do what"],
 };
 /** A hub that has not been restarted since an update does not know all of them. */
-const known = ACTIONS.filter((action) => action in props.permissions);
+const known = ACTIONS.filter(
+  (action) => action in props.permissions && !(props.isAgent && (action === "share" || action === "act")),
+);
+const profiles = Object.entries(PROFILES).filter(([name]) => !props.isAgent || name !== "administrator") as [Profile, [string, string]][];
 const hasProfiles = known.includes("edit");
 
 const texts = ref(
@@ -47,7 +50,7 @@ const profile = computed(() => {
 });
 
 function choose(name: Profile) {
-  const chosen = withProfile(name, parsePermissions({ share: lists().share }));
+  const chosen = withProfile(name, parsePermissions({ share: lists().share ?? [] }));
   for (const action of known) texts.value[action] = chosen[action].join(", ");
   ({ record: record.value, code: code.value, system: system.value, admin: admin.value } = chosen);
 }
@@ -67,7 +70,7 @@ function submit() {
   <form @submit.prevent="submit">
     <fieldset v-if="hasProfiles">
       <legend>Profile</legend>
-      <label v-for="([title, about], name) in PROFILES" :key="name" :class="{ chosen: profile === name }">
+      <label v-for="[name, [title, about]] in profiles" :key="name" :class="{ chosen: profile === name }">
         <input type="radio" name="profile" :checked="profile === name" @change="choose(name)" />
         <b>{{ title }}</b>
         <small class="dim">{{ about }}</small>
@@ -83,16 +86,16 @@ function submit() {
       Types that extend them are included.
     </p>
     <div class="flags">
-      <label><input v-model="record" type="checkbox" /> Record the history of other devices</label>
+      <label v-if="!isAgent"><input v-model="record" type="checkbox" /> Record the history of other devices</label>
       <label>
         <input v-model="code" type="checkbox" /> See and change the code of functions and scripts, which can do everything
         that the flow server can
       </label>
-      <label>
+      <label v-if="!isAgent">
         <input v-model="system" type="checkbox" /> Let AI agents change files and run commands on the machine, and
         answer when they ask for it
       </label>
-      <label>
+      <label v-if="!isAgent">
         <input v-model="admin" type="checkbox" /> Approve devices and plugins, and change permissions. This includes the
         two above
       </label>

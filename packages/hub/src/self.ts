@@ -43,7 +43,7 @@ export class Self {
     // The devices tell about this in more detail themselves.
     if (target.startsWith(`${HUB_UID}/devices#`)) return;
     const now = Date.now();
-    const key = `${by.device} ${by.user ?? ""} ${action} ${target}`;
+    const key = `${by.device} ${by.user ?? ""} ${by.agent ?? ""} ${action} ${target}`;
     const isRepeated = now - (this.#recent.get(key) ?? 0) < SAME_ACTION_MS;
     if (action === "set") this.#recent.set(key, now);
     if (this.#recent.size > 1000) {
@@ -65,7 +65,7 @@ export class Self {
     });
     const { outs, events } = self;
     this.#emitAudit = ({ by, through, action, target, detail = "" }) =>
-      events.audit.emit({ by: by.user ?? by.device, through: through?.device ?? "", action, target, detail });
+      events.audit.emit({ by: by.user ?? by.device, through: through?.device ?? "", agent: by.agent ?? "", action, target, detail });
     outs.version.set(version);
     outs.started.set(Date.now());
     this.#publishWarnings = () => outs.warnings.set(this.#warnings);
@@ -122,6 +122,12 @@ export class Self {
           ]),
         ),
       );
+      outs.mandates.set(
+        Object.fromEntries(
+          broker.mandates().map(({ object, by: { device, user = "", agent = "" }, time }) => [object, { device, user, agent, time }]),
+        ),
+      );
+      outs.agents.set(Object.fromEntries(devices.agents().map(({ id, permissions, time }) => [id, { permissions, time }])));
     };
     // Several changes often come together.
     let isWaiting = false;
@@ -145,6 +151,9 @@ export class Self {
     calls.add.handle(({ uid, name, permissions }, { by }) => ({
       key: devices.add(by, uid, name, parsePermissions(permissions)),
     }));
+    calls.endMandate.handle(({ object }, { by }) => broker.endMandate(by, object));
+    calls.setAgent.handle(({ agent, permissions }, { by }) => devices.setAgent(by, agent, parsePermissions(permissions)));
+    calls.resetAgent.handle(({ agent }, { by }) => devices.resetAgent(by, agent));
     calls.newKey.handle(({ uid }, { by }) => ({ key: devices.newKey(by, uid) }));
   }
 }

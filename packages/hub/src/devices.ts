@@ -41,6 +41,14 @@ export interface StoredDevice {
   seen: number;
 }
 
+/** An agent with permissions of its own, whoever asks it. */
+export interface StoredAgent {
+  /** The id of the object. */
+  id: string;
+  permissions: Permissions;
+  time: number;
+}
+
 export interface TrustedDevice {
   uid: string;
   key: string;
@@ -74,6 +82,7 @@ export class Devices implements Gate {
   readonly #store: Store;
   readonly #devices: Map<string, StoredDevice>;
   readonly #trusted: Map<string, TrustedDevice>;
+  readonly #agents: Map<string, StoredAgent>;
   readonly #requests = new Map<string, Request>();
   readonly #refused = new Map<string, number>();
   readonly #onSetupCode: (code: string) => void;
@@ -84,6 +93,7 @@ export class Devices implements Gate {
     this.#store = store;
     this.#devices = new Map(store.loadDevices().map((device) => [device.uid, device]));
     this.#trusted = new Map(trusted.map((device) => [device.uid, device]));
+    this.#agents = new Map(store.loadAgents().map((agent) => [agent.id, agent]));
     this.#onSetupCode = onSetupCode;
     if (setup || !this.#hasAdmin()) this.#newSetupCode();
   }
@@ -140,7 +150,9 @@ export class Devices implements Gate {
     this.#letIn(session, key);
   }
 
-  permissionsOf({ device }: Identity): Permissions {
+  permissionsOf({ device, agent }: Identity): Permissions {
+    // One that has none of its own any more must not get those of the person instead.
+    if (agent) return this.#agents.get(agent)?.permissions ?? NOTHING;
     if (device === HUB_UID) return EVERYTHING;
     return (this.#trusted.get(device) ?? this.#devices.get(device))?.permissions ?? NOTHING;
   }
@@ -155,7 +167,47 @@ export class Devices implements Gate {
     return "awaiting_approval";
   }
 
+  isAgent(object: string): boolean {
+    return this.#agents.has(object);
+  }
+
+  mandatesChanged(): void {
+    this.onChange();
+  }
+
+  forget(object: string): void {
+    if (this.#agents.has(object)) this.#endAgent(object);
+  }
+
   // --- For administrators ---
+
+  agents(): StoredAgent[] {
+    return [...this.#agents.values()];
+  }
+
+  /** Some things are never for agents, since a text from a device can fool a model. */
+  setAgent(by: Identity, id: string, { read, control, edit, create, code, system, admin }: Permissions): void {
+    if (admin) throw new MixionError("denied", "An agent cannot have the permission `admin`");
+    const agent = { id, permissions: { ...NOTHING, read, control, edit, create, code, system }, time: Date.now() };
+    this.#agents.set(id, agent);
+    this.#store.saveAgent(agent);
+    this.broker.audit(by, "change permissions", id);
+    this.broker.permissionsChanged(id);
+    this.onChange();
+  }
+
+  resetAgent(by: Identity, id: string): void {
+    if (!this.#agents.has(id)) throw new MixionError("not_found", `${id} has no permissions of its own`);
+    this.broker.audit(by, "remove permissions", id);
+    this.#endAgent(id);
+  }
+
+  #endAgent(id: string): void {
+    this.#agents.delete(id);
+    this.#store.deleteAgent(id);
+    this.broker.permissionsChanged(id);
+    this.onChange();
+  }
 
   get setupCode(): string | null {
     return this.#setupCode;

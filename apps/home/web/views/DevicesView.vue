@@ -7,7 +7,7 @@ import { describePermissions } from "../logic";
 import { type DeviceRequest, useStore } from "../store";
 import PermissionForm from "./PermissionForm.vue";
 
-const { hub, devices, requests, deviceCalls } = useStore();
+const { hub, lists, devices, requests, mandates, deviceCalls } = useStore();
 const problem = ref("");
 /** The uid of the device whose permissions are being changed. */
 const edited = ref("");
@@ -45,7 +45,9 @@ const refuse = (id: string) => attempt(() => deviceCalls.refuse({ id }));
 const change = (uid: string, permissions: Permissions) =>
   attempt(() => deviceCalls.change({ uid, permissions }));
 function remove(uid: string, name: string) {
-  const question = `Remove ${name}? It must be approved again before it can connect, and the links it has made stop working.`;
+  const flows = Object.entries(mandates.value).filter(([, { device }]) => device === uid).map(([id]) => lists.objects.value.get(id)?.descriptor.name ?? id);
+  const stops = flows.length > 0 ? ` These flows, which it has deployed, stop too, until somebody deploys them again: ${flows.join(", ")}.` : "";
+  const question = `Remove ${name}? It must be approved again before it can connect, and the links it has made stop working.${stops}`;
   if (confirm(question)) void attempt(() => deviceCalls.remove({ uid }));
 }
 </script>

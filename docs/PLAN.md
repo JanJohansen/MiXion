@@ -326,7 +326,7 @@ Wanted since 2026-12-18. A dashboard is a page in MiXion, with an editor where t
 
 - [x] Tiles for devices and shared values, in a grid or placed freely, with a preview while they are dragged (2026-12-18, DESIGN 14.16)
 - [x] The permission `edit`, agents that act for whoever asks, and profiles (2026-12-19, DESIGN 12.3 and 12.4), which the next point needs
-- [ ] In a flow, an agent acts for whoever deployed it, and an agent can have a profile of its own (DESIGN 14.7)
+- [x] A flow, and an agent in it, has the permissions of whoever deployed it, and an agent can have permissions of its own (2026-12-19, DESIGN 11.5 and 12.3)
 - [x] The dashboard as a node in flows, with a port for each tile that a flow decides (2026-12-19, DESIGN 7.4 and 14.16)
 - [x] MiXion's own scenes, with brightness and colour temperature for the lamps. What a slider changes counts until a scene is chosen again, and "Save" keeps it (2026-12-18, DESIGN 14.17)
 - [x] Making groups with scenes, and a tile for them (2026-12-18)
@@ -385,7 +385,6 @@ Still to come:
 - Flows as nodes in other flows
 - Several flow servers, with a choice of where a flow runs. An ESP32 could be a small one, with the operators that are built into its firmware
 - Each flow in a process of its own, with its own key
-- Flows with the permissions of whoever deployed them, when there are several users
 - Loop detection: stop code that never ends, and find links that go in a circle through devices or several flows. Today, only a loop of operators and shared values in one flow is found
 - A plugin browser: find plugins in a list, and see what they are before they are installed. Implement a plugin registry somehow - maybe on github?
 - Management of plugins in the browser: install from an address, update and remove, also with the settings and stored values of the plugin

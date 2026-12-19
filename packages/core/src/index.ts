@@ -1,10 +1,12 @@
 export {
+  actionFor,
   Broker,
   type BrokerOptions,
   type Connection,
   type Gate,
   randomId,
   type Session,
+  type StoredMandate,
   type StoredState,
 } from "./broker";
 export { type ErrorCode, MixionError, type Problem } from "./errors";

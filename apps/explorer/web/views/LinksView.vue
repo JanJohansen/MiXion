@@ -15,7 +15,7 @@ const sorted = computed(() => [...links.value.values()].sort((a, b) => a.from.lo
     </p>
     <div v-for="link in sorted" :key="link.id" class="panel">
       <LinkLine :link />
-      <small class="dim">Made by {{ link.createdBy.device }}</small>
+      <small class="dim">Made by {{ link.createdBy.device }}<template v-if="link.mandate">, in {{ link.mandate }}</template></small>
     </div>
   </div>
 </template>

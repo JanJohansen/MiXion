@@ -78,6 +78,19 @@ export interface Gate {
   permissionsOf(identity: Identity): Permissions;
   /** A client wants to share types that it may not. Says if an administrator will be asked. */
   ask(session: Session, types: string[]): "awaiting_approval" | "denied";
+  /** Whether this object, such as an agent, has permissions of its own. */
+  isAgent?(object: string): boolean;
+  /** Somebody has given a mandate, or one has ended. */
+  mandatesChanged?(): void;
+  /** The object is gone for good. */
+  forget?(object: string): void;
+}
+
+/** Lets an object of a device do things for somebody when they do not ask any more (DESIGN 12.3). */
+export interface StoredMandate {
+  object: string;
+  by: Identity;
+  time: number;
 }
 
 /** Persistent objects also remember who made them, if it was not their owner. */
@@ -100,6 +113,7 @@ export interface StoredState {
   links: StoredLink[];
   /** Whose history somebody keeps. */
   recorded?: StoredRecording[];
+  mandates?: StoredMandate[];
   /** By object. `snapshot()` leaves them out, since `storedValues()` gives them one by one. */
   values?: Record<string, StoredValues>;
 }
@@ -155,7 +169,11 @@ interface PortSubscription {
 interface Actor {
   by: Identity;
   through?: Identity;
+  /** The object that it is done in the name of, if nobody asks now. */
+  mandate?: string;
 }
+
+const nameOf = ({ device, user, agent }: Identity) => (agent ? `${agent}, for ${user ?? device},` : (user ?? device));
 
 const UID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const KEY = /^[^\s#]{1,200}$/;
@@ -187,6 +205,8 @@ export class Broker {
   });
   /** Who has asked which client to do something for them (DESIGN 12.3). */
   readonly #passes = new Map<string, { by: Identity; holder: Session }>();
+  /** By object. */
+  readonly #mandates = new Map<string, StoredMandate>();
   readonly #options: BrokerOptions;
   readonly #linkContext: LinkContext;
 
@@ -202,7 +222,7 @@ export class Broker {
       call: (target, message) => this.#callOwner(target as Session, message),
       setOnce: (link, target, value) =>
         this.#override(link.to, () =>
-          target.request({ op: "set", ...link.target, value, by: link.stored.createdBy, source: link.from }),
+          target.request({ op: "set", ...link.target, value, ...link.behind, source: link.from }),
         ),
       onChange: (link) => {
         if (this.#links.has(link.stored.id)) this.#notify("links", link.stored.id, { link: link.info });
@@ -278,43 +298,110 @@ export class Broker {
 
   /** Everybody may use their own objects. */
   #may(by: Identity, action: Action, { id, lineage }: Pick<Descriptor, "id" | "lineage">): boolean {
-    return (
-      id.startsWith(`${by.device}/`) || isPermitted(this.permissionsOf(by), action, lineage, this.types)
-    );
+    const isOwn = !by.agent && id.startsWith(`${by.device}/`);
+    return isOwn || isPermitted(this.permissionsOf(by), action, lineage, this.types);
   }
 
   #require(by: Identity, action: Action, object: Pick<Descriptor, "id" | "lineage">): void {
     if (this.#may(by, action, object)) return;
-    throw new MixionError("denied", `${by.user ?? by.device} may not ${action} ${object.id}`);
+    throw new MixionError("denied", `${nameOf(by)} may not ${action} ${object.id}`);
   }
 
   /** Who does this: the client itself, or somebody who has asked it to. */
-  #actor(session: Session, { pass }: PlainObject): Actor {
+  #actor(session: Session, { pass, mandate, agent }: PlainObject): Actor {
+    if (mandate !== undefined) {
+      const given = this.#mandates.get(mandate as string);
+      const isTheirs = given?.object.startsWith(`${session.identity.device}/`);
+      if (isTheirs) return { by: given!.by, through: session.identity, mandate: given!.object };
+      throw new MixionError("denied", `${mandate} has no permissions now`);
+    }
     if (pass === undefined) return { by: session.identity };
     const found = this.#passes.get(pass as string);
-    if (found?.holder === session) return { by: found.by, through: session.identity };
+    if (found?.holder === session) {
+      const isAgent = typeof agent === "string" && this.gate?.isAgent?.(agent);
+      return { by: isAgent ? { ...found.by, agent } : found.by, through: session.identity };
+    }
     throw new MixionError("denied", "Nobody is asking for this any more, so it must be asked for again");
   }
 
-  /** Both must be allowed to: the one who asked, and the client that does it for them. */
-  #requireActor({ by, through }: Actor, action: Action, object: Pick<Descriptor, "id" | "lineage">): void {
-    if (through && !isPermitted(this.permissionsOf(through), "act", object.lineage, this.types)) {
-      throw new MixionError("denied", `${through.device} may not act for others with ${object.id}`);
+  /** Such as a node in a flow. */
+  #isInside(object: string, parent: string): boolean {
+    const seen = new Set<string>();
+    for (let id: string | null | undefined = object; id && !seen.has(id); ) {
+      seen.add(id);
+      id = this.#objects.get(id)?.descriptor.parent;
+      if (id === parent) return true;
     }
-    this.#require(by, action, object);
+    return false;
   }
 
-  /** The objects with which the one who asked may do this. Others are left out, also if they do not exist. */
+  /** Why not, or null. Both must be allowed to: the one who asked, and the client that does it for them. */
+  #refusal({ by, through, mandate }: Actor, action: Action, object: Pick<Descriptor, "id" | "lineage">): string | null {
+    if (mandate && this.#isInside(object.id, mandate)) return null;
+    if (through && !isPermitted(this.permissionsOf(through), "act", object.lineage, this.types)) {
+      return `${through.device} may not act for others with ${object.id}`;
+    }
+    return this.#may(by, action, object) ? null : `${nameOf(by)} may not ${action} ${object.id}`;
+  }
+
+  #requireActor(actor: Actor, action: Action, object: Pick<Descriptor, "id" | "lineage">): void {
+    const refusal = this.#refusal(actor, action, object);
+    if (refusal) throw new MixionError("denied", refusal);
+  }
+
+  /**
+   * The objects with which the one who asked may do this, or the types that they may create. Others are
+   * left out, also if they do not exist.
+   */
   may(session: Session, message: PlainObject): string[] {
-    const actor = this.#actor(session, { pass: text(message, "pass") });
+    if (message.mandate === undefined) text(message, "pass");
+    const actor = this.#actor(session, message);
     const action = message.action as Action;
     if (!ACTIONS.includes(action)) invalid("action", "is not known");
     return texts(message, "objects").filter((id) => {
       const object = this.#objects.get(id)?.descriptor;
-      if (!object) return false;
-      const isLimited = !isPermitted(this.permissionsOf(session.identity), "act", object.lineage, this.types);
-      return !isLimited && this.#may(actor.by, action, object);
+      if (object) return !this.#refusal(actor, action, object);
+      const type = action === "create" && this.types.get(id);
+      if (!type) return false;
+      const offer = [...this.#offers.values()].find(({ offer }) => offer.type === id)?.offer;
+      return !this.#refusal(actor, action, { id: offer?.id ?? id, lineage: type.lineage });
     });
+  }
+
+  /** The one who asks lets an object of the client go on doing things for them. */
+  giveMandate(session: Session, message: PlainObject): void {
+    const object = text(message, "object");
+    if (this.#object(object).session !== session) {
+      throw new MixionError("denied", `Only the owner of ${object} can get a mandate for it`);
+    }
+    const { by } = this.#actor(session, { pass: text(message, "pass"), agent: message.agent });
+    this.#mandates.set(object, { object, by, time: Date.now() });
+    const links = this.#linksWith(object);
+    for (const link of links) {
+      link.stored.createdBy = by;
+      this.#notify("links", link.stored.id, { link: link.info });
+    }
+    this.#mandateChanged(links);
+  }
+
+  endMandate(by: Identity, object: string): void {
+    if (!this.#mandates.delete(object)) throw new MixionError("not_found", `${object} has no mandate`);
+    this.audit(by, "end mandate", object);
+    this.#mandateChanged(this.#linksWith(object));
+  }
+
+  mandates(): StoredMandate[] {
+    return [...this.#mandates.values()];
+  }
+
+  #linksWith(mandate: string): Link[] {
+    return [...this.#links.values()].filter(({ stored }) => stored.mandate === mandate);
+  }
+
+  #mandateChanged(links: Link[]): void {
+    this.#recheckLinks(links);
+    this.#storedChange();
+    this.gate?.mandatesChanged?.();
   }
 
   endPass(session: Session, pass: string): void {
@@ -324,7 +411,7 @@ export class Broker {
   /** The owner can act for the caller until it has answered, or for longer if it says so. */
   async #callOwner(
     owner: Session,
-    { by, through, ...message }: Actor & { object: string; call: string; args: Json; source?: string },
+    { by, through, mandate: _, ...message }: Actor & { object: string; call: string; args: Json; source?: string },
   ): Promise<PlainObject> {
     const own = this.permissionsOf(owner.identity);
     const pass = own.act.length > 0 ? randomId() : null;
@@ -357,9 +444,9 @@ export class Broker {
     throw new MixionError(code, `${session.uid} ${reason} share ${missing.join(" and ") || type.id}`);
   }
 
-  /** Must be called when the permissions of a device have changed. They apply at once. */
-  permissionsChanged(device: string): void {
-    const isConcerned = (identity: Identity) => identity.device === device;
+  /** Must be called when the permissions of a device or an agent have changed. They apply at once. */
+  permissionsChanged(who: string): void {
+    const isConcerned = ({ device, agent }: Identity) => device === who || agent === who;
     const mayShare = (identity: Identity, type: TypeId) =>
       isPermitted(this.permissionsOf(identity), "share", this.types.get(type)!.lineage, this.types);
 
@@ -381,7 +468,7 @@ export class Broker {
     for (const watcher of this.#watchers) this.#fill(watcher);
     for (const subscription of this.#subscriptions) this.#refreshSubscription(subscription);
     this.streams.refresh(({ session }) => isConcerned(session.identity));
-    this.#recheckLinks([...this.#links.values()].filter(({ stored }) => isConcerned(stored.createdBy)));
+    this.#recheckLinks([...this.#links.values()].filter(({ stored: { createdBy, through } }) => isConcerned(createdBy) || (through && isConcerned(through))));
     for (const session of this.#sessions) {
       if (!isConcerned(session.identity)) continue;
       session.send({ op: "permissions", permissions: this.permissionsOf(session.identity) });
@@ -677,6 +764,8 @@ export class Broker {
     this.#objects.delete(id);
     const wasSaved = entry.keeper || this.#recordings.has(id);
     this.#recordings.delete(id);
+    if (this.#mandates.delete(id)) this.#mandateChanged(this.#linksWith(id));
+    this.gate?.forget?.(id);
     this.#dropKeeper(entry);
     if (wasSaved) this.#storedChange();
     for (const feed of this.#feeds.values()) {
@@ -1160,14 +1249,16 @@ export class Broker {
 
   // --- Links ---
 
-  link(createdBy: Identity, message: PlainObject): Link {
+  link(session: Session, message: PlainObject): Link {
+    const actor = this.#actor(session, message);
+    const { by: createdBy, through, mandate } = actor;
     const from = text(message, "from");
     const to = text(message, "to");
     for (const ref of [from, to]) {
       const { object, port } = splitPortRef(ref);
       const { descriptor } = this.#object(object);
       const type = this.types.get(descriptor.type)!;
-      this.#require(createdBy, ref === from ? "read" : actionFor(type, port), descriptor);
+      this.#requireActor(actor, ref === from ? "read" : actionFor(type, port), descriptor);
       this.#requirePort(type, port, [...PORT_KINDS], "any");
     }
     const existing = this.#linksTo(to);
@@ -1189,10 +1280,18 @@ export class Broker {
     if (problem) {
       throw new MixionError("link_mismatch", `${from} cannot be linked to ${to}`, [problem]);
     }
-    const stored = { id, from, to, exclusive: message.exclusive === true, createdBy };
+    const stored: StoredLink = {
+      id,
+      from,
+      to,
+      exclusive: message.exclusive === true,
+      createdBy,
+      ...(through && { through }),
+      ...(mandate && { mandate }),
+    };
     const link = new Link(stored, this.#isMulti(to), this.#linkContext);
     this.#links.set(id, link);
-    this.audit(createdBy, "link", to, `from ${from}`);
+    this.audit(createdBy, "link", to, `from ${from}`, through);
     this.#notify("links", id, { link: link.info });
     this.#activate(link);
     this.#storedChange();
@@ -1204,7 +1303,9 @@ export class Broker {
     if (!link) throw new MixionError("not_found", `There is no link ${id}`);
     const { object, port } = link.target;
     const { lineage, type } = this.#objects.get(object)?.descriptor ?? { lineage: [], type: "" };
-    this.#require(session.identity, actionFor(this.types.get(type), port), { id: object, lineage });
+    // A device can always take back what it has made for somebody.
+    const isTheirs = link.stored.through?.device === session.identity.device;
+    if (!isTheirs) this.#require(session.identity, actionFor(this.types.get(type), port), { id: object, lineage });
     this.audit(session.identity, "unlink", link.to, `from ${link.from}`);
     this.#removeLink(link);
   }
@@ -1267,12 +1368,16 @@ export class Broker {
     const from = this.#portRef(link.from);
     const to = this.#portRef(link.to);
     if (!from || !to) return { code: "link_mismatch", message: "an object is missing" };
-    const by = link.stored.createdBy;
-    const isAllowed =
-      this.#may(by, "read", { id: from.object, lineage: from.type.lineage }) &&
-      this.#may(by, actionFor(to.type, to.port), { id: to.object, lineage: to.type.lineage });
-    if (!isAllowed) {
-      return { code: "denied", message: `${by.user ?? by.device}, who made it, no longer has permission` };
+    const { mandate } = link.stored;
+    if (mandate && !this.#mandates.has(mandate)) {
+      return { code: "denied", message: `${mandate} has no permissions now` };
+    }
+    const actor = { ...link.behind, ...(mandate && { mandate }) };
+    const isRefused =
+      this.#refusal(actor, "read", { id: from.object, lineage: from.type.lineage }) ??
+      this.#refusal(actor, actionFor(to.type, to.port), { id: to.object, lineage: to.type.lineage });
+    if (isRefused) {
+      return { code: "denied", message: `${nameOf(actor.by)}, who made it, no longer has permission` };
     }
     const problem = this.#linkTypes.link(link.stored.id, from, to);
     return problem && { code: "link_mismatch", message: problem.message };
@@ -1311,6 +1416,7 @@ export class Broker {
       recorded: [...this.#recordings].flatMap(([object, recordings]) =>
         [...recordings].map(([by, { ports }]) => ({ object, by, ports })),
       ),
+      mandates: this.mandates(),
     };
   }
 
@@ -1318,7 +1424,7 @@ export class Broker {
     this.#options.onStoredChange?.();
   }
 
-  #restore({ types, objects, links, recorded = [], values = {} }: StoredState): void {
+  #restore({ types, objects, links, recorded = [], mandates = [], values = {} }: StoredState): void {
     for (const def of types) {
       // Older files have them.
       if (this.types.isStandard(`${def.name}@${def.version}`)) continue;
@@ -1345,6 +1451,7 @@ export class Broker {
       const recordings = this.#recordings.get(object) ?? new Map<string, Recording>();
       this.#recordings.set(object, recordings.set(by, { ports, session: null }));
     }
+    for (const mandate of mandates) this.#mandates.set(mandate.object, mandate);
     for (const stored of links) {
       const link = new Link(stored, this.#isMulti(stored.to), this.#linkContext);
       const problem = this.#tryLink(link);
@@ -1677,6 +1784,9 @@ export class Session implements Outlet, Target {
         return broker.call(this, message).then((value) => ({ value }));
       case "pass.end":
         return broker.endPass(this, text(message, "pass"));
+      case "mandate":
+        broker.giveMandate(this, message);
+        return {};
       case "may":
         return { objects: broker.may(this, message) };
       case "history":
@@ -1685,7 +1795,7 @@ export class Session implements Outlet, Target {
         broker.provideHistory(this, message);
         return {};
       case "link":
-        return { link: broker.link(this.identity, message).info };
+        return { link: broker.link(this, message).info };
       case "unlink":
         broker.unlink(this, text(message, "link"));
         return {};
@@ -1761,7 +1871,8 @@ function optional<T>(
 }
 
 /** What somebody must be permitted to do, to use this in or call. */
-function actionFor(type: ResolvedType | undefined, port: string): Action {
+/** What somebody needs to set this in, or to make this call. */
+export function actionFor(type: Pick<ResolvedType, "ins" | "calls"> | undefined, port: string): Action {
   const name = port.slice(port.indexOf(".") + 1);
   const found = type && (port.startsWith("calls.") ? own(type.calls, name) : own(type.ins, name));
   return found?.edit ? "edit" : "control";

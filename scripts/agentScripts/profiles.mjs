@@ -154,5 +154,26 @@ await stage.play(async () => {
   check("a permission that is lost while it waits counts at once", !/Done\./.test(late) && /permission|may not/.test(late), late);
   await openDashboard();
   check("the tiles are as they were", (await other.getByRole("group", { name: "Lamp", exact: true }).count()) === 1);
+
+  // --- An agent with permissions of its own ---
+
+  await page.getByRole("link", { name: "Flows and agents" }).click();
+  const agent = page.locator("[data-agent]").first();
+  await agent.getByText("Acts for whoever asks it").waitFor();
+  await agent.getByRole("button", { name: "Give it its own…" }).click();
+  check("an agent cannot be an administrator", (await agent.getByRole("radio", { name: /^Administrator/ }).count()) === 0);
+  await agent.getByRole("radio", { name: /^Developer/ }).check();
+  await page.screenshot({ path: `${here}/profiles-agent.png`, fullPage: true });
+  await agent.getByRole("button", { name: "Save" }).click();
+  await agent.getByText("whoever asks it", { exact: true }).waitFor();
+  await ask("Give it a new name");
+  await question.getByRole("button", { name: "Yes", exact: true }).click();
+  const own = await answer("Give it a new name");
+  check("an agent with permissions of its own can do more than the one who asks", /Done\./.test(own), own);
+  await agent.getByRole("button", { name: "Act for whoever asks" }).click();
+  await agent.getByText("Acts for whoever asks it").waitFor();
+  await ask("Change the tiles");
+  const again = await answer("Change the tiles");
+  check("until that is ended", /Whoever asks you may not change what is in Hallway/.test(again), again);
   await context.close();
 });

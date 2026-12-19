@@ -14,6 +14,8 @@ export const PROTOCOL_VERSION = 1;
 export interface Identity {
   device: string;
   user?: string;
+  /** The agent that does it for them, if it has permissions of its own (DESIGN 12.3). */
+  agent?: string;
 }
 
 export type Labels = Record<string, string>;
@@ -56,6 +58,9 @@ export interface LinkInfo {
   to: string;
   exclusive: boolean;
   createdBy: Identity;
+  /** The device that made it for them, and the object of that device whose mandate it used. */
+  through?: Identity;
+  mandate?: string;
   /** True if somebody has set the in by hand since the link last did. */
   overridden: boolean;
   problem: { code: ErrorCode; message: string } | null;
@@ -118,8 +123,11 @@ export interface ShareOptions {
 export type WatchTopic = "types" | "offers" | "links";
 
 type Update = { value: Json } | { patch: Json };
-/** The pass that came with a call. This is then done for the one who made it (DESIGN 12.3). */
-type OnBehalf = { pass?: string };
+/**
+ * The pass that came with a call. This is then done for the one who made it (DESIGN 12.3). A harness
+ * also tells which agent it is. Or an own object that somebody has given a mandate.
+ */
+export type OnBehalf = { pass?: string; agent?: string; mandate?: string };
 type Moment = { seq: number; time: number };
 
 /** Sent by both sides. */
@@ -139,7 +147,7 @@ type CommonMessage =
   | { op: "opened"; sub: number; port?: string; type?: string; channel?: number; run: string; seq: number }
   | { op: "closed"; sub: number; port: string; code: ErrorCode }
   | ({ op: "history"; id: number; object: string; port: string } & HistoryQuery)
-  | { op: "remove"; id: number; object: string; pass?: string };
+  | ({ op: "remove"; id: number; object: string } & OnBehalf);
 
 /** Receives a stream. An in gives what it is linked to. */
 export interface OpenOptions {
@@ -180,11 +188,13 @@ export type ClientMessage =
   | ({ op: "call"; id: number; object: string; call: string; args?: Json } & OnBehalf)
   /** Nothing more is done for the one who asked. */
   | { op: "pass.end"; pass: string }
-  /** Which of these objects may the one who asked read, or something else? */
-  | { op: "may"; id: number; pass: string; action: Action; objects: string[] }
+  /** Which of these objects may the one who asked read, or something else? For `create`, these are types. */
+  | ({ op: "may"; id: number; action: Action; objects: string[] } & OnBehalf)
+  /** The one who asked lets an own object go on doing things for them. */
+  | { op: "mandate"; id: number; object: string; pass: string; agent?: string }
   /** This client answers for the history of these ports. An empty list ends it. */
   | { op: "history.provide"; id: number; object: string; ports: string[] }
-  | { op: "link"; id: number; from: string; to: string; exclusive?: boolean }
+  | ({ op: "link"; id: number; from: string; to: string; exclusive?: boolean } & OnBehalf)
   | { op: "unlink"; id: number; link: string }
   | ({ op: "open"; id: number; object: string; port: string } & OpenOptions)
   /** With an id: asks for a ticket. With the ticket: the first message on the connection for streams. */

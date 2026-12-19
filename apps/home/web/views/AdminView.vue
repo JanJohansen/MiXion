@@ -5,6 +5,7 @@ import Workbench from "@mixion/ui/Workbench.vue";
 import { computed } from "vue";
 import { HOME, SETTINGS } from "../address";
 import { useStore } from "../store";
+import ActingView from "./ActingView.vue";
 import DevicesView from "./DevicesView.vue";
 import PluginsView from "./PluginsView.vue";
 import SettingsView from "./SettingsView.vue";
@@ -15,6 +16,7 @@ const { isAdmin, waitingCount } = useStore();
 const VIEWS = [
   { path: "/plugins", title: "Plugins", icon: "puzzle-piece", view: PluginsView },
   { path: "/devices", title: "Devices", icon: "devices", view: DevicesView },
+  { path: "/acting", title: "Flows and agents", icon: "robot", view: ActingView },
   { path: "/system", title: "System", icon: "hard-drives", view: SystemView },
 ];
 const current = computed(() => VIEWS.find(({ path }) => path === props.path) ?? VIEWS[0]!);

@@ -5,10 +5,10 @@ import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { completePermissions, type StoredState, type StoredValues } from "@mixion/core";
-import type { StoredDevice } from "./devices";
+import type { StoredAgent, StoredDevice } from "./devices";
 
-const TABLES = ["types", "objects", "links", "recorded"] as const;
-const SCHEMA_VERSION = 4;
+const TABLES = ["types", "objects", "links", "recorded", "mandates"] as const;
+const SCHEMA_VERSION = 5;
 
 export class Store {
   readonly #db: Database;
@@ -26,6 +26,7 @@ export class Store {
       this.#db.run(`CREATE TABLE IF NOT EXISTS ${table} (position INTEGER PRIMARY KEY, data TEXT NOT NULL)`);
     }
     this.#db.run("CREATE TABLE IF NOT EXISTS devices (uid TEXT PRIMARY KEY, data TEXT NOT NULL)");
+    this.#db.run("CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, data TEXT NOT NULL)");
     this.#db.run("CREATE TABLE IF NOT EXISTS object_values (object TEXT PRIMARY KEY, data TEXT NOT NULL)");
     this.#db.run(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   }
@@ -37,7 +38,8 @@ export class Store {
       );
     const rows = this.#db.query("SELECT object, data FROM object_values").all() as { object: string; data: string }[];
     const values = Object.fromEntries(rows.map(({ object, data }) => [object, JSON.parse(data) as StoredValues]));
-    return { types: read("types"), objects: read("objects"), links: read("links"), recorded: read("recorded"), values };
+    const [types, objects, links, recorded, mandates] = TABLES.map(read) as any[][];
+    return { types, objects, links, recorded, mandates, values } as StoredState;
   }
 
   /** Replaces everything but the values. There are few links, and they seldom change. */
@@ -78,6 +80,22 @@ export class Store {
 
   deleteDevice(uid: string): void {
     this.#db.run("DELETE FROM devices WHERE uid = ?", [uid]);
+  }
+
+  loadAgents(): StoredAgent[] {
+    const rows = this.#db.query("SELECT data FROM agents").all() as { data: string }[];
+    return rows.map(({ data }) => {
+      const agent = JSON.parse(data) as StoredAgent;
+      return { ...agent, permissions: completePermissions(agent.permissions) };
+    });
+  }
+
+  saveAgent(agent: StoredAgent): void {
+    this.#db.run("INSERT OR REPLACE INTO agents (id, data) VALUES (?, ?)", [agent.id, JSON.stringify(agent)]);
+  }
+
+  deleteAgent(id: string): void {
+    this.#db.run("DELETE FROM agents WHERE id = ?", [id]);
   }
 
   close(): void {

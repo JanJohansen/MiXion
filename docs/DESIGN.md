@@ -702,7 +702,8 @@ There is one flow server. Since `Flow@1` is a standard type, there can be others
   },
   "outs": {
     "active":   { "type": "struct", "fields": { "nodes": "any", "links": "any", "layout": "any" } },
-    "deployedBy": { "type": "struct", "fields": { "device": "string", "user": { "type": "string", "default": "" } } },
+    "deployedBy": { "type": "struct", "fields": { "device": "string", "user": { "type": "string", "default": "" }, "agent": { "type": "string", "default": "" } } },
+    "hasMandate": { "type": "boolean", "default": false },
     "status":   { "type": "enum", "options": ["stopped", "starting", "running", "problem"], "persist": false },
     "problems": { "type": "map", "items": "string", "persist": false }
   },
@@ -821,7 +822,14 @@ calls.fade.handle(({ level, seconds }) => events.fading.emit({ level, seconds })
 
 In version 1, operators and function blocks run inside the flow server's process. They can then do everything the flow server can, so **installing an operator package or writing code means trusting it completely**. Installing needs `admin`, and writing code needs `code`. Until code runs in a process of its own, `code` gives nearly the same power as `admin`, because the code can read files and keys.
 
-The flow server has broad permissions of its own, since it must reach whatever is put into a flow. **Whoever may control `Flow` can therefore in practice control every device.** That is fine while the administrator decides who may. When users are added, a link in a flow will also need the permissions of whoever deployed the flow, so that the flow of a guest cannot open a lock.
+**A flow may do what the one who deployed it may do** (12.3), so that the flow of a guest cannot open a lock. Each flow has a mandate from them, and its links, its nodes and the agents in it use that.
+
+- **It is checked when somebody deploys.** They need `read` for what the flow reads, `control` or `edit` for what it sets and calls, and `create` for its nodes. Otherwise the active flow goes on as before, and what is missing is told by place, like other problems.
+- **Later, it is checked each time.** If the one who deployed the flow loses a permission, what needs it stops, and the flow shows the problem. It goes on when somebody else deploys it. The same happens if their device is removed.
+- **To start and stop a flow needs only `control`,** and it still has the permissions of the one who deployed it.
+- **Flows from before this** have the permissions of the flow server, which are `control` and `edit` for everything, until they are deployed again. The flow editor says so.
+
+Code in a function or a script is not limited by this, since it runs inside the flow server.
 
 Later, each flow and each operator package can run in a process of its own, with its own key and permissions. An endless loop then stops only one flow. Because they only use the normal MiXion API, they will not need to change.
 
@@ -1045,6 +1053,23 @@ A type definition is only a description and needs no approval. But a type name i
 - **To read** is not checked in this way. The harness asks the hub what the one who asked may see, with the op `may`, and leaves out the rest.
 - **The permissions that an owner is told about,** such as `system`, are those that both the one who asked and the device have.
 
+**Mandates.** A flow goes on when nobody asks any more, also after a restart, so it needs something that lasts. While somebody asks a device for something, the device can turn their pass into a mandate for one of its own objects, such as a flow. It can then do things for them in the name of that object.
+
+- **Only whoever asks can give one,** and only to an object of the device that they ask. A new one replaces the one before.
+- **The permissions are looked up each time,** as with a pass, and `act` of the device is the limit.
+- **Links that are made with a mandate** belong to the one who gave it. When it is replaced, they belong to the new one, and are checked again. When it ends, they stop.
+- **What is inside the object can always be used.** The nodes of a flow have the flow as their parent, and whoever deployed the flow needs no other permission to link them.
+- **It ends** when the object is removed, or when an administrator ends it. The object then has no permissions, until somebody gives it a new mandate.
+
+**An agent with permissions of its own.** An administrator can decide that an agent does not have the permissions of whoever asks it, but a set of its own, which can be smaller or larger. It is chosen from the same profiles as for people (12.4).
+
+- **The harness tells the hub which agent it is,** together with the pass. The hub then uses the permissions of that agent. Somebody must still have asked, and `act` of the harness is still the limit. The harness is trusted to tell the truth about this, as it is trusted to follow the rules of the agent.
+- **It is a part of who is behind an action:** `by` is still the one who asked, with the agent next to it.
+- **It can never have `admin`, `share`, `record` or `act`.**
+- **When this is ended,** the agent acts for whoever asks it again. What it did in the meantime, such as a flow that it deployed, has no permissions any more, so that ending it never gives something more than it had.
+
+Administration shows all mandates and all agents with permissions of their own, and can end each of them.
+
 ### 12.4 Users
 
 Version 1 has one person, the administrator. Several users come later, and these rules make sure nothing has to be rebuilt:
@@ -1169,8 +1194,10 @@ One message per line here:
 - Both sides send requests with an `id` of their own, and get a `result` or an `error` with the same `id`.
 - `subscribe`, `discover` and `watch` start a subscription. Messages that belong to it have the `id` of that request as `sub`, and `stop` ends it.
 - `history.provide` tells that the client answers for the history of these ports, which needs `record`. It replaces what the client said before about the object, and an empty list ends it. The hub remembers it, so that the object stays listed when both are offline.
-- The hub passes `subscribe`, `stop`, `set`, `call`, `create`, `history` and `remove` on to the owner of the object. `set`, `call` and `create` then also have `by`, which tells who is behind them, and `source` if a link did it. `call` also has `may` (12.3).
-- A `call` to a device with `act` has a `pass`. The device can send it with `set`, `call`, `create` and `remove`, and they then have `through` when they reach the owner. `"keep":true` in the result of the call keeps the pass until `{"op":"pass.end","pass":"..."}`. The op `may` with a `pass`, an `action` and a list of `objects` gives those of them that are permitted.
+- The hub passes `subscribe`, `stop`, `set`, `call`, `create`, `history` and `remove` on to the owner of the object. `set`, `call` and `create` then also have `by`, which tells who is behind them, and `source` if a link did it. `by` has the `device`, and can have a `user` and an `agent`. `call` also has `may` (12.3).
+- A `call` to a device with `act` has a `pass`. The device can send it with `set`, `call`, `create` and `remove`, and they then have `through` when they reach the owner. `"keep":true` in the result of the call keeps the pass until `{"op":"pass.end","pass":"..."}`. The op `may` with a `pass`, an `action` and a list of `objects` gives those of them that are permitted. For `create`, the list has types instead.
+- `{"op":"mandate","object":"plugin-flow/evening","pass":"..."}` gives a mandate to one of the client's own objects (12.3). It can then send `"mandate":"plugin-flow/evening"` wherever it could send a `pass`, and with `link`. A link has `mandate` and `through` if it was made that way.
+- With a `pass`, a harness also sends `agent`, the id of the agent that does it. It only makes a difference if an administrator has given that agent permissions of its own.
 - `stored` gives the saved values of a persistent object to its owner, such as `{"ins.draft":{}}`. The owner asks before it shares the object. The hub saves what it gets from its own subscription to the ports.
 - `rename` gives an object another name or other labels, and is only for its owner. Its id, links and subscriptions stay the same.
 - `retype` gives an object another type (7.4), and is only for its owner.
@@ -1242,6 +1269,8 @@ The cases in `packages/protocol-tests/frames.json`, `sounds.json` and `pictures.
 ### 13.5 The hub as an object
 
 The hub shares itself as `Hub@1`. Its outs show connected clients, traffic, warnings and version, and its event `audit` reports who approved a device, changed a permission, made a link, or controlled something. The Explorer can show this without special code, and the Recorder can store it.
+
+It also shares `Devices@1`, which only those with `admin` can see: the devices, those that wait for approval, the mandates, and the agents with permissions of their own.
 
 ### 13.6 Backup
 
@@ -1532,8 +1561,8 @@ The event `piece` is a part of an answer and where in the text it belongs, and `
 An agent acts for whoever asks it (12.3). It may do what that person may do, within the rules of the agent and the limits of the harness.
 
 - **Each question has its own asker,** also when several people write in the same conversation. If a question waited while the harness was restarted, nobody is behind it any more. An agent that uses things in MiXion then says that it must be asked again.
-- **In a flow nobody asks.** The agent should act for the one who deployed the flow. This is not built yet: the links of a flow belong to the flow server, so the agent acts with the permissions of that, which are `control` and `edit` for everything. Its own rules still count.
-- **An administrator should be able to decide otherwise for an agent,** with a profile that it then has for everybody who asks it. This is not built yet either.
+- **In a flow nobody asks.** The agent acts for the one who deployed the flow, through the flow's mandate (12.3). Its own rules still count.
+- **An administrator can decide otherwise for an agent,** in Administration. It then has permissions of its own, whoever asks it (12.3).
 - **It asks before it edits,** whatever its rules say. The person can answer "always in this conversation", but not for a deploy.
 
 Some ins of the agent also decide what it may do, and also where it works with files and which skills it has. They are not a part of the definition that a conversation keeps: a change counts in all of its conversations from the next question, so that something can be taken away. Without its agent, a conversation may do nothing.

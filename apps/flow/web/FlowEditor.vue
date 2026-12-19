@@ -19,6 +19,8 @@ const { draft, isLoaded, problem, change, undo, redo, canUndo, canRedo } = useDr
 const { value: active } = useValue<FlowContent>(props.flow.outs.active);
 const { value: status } = useValue(props.flow.outs.status);
 const { value: problems } = useValue<Record<string, string>>(props.flow.outs.problems);
+const { value: hasMandate } = useValue<boolean>(props.flow.outs.hasMandate);
+const { value: deployedBy } = useValue<{ device: string; agent?: string }>(props.flow.outs.deployedBy);
 const { value: autostart } = useValue<boolean>(props.flow.ins.autostart);
 
 const isRunning = computed(() => status.value !== null && status.value !== "stopped");
@@ -174,7 +176,7 @@ function show(place: string) {
       <button
         type="button"
         class="main"
-        :disabled="isBusy || !online || (isEmpty && !active) || (isUpToDate && isRunning)"
+        :disabled="isBusy || !online || (isEmpty && !active) || (isUpToDate && status === 'running' && hasMandate !== false)"
         @click="run('deploy')"
       >
         Deploy
@@ -182,6 +184,10 @@ function show(place: string) {
       <slot />
     </header>
     <p v-if="!online" class="note" role="status">The flow server is not running, so nothing can be changed.</p>
+    <p v-else-if="active && hasMandate === false" class="note" role="status">
+      This flow was deployed by an older version of MiXion, and may do everything. Deploy it again, and it may only do what
+      you may do.
+    </p>
     <p v-if="problem || message" class="note problem" role="alert">{{ problem || message }}</p>
 
     <p v-else-if="notice" class="note" role="status">{{ notice }}</p>
@@ -254,6 +260,11 @@ function show(place: string) {
         />
         Start by itself when MiXion starts
       </label>
+      <p v-if="active && hasMandate && deployedBy" class="dim">
+        It was deployed by
+        {{ deployedBy.agent ? `the agent ${deployedBy.agent}` : deployedBy.device === hub.uid ? "this browser" : deployedBy.device }},
+        and may do the same as that.
+      </p>
       <section v-if="problems && Object.keys(problems).length > 0">
         <h3>Problems</h3>
         <ul>

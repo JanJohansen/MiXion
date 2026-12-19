@@ -14,7 +14,7 @@ export {
   type TypeDef,
   type Wants,
 } from "@mixion/core";
-export { Asker } from "./asker";
+export { Asker, type Behalf, Mandate } from "./asker";
 export type { Approval, Status } from "./client";
 export {
   type HistoryPort,

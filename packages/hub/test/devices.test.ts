@@ -242,10 +242,10 @@ test("the hub's audit event tells who did what", async () => {
   await calls.identify();
   const { entries } = await admin.hub.object("hub/hub", "Hub@1").events.audit.history({ last: 10 });
   expect(entries.map((entry) => ("gap" in entry ? null : entry.value))).toEqual([
-    { by: "admin", action: "set up", target: "admin", detail: "admin", through: "" },
-    { by: "admin", action: "approve", target: "lamp", detail: "lamp", through: "" },
-    { by: "admin", action: "set", target: "lamp/lamp#ins.brightness", detail: "", through: "" },
-    { by: "admin", action: "call", target: "lamp/lamp#calls.identify", detail: "", through: "" },
+    { by: "admin", action: "set up", target: "admin", detail: "admin", through: "", agent: "" },
+    { by: "admin", action: "approve", target: "lamp", detail: "lamp", through: "", agent: "" },
+    { by: "admin", action: "set", target: "lamp/lamp#ins.brightness", detail: "", through: "", agent: "" },
+    { by: "admin", action: "call", target: "lamp/lamp#calls.identify", detail: "", through: "", agent: "" },
   ]);
 });
 
@@ -333,4 +333,60 @@ test("too much before the approval ends the connection", async () => {
   for (let i = 0; i < 11; i++) many.push(client(server.url, `many-${i}`));
   await until(() => many.filter(({ status }) => status === "waiting").length === 10);
   await until(() => many.some((hub) => (hub as any).warnings[0]?.includes("Too many")));
+});
+
+test("an administrator sees the mandates and gives an agent permissions of its own", async () => {
+  const server = start();
+  let { hub, calls, approve } = await administrator(server);
+  const options = { keys: memoryKey(), wants: { share: ["*"], act: ["*"] } };
+  const harness = client(server.url, "harness", options);
+  await until(() => harness.status === "waiting");
+  await approve("harness", { ...NOTHING, share: ["*"], act: ["*"] });
+  const shareSession = async (owner: Hub) => {
+    const session = await owner.share("Session@1", { key: "session", persist: true });
+    session.calls.send.handle(async (_, { asker }) => void (await asker!.through("harness/agent").giveMandate(session.id)));
+  };
+  await shareSession(harness);
+  await harness.share("Agent@1", { key: "agent", persist: true });
+
+  const lists = { mandates: {} as Record<string, any>, agents: {} as Record<string, any> };
+  const watch = (from: Hub) => {
+    const { outs } = from.object("hub/devices", "Devices@1");
+    outs.mandates.subscribe((value) => (lists.mandates = value ?? {}));
+    outs.agents.subscribe((value) => (lists.agents = value ?? {}));
+  };
+  watch(hub);
+  await expect(calls.setAgent({ agent: "harness/agent", permissions: { ...ALL, admin: true } })).rejects.toThrow("cannot have the permission `admin`");
+  await calls.setAgent({ agent: "harness/agent", permissions: { ...ALL, act: ["*"], record: true } });
+  await until(() => lists.agents["harness/agent"]);
+  const own = { ...ALL, share: [], act: [], record: false }; // What makes no sense for an agent is left out.
+  expect(lists.agents["harness/agent"].permissions).toEqual(own);
+  await hub.object("harness/session", "Session@1").calls.send({ text: "x" });
+  const mandate = { device: "admin", user: "", agent: "harness/agent", time: expect.any(Number) };
+  await until(() => lists.mandates["harness/session"]);
+  expect(lists.mandates).toEqual({ "harness/session": mandate });
+
+  // Both are there after a restart.
+  const { keys } = hub;
+  await server.stop();
+  const again = start();
+  hub = client(again.url, "admin", { keys });
+  harness.close();
+  Object.assign(lists, { mandates: {}, agents: {} });
+  watch(hub);
+  await until(() => lists.mandates["harness/session"] && lists.agents["harness/agent"]);
+  expect(lists.agents["harness/agent"].permissions).toEqual(own);
+
+  ({ calls } = hub.object("hub/devices", "Devices@1"));
+  await calls.endMandate({ object: "harness/session" });
+  await calls.resetAgent({ agent: "harness/agent" });
+  await until(() => Object.keys({ ...lists.mandates, ...lists.agents }).length === 0);
+  expect(await codeOf(calls.endMandate({ object: "harness/session" }))).toBe("not_found");
+  expect(await codeOf(calls.resetAgent({ agent: "harness/agent" }))).toBe("not_found");
+
+  // Permissions end with the agent.
+  await calls.setAgent({ agent: "harness/agent", permissions: ALL });
+  await until(() => lists.agents["harness/agent"]);
+  await hub.object("harness/agent").remove();
+  await until(() => !lists.agents["harness/agent"]);
 });

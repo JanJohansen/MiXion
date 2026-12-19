@@ -8,7 +8,7 @@ import { isPlainObject, own } from "./util";
 import { checkValue } from "./values";
 
 /** The parts of a link that are stored. */
-export type StoredLink = Pick<LinkInfo, "id" | "from" | "to" | "exclusive" | "createdBy">;
+export type StoredLink = Pick<LinkInfo, "id" | "from" | "to" | "exclusive" | "createdBy" | "through" | "mandate">;
 
 /** A request without its id, which is added when it is sent. */
 export type Unnumbered<T> = T extends { id: number } ? Omit<T, "id"> : never;
@@ -28,9 +28,8 @@ export interface LinkContext {
   fieldsOf(ref: string): Record<string, Field> | undefined;
   /** Sets an in once, as if somebody had done it by hand. */
   setOnce(link: Link, target: Target, value: Json): Promise<unknown>;
-  /** The permissions of somebody that are not about types. */
   /** Makes a call on an object of this owner. */
-  call(target: Target, message: { object: string; call: string; args: Json; by: Identity; source: string }): Promise<unknown>;
+  call(target: Target, message: { object: string; call: string; args: Json; by: Identity; through?: Identity; source: string }): Promise<unknown>;
   onChange(link: Link): void;
 }
 
@@ -58,6 +57,12 @@ export class Link implements Receiver {
     this.isEvent = splitPortRef(stored.from).port.startsWith("events.");
   }
 
+  /** Who is behind what it does. */
+  get behind(): { by: Identity; through?: Identity } {
+    const { createdBy: by, through } = this.stored;
+    return { by, ...(through && { through }) };
+  }
+
   get info(): LinkInfo {
     return { ...this.stored, overridden: this.#isOverridden, problem: this.#problem };
   }
@@ -81,7 +86,7 @@ export class Link implements Receiver {
       op: "set",
       ...this.target,
       ...(canPatch ? { patch } : { value: feed.value }),
-      by: this.stored.createdBy,
+      ...this.behind,
       source: this.from,
       ...(feed.isStale && { stale: true }),
     });
@@ -122,8 +127,7 @@ export class Link implements Receiver {
       else if (field.default !== undefined) args[name] = field.default;
     }
     const call = port.slice("calls.".length);
-    const { createdBy: by } = this.stored;
-    this.#watch(this.context.call(target, { object, call, args, by, source: this.from }));
+    this.#watch(this.context.call(target, { object, call, args, ...this.behind, source: this.from }));
   }
 
   /** The target is back, and needs to know what the source has. */

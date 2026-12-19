@@ -13,7 +13,7 @@ import {
   type OpenOptions,
   type ResolvedType,
 } from "@mixion/core";
-import type { Asker } from "./asker";
+import type { Behalf } from "./asker";
 import type { Client } from "./client";
 import { listen, read } from "./streams";
 import type { FollowOptions, StreamListener, StreamOptions, SubscribeOptions, ValueInfo } from "./typed";
@@ -121,7 +121,7 @@ export class RemotePort {
     readonly client: Client,
     readonly object: string,
     readonly port: string,
-    readonly asker?: Asker,
+    readonly behalf?: Behalf,
   ) {
     this.#subscription = new PortSubscription(client, object, port);
   }
@@ -171,12 +171,12 @@ export class RemotePort {
 
   async set(value: Json): Promise<void> {
     const { object, port } = this;
-    await this.client.request({ op: "set", object, port, value, ...this.asker?.behalf });
+    await this.client.request({ op: "set", object, port, value, ...this.behalf?.behalf });
   }
 
   async patch(patch: Json): Promise<void> {
     const { object, port } = this;
-    await this.client.request({ op: "set", object, port, patch, ...this.asker?.behalf });
+    await this.client.request({ op: "set", object, port, patch, ...this.behalf?.behalf });
   }
 
   async history(query: HistoryQuery = {}): Promise<HistoryPage> {
@@ -290,10 +290,10 @@ export class RemotePort {
 }
 
 /** The handle for a call is a function: `await lamp.calls.identify()`. */
-export function callHandle(client: Client, object: string, port: string, asker?: Asker) {
+export function callHandle(client: Client, object: string, port: string, behalf?: Behalf) {
   const call = port.slice("calls.".length);
   const invoke = async (args: Json = {}) =>
-    (await client.request({ op: "call", object, call, args, ...asker?.behalf })).value;
+    (await client.request({ op: "call", object, call, args, ...behalf?.behalf })).value;
   return Object.assign(invoke, { ref: `${object}#${port}` });
 }
 
@@ -307,12 +307,12 @@ export class RemoteObjectHandle {
   constructor(
     readonly client: Client,
     public descriptor: Descriptor,
-    readonly asker?: Asker,
+    readonly behalf?: Behalf,
   ) {}
 
-  /** The same object, where everything is done for somebody who has asked for it. */
-  as(asker: Asker): RemoteObjectHandle {
-    return new RemoteObjectHandle(this.client, this.descriptor, asker);
+  /** The same object, where everything is done for somebody else. */
+  as(behalf: Behalf): RemoteObjectHandle {
+    return new RemoteObjectHandle(this.client, this.descriptor, behalf);
   }
 
   get id(): string {
@@ -348,8 +348,8 @@ export class RemoteObjectHandle {
 
   protected createPort(name: string): unknown {
     return name.startsWith("calls.")
-      ? callHandle(this.client, this.id, name, this.asker)
-      : new RemotePort(this.client, this.id, name, this.asker);
+      ? callHandle(this.client, this.id, name, this.behalf)
+      : new RemotePort(this.client, this.id, name, this.behalf);
   }
 
   async describe(): Promise<ResolvedType> {
@@ -358,7 +358,7 @@ export class RemoteObjectHandle {
   }
 
   async remove(): Promise<void> {
-    if (this.asker) await this.client.request({ op: "remove", object: this.id, ...this.asker.behalf });
+    if (this.behalf) await this.client.request({ op: "remove", object: this.id, ...this.behalf.behalf });
     else await this.client.removeObject(this.id);
   }
 }

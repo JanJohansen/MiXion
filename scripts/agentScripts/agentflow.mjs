@@ -40,6 +40,12 @@ try {
   await choose(L); await side.getByLabel("Log").waitFor(); ok("log:", (await side.getByLabel("Log").innerText()).replace(/\s+/g, " ")); await page.screenshot({ path: here + "/f4.png" });
   await choose(C); await sleep(300); await page.screenshot({ path: here + "/f5.png" });
 
+  // The flow has the permissions of this browser, until an administrator ends that.
+  const openFlow = async () => { await page.goto("http://localhost:7498/apps/flow/"); await page.getByRole("link", { name: /House/ }).first().click(); await nodes.first().waitFor(); }, status = (text) => page.locator(".bar .status").getByText(text, { exact: true }).waitFor();
+  await page.goto("http://localhost:7498/#/home/acting"); const mandate = page.locator("[data-mandate]"); await mandate.getByText("this browser").waitFor(); ok("mandate:", (await mandate.innerText()).replace(/\s+/g, " ")); await page.screenshot({ path: here + "/f8.png" });
+  await mandate.getByRole("button", { name: "End…" }).click(); await mandate.waitFor({ state: "detached" }); await openFlow(); await status("Runs with problems"); ok("without it:", (await page.locator(".problem").allInnerTexts()).slice(0, 2).join(" | ")); await page.screenshot({ path: here + "/f9.png" });
+  await page.getByRole("button", { name: "Deploy" }).click(); await status("Running"); ok("it runs after another deploy");
+
   await page.goto("http://localhost:7498/apps/chat/"); await sleep(1200); await page.locator(".list a.item").first().click(); await page.locator(".message.assistant").first().waitFor(); ok("chat list:", (await page.locator(".list").innerText()).replace(/\s+/g, " "), "| agents:", (await page.locator("section").first().innerText()).replace(/\s+/g, " ")); await page.screenshot({ path: here + "/f6.png" });
   await page.getByLabel("Message").fill("And again"); await page.keyboard.press("Enter"); await sleep(1500); ok("messages sent the second time:", asked.at(-1).length);
   kill(); await sleep(1500); await start(); await sleep(5000); await page.goto("http://localhost:7498/apps/flow/"); await sleep(500); const fl = page.getByRole("link", { name: /House/ }); if (await fl.count()) await fl.first().click(); await nodes.first().waitFor(); await sleep(1500); ok("after a restart, problems:", (await page.locator(".problem").allInnerTexts()).join(" | ") || "none");

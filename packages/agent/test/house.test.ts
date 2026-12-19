@@ -1,7 +1,7 @@
 // What agents may do with the objects in MiXion.
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { Broker, EVERYTHING, type Gate, NOTHING, type Permissions, type Session } from "@mixion/core";
+import { Broker, EVERYTHING, type Gate, type Identity, NOTHING, type Permissions, type Session } from "@mixion/core";
 import { createHub, type Hub } from "@mixion/sdk";
 import { waitFor } from "@mixion/sdk/testing";
 import { accessTo, type AgentTool, type Allow, fitValue, House, type Question, type Rules, offerSessions } from "../src";
@@ -181,8 +181,11 @@ async function until(condition: () => unknown | Promise<unknown>): Promise<void>
 /** A harness that does what the test says, and people with different permissions. */
 async function setUp(act: (question: Question) => Promise<void>, { usesTools = true, ins = {} } = {}) {
   const may: Record<string, Partial<Permissions>> = { child: { read: ["*"], control: ["*"] }, flow: { read: ["*"], control: ["*"] }, guest: { read: ["Session", "Lamp"], control: ["Session"] } };
+  /** Agents with permissions of their own. */
+  const own: Record<string, Partial<Permissions>> = {};
   const gate = {
-    permissionsOf: ({ device }: { device: string }) => (may[device] ? { ...NOTHING, ...may[device] } : EVERYTHING),
+    isAgent: (id: string) => Object.hasOwn(own, id),
+    permissionsOf: ({ device, agent }: Identity) => (agent ? { ...NOTHING, ...own[agent] } : may[device] ? { ...NOTHING, ...may[device] } : EVERYTHING),
     ask: () => "denied",
     enter: (session: Session) => session.admit({ device: session.uid }),
     leave: () => {},
@@ -200,7 +203,7 @@ async function setUp(act: (question: Question) => Promise<void>, { usesTools = t
   const user = connect(broker, "user");
   const session = (await user.create("test.Session@1", { ins: { agent: "owner/agent" } })) as any;
   const child = connect(broker, "child").object(session.id, "Session@1");
-  return { broker, agent, user, session, child, forgotten, harness };
+  return { broker, agent, user, session, child, forgotten, harness, own };
 }
 const told = async (session: any) => {
   const uses = await session.outs.uses.get();
@@ -409,6 +412,19 @@ test("each question has its own asker, also in the same conversation", async () 
   await session.calls.send({ text: "Light" });
   await until(() => results.length === 2);
   expect(results).toEqual([expect.stringContaining("may not control Desk lamp"), expect.stringContaining("Done. Desk lamp")]);
+});
+
+test("an agent with permissions of its own has those, whoever asks", async () => {
+  const results: string[] = [];
+  const { broker, session, own } = await setUp(trial(results, "mixion_set", { object: "ha/desk", name: "on", value: true }), USE);
+  const guest = connect(broker, "guest").object(session.id, "Session@1");
+  own["owner/agent"] = { read: ["*"], control: ["Lamp"] };
+  await guest.calls.send({ text: "Light" });
+  await until(() => results.length === 1);
+  own["owner/agent"] = { read: ["*"] };
+  await session.calls.send({ text: "Light" });
+  await until(() => results.length === 2);
+  expect(results).toEqual([expect.stringContaining("Done. Desk lamp"), expect.stringContaining("may not control Desk lamp")]);
 });
 
 test("an agent does not tell about what the one who asks may not see", async () => {

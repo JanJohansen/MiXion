@@ -1,9 +1,9 @@
 // Shares each flow as an object, and runs it when it is deployed (DESIGN 11). The hub saves the
 // flows, and asks for them again when this program has been away.
 
-import { diff, type Identity, isEqual, type Json, MixionError } from "@mixion/core";
-import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
-import { checkFlow, EMPTY_FLOW, type FlowContent, isShared, newKey } from "../shared/flow";
+import { type Action, actionFor, diff, type Identity, isEqual, type Json, MixionError } from "@mixion/core";
+import { type Asker, type DefinitionOf, type Hub, Mandate, type OwnedObject } from "@mixion/sdk";
+import { checkFlow, EMPTY_FLOW, findPort, type FlowContent, isShared, newKey, splitEnd } from "../shared/flow";
 import { withPlaces } from "../shared/layout";
 import type { Engine } from "./engine";
 import type { OldFiles } from "./old-files";
@@ -121,14 +121,14 @@ class Flow {
   ) {
     const { ins, calls } = object;
     ins.draft.onChange(() => this.publish());
-    calls.deploy.handle((_, { by }) => this.deploy(by));
+    calls.deploy.handle((_, caller) => this.deploy(caller));
     calls.start.handle(() => this.start());
     calls.stop.handle(() => this.stop());
     calls.rename.handle(({ name }) => object.rename({ name: name.trim() || object.name }));
     calls.changeDraft.handle(({ from, to }) => this.changeDraft(from, to));
-    calls.deployDraft.handle(({ draft }, { by }) => {
+    calls.deployDraft.handle(({ draft }, caller) => {
       this.#requireSame(draft);
-      return this.deploy(by);
+      return this.deploy(caller);
     });
   }
 
@@ -142,8 +142,8 @@ class Flow {
 
   /** Continues with what the hub has saved. */
   restore(): void {
-    const { active, deployedBy } = this.object.outs;
-    for (const out of [active, deployedBy]) out.set(out.value as any); // It is still true.
+    const { active, deployedBy, hasMandate } = this.object.outs;
+    for (const out of [active, deployedBy, hasMandate]) out.set(out.value as any); // It is still true.
     if (this.active && (this.object.ins.autostart.value ?? true)) void this.start();
     else {
       void this.flows.engine.stop(this.key, this.active);
@@ -182,16 +182,22 @@ class Flow {
     return { problems: checkFlow(next, world) };
   }
 
-  async deploy(by: Identity): Promise<void> {
+  async deploy({ by, asker }: { by: Identity; asker?: Asker }): Promise<void> {
+    if (!asker) throw new MixionError("denied", "The flow server needs the permission `act`, to run flows for whoever deploys them");
     const draft = structuredClone(this.draft);
-    const problems = checkFlow(draft, this.flows.world);
+    let problems = checkFlow(draft, this.flows.world);
+    const isRight = Object.keys(problems).length === 0;
+    if (isRight) problems = await findForbidden(draft, this.flows.world, asker);
     if (Object.keys(problems).length > 0) {
       this.publish();
       const list = Object.entries(problems).map(([path, message]) => ({ path, message }));
-      throw new MixionError("invalid_value", "The flow cannot be deployed", list);
+      throw new MixionError(isRight ? "denied" : "invalid_value", "The flow cannot be deployed", list);
     }
-    this.object.outs.active.set(draft);
-    this.object.outs.deployedBy.set({ ...by });
+    const { active, deployedBy, hasMandate } = this.object.outs;
+    await asker.giveMandate(this.object.id);
+    hasMandate.set(true);
+    active.set(draft);
+    deployedBy.set({ ...by });
     await this.start();
   }
 
@@ -199,7 +205,9 @@ class Flow {
     const { active } = this;
     if (!active) throw new MixionError("failed", "The flow has not been deployed yet");
     this.#isRunning = true;
-    const applied = this.flows.engine.run(this.key, active);
+    const { hub, engine } = this.flows;
+    const mandate = this.object.outs.hasMandate.value ? new Mandate(hub, this.object.id) : null;
+    const applied = engine.run(this.key, active, mandate);
     this.publish();
     await applied;
   }
@@ -225,4 +233,32 @@ class Flow {
     else if (!active) status.set("starting");
     else status.set(Object.keys(active).length > 0 ? "problem" : "running");
   }
+}
+
+/** What whoever asks may not do themselves, by place. A flow does it with their permissions (DESIGN 11.5). */
+async function findForbidden({ nodes = {}, links = {} }: FlowContent, world: World, asker: Asker): Promise<Record<string, string>> {
+  const needs: { place: string; action: Action; of: string; name: string }[] = [];
+  for (const [id, { create, name }] of Object.entries(nodes)) {
+    if (create) needs.push({ place: `nodes.${id}`, action: "create", of: create, name: name || create });
+  }
+  for (const [id, { from, to }] of Object.entries(links)) {
+    for (const [end, side] of [[from, "from"], [to, "to"]] as const) {
+      const { node, name } = splitEnd(end);
+      const of = nodes[node]?.object;
+      const known = of ? world.objects.get(of) : undefined;
+      const type = known && world.type(known.type);
+      const port = type && findPort(type, name, side);
+      if (!of || !port) continue; // A part of the flow itself, or not there yet.
+      needs.push({ place: `links.${id}`, action: side === "from" ? "read" : actionFor(type, port), of, name: known.name });
+    }
+  }
+  const problems: Record<string, string> = {};
+  for (const action of new Set(needs.map(({ action }) => action))) {
+    const wanted = needs.filter((need) => need.action === action);
+    const allowed = await asker.may(action, [...new Set(wanted.map(({ of }) => of))]);
+    for (const { place, of, name } of wanted) {
+      if (!allowed.has(of)) problems[place] ??= `Whoever deploys it needs the permission to ${action} ${name}`;
+    }
+  }
+  return problems;
 }

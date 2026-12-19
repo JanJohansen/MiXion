@@ -574,6 +574,119 @@ describe("a program that acts for whoever asks", () => {
     expect(await harness.ask({ ...on, pass })).toBe("denied");
   });
 
+  describe("can be given a mandate", () => {
+    const link = { op: "link", from: "owner/lamp#outs.on", to: "owner/switch#ins.on", mandate: "harness/session" };
+    async function give() {
+      const all = await setUpHarness();
+      all.permit("harness", { share: ["*"], read: ["*"], act: ["*"] });
+      all.harness.keep = true;
+      const give = async (who: Client, agent = "") => {
+        await who.ask(ask);
+        return all.harness.ask({ op: "mandate", object: "harness/session", pass: passOf(all.harness), ...(agent && { agent }) });
+      };
+      return { ...all, give, links: () => all.broker.snapshot().links };
+    }
+
+    test("which lasts when they do not ask any more, but only for an object of its own", async () => {
+      const { harness, user, guest, owner, give: mandate, broker } = await give();
+      const forIt = { mandate: "harness/session" };
+      expect(await harness.ask({ ...on, ...forIt })).toBe("denied");
+      expect(await mandate(user)).toBe("ok");
+      const pass = passOf(harness);
+      harness.session.receive({ op: "pass.end", pass });
+      expect(await harness.ask({ op: "mandate", object: "harness/session", pass })).toBe("denied");
+      expect(await harness.ask({ ...on, ...forIt })).toBe("ok");
+      expect(owner.log.findLast(({ op }) => op === "set")).toMatchObject({ by: { device: "user" }, through: { device: "harness" } });
+      expect(await harness.ask({ ...tiles, ...forIt })).toBe("denied");
+      expect(await guest.ask({ ...on, ...forIt })).toBe("denied"); // Nobody else can use it.
+      await user.ask(ask);
+      expect(await harness.ask({ op: "mandate", object: "owner/lamp", pass: passOf(harness) })).toBe("denied");
+
+      broker.endMandate({ device: "maker" }, "harness/session");
+      expect(await harness.ask({ ...on, ...forIt })).toBe("denied");
+      await mandate(user);
+      harness.session.receive({ op: "remove", object: "harness/session" });
+      expect(broker.mandates()).toEqual([]);
+    });
+
+    test("and a link follows the one who gave it", async () => {
+      const { harness, user, guest, permit: allow, give: mandate, links, broker } = await give();
+      const permit = (who: string, given: Partial<Permissions>) => {
+        allow(who, given);
+        broker.permissionsChanged(who);
+      };
+      const problem = () => harness.log.findLast(({ op, link }) => op !== "result" && link)?.link.problem?.code;
+      await harness.ask({ op: "watch", topic: "links" });
+      await mandate(guest);
+      expect(await harness.ask(link)).toBe("denied"); // A guest may only use lamps.
+      await mandate(user);
+      expect(await harness.ask(link)).toBe("ok");
+      expect(links()).toMatchObject([{ createdBy: { device: "user" }, through: { device: "harness" }, mandate: "harness/session" }]);
+      permit("user", { read: ["*"] });
+      expect(problem()).toBe("denied");
+      permit("user", { read: ["*"], control: ["*"] });
+      expect(problem()).toBeUndefined();
+
+      await mandate(guest);
+      expect([problem(), links()[0]!.createdBy.device]).toEqual(["denied", "guest"]);
+      await mandate(user);
+      expect(problem()).toBeUndefined();
+      permit("harness", { share: ["*"], read: ["*"], act: ["Lamp"] });
+      expect(problem()).toBe("denied"); // The limit of the harness itself.
+      permit("harness", { share: ["*"], read: ["*"], act: ["*"] });
+
+      // Also after a restart.
+      const stored = JSON.parse(JSON.stringify(broker.snapshot()));
+      expect(new Broker({ stored, gate: broker.gate! }).snapshot()).toMatchObject({ links: links(), mandates: broker.mandates() });
+      broker.endMandate({ device: "maker" }, "harness/session");
+      expect(problem()).toBe("denied");
+      // What it made for somebody can always be taken back.
+      expect(await harness.ask({ op: "unlink", link: links()[0]!.id })).toBe("ok");
+    });
+
+    test("with which everything inside the object can be used", async () => {
+      const { harness, guest, owner, give: mandate } = await give();
+      await harness.ask({ op: "share", key: "node", type: "Switchable@1", parent: "harness/session" });
+      await harness.ask({ op: "share", key: "other", type: "Switchable@1" });
+      await mandate(guest);
+      const set = (object: string) => harness.ask({ ...on, object, mandate: "harness/session" });
+      expect([await set("harness/node"), await set("harness/other"), await set("owner/switch")]).toEqual(["ok", "denied", "denied"]);
+      expect(await harness.ask({ ...link, to: "harness/node#ins.on" })).toBe("ok");
+      expect(owner.log.some(({ op }) => op === "set")).toBeFalse();
+    });
+
+    test("and an agent can have permissions of its own", async () => {
+      const { harness, user, guest, owner, gate, permit, give: mandate, broker } = await give();
+      const agents: Record<string, Permissions> = {};
+      const permissionsOf = gate.permissionsOf.bind(gate);
+      gate.permissionsOf = (identity) => (identity.agent ? (agents[identity.agent] ?? NOTHING) : permissionsOf(identity));
+      (gate as Gate).isAgent = (id) => Object.hasOwn(agents, id);
+      const asAgent = async (who: Client, message: object) => {
+        await who.ask(ask);
+        return harness.ask({ ...message, pass: passOf(harness), agent: "owner/agent" });
+      };
+      expect(await asAgent(user, on)).toBe("ok"); // It has none, so the person counts.
+      expect(owner.log.findLast(({ op }) => op === "set").by).toEqual({ device: "user" });
+
+      agents["owner/agent"] = { ...NOTHING, read: ["*"], edit: ["acme.*"] };
+      expect(await asAgent(user, on)).toBe("denied");
+      expect(await asAgent(guest, tiles)).toBe("ok"); // It may do more than a guest.
+      expect(owner.log.findLast(({ op }) => op === "set").by).toEqual({ device: "guest", agent: "owner/agent" });
+      expect(await guest.ask({ ...tiles, agent: "owner/agent" })).toBe("denied"); // Only with somebody's pass.
+      permit("harness", { share: ["*"], read: ["*"], act: ["Lamp"] });
+      expect(await asAgent(guest, tiles)).toBe("denied");
+      permit("harness", { share: ["*"], read: ["*"], act: ["*"] });
+
+      // When that ends, what it has made does not get the permissions of the person instead.
+      await mandate(user, "owner/agent");
+      expect(broker.mandates()[0]!.by).toEqual({ device: "user", agent: "owner/agent" });
+      delete agents["owner/agent"];
+      broker.permissionsChanged("owner/agent");
+      expect(await harness.ask({ ...on, mandate: "harness/session" })).toBe("denied");
+      expect(await asAgent(user, on)).toBe("ok");
+    });
+  });
+
   test("and others get no pass", async () => {
     const { user, owner } = await setUpHarness();
     await user.ask({ op: "call", object: "owner/lamp", call: "identify" });

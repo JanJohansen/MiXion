@@ -163,7 +163,7 @@ Wanted since 2026-12-19: what is protected follows from the person's profile, an
    | Administrator | also approve devices and plugins, and decide permissions |
 
 5. **It can be decided differently for an agent,** by an administrator: it then acts with a profile of its own, whoever asks.
-6. **In a flow nobody asks.** The agent acts for the one who deployed the flow, which already counts for its links.
+6. **In a flow nobody asks.** The agent acts for the one who deployed the flow, and so does the flow itself.
 7. **Some things no agent may do, whoever asks:** answer its own requests, change agents and their rules, and approve devices, plugins or permissions. A text from a device can fool a model, and the person would not notice.
 8. **An agent asks before it edits,** as it does before it deploys a flow. A person can say "always in this conversation", except for a deploy.
 
@@ -171,10 +171,8 @@ Wanted since 2026-12-19: what is protected follows from the person's profile, an
 
 **What exists already goes on working.** Browsers that may control something also get `edit` for it, until somebody gives them another profile.
 
-**Agreed on 2026-12-19,** all of it. The details are in DESIGN 12.3, 12.4, 13.2 and 14.7. Points 1 to 4, 7 and 8 are built.
+**Agreed on 2026-12-19,** all of it. The details are in DESIGN 11.5, 12.3, 12.4, 13.2 and 14.7. All of it is built.
 
-**Points 5 and 6 are not built.** Point 6 says that the one who deployed a flow already counts for its links, which was wrong: they belong to the flow server. What is missing is something that lasts. A pass ends when the flow server restarts, but a flow must go on.
-
-**Proposed for both:** the hub keeps a lasting pass, called a mandate. Whoever deploys a flow gives the flow server one for that flow, and it is replaced at the next deploy and removed with the flow. An administrator can give an agent one in the same way, with a profile. The permissions are still looked up each time, so a flow loses what its deployer loses. Administration shows all mandates, and can end them.
+**Points 5 and 6** were agreed on and built later the same day. Whoever deploys a flow gives it a *mandate*, which the hub keeps. It is replaced at the next deploy and removed with the flow. An agent gets permissions of its own from an administrator. Administration shows both under "Flows and agents", and can end them.
 
 **The order:** the permission `edit` and acting for somebody, then dashboards as nodes, and then an agent that makes dashboards. Logging in as a user stays in section 6.

@@ -3,7 +3,7 @@
 // back and a hub that has restarted, and it leaves the timers in unchanged nodes alone.
 
 import { isStream, type Json, type LinkInfo, type ResolvedType } from "@mixion/core";
-import type { Hub } from "@mixion/sdk";
+import type { Hub, Mandate } from "@mixion/sdk";
 import { findPort, type FlowContent, followingIns, splitEnd } from "../shared/flow";
 import type { World } from "./world";
 
@@ -22,6 +22,8 @@ type Report = (flow: string, place: string, text: string) => void;
 
 interface RunningFlow {
   content: FlowContent;
+  /** From whoever deployed it. Null if that was before there were mandates: it then has our permissions. */
+  mandate: Mandate | null;
   /** The operators with START_TAG have been told that the flow has started. */
   isStarted: boolean;
   /** By place: { "links.l1": "…" }. Null until everything has been tried once. */
@@ -86,9 +88,9 @@ export class Engine {
   }
 
   /** Starts a flow, or replaces what it does. Resolves when everything has been tried once. */
-  async run(flow: string, content: FlowContent): Promise<void> {
+  async run(flow: string, content: FlowContent, mandate: Mandate | null): Promise<void> {
     this.#stopped.delete(flow);
-    this.#flows.set(flow, { content, problems: null, isStarted: this.#flows.get(flow)?.isStarted ?? false });
+    this.#flows.set(flow, { content, mandate, problems: null, isStarted: this.#flows.get(flow)?.isStarted ?? false });
     await this.#applied();
   }
 
@@ -171,7 +173,11 @@ export class Engine {
 
     for (const [key, { places, from, to }] of links) {
       const existing = this.#findLink(from, to);
-      const text = existing ? existing.problem?.message : this.#linkErrors.get(key);
+      const { code, message } = existing?.problem ?? {};
+      const isLost = code === "denied" && existing!.mandate;
+      const text = existing
+        ? message && `${message}${isLost ? ". It works again when somebody who may do it deploys the flow" : ""}`
+        : this.#linkErrors.get(key);
       // The node tells already if its device is offline.
       const isOffline = [from, to].some((ref) => !this.world.objects.get(objectIn(ref))?.online);
       if (text && !isOffline) for (const { flow, place } of places) report(flow, place, text);
@@ -261,6 +267,7 @@ export class Engine {
             parent: `${this.hub.uid}/${flow}`,
             internal: true,
             ins: Object.fromEntries(given),
+            as: this.#mandateOf(flow),
           });
           const set = new Map(given.map(([port, value]) => [port, JSON.stringify(value)]));
           this.#created.set(key, { id: object.id, type: create, ins: set });
@@ -289,7 +296,7 @@ export class Engine {
         // One that the hub has saved gets them when its plugin is back.
         if (wanted !== LINKED && this.world.objects.get(created.id)?.online === false) continue;
         try {
-          if (wanted !== LINKED) await this.hub.object(created.id).port(`ins.${port}`).set(value);
+          if (wanted !== LINKED) await this.#nodeOf(flow, created.id).port(`ins.${port}`).set(value);
           created.ins.set(port, wanted);
         } catch (error) {
           if (this.hub.status !== "online") throw error;
@@ -305,10 +312,21 @@ export class Engine {
       running.isStarted = true;
       for (const [key, { id, type }] of this.#created) {
         if (splitEnd(key).node !== flow || !this.world.type(type)?.tags.includes(START_TAG)) continue;
-        const start = this.hub.object(id).port("calls.start") as unknown as () => Promise<unknown>;
+        const start = this.#nodeOf(flow, id).port("calls.start") as unknown as () => Promise<unknown>;
         start().catch((error: Error) => this.hub.onWarning(`${id} was not started: ${error.message}`));
       }
     }
+  }
+
+  #mandateOf(flow: string): Mandate | undefined {
+    return this.#flows.get(flow)?.mandate ?? undefined;
+  }
+
+  /** An object that was made for a flow, as whoever deployed it can use it. */
+  #nodeOf(flow: string, id: string) {
+    const object = this.hub.object(id);
+    const mandate = this.#mandateOf(flow);
+    return mandate ? object.as(mandate) : object;
   }
 
   #isOwn(object: string): boolean {
@@ -318,7 +336,9 @@ export class Engine {
   // --- Links ---
 
   #ownLinks(): LinkInfo[] {
-    return [...this.world.links.values()].filter(({ createdBy }) => createdBy.device === this.hub.uid);
+    return [...this.world.links.values()].filter(
+      ({ createdBy, through }) => (through ?? createdBy).device === this.hub.uid,
+    );
   }
 
   #findLink(from: string, to: string): LinkInfo | undefined {
@@ -363,10 +383,34 @@ export class Engine {
   }
 
   async #removeLinks(wanted: ReadonlyMap<string, WantedLink>): Promise<void> {
-    for (const { id, from, to, exclusive } of this.#ownLinks()) {
-      if (wanted.get(`${from} ${to}`)?.exclusive === exclusive) continue;
+    for (const { id, from, to, exclusive, mandate, problem } of this.#ownLinks()) {
+      const link = wanted.get(`${from} ${to}`);
+      const flows = this.#flowsOf(link);
+      // It must have the permissions of one of the flows that want it.
+      const isTheirs = flows.some((flow) => this.#mandateOf(flow)?.object === mandate);
+      const mayAnotherWork = problem?.code === "denied" && flows.length > 1;
+      if (link?.exclusive === exclusive && isTheirs && !mayAnotherWork) continue;
       await this.hub.unlink(id).catch((error) => this.hub.onWarning(error.message));
     }
+  }
+
+  #flowsOf(link: WantedLink | undefined): string[] {
+    return [...new Set(link?.places.map(({ flow }) => flow))];
+  }
+
+  /** With the mandate of the first flow that may. */
+  async #makeLink(link: WantedLink): Promise<void> {
+    const { from, to, exclusive } = link;
+    const problems: Error[] = [];
+    for (const flow of this.#flowsOf(link)) {
+      try {
+        await this.hub.link(from, to, { exclusive, as: this.#mandateOf(flow) });
+        return;
+      } catch (error) {
+        problems.push(error as Error);
+      }
+    }
+    throw problems[0];
   }
 
   /**
@@ -380,12 +424,12 @@ export class Engine {
     const steps = [...new Set(missing.map(({ level }) => level))].sort((a, b) => a - b);
     for (const step of steps) {
       const links = missing.filter(({ level }) => level === step);
-      for (const { from, to, exclusive } of links) {
+      for (const link of links) {
         try {
-          await this.hub.link(from, to, { exclusive });
+          await this.#makeLink(link);
         } catch (error) {
           if (this.hub.status !== "online") throw error;
-          this.#linkErrors.set(`${from} ${to}`, (error as Error).message);
+          this.#linkErrors.set(`${link.from} ${link.to}`, (error as Error).message);
         }
       }
       if (step !== steps.at(-1)) await Promise.all(links.map(({ from }) => this.#firstValue(from)));

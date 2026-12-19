@@ -352,7 +352,7 @@ export const STANDARD_TYPES = [
     events: {
       audit: {
         description: "Somebody has controlled, linked, created or approved something",
-        data: { by: "string", action: "string", target: "string", detail: { type: "string", default: "" }, through: { type: "string", default: "" } },
+        data: { by: "string", action: "string", target: "string", detail: { type: "string", default: "" }, through: { type: "string", default: "" }, agent: { type: "string", default: "" } },
       },
     },
   },
@@ -392,8 +392,26 @@ export const STANDARD_TYPES = [
           },
         },
       },
+      mandates: {
+        type: "map",
+        default: {},
+        description: "Objects that go on doing things for somebody, such as flows for whoever deployed them",
+        items: {
+          type: "struct",
+          fields: { device: "string", user: "string", agent: { type: "string", description: "The agent that did it for them" }, time: "time" },
+        },
+      },
+      agents: {
+        type: "map",
+        default: {},
+        description: "Agents that have permissions of their own, instead of those of whoever asks",
+        items: { type: "struct", fields: { permissions: PERMISSIONS, time: "time" } },
+      },
     },
     calls: {
+      endMandate: { description: "The object has no permissions until somebody gives it a new mandate", args: { object: "string" } },
+      setAgent: { description: "Give an agent permissions of its own, whoever asks it", args: { agent: "string", permissions: PERMISSIONS } },
+      resetAgent: { description: "The agent acts for whoever asks it again", args: { agent: "string" } },
       approve: { args: { id: "string", permissions: PERMISSIONS } },
       refuse: { args: { id: "string" } },
       change: { args: { uid: "string", permissions: PERMISSIONS } },
@@ -487,7 +505,12 @@ export const STANDARD_TYPES = [
     },
     outs: {
       active: FLOW,
-      deployedBy: { type: "struct", fields: { device: "string", user: { type: "string", default: "" } } },
+      deployedBy: { type: "struct", fields: { device: "string", user: { type: "string", default: "" }, agent: { type: "string", default: "" } } },
+      hasMandate: {
+        type: "boolean",
+        default: false,
+        description: "It has the permissions of whoever deployed it. Otherwise it was deployed by an older version, and has those of the flow server",
+      },
       status: { type: "enum", options: ["stopped", "starting", "running", "problem"], persist: false },
       problems: {
         type: "map",

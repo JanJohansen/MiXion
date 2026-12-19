@@ -17,6 +17,7 @@ import {
   type TypeDef,
   type Wants,
 } from "@mixion/core";
+import type { Behalf } from "./asker";
 import { Client, type Credentials, type Result } from "./client";
 import { type KeyStore, memoryKey, storedKey } from "./keys";
 import { LiveList } from "./live-list";
@@ -133,12 +134,12 @@ export class Hub extends Client {
     };
   }
 
-  /** Asks somebody who offers the type to create an object. */
+  /** Asks somebody who offers the type to create an object. With `as`, it is done for somebody else. */
   async create<const T extends TypeName>(
     type: T,
-    options: Omit<ShareOptions, "keep" | "scope" | "created" | "onRemove"> = {},
+    { as: behalf, ...options }: Omit<ShareOptions, "keep" | "scope" | "created" | "onRemove"> & { as?: Behalf | undefined } = {},
   ): Promise<RemoteObject<DefinitionOf<T>>> {
-    const message = { op: "create", type, ...options } as const;
+    const message = { op: "create", type, ...options, ...behalf?.behalf } as const;
     const { object } = await this.request(message as Parameters<Client["request"]>[0]);
     return new RemoteObjectHandle(this, object as Descriptor) as unknown as RemoteObject<DefinitionOf<T>>;
   }
@@ -173,9 +174,9 @@ export class Hub extends Client {
   }
 
   /** Connects an out to an in, or an event to a call. It lasts until it is removed. */
-  async link(from: Linkable, to: Linkable, options: { exclusive?: boolean } = {}): Promise<LinkHandle> {
+  async link(from: Linkable, to: Linkable, { as: behalf, ...options }: { exclusive?: boolean; as?: Behalf | undefined } = {}): Promise<LinkHandle> {
     const refOf = (port: Linkable) => (typeof port === "string" ? port : port.ref);
-    const { link } = await this.request({ op: "link", from: refOf(from), to: refOf(to), ...options });
+    const { link } = await this.request({ op: "link", from: refOf(from), to: refOf(to), ...options, ...behalf?.behalf });
     return new LinkHandle(this, link as LinkInfo);
   }
 

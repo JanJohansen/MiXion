@@ -33,6 +33,19 @@ export interface DeviceRequest {
   time: number;
 }
 
+/** Whose permissions an object, such as a flow, has for good. And an agent with permissions of its own. */
+export interface Mandate {
+  device: string;
+  user: string;
+  /** The agent that did it for them, if it has permissions of its own. */
+  agent: string;
+  time: number;
+}
+export interface OwnPermissions {
+  permissions: Permissions;
+  time: number;
+}
+
 export function createStore(hub: Hub) {
   const lists = createLists(hub);
 
@@ -75,6 +88,8 @@ export function createStore(hub: Hub) {
   const isAdmin = ref(false);
   const devices = shallowRef<Record<string, Device>>({});
   const requests = shallowRef<Record<string, DeviceRequest>>({});
+  const mandates = shallowRef<Record<string, Mandate>>({});
+  const agents = shallowRef<Record<string, OwnPermissions>>({});
   const settings = shallowRef<Record<string, PluginSettings>>({});
   const deviceList = hub.object("hub/devices", "Devices@1");
   const pluginList = hub.object("host/plugins", "Plugins@1");
@@ -87,11 +102,15 @@ export function createStore(hub: Hub) {
     for (const stop of stops.splice(0)) stop();
     devices.value = {};
     requests.value = {};
+    mandates.value = {};
+    agents.value = {};
     settings.value = {};
     if (!may) return;
     stops = [
       deviceList.outs.devices.subscribe((value) => (devices.value = (value ?? {}) as typeof devices.value)),
       deviceList.outs.waiting.subscribe((value) => (requests.value = (value ?? {}) as typeof requests.value)),
+      deviceList.outs.mandates.subscribe((value) => (mandates.value = (value ?? {}) as typeof mandates.value)),
+      deviceList.outs.agents.subscribe((value) => (agents.value = (value ?? {}) as typeof agents.value)),
       pluginList.outs.settings.subscribe((value) => (settings.value = (value ?? {}) as unknown as typeof settings.value)),
     ];
   };
@@ -108,6 +127,8 @@ export function createStore(hub: Hub) {
     isAdmin,
     devices,
     requests,
+    mandates,
+    agents,
     settings,
     waitingCount: computed(() => Object.keys(requests.value).length),
     deviceCalls: deviceList.calls,

@@ -238,7 +238,7 @@ export class SessionRunner {
   }
 
   /** Answers the last message. Returns whether the next question can be asked. */
-  async #answer(isRetry: boolean, asker: Asker | undefined): Promise<boolean> {
+  async #answer(isRetry: boolean, person: Asker | undefined): Promise<boolean> {
     const { outs, events } = this.node;
     const abort = new AbortController();
     this.#abort = abort;
@@ -287,6 +287,8 @@ export class SessionRunner {
         throw new Error(`${model.name} cannot see pictures. Choose another model for the agent, or ask without them`);
       }
       const agent = this.node.ins.agent.value;
+      // An administrator can have given the agent permissions of its own, which the hub then uses.
+      const asker = person?.through(agent ?? "");
       const { rules, flows, missing, ...access } = await this.agents.readAccess(agent);
       // An agent that lacks its tools may pretend that it used them.
       const uses = Object.keys(rules).length > 0 || flows !== "off" ? "things in MiXion" : access.skills.length > 0 ? "skills" : "";
@@ -373,7 +375,7 @@ export class SessionRunner {
     } finally {
       clearInterval(timer);
       abort.abort(); // Nothing more can come from this answer.
-      asker?.end();
+      person?.end();
       if (!this.#isClosed) this.#endUses();
       if (!this.#isClosed) outs.lastUsed.set(this.hub.now());
     }
