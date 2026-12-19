@@ -8,7 +8,7 @@
 
 **Is this file up to date?** `git log $(git log -1 --format=%H -- docs/STARTFROMHERE.md)..HEAD` shows the commits after it was last changed. If there are any, somebody forgot `/wrapup`, so read them first.
 
-Last updated 2026-12-19. [README.md](README.md) tells what is in the other documents.
+Last updated 2026-12-20. [README.md](README.md) tells what is in the other documents.
 
 ## Where the work stopped
 
