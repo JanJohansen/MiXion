@@ -3,7 +3,7 @@
 import { isEqual, type Json, MixionError, type ResolvedType } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import { sceneIns } from "../shared/scenes";
-import { AS_IN_SCENE, changesIn, type Sliders, targetsOf, type Values } from "./targets";
+import { adjustedTo, AS_IN_SCENE, changesIn, type Sliders, targetsOf, type Values } from "./targets";
 
 type Node = OwnedObject<DefinitionOf<"Scenes@1">>;
 const LONGEST_NAME = 60;
@@ -85,6 +85,7 @@ class Group {
     calls.choose.handle(({ scene }) => this.#inTurn(() => this.#choose(scene)));
     calls.save.handle(({ scene }) => this.#inTurn(() => this.#save(nameIn(scene))));
     calls.forget.handle(({ scene }) => this.#inTurn(async () => this.#forget(scene)));
+    calls.adjusted.handle(({ object, values }) => this.#inTurn(() => this.#adjusted(object, values as Values[string])));
     calls.rename.handle(({ name }) => node.rename({ name: nameIn(name) }));
   }
 
@@ -129,14 +130,33 @@ class Group {
     this.#isMoved = false;
     const next = this.#sliders();
     if (isEqual({ ...next }, { ...this.#used })) return;
-    const { outs } = this.node;
-    if (Object.keys(this.#base).length === 0) outs.base.set((await this.house.read(this.#members)) as never);
-    await this.house.learn(this.#members);
+    await this.#needBase();
     const targets = (sliders: Sliders) => targetsOf(this.#base, sliders, this.house.typeOf);
     const changes = changesIn(targets(this.#used), targets(next));
     this.#used = next;
-    outs.isChanged.set(!isEqual({ ...next }, { ...AS_IN_SCENE }));
+    this.#tellIfChanged();
     await this.house.set(changes);
+  }
+
+  /** Without a scene, the sliders begin from how everything is. */
+  async #needBase(): Promise<void> {
+    if (Object.keys(this.#base).length === 0) this.node.outs.base.set((await this.house.read(this.#members)) as never);
+    await this.house.learn(this.#members);
+  }
+
+  #tellIfChanged(): void {
+    const { scene, isChanged } = this.node.outs;
+    const isMoved = !isEqual({ ...this.#used }, { ...AS_IN_SCENE });
+    isChanged.set(isMoved || (!!scene.value && !isEqual(this.#base, this.#values[scene.value] ?? {})));
+  }
+
+  async #adjusted(id: string, now: Values[string]): Promise<void> {
+    if (!this.#members.includes(id)) throw new MixionError("not_found", `${id} does not belong to this group`);
+    await this.#needBase();
+    const type = this.house.typeOf(id);
+    if (!type) return; // It has gone.
+    this.node.outs.base.set({ ...this.#base, [id]: adjustedTo(this.#base[id] ?? {}, now, this.#used, type) } as never);
+    this.#tellIfChanged();
   }
 
   async #choose(scene: string): Promise<void> {

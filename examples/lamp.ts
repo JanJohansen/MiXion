@@ -14,13 +14,16 @@ const hub = createHub({
 hub.onStatus((status) => console.log(`Hub: ${status}`));
 
 const lamp = await hub.share("Lamp@1", { key: "lamp", name: `${name} lamp`, labels: { room: name } });
+/** A lamp that is off gives no light, but remembers what it was asked for. */
+const showBrightness = () => lamp.outs.brightness.set(lamp.ins.on.value ? lamp.ins.brightness.value : 0);
 lamp.ins.on.onChange((on, { by, source }) => {
   console.log(`${on ? "On" : "Off"}, by ${source ?? by.device}`);
   lamp.outs.on.set(on);
+  showBrightness();
 });
-lamp.ins.brightness.onChange((brightness) => lamp.outs.brightness.set(brightness));
+lamp.ins.brightness.onChange(showBrightness);
 lamp.outs.on.set(false);
-lamp.outs.brightness.set(lamp.ins.brightness.value);
+lamp.outs.brightness.set(0);
 lamp.calls.identify.handle(() => console.log("* blink *"));
 
 const sensor = await hub.share("TemperatureSensor@1", {

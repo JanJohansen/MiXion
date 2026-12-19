@@ -162,7 +162,7 @@ test.concurrent("it tells what an entity was earlier, in the units of the port",
   const lampOuts = user.object("plugin-homeassistant/light.hall").port("outs.brightness");
   expect((await lampOuts.history({ from: at(0), to: at(5) })).entries).toMatchObject([
     { time: at(1), value: 100 },
-    { time: at(3), value: null },
+    { time: at(3), value: 0 },
   ]);
   const pressed = user.object("plugin-homeassistant/event.remote").port("events.single");
   await expect(pressed.history({ last: 1 })).rejects.toMatchObject({ code: "no_history" });
@@ -232,6 +232,9 @@ test.concurrent("the ins follow what is changed at the wall", async () => {
   home.calls.length = 0;
   home.set("light.hall", "off", { brightness: null, color_mode: null });
   await until(() => at("light.hall ins.on") === false);
+  // It gives no light, but is asked for the same brightness when it is turned on.
+  await until(() => at("light.hall outs.brightness") === 0 && at("light.hall ins.brightness") !== undefined);
+  expect(at("light.hall ins.brightness")).toBe(100);
   // The same wish as before works again.
   await ins.on!.set(true);
   await until(() => at("light.hall outs.on") === true);

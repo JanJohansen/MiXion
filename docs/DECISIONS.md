@@ -111,3 +111,8 @@ What was chosen, with the newest at the end. [DESIGN.md](DESIGN.md) tells how it
 - **MiXion's own certificate is made in Administration,** under System, and is what is used for now. Let's Encrypt and a reverse proxy come later, when there is time to understand them. The command stays for computers without a screen.
 - **MiXion runs on the workstation for now,** since it needs the graphics card, and may move to a server with Docker later.
 - **The instructions for agents are in [AGENTS.md](../AGENTS.md),** which GitHub Copilot and others read too. CLAUDE.md only refers to it.
+
+## 2026-12-20
+
+- **A group can show a line for each of its devices in its tile,** which is chosen in the group, and is off from the start. The inside of the tile scrolls if there is no room. A lamp that is changed there follows the slider of the group from its own level, and it counts as a change of the scene.
+- **A lamp that is off tells the brightness 0.** This is done where the device is handled, and not in dashboards. A slider shows the out, and sets the in.

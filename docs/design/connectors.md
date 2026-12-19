@@ -47,6 +47,7 @@ The connector `homeassistant` makes the devices in [Home Assistant](https://www.
 - **What a sensor measures** is the label `kind`, such as `smoke` or `precipitation`, if it has no type of its own.
 - **Nothing changes when the connector starts,** unless a link asks for something else. The ins get the values that the devices have. If something is changed in Home Assistant or on the wall, the in follows, since it would otherwise show a request that no longer holds. This also happens if a device has not done what it was asked to after 10 seconds.
 - **Brightness and colour that are set while a lamp is off** are used when MiXion turns it on.
+- **A lamp that is off has the brightness 0** in its out, also in its history. The in keeps the brightness that it had, or that was set since.
 - **A link sends only what is new.** Home Assistant gets a command when the wanted value differs from the actual one, and only the newest if several wait.
 - **New and removed entities** are noticed while it runs. An object is removed when its entity has been gone for 10 minutes, so that links survive a restart of Home Assistant. If the id of an entity is changed, that is a new object.
 - **Without a connection,** or if a device is unavailable, the values are stale and calls fail. The connector tries again by itself, but not if the token is refused, because Home Assistant can block addresses with many failed attempts.

@@ -259,7 +259,7 @@ export const STANDARD_TYPES = [
     icon: "lightbulb",
     tags: ["light"],
     ins: { brightness: { type: "number", min: 0, max: 100, unit: "%", default: 100 } },
-    outs: { brightness: { type: "number", min: 0, max: 100, unit: "%" } },
+    outs: { brightness: { type: "number", min: 0, max: 100, unit: "%", description: "0 while the lamp is off" } },
     events: { overheated: { data: { temperature: { type: "number", unit: "°C" } } } },
     calls: { identify: { description: "Blink so a person can find it" } },
   },
@@ -1012,10 +1012,11 @@ export const STANDARD_TYPES = [
         label: "Colour temperature",
         description: "For all lamps that have it. Not set means as in the scene",
       },
+      showMembers: { type: "boolean", default: false, setting: true, edit: true, label: "Show each device in the tile" },
     },
     outs: {
       scene: { type: "string", default: "", description: "The scene that was chosen last" },
-      isChanged: { type: "boolean", default: false, description: "A slider has been moved since the scene was chosen" },
+      isChanged: { type: "boolean", default: false, description: "A slider has been moved, or a member changed by itself, since the scene was chosen" },
       scenes: { type: "list", items: "string", default: [], description: "The names of the scenes" },
       members: { type: "list", items: "string", default: [], description: "The ids of what belongs to the group" },
       values: {
@@ -1037,6 +1038,14 @@ export const STANDARD_TYPES = [
       choose: { description: "Use a scene. The sliders begin again", args: { scene: { type: "string", description: "Its name" } } },
       save: { edit: true, description: "Make a scene from how everything is now, or replace it", args: { scene: { type: "string", description: "Its name" } } },
       forget: { detail: true, edit: true, description: "Remove a scene", args: { scene: "string" } },
+      adjusted: {
+        detail: true,
+        description: "Tell that somebody has changed one member by itself, so that the sliders go on from there. It sets nothing",
+        args: {
+          object: { type: "string", description: "The id of the member" },
+          values: { type: "map", items: "any", description: "How it is now, by the name of the in" },
+        },
+      },
       rename: { detail: true, edit: true, args: { name: "string" } },
     },
   },

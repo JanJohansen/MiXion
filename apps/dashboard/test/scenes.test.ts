@@ -133,6 +133,52 @@ test("the sliders change the lamps that are on, until a scene is chosen again", 
   expect(house.warnings).toEqual([]);
 });
 
+test("a lamp that is changed by itself follows the slider from there, until a scene is chosen", async () => {
+  const { house, group } = await start();
+  const set = async (uid: string, values: Record<string, Json>) => {
+    const thing = house.user.object(`${uid}/main`) as any;
+    for (const [name, value] of Object.entries(values)) await thing.port(`ins.${name}`).set(value);
+    await group.calls.adjusted({ object: `${uid}/main`, values });
+  };
+  await group.calls.save({ scene: "Evening" });
+  await group.ins.brightness.set(50);
+  await waitFor(house.state("a", "brightness"), 40);
+  await set("a", { on: true, brightness: 80 });
+  await set("b", { on: true, brightness: 10 });
+  house.news();
+  await group.ins.brightness.set(25);
+  await waitFor(house.state("a", "brightness"), 40);
+  await waitFor(house.state("b", "brightness"), 5);
+  expect(house.news()).toEqual(["a brightness=40", "b brightness=5"]);
+  await group.ins.brightness.set(100);
+  await waitFor(house.state("b", "brightness"), 20);
+  expect(await house.state("a", "brightness").get()).toBe(100); // It cannot be more.
+
+  await set("a", { on: false, brightness: 0 });
+  house.news();
+  await group.ins.brightness.set(50);
+  await waitFor(house.state("b", "brightness"), 10);
+  expect(house.news()).toEqual(["b brightness=10"]); // One that was turned off stays off.
+
+  await group.calls.choose({ scene: "Evening" });
+  expect(await Promise.all([house.state("a", "on").get(), house.state("a", "brightness").get(), house.state("b", "on").get()])).toEqual([true, 80, false]);
+  expect(await group.outs.isChanged.get()).toBe(false);
+  // Also what is no lamp makes it different from the scene, also when the slider is where it was.
+  await set("blind", { position: 70 });
+  expect(await group.outs.isChanged.get()).toBe(true);
+  house.news();
+  await group.ins.brightness.set(50);
+  await waitFor(house.state("a", "brightness"), 40);
+  await group.ins.brightness.set(100);
+  await waitFor(house.state("a", "brightness"), 80);
+  expect(await group.outs.isChanged.get()).toBe(true);
+  expect(house.news().some((text) => text.startsWith("blind"))).toBe(false);
+  await group.calls.save({ scene: "Evening" });
+  expect([await group.outs.isChanged.get(), (await group.outs.values.get())!.Evening!["blind/main"]]).toEqual([false, { position: 70 }]);
+  await expect(group.calls.adjusted({ object: "nobody/here", values: {} })).rejects.toThrow("does not belong");
+  expect(house.warnings).toEqual([]);
+});
+
 test("sliders work without a scene, and what is offline is left out", async () => {
   const { house, group } = await start();
   await group.calls.save({ scene: "Evening" });

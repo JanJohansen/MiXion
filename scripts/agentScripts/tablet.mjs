@@ -1,5 +1,5 @@
 // A tablet in the kitchen, with the profile User and only touch: a dashboard with scenes, the temperature,
-// the humidity and an agent, lying and standing. The models are pretended, also those for speech.
+// the humidity and an agent, also with a line for each lamp, lying and standing. The models are pretended, also those for speech.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { here } from "./place.mjs";
@@ -140,8 +140,9 @@ await stage.play(async () => {
   check("an administrator can change the groups", (await page.getByRole("button", { name: "New group" }).count()) === 1);
 
   /** A finger on a slider, this far from its left end. */
-  async function slide(name, part) {
-    const slider = light.getByRole("slider", { name });
+  async function slide(name, part, place = light) {
+    const slider = place.getByRole("slider", { name, exact: true });
+    await slider.scrollIntoViewIfNeeded();
     const { x, y, width, height } = await slider.boundingBox();
     await tablet.touchscreen.tap(x + width * part, y + height / 2);
     return slider;
@@ -182,6 +183,43 @@ await stage.play(async () => {
   await tablet.screenshot({ path: `${here}/tablet-changed.png` });
   await light.getByRole("button", { name: "Evening", exact: true }).tap();
   await becomes("the scene can be chosen again", lamps, ({ table }) => table.brightness === 60 && table.colorTemperature === 2700);
+
+  // --- A line for each lamp, when an administrator has chosen it ---
+
+  const line = (key) => light.locator(`[data-member$="/${key}"]`);
+  const valueOf = (place) => () => place.getByRole("slider").inputValue().then(Number);
+  check("the lamps have no lines from the start", (await light.locator("[data-member]").count()) === 0);
+  await side.getByRole("button", { name: "Light in the kitchen" }).click();
+  const choice = dialog.getByLabel("Show each device in the tile");
+  check("which is chosen in the group", !(await choice.isChecked()));
+  await choice.check();
+  await page.screenshot({ path: `${here}/tablet-group.png` });
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await closed();
+  await line("table").waitFor();
+  await becomes("a lamp that is off has the brightness 0", valueOf(line("counter")), (value) => value === 0);
+  await becomes("and one that is on its own", valueOf(line("table")), (value) => value === 60);
+  await line("table").getByRole("switch").tap();
+  await becomes("a lamp can be turned off in its line", lamps, ({ table }) => !table.on && table.brightness === 60);
+  await becomes("its own tile then has the brightness 0", valueOf(tile("Kitchen table")), (value) => value === 0);
+  await theirs.getByRole("button", save).waitFor();
+  check("and the scene can be saved by those who may", true);
+  await line("counter").getByRole("switch").tap();
+  await becomes("a lamp that is turned on has its brightness again", valueOf(line("counter")), (value) => value === 100);
+  const group = await slide("Brightness", 0.5);
+  await becomes("it follows the slider of the group", async () => [Number(await group.inputValue()), lamps().counter.brightness], ([percent, is]) => percent > 40 && percent < 60 && is === percent);
+  check("and the one that was turned off stays off", lamps().table.on === false);
+  await slide("brightness of Kitchen counter", 0.9, line("counter"));
+  await becomes("a lamp can have a brightness of its own", lamps, ({ counter }) => counter.brightness > 80);
+  await fits("with a line for each lamp");
+  await page.getByRole("button", { name: "Edit" }).click();
+  await theirs.focus();
+  for (const _ of [1, 2]) await page.keyboard.press("Shift+ArrowDown");
+  await page.getByRole("button", { name: "Done" }).click();
+  await becomes("a higher tile has room for all of it", () => light.locator(".inside").evaluate((inside) => inside.scrollHeight - inside.clientHeight), (more) => more <= 0);
+  await tablet.screenshot({ path: `${here}/tablet-lamps.png` });
+  await light.getByRole("button", { name: "Evening", exact: true }).tap();
+  await becomes("the scene brings everything back", lamps, ({ table, counter }) => table.on && table.brightness === 60 && !counter.on);
 
   // --- A finger that is held on the tile of the agent ---
 

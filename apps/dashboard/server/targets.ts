@@ -1,6 +1,7 @@
 // What each member of a group should be, from a scene and the two sliders (DESIGN 14.17).
 
 import { isEqual, type Json, type ResolvedType } from "@mixion/core";
+import { isLamp, sceneIns } from "../shared/scenes";
 
 /** By the id of an object and the name of an in. */
 export type Values = Record<string, Record<string, Json>>;
@@ -10,8 +11,6 @@ export interface Sliders {
   colorTemperature: number | null;
 }
 export const AS_IN_SCENE: Sliders = { brightness: 100, colorTemperature: null };
-
-export const isLamp = (type: ResolvedType | undefined): boolean => type?.lineage.includes("Lamp@1") ?? false;
 
 export function targetsOf(base: Values, { brightness, colorTemperature }: Sliders, typeOf: (id: string) => ResolvedType | undefined): Values {
   const targets: Values = {};
@@ -25,7 +24,7 @@ export function targetsOf(base: Values, { brightness, colorTemperature }: Slider
     }
     const target = { ...values };
     if (isLamp(type) && values.on === true) {
-      if (typeof values.brightness === "number") target.brightness = Math.max(1, Math.round((values.brightness * brightness) / 100));
+      if (typeof values.brightness === "number" && values.brightness > 0) target.brightness = Math.min(100, Math.max(1, Math.round((values.brightness * brightness) / 100)));
       if (colorTemperature !== null && type.ins.colorTemperature) {
         target.colorTemperature = colorTemperature;
         delete target.color; // A lamp has one or the other.
@@ -34,6 +33,19 @@ export function targetsOf(base: Values, { brightness, colorTemperature }: Slider
     targets[id] = target;
   }
   return targets;
+}
+
+/**
+ * What the sliders go on from when somebody has changed one member by itself. With the slider at half,
+ * a lamp at 40 counts as 80, and it can be more than 100.
+ */
+export function adjustedTo(before: Values[string], now: Values[string], { brightness }: Sliders, type: ResolvedType): Values[string] {
+  // A lamp that is off tells the brightness 0, which is not what it will be.
+  const isKnown = (name: string) => now[name] !== undefined && now[name] !== null && !(isLamp(type) && name === "brightness" && now[name] === 0);
+  const known = sceneIns(type).filter(isKnown);
+  const next = { ...before, ...Object.fromEntries(known.map((name) => [name, now[name]!])) };
+  if (isLamp(type) && typeof now.brightness === "number" && now.brightness > 0 && brightness > 0) next.brightness = (now.brightness * 100) / brightness;
+  return next;
 }
 
 /** Only what is different, so that a slider does not touch anything else. */

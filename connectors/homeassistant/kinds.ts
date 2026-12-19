@@ -22,6 +22,8 @@ export interface Kind {
   read(state: EntityState): Values;
   /** Outs that keep their value while it is off, when Home Assistant does not tell them. */
   keepsWhenOff?: string[];
+  /** What outs tell while it is off, whatever it remembers. Its ins keep what it remembers. */
+  tellsWhenOff?: Values;
   /** What to do when ins have been set. `isOn` is what it will be when earlier commands are done. */
   plan?(wanted: Values, state: EntityState, isOn: boolean): { commands: Command[]; later?: string[] };
   calls?: Record<string, (state: EntityState) => Command>;
@@ -117,6 +119,7 @@ function lightKind(entity: EntityState): Kind | undefined {
   return {
     type: hasColor || hasWhite ? `homeassistant.${name}@1` : "Lamp@1",
     keepsWhenOff: ["brightness", "color", "colorTemperature"],
+    tellsWhenOff: { brightness: 0 },
     read: (state) => {
       const { brightness, rgb_color, color_temp_kelvin, color_mode } = state.attributes;
       return {

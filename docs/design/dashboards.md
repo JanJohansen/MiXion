@@ -36,6 +36,8 @@ A dashboard is a page in MiXion with tiles that show and set things. It is not m
 
 **What a tile shows** is chosen from the type when the object is added: a switch for an in that is on or off, a slider or a list for one with a range or with choices, a button for something that happens once, and otherwise its value. A value that was just set is shown for 3 seconds. If the object has not answered by then, the tile shows how it really is.
 
+**A slider shows the out, and sets the in.** A lamp that is off tells the brightness 0, while its in still has what it will be when it is turned on (14.5).
+
 **A camera is only asked for pictures while somebody can see its tile,** and not while the page is behind another one.
 
 **What a flow decides.** A tile of the kind `button` or `text` is a port of the dashboard: a button is an event, and a text is an in that takes any value. The dashboard can then be put into a flow as a node, like any other object.
@@ -75,13 +77,17 @@ A scene is how a group of things should be, such as "Evening" in the kitchen. Mi
 | in `colorTemperature` | for all lamps that have it. Not set means as in the scene |
 | call `save` | make a scene, or replace it, from how the members are now |
 | call `forget` | remove a scene |
+| call `adjusted` | tell that one member was changed by itself, so that the sliders go on from there. It sets nothing |
+| in `showMembers` | whether the tile has a line for each member. Off from the start, and chosen in the editor for groups |
 | out `scene` | the one that was chosen last, or empty |
-| out `isChanged` | a slider has been moved since |
+| out `isChanged` | a slider has been moved, or a member changed in the tile, since |
 | outs `scenes`, `members` | the names of the scenes, and what belongs to the group |
 | out `values` | a detail: what each scene says |
 
 - **What a slider changes counts until a scene is chosen again.** `save` keeps it.
 - **The sliders only change lamps that are on in the scene.** A blind in the same scene stays where it is.
+- **The tile can have a line for each member,** with its name, a switch, and a slider for the brightness. What is not a lamp gets the control that it has in a tile of its own. The lines use the members directly, with the permissions of the one who looks at the page. If there is no room for all of it, the inside of the tile scrolls.
+- **A member that is changed in its line keeps that.** A lamp follows the slider from its own level, and one that was turned off stays off, until a scene is chosen again. What is changed elsewhere, such as at the switch on the wall, is not noticed by the sliders.
 - **Without a scene,** the sliders begin from how the lamps are when the first one is moved.
 - **A member that is offline is left out,** and is not set when it is back. A lamp that returns in the night must not turn itself on.
 - **Nothing is set after a restart.** The lamps may have been changed since.

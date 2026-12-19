@@ -15,21 +15,22 @@ export function useSetting(about: () => { object: RemoteObject; name: string; ha
   const { value: real } = useValue<Json>(() => portOf(given.value?.hasOut ? "outs" : "ins"));
   const pending = shallowRef<{ value: Json } | null>(null);
   const problem = ref("");
-  let isSending = false;
+  let sending: Promise<void> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const forget = () => {
     clearTimeout(timer);
     pending.value = null;
   };
   onScopeDispose(() => clearTimeout(timer));
-  watch(real, (value) => !isSending && value === pending.value?.value && forget());
+  watch(real, (value) => !sending && value === pending.value?.value && forget());
 
   /** A slider moves faster than values can be sent, so only the newest one waits. */
-  async function set(value: Json): Promise<void> {
+  function set(value: Json): Promise<void> {
     clearTimeout(timer);
     pending.value = { value };
-    if (isSending) return;
-    isSending = true;
+    return (sending ??= send());
+  }
+  async function send(): Promise<void> {
     problem.value = "";
     try {
       let sent: { value: Json } | null = null;
@@ -43,8 +44,8 @@ export function useSetting(about: () => { object: RemoteObject; name: string; ha
       problem.value = (error as Error).message;
       forget();
     } finally {
-      isSending = false;
+      sending = undefined;
     }
   }
-  return { value: computed(() => (pending.value ? pending.value.value : real.value)), problem, set };
+  return { value: computed(() => (pending.value ? pending.value.value : real.value)), problem, set, settled: () => sending ?? Promise.resolve() };
 }

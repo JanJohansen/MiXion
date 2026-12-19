@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One tile. It uses its object directly, with the permissions of whoever looks at the page.
-import type { Json, Port } from "@mixion/core";
+import type { Json } from "@mixion/core";
 import { useValue } from "@mixion/sdk/vue";
 import { useControls } from "@mixion/ui/controls";
 import Icon from "@mixion/ui/Icon.vue";
@@ -9,10 +9,11 @@ import { type ObjectItem, useLists } from "@mixion/ui/lists";
 import PluginArea from "@mixion/ui/PluginArea.vue";
 import { formatNumber, portTypeOf, shortText } from "@mixion/ui/text";
 import { computed, ref } from "vue";
-import { FLOW_KINDS, isFlowKind, mainPorts, type TileContent } from "../shared/tiles";
+import { FLOW_KINDS, isFlowKind, type TileContent } from "../shared/tiles";
 import GraphTile from "./GraphTile.vue";
+import MainInput from "./MainInput.vue";
+import { useMainControls } from "./main-controls";
 import ScenesTile from "./ScenesTile.vue";
-import { useSetting } from "./setting";
 import TalkTile from "./TalkTile.vue";
 import VideoTile from "./VideoTile.vue";
 
@@ -33,19 +34,10 @@ const kind = computed(() => kindOf(type.value, category.value));
 const icon = computed(() => props.tile.icon || iconOf(type.value, kind.value));
 const name = computed(() => props.tile.name || item.value?.descriptor.name || "");
 
-const ports = computed(() => (type.value && props.tile.kind === "object" ? mainPorts(type.value) : {}));
-const settingOf = (part: "toggle" | "set") =>
-  useSetting(() => {
-    const name = ports.value[part];
-    if (!name || !item.value) return undefined;
-    const hasOut = type.value!.outs[name]?.type === type.value!.ins[name]!.type;
-    return { object: item.value.object, name, hasOut };
-  });
-const { value: toggled, set: setToggle, problem: toggleProblem } = settingOf("toggle");
-const { value: setting, set: setSetting, problem: settingProblem } = settingOf("set");
-type Settable = Port & { min?: number; max?: number; step?: number; options?: string[]; label?: string };
-const setType = computed(() => type.value?.ins[ports.value.set ?? ""] as Settable | undefined);
-const isOn = computed(() => toggled.value === true);
+const { ports, isOn, setToggle, setType, setting, setSetting, press, problem: controlProblem } = useMainControls(() => ({
+  item: item.value,
+  type: props.tile.kind === "object" ? type.value : undefined,
+}));
 
 const shown = computed(() => props.tile.port || (ports.value.show ? `outs.${ports.value.show}` : ""));
 const shownType = computed(() => (type.value && shown.value ? portTypeOf(type.value, shown.value) : undefined));
@@ -82,19 +74,12 @@ const controls = useControls();
 const body = computed(() => controls?.bodies.value.get(type.value?.id ?? ""));
 
 const problem = ref("");
-async function call(object: ObjectItem["object"], name: string, args = {}) {
+async function pressButton() {
   problem.value = "";
-  const make = object.port(`calls.${name}` as never) as unknown as (args: object) => Promise<unknown>;
-  await Promise.resolve(make(args)).catch((error: Error) => (problem.value = error.message));
+  const make = props.dashboard.object.port("calls.press" as never) as unknown as (args: object) => Promise<unknown>;
+  await Promise.resolve(make({ button: portName.value })).catch((error: Error) => (problem.value = error.message));
 }
-const press = () => call(item.value!.object, ports.value.press!);
-const pressButton = () => call(props.dashboard.object, "press", { button: portName.value });
-const inputValue = (event: Event) => (event.target as HTMLInputElement).value;
-const slide = (event: Event) => {
-  const number = Number(inputValue(event));
-  return setSetting(setType.value!.type === "integer" ? Math.round(number) : number);
-};
-const trouble = computed(() => problem.value || toggleProblem.value || settingProblem.value);
+const trouble = computed(() => problem.value || controlProblem.value);
 </script>
 
 <template>
@@ -133,27 +118,8 @@ const trouble = computed(() => problem.value || toggleProblem.value || settingPr
     <PluginArea v-else-if="tile.kind === 'area' && body" :body :object="item!.object" :extra="height - body.height" />
     <VideoTile v-else-if="isVideo" :object="item!.object" :port="shown" />
     <template v-else-if="!flowKind">
-      <label v-if="setType?.type === 'enum'" class="line">
-        <select
-          :value="setting"
-          :aria-label="`${setType.label ?? ports.set} of ${name}`"
-          :disabled="!isOnline"
-          @change="setSetting(inputValue($event))"
-        >
-          <option v-for="option in setType.options" :key="option" :value="option">{{ option }}</option>
-        </select>
-      </label>
-      <label v-else-if="setType" class="line">
-        <input
-          type="range"
-          :min="setType.min"
-          :max="setType.max"
-          :step="setType.step ?? (setType.type === 'integer' ? 1 : 'any')"
-          :value="setting ?? setType.min"
-          :aria-label="`${setType.label ?? ports.set} of ${name}`"
-          :disabled="!isOnline"
-          @input="slide"
-        />
+      <label v-if="setType" class="line">
+        <MainInput :type="setType" :value="setting" :label="`${setType.label ?? ports.set} of ${name}`" :disabled="!isOnline" @set="setSetting" />
       </label>
       <button v-if="ports.press" type="button" :disabled="!isOnline" @click="press">Press</button>
       <p
@@ -237,13 +203,6 @@ strong {
 }
 .line {
   display: flex;
-}
-.line > * {
-  flex: 1;
-  min-width: 0;
-}
-input {
-  accent-color: var(--kind);
 }
 .big {
   overflow: hidden;

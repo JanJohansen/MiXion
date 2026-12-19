@@ -29,12 +29,18 @@ const lamps: Record<string, { on: boolean; brightness: number; colorTemperature:
 };
 for (const [key, now] of Object.entries(lamps)) {
   const lamp = await hub.share(WhiteLamp, { key, name: `Kitchen ${key}`, labels: { room: "Kitchen" } });
+  // As a real one: it is dark when it is off, and remembers what it was asked for.
+  const tell = () => {
+    lamp.outs.on.set(now.on);
+    lamp.outs.brightness.set(now.on ? now.brightness : 0);
+    lamp.outs.colorTemperature.set(now.colorTemperature);
+  };
+  tell();
   for (const name of ["on", "brightness", "colorTemperature"] as const) {
-    (lamp.outs[name] as any).set(now[name]);
     (lamp.ins[name] as any).onChange((value: never) => {
       if (value === null) return;
       now[name] = value;
-      (lamp.outs[name] as any).set(value);
+      tell();
       console.log(JSON.stringify(lamps));
     });
   }

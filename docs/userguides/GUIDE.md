@@ -42,7 +42,7 @@ The icons are to the far left, or at the bottom on a phone.
 2. Press "Add a tile", and choose a device, a graph, or a button or a text for flows.
 3. Drag a tile to move it, and drag its corner to change its size. Press "Done".
 
-**Scenes:** press "New group", choose the lamps, and save. Set the lamps as you like them, open the group again, write a name such as "Evening", and press "Save as it is now". The group can be a tile too.
+**Scenes:** press "New group", choose the lamps, and save. Set the lamps as you like them, open the group again, write a name such as "Evening", and press "Save as it is now". The group can be a tile too. Choose "Show each device in the tile" in the group to change its lamps one by one there, and make the tile higher if you want to see them all.
 
 **Together with flows:** a tile can be "A button for flows" or "A text from a flow". Find the dashboard among the devices in Flows, and link it there.
 

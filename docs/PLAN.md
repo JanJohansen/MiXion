@@ -125,6 +125,9 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 - Skills that are linked in a flow, other names for instructions and skills, and skills for a harness on another machine
 - An agent that makes whole plugins
 
+**Dashboards**
+- A panel that holds other tiles, and can show and hide them, such as the sliders of the lamps. Proposed on 2026-12-20, and to be agreed on first
+
 **Sound, video and phones**
 - Talking through the doorbell
 - Nodes for a microphone and a speaker that are connected to a machine, without a browser

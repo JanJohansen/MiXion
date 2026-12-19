@@ -2,7 +2,7 @@
 // Makes a group with scenes, or changes one: what belongs to it, and its scenes (DESIGN 14.17).
 import type { ResolvedType } from "@mixion/core";
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
-import { useValue } from "@mixion/sdk/vue";
+import { useHub, useValue } from "@mixion/sdk/vue";
 import FormDialog from "@mixion/ui/FormDialog.vue";
 import { ref } from "vue";
 import { sceneIns } from "../shared/scenes";
@@ -17,6 +17,8 @@ const emit = defineEmits<{ close: [] }>();
 
 const name = ref(props.group?.name ?? "");
 const members = ref<string[]>([]);
+const hub = useHub();
+const showMembers = ref(false);
 const isReady = ref(!props.group);
 const { value: scenes } = useValue(() => props.group?.object.outs.scenes);
 const scene = ref("");
@@ -31,6 +33,7 @@ async function attempt(action: () => Promise<unknown>) {
 }
 async function readMembers() {
   members.value = [...((await props.group!.object.outs.members.get()) ?? [])];
+  showMembers.value = (await props.group!.object.ins.showMembers.get()) ?? false;
   isReady.value = true;
 }
 if (props.group) void attempt(readMembers);
@@ -39,8 +42,13 @@ const saveMembers = () =>
   props.maker.calls.setMembers({ object: props.group!.object.id, members: members.value });
 async function submit() {
   const wanted = name.value.trim();
-  if (!props.group) return props.maker.calls.make({ name: wanted, members: members.value });
+  if (!props.group) {
+    const { object } = await props.maker.calls.make({ name: wanted, members: members.value });
+    if (showMembers.value) await hub.object(object, "Scenes@1").ins.showMembers.set(true);
+    return;
+  }
   await saveMembers();
+  await props.group.object.ins.showMembers.set(showMembers.value);
   if (wanted !== props.group.name) await props.group.object.calls.rename({ name: wanted });
 }
 async function saveScene() {
@@ -72,6 +80,7 @@ function remove() {
     <fieldset>
       <legend>What belongs to it</legend>
       <ObjectPicker v-model="members" :fits is-many />
+      <label class="check"><input v-model="showMembers" type="checkbox" /> Show each device in the tile</label>
     </fieldset>
     <fieldset v-if="group">
       <legend>Scenes</legend>

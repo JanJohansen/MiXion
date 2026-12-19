@@ -42,7 +42,7 @@ export class Entity {
   /** The ins that the type has, with their defaults. */
   readonly #ins = new Map<string, Json>();
   #state: EntityState;
-  /** What Home Assistant says, or null without a connection or if the device cannot be reached. */
+  /** What Home Assistant says and what a lamp that is off remembers, or null if it cannot be reached. */
   #actual: Values;
   #isLive = true;
   /** When something last happened, for kinds with events. */
@@ -123,7 +123,7 @@ export class Entity {
     const ins = Object.fromEntries([...this.#ins].map(([port, value]) => [port, actual[port] ?? value]));
     const name = String(this.#state.attributes.friendly_name ?? id);
     const object = (await hub.share(kind.type, {
-      ...{ key: id, name, labels, ins, outs: actual },
+      ...{ key: id, name, labels, ins, outs: this.#told(actual, this.#state) },
       history: (port, period) => this.#past(port, period),
     })) as OwnedObject;
     this.#object = object;
@@ -163,7 +163,7 @@ export class Entity {
         before = undefined;
         return;
       }
-      const value = this.#kind.read(state)[name] ?? null;
+      const value = this.#told(this.#kind.read(state), state)[name] ?? null;
       // Something else about the entity has changed.
       if (before !== undefined && isEqual(value, before)) return;
       moments.push({ time: state.time, value });
@@ -198,13 +198,19 @@ export class Entity {
     return values;
   }
 
+  /** What the outs tell. A lamp that is off gives no light, though it remembers its brightness. */
+  #told(values: Values, { state }: EntityState): Values {
+    return state === "off" ? { ...values, ...this.#kind.tellsWhenOff } : values;
+  }
+
   #show(): void {
     const { outs } = this.#object ?? {};
     if (!outs) return;
-    const names = this.#isLive ? Object.keys(this.#actual) : Object.keys(this.#kind.read(this.#state));
+    const told = this.#told(this.#actual, this.#state);
+    const names = this.#isLive ? Object.keys(told) : Object.keys(this.#kind.read(this.#state));
     for (const name of names) {
       const out = outs[name]!;
-      if (this.#isLive) out.set(this.#actual[name] ?? null);
+      if (this.#isLive) out.set(told[name] ?? null);
       else out.set(out.value, { stale: true });
     }
   }
@@ -298,8 +304,8 @@ export class Entity {
       // Brightness that was set while the lamp was off waits until it is turned on.
       if (held !== undefined && this.#actual.on !== true) continue;
       delete this.#wanted[port];
-      const { ins, outs } = this.#object!;
-      const actual = (outs[port]?.value ?? whenUnknown) as Json;
+      const { ins } = this.#object!;
+      const actual = this.#actual[port] ?? whenUnknown;
       if (isEqual(ins[port]!.value, actual) || isSame(port, ins[port]!.value as Json, actual)) continue;
       this.#reflecting.set(port, actual);
       // An in with an exclusive link refuses this, and then keeps what the link says.
