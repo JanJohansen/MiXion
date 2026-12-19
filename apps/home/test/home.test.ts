@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { type Descriptor, EVERYTHING, NOTHING, type Offer } from "@mixion/core";
 import { addressIn, hashOf, parseAddress, urlInFrame } from "../web/address";
-import { changesOf, choicesFor, contentsOf, describePermissions, entriesToAdd, temporaryId } from "../web/logic";
+import { changesOf, choicesFor, contentsOf, describePermissions, entriesToAdd, profileOf, temporaryId, withProfile } from "../web/logic";
 
 test("the address of the page leads to what an app shows, and back", () => {
   const origin = "http://localhost:7400";
@@ -31,8 +31,20 @@ test("permissions are described in words", () => {
     "share Lamp, x.*; read and control everything",
   );
   expect(describePermissions(EVERYTHING)).toBe(
-    "share, read, control and create everything; record history; approve devices and plugins",
+    "share, read, control, edit and create everything; act for others with everything; record history; approve devices and plugins",
   );
+});
+
+test("a profile is recognised by its permissions, and keeps what a device shares", () => {
+  const wants = { ...NOTHING, share: ["AudioStation"], read: ["*"], control: ["*"] };
+  expect(profileOf(wants)).toBe("user"); // What a browser asks for.
+  for (const name of ["user", "developer"] as const) {
+    expect(withProfile(name, wants)).toMatchObject({ share: ["AudioStation"], admin: false });
+    expect(profileOf(withProfile(name, wants))).toBe(name);
+  }
+  expect(withProfile("user", wants).edit).toEqual([]);
+  expect(profileOf(withProfile("administrator", wants))).toBe("administrator");
+  expect(profileOf({ ...wants, read: ["Lamp"] })).toBe("");
 });
 
 test("only settings that have been changed are sent", () => {

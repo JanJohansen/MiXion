@@ -141,13 +141,13 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
     events.started.emit({ session: session.id });
     return session;
   };
-  calls.start.handle(async ({ agent, text, pictures = [], thinking = "", readAloud = "agent" }, { by, may, source }) => {
+  calls.start.handle(async ({ agent, text, pictures = [], thinking = "", readAloud = "agent" }, { by, may, source, asker }) => {
     if (!text.trim() && pictures.length === 0) throw new MixionError("invalid_value", "The question is empty");
     const startedBy = { device: by.device, node: source?.split("#")[0] ?? "" };
     const ins = { ...(thinking && { thinking }), ...(readAloud !== "agent" && { readAloud }) };
     const session = await open(agent, { startedBy, maySystem: may.includes("system"), ins });
     try {
-      await session.calls.send({ text, ...(pictures.length > 0 && { pictures }) });
+      await (asker ? session.as(asker) : session).calls.send({ text, ...(pictures.length > 0 && { pictures }) });
     } catch (error) {
       // Nobody asked for an empty conversation.
       await hub.removeObject(session.id).catch(() => {});

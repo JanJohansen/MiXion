@@ -43,8 +43,8 @@ export function splitType(type: string): { name: string; version: number } {
 }
 
 /** Nodes that work with sound are fine. Others with these tags could give an agent more than it has. */
-export function canBeNode({ tags }: ResolvedType): boolean {
-  if (tags.includes("system")) return false;
+export function canBeNode({ tags, lineage }: ResolvedType): boolean {
+  if (tags.includes("system") || lineage.includes("Dashboard@1")) return false; // A page is not made in a flow.
   return tags.includes("audio") || !tags.some((tag) => NEVER.includes(tag));
 }
 

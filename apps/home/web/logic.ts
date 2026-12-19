@@ -1,19 +1,34 @@
 // The parts of the administration that can be tested without a browser.
 
-import { ACTIONS, type Descriptor, isEqual, type Json, type Offer, type Permissions, type Port } from "@mixion/core";
+import { ACTIONS, type Descriptor, isEqual, type Json, NOTHING, type Offer, type Permissions, type Port, PROFILES } from "@mixion/core";
 import { newId } from "@mixion/ui/text";
+
+export type Profile = keyof typeof PROFILES;
+
+/** The profile with exactly these permissions. What it shares is its own business, such as a microphone. */
+export function profileOf(permissions: Permissions): Profile | "" {
+  const isSame = (profile: Permissions) => isEqual({ ...profile, share: [] }, { ...NOTHING, ...permissions, share: [] });
+  return (Object.keys(PROFILES) as Profile[]).find((name) => isSame(PROFILES[name])) ?? "";
+}
+
+/** The permissions of a profile, and what the device shares already or wants to. */
+export function withProfile(name: Profile, { share }: Permissions): Permissions {
+  return { ...PROFILES[name], share: PROFILES[name].share.length > 0 ? PROFILES[name].share : share };
+}
 
 /** Such as "share Lamp; read and control everything". */
 export function describePermissions(permissions: Permissions): string {
   const groups = new Map<string, string[]>();
   for (const action of ACTIONS) {
-    const list = permissions[action];
-    if (list.length === 0) continue;
+    const list = permissions[action] ?? []; // A hub from before has fewer.
+    if (list.length === 0 || action === "act") continue;
     const types = list.includes("*") ? "everything" : list.join(", ");
     groups.set(types, [...(groups.get(types) ?? []), action]);
   }
   const join = (words: string[]) => words.join(", ").replace(/, ([^,]*)$/, " and $1");
   const parts = [...groups].map(([types, actions]) => `${join(actions)} ${types}`);
+  const act = permissions.act ?? [];
+  if (act.length > 0) parts.push(`act for others with ${act.includes("*") ? "everything" : act.join(", ")}`);
   if (permissions.record) parts.push("record history");
   if (permissions.code && !permissions.admin) parts.push("write code for flows");
   if (permissions.system && !permissions.admin) parts.push("let programs use files and commands");

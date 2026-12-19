@@ -5,7 +5,7 @@
 // carry the id of the request that started it.
 
 import type { ErrorCode, Problem } from "./errors";
-import type { Flag, Permissions, Wants } from "./permissions";
+import type { Action, Flag, Permissions, Wants } from "./permissions";
 import type { Definition, Json, ResolvedType, TypeDef, TypeId } from "./types";
 
 export const PROTOCOL_VERSION = 1;
@@ -118,6 +118,8 @@ export interface ShareOptions {
 export type WatchTopic = "types" | "offers" | "links";
 
 type Update = { value: Json } | { patch: Json };
+/** The pass that came with a call. This is then done for the one who made it (DESIGN 12.3). */
+type OnBehalf = { pass?: string };
 type Moment = { seq: number; time: number };
 
 /** Sent by both sides. */
@@ -137,7 +139,7 @@ type CommonMessage =
   | { op: "opened"; sub: number; port?: string; type?: string; channel?: number; run: string; seq: number }
   | { op: "closed"; sub: number; port: string; code: ErrorCode }
   | ({ op: "history"; id: number; object: string; port: string } & HistoryQuery)
-  | { op: "remove"; id: number; object: string };
+  | { op: "remove"; id: number; object: string; pass?: string };
 
 /** Receives a stream. An in gives what it is linked to. */
 export interface OpenOptions {
@@ -169,11 +171,15 @@ export type ClientMessage =
   | { op: "stored"; id: number; key: string }
   | { op: "offer"; id: number; type: TypeId; label?: string; category?: string }
   | { op: "offer.remove"; id: number; type: TypeId }
-  | ({ op: "create"; id: number; type: TypeId; ins?: Record<string, Json> } & Partial<ShareOptions>)
+  | ({ op: "create"; id: number; type: TypeId; ins?: Record<string, Json> } & Partial<ShareOptions> & OnBehalf)
   | ({ op: "discover"; id: number } & DiscoverQuery)
   | { op: "watch"; id: number; topic: WatchTopic }
-  | ({ op: "set"; id: number; object: string; port: string } & Update)
-  | { op: "call"; id: number; object: string; call: string; args?: Json }
+  | ({ op: "set"; id: number; object: string; port: string } & Update & OnBehalf)
+  | ({ op: "call"; id: number; object: string; call: string; args?: Json } & OnBehalf)
+  /** Nothing more is done for the one who asked. */
+  | { op: "pass.end"; pass: string }
+  /** Which of these objects may the one who asked read, or something else? */
+  | { op: "may"; id: number; pass: string; action: Action; objects: string[] }
   /** This client answers for the history of these ports. An empty list ends it. */
   | { op: "history.provide"; id: number; object: string; ports: string[] }
   | { op: "link"; id: number; from: string; to: string; exclusive?: boolean }
@@ -208,6 +214,8 @@ export type HubMessage =
       object: string;
       port: string;
       by: Identity;
+      /** The device that does it for them. */
+      through?: Identity;
       /** The port that the value comes from, if a link set it. */
       source?: string;
       stale?: boolean;
@@ -220,9 +228,23 @@ export type HubMessage =
   | { op: "in.stale"; object: string; port: string; source: string; stale: boolean }
   /** A link to an in is gone. */
   | { op: "in.unlinked"; object: string; port: string; source: string }
-  /** `may` has the permissions of `by` that are not about types. */
-  | { op: "call"; id: number; object: string; call: string; args: Json; by: Identity; may: Flag[]; source?: string }
-  | ({ op: "create"; id: number; type: TypeId; ins: Record<string, Json>; by: Identity } & ShareOptions);
+  /**
+   * `may` has the permissions of `by` that are not about types. With the `pass`, the owner can do
+   * something for them. It ends with the result, unless that has `keep: true`.
+   */
+  | {
+      op: "call";
+      id: number;
+      object: string;
+      call: string;
+      args: Json;
+      by: Identity;
+      through?: Identity;
+      may: Flag[];
+      pass?: string;
+      source?: string;
+    }
+  | ({ op: "create"; id: number; type: TypeId; ins: Record<string, Json>; by: Identity; through?: Identity } & ShareOptions);
 
 export type Message = ClientMessage | HubMessage;
 

@@ -1,7 +1,7 @@
 // Flows that agents can use as tools (DESIGN 14.7). Each is an object of the type `Tool`, such as the
 // node "Tool for agents", with a name and a description that the model reads.
 
-import type { DefinitionOf, Discovery, Hub, RemoteObject } from "@mixion/sdk";
+import type { Asker, DefinitionOf, Discovery, Hub, RemoteObject } from "@mixion/sdk";
 
 type ToolObject = RemoteObject<DefinitionOf<"Tool@1">>;
 
@@ -62,7 +62,7 @@ export class FlowTools {
   }
 
   /** Runs the flow, and returns what it answers. The tool itself decides how long it may take. */
-  async use(id: string, text: string): Promise<string> {
+  async use(id: string, text: string, asker?: Asker): Promise<string> {
     const object = this.#known.get(id)?.object;
     if (!object) throw new Error("This tool is not there any more");
     const { promise, resolve, reject } = Promise.withResolvers<string>();
@@ -77,7 +77,7 @@ export class FlowTools {
       if (!this.#known.get(id)?.object.online) reject(new Error("The flow was stopped before it answered"));
     }, CHECK_MS);
     try {
-      ({ use } = await object.calls.use({ text }));
+      ({ use } = await (asker ? object.as(asker) : object).calls.use({ text }));
       const result = early.get(use);
       if (result) finish(result);
       return await promise;

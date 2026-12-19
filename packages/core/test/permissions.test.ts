@@ -15,6 +15,7 @@ import {
   NOTHING,
   parsePermissions,
   type Permissions,
+  completePermissions,
   permissionsBeyond,
   type Session,
   TypeRegistry,
@@ -138,7 +139,13 @@ test("permissions from outside are checked", () => {
 
 // --- In the broker ---
 
-type Client = { session: Session; log: any[]; ask(message: object): Promise<any> };
+type Client = {
+  session: Session;
+  log: any[];
+  /** It goes on acting for those who call it. */
+  keep?: boolean;
+  ask(message: object): Promise<any>;
+};
 
 /** A gate that lets everybody in, as the identity that the test chooses. */
 class TestGate implements Gate {
@@ -182,7 +189,7 @@ function setUp(permissions: Record<string, Partial<Permissions>>) {
         if (["set", "call", "create", "remove", "history"].includes(message.op)) {
           const { id } = message as { id: number };
           if (message.op === "create") void ask({ op: "share", key: message.key, type: message.type, created: true });
-          queueMicrotask(() => session.receive({ op: "result", id, value: {}, entries: [] }));
+          queueMicrotask(() => session.receive({ op: "result", id, value: {}, entries: [], ...(client.keep && { keep: true }) }));
         }
         if (message.op === "subscribe") {
           const [port] = message.ports;
@@ -200,7 +207,8 @@ function setUp(permissions: Record<string, Partial<Permissions>>) {
         session.receive({ ...message, id });
       }).then((answer) => (answer.op === "error" ? answer.code : "ok"));
     session.receive({ op: "hello", protocol: 1, uid });
-    return { session, log, ask };
+    const client: Client = { session, log, ask };
+    return client;
   };
   return { gate, broker, audit, permit, connect };
 }
@@ -457,4 +465,123 @@ test("a client that has not been let in cannot do anything", async () => {
     expect(await user.ask(message)).toBe("awaiting_approval");
   }
   expect(broker.clients().map(({ uid }) => uid)).toEqual(["owner"]);
+});
+
+const BOARD = { name: "acme.Board", version: 1, ins: { page: "number", tiles: { type: "string", edit: true } }, calls: { press: {}, rename: { edit: true } } };
+
+test("to use something and to change it are two permissions", async () => {
+  const { connect, permit, broker } = setUp({ owner: { share: ["*"] }, user: { read: ["*"], control: ["*"] } });
+  const [owner, user] = [connect("owner"), connect("user")];
+  await owner.ask({ op: "type.define", def: BOARD });
+  const derived = { name: "acme.Office", version: 1, extends: ["acme.Board@1"] };
+  expect(await owner.ask({ op: "type.define", def: { ...derived, ins: { tiles: "string" } } })).not.toBe("ok");
+  await owner.ask({ op: "type.define", def: derived });
+  await owner.ask({ op: "share", key: "board", type: "acme.Office@1" });
+  await owner.ask({ op: "share", key: "source", type: "acme.Board@1" });
+  const object = "owner/board";
+  const uses = [
+    { op: "set", object, port: "ins.page", value: 2 },
+    { op: "call", object, call: "press" },
+  ];
+  const edits = [
+    { op: "set", object, port: "ins.tiles", value: "a" },
+    { op: "call", object, call: "rename" },
+    { op: "link", from: "owner/source#ins.tiles", to: `${object}#ins.tiles` },
+  ];
+  const all = async (messages: object[]) => Promise.all(messages.map((message) => user.ask(message)));
+  expect(await all(uses)).toEqual(["ok", "ok"]);
+  expect(await all(edits)).toEqual(["denied", "denied", "denied"]);
+
+  permit("user", { read: ["*"], edit: ["acme.Board"] });
+  broker.permissionsChanged("user");
+  expect(await all(uses)).toEqual(["denied", "denied"]);
+  expect((await all(edits)).slice(0, 2)).toEqual(["ok", "ok"]);
+});
+
+describe("a program that acts for whoever asks", () => {
+  const ask = { op: "call", object: "harness/session", call: "identify" };
+  async function setUpHarness() {
+    const all = setUp({
+      owner: { share: ["*"] },
+      harness: { share: ["*"], read: ["*"], act: ["Lamp", "acme.*"] },
+      user: { read: ["*"], control: ["*"] },
+      maker: { read: ["*"], control: ["*"], edit: ["*"], create: ["*"], admin: true },
+      guest: { read: ["Lamp"], control: ["Lamp"] },
+    });
+    const [owner, harness, user, maker, guest] = ["owner", "harness", "user", "maker", "guest"].map((uid) => all.connect(uid)) as Client[];
+    await owner!.ask({ op: "type.define", def: BOARD });
+    await owner!.ask({ op: "share", key: "lamp", type: "Lamp@1" });
+    await owner!.ask({ op: "share", key: "board", type: "acme.Board@1" });
+    await owner!.ask({ op: "share", key: "switch", type: "Switchable@1" });
+    await harness!.ask({ op: "share", key: "session", type: "Lamp@1" });
+    return { ...all, owner: owner!, harness: harness!, user: user!, maker: maker!, guest: guest! };
+  }
+  const passOf = (harness: Client): string => harness.log.filter(({ op }) => op === "call").at(-1).pass;
+  const on = { op: "set", object: "owner/lamp", port: "ins.on", value: true };
+  const tiles = { op: "set", object: "owner/board", port: "ins.tiles", value: "a" };
+
+  test("may do what both of them may, and nothing by itself", async () => {
+    const { harness, user, maker, owner, audit } = await setUpHarness();
+    expect(await harness.ask(on)).toBe("denied");
+    harness.keep = true;
+    await user.ask(ask);
+    const forUser = { pass: passOf(harness) };
+    expect(await harness.ask({ ...on, ...forUser })).toBe("ok");
+    expect(await harness.ask({ ...tiles, ...forUser })).toBe("denied");
+    // The limit of the harness itself.
+    expect(await harness.ask({ op: "set", object: "owner/switch", port: "ins.on", value: true, ...forUser })).toBe("denied");
+    expect(owner.log.findLast(({ op }) => op === "set")).toMatchObject({ by: { device: "user" }, through: { device: "harness" } });
+    expect(audit).toContain("user set owner/lamp#ins.on");
+
+    await maker.ask(ask);
+    const forMaker = { pass: passOf(harness) };
+    expect(await harness.ask({ ...tiles, ...forMaker })).toBe("ok");
+    expect(await harness.ask({ ...tiles, ...forUser })).toBe("denied"); // Each has their own.
+    expect(await harness.ask({ op: "call", object: "owner/board", call: "rename", ...forMaker })).toBe("ok");
+    // An administrator's other permissions do not follow along through a program that lacks them.
+    expect(owner.log.findLast(({ op }) => op === "call").may).toEqual([]);
+  });
+
+  test("is told what they may see", async () => {
+    const { harness, guest, user } = await setUpHarness();
+    const objects = ["owner/lamp", "owner/board", "owner/switch", "owner/none"];
+    const seen = async (client: Client, action: string) => {
+      harness.keep = true;
+      await client.ask(ask);
+      await harness.ask({ op: "may", pass: passOf(harness), action, objects });
+      return harness.log.findLast(({ op, objects }) => op === "result" && objects).objects;
+    };
+    expect(await seen(user, "read")).toEqual(["owner/lamp", "owner/board"]);
+    expect(await seen(user, "edit")).toEqual([]);
+    expect(await seen(guest, "read")).toEqual(["owner/lamp"]);
+  });
+
+  test("only while they ask, and with the permissions they have now", async () => {
+    const { harness, user, owner, permit } = await setUpHarness();
+    harness.keep = false;
+    await user.ask(ask);
+    expect(await harness.ask({ ...on, pass: passOf(harness) })).toBe("denied");
+
+    harness.keep = true;
+    await user.ask(ask);
+    const pass = passOf(harness);
+    expect(await owner.ask({ ...on, pass })).toBe("denied"); // It belongs to the harness.
+    permit("user", { read: ["*"] });
+    expect(await harness.ask({ ...on, pass })).toBe("denied");
+    permit("user", { control: ["Lamp"] });
+    expect(await harness.ask({ ...on, pass })).toBe("ok");
+    harness.session.receive({ op: "pass.end", pass });
+    expect(await harness.ask({ ...on, pass })).toBe("denied");
+  });
+
+  test("and others get no pass", async () => {
+    const { user, owner } = await setUpHarness();
+    await user.ask({ op: "call", object: "owner/lamp", call: "identify" });
+    expect(owner.log.findLast(({ op }) => op === "call").pass).toBeUndefined();
+  });
+});
+
+test("permissions from before `edit` was one of its own can still be read", () => {
+  const { edit, act, ...old } = { ...NOTHING, read: ["*"], control: ["Lamp"] };
+  expect(completePermissions(old)).toEqual({ ...NOTHING, read: ["*"], control: ["Lamp"], edit: ["Lamp"] });
 });

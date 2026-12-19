@@ -23,7 +23,7 @@ const found = computed(() =>
     .flatMap(({ descriptor }) => {
       const { id, name, labels, internal } = descriptor;
       const type = types.value.get(descriptor.type);
-      if (!type || internal || type.tags.includes("system") || !fits(type)) return [];
+      if (!type || internal || type.tags.includes("system") || type.lineage.includes("Dashboard@1") || !fits(type)) return [];
       const ports = portsOf?.(type) ?? [["", {}] as const];
       return ports
         .map(([port, { label = port }]) => ({

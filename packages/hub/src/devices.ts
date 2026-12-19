@@ -13,6 +13,7 @@ import {
   NOTHING,
   type Permissions,
   permissionsBeyond,
+  PROFILES,
   randomId,
   type Session,
 } from "@mixion/core";
@@ -134,7 +135,7 @@ export class Devices implements Gate {
       throw new MixionError("denied", "The setup code is not right");
     }
     this.#setupCode = null;
-    const key = this.#enrol(session.uid, session.name, EVERYTHING);
+    const key = this.#enrol(session.uid, session.name, PROFILES.administrator);
     this.broker.audit({ device: session.uid }, "set up", session.uid, session.name);
     this.#letIn(session, key);
   }

@@ -7,7 +7,7 @@ import { here, root } from "./place.mjs";
 const data = mkdtempSync(here + "/data-"), errors = []; let out = "", browser, page, p, lamp; const asked = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (...t) => console.log("ok  ", ...t);
 const env = { ...process.env, MIXION_KEYS: data + "/keys" };
-const start = async (root) => { out = ""; p = spawn("bun", ["mixion", "start", "--port", "7498", "--hub-port", "7499", "--data", data], { cwd: root, env }); p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (out += d)); while (!out.includes("Open http")) await sleep(100); };
+const start = async (root) => { out = ""; p = spawn("bun", ["mixion", "start", "--port", "7498", "--hub-port", "7499", "--data", data], { cwd: root, env }); p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (out += d)); while (!out.includes("Open http")) { if (p.exitCode !== null) throw new Error("MiXion has stopped"); await sleep(100); } };
 const kill = (q) => { try { execSync(`taskkill /PID ${q.pid} /T /F`, { stdio: "ignore" }); } catch {} };
 const textOf = (c) => typeof c === "string" ? c : (c ?? []).map((x) => x.text ?? "").join("");
 const DICE = `import { Type } from "typebox";

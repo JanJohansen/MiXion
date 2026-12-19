@@ -963,7 +963,7 @@ Browsers keep their key in localStorage. Other programs keep it in a file in `~/
 
 1. A device connects with an unknown UID and says which types it wants to share and use.
 2. The hub shows it as waiting, with a short code that the device also displays or logs.
-3. The administrator compares the code, adjusts the permissions and approves.
+3. The administrator compares the code, chooses a profile for a browser (12.4) or adjusts the permissions, and approves.
 4. The hub sends the key. The device stores it and uses it from then on.
 
 A known UID with a missing or wrong key must be approved again. A reflashed lamp gets its links back this way, but nobody can take over its identity.
@@ -1015,7 +1015,7 @@ A type definition is only a description and needs no approval. But a type name i
 - The hub checks all values, arguments and message sizes. Owners can rely on what they receive matching the type.
 - **Owners are told what a caller may do.** The hub cannot know what a call leads to. With each call, the owner therefore gets `may`: which of `record`, `code`, `system` and `admin` the caller has. A harness uses this to decide who may say yes to a command.
 
-**To use and to edit are two things.** Somebody may press the buttons of a dashboard without being allowed to change its tiles. A type marks such an in or call with `edit: true`, and it then needs `edit` instead of `control`. Examples are the tiles of a dashboard, the nodes of a flow and the members of a group.
+**To use and to edit are two things.** Somebody may press the buttons of a dashboard without being allowed to change its tiles. A type marks such an in or call with `edit: true`, and it then needs `edit` instead of `control`. Examples are the tiles of a dashboard, the nodes of a flow, the scenes and members of a group, the settings of an agent, and what the Recorder keeps. To start and stop a flow is use, and to deploy it is to edit.
 
 - A type that extends another cannot take the mark away. To add or remove it on a port that exists is not a compatible change.
 - A link to such an in or call needs `edit` too.
@@ -1033,6 +1033,7 @@ A type definition is only a description and needs no approval. But a type name i
 - **The owner sees who is behind it.** `by` is the one who asked, and `through` the device that acted. The log has both.
 - **An object cannot pass it on.** An object that is called with a pass does not get one itself, unless its device also has `act`.
 - **To read** is not checked in this way. The harness asks the hub what the one who asked may see, with the op `may`, and leaves out the rest.
+- **The permissions that an owner is told about,** such as `system`, are those that both the one who asked and the device have.
 
 ### 12.4 Users
 
@@ -1517,9 +1518,9 @@ The event `piece` is a part of an answer and where in the text it belongs, and `
 
 An agent acts for whoever asks it (12.3). It may do what that person may do, within the rules of the agent and the limits of the harness.
 
-- **Each question has its own asker,** also when several people write in the same conversation. A question that waited while the harness was restarted must be asked again, since nobody is behind it any more.
-- **In a flow nobody asks.** The agent acts for the one who deployed the flow, as its links do.
-- **An administrator can decide otherwise for an agent,** with a profile that it then has for everybody who asks it.
+- **Each question has its own asker,** also when several people write in the same conversation. If a question waited while the harness was restarted, nobody is behind it any more. An agent that uses things in MiXion then says that it must be asked again.
+- **In a flow nobody asks.** The agent should act for the one who deployed the flow. This is not built yet: the links of a flow belong to the flow server, so the agent acts with the permissions of that, which are `control` and `edit` for everything. Its own rules still count.
+- **An administrator should be able to decide otherwise for an agent,** with a profile that it then has for everybody who asks it. This is not built yet either.
 - **It asks before it edits,** whatever its rules say. The person can answer "always in this conversation", but not for a deploy.
 
 Some ins of the agent also decide what it may do, and also where it works with files and which skills it has. They are not a part of the definition that a conversation keeps: a change counts in all of its conversations from the next question, so that something can be taken away. Without its agent, a conversation may do nothing.
@@ -1800,7 +1801,7 @@ The connector `cameras` gets video and sound straight from cameras on the networ
 
 A dashboard is a page in MiXion with tiles that show and set things. It is not made for one tablet: the same one works on a wall, on a computer and on a phone. The app Dashboards shows them, and has the editor.
 
-**Each dashboard is an object** with the standard type `Dashboard@1`, which the hub saves. Its in `content` has the tiles and how they are placed, so everybody who has it open sees a change at once. Who may see and change it is decided by permissions, as for any other object.
+**Each dashboard is an object** with the standard type `Dashboard@1`, which the hub saves. Its in `content` has the tiles and how they are placed, so everybody who has it open sees a change at once. Who may see and change it is decided by permissions, as for any other object: `content` needs `edit`, and what the tiles do needs `control` of the objects behind them. The app hides its button Edit from those who may not.
 
 | Part of `content` | What it has |
 |---|---|

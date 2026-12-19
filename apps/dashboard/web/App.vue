@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The dashboards, the groups with scenes, and the dashboard that is shown (DESIGN 14.16).
-import type { Json } from "@mixion/core";
+import { type Json, matchesPattern } from "@mixion/core";
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { ApprovalGate, useHub, useStatus, useValue } from "@mixion/sdk/vue";
 import Icon from "@mixion/ui/Icon.vue";
@@ -46,6 +46,14 @@ const dashboard = computed(() => current.value?.object as unknown as Dashboard |
 const { value } = useValue(() => dashboard.value?.ins.content);
 const content = computed(() => value.value as Content | null | undefined);
 const isEmpty = computed(() => Object.keys(content.value?.tiles ?? {}).length === 0);
+
+const permissions = shallowRef(hub.permissions);
+onScopeDispose(hub.onStatus(() => (permissions.value = hub.permissions)));
+/** Others can use the dashboard. A hub from before has no such permission, and decides itself. */
+const canEdit = computed(() => {
+  const { edit } = permissions.value;
+  return !edit || (current.value?.descriptor.lineage ?? []).some((type) => edit.some((pattern) => matchesPattern(pattern, type)));
+});
 
 const problem = ref("");
 async function attempt(action: () => Promise<unknown>) {
@@ -170,12 +178,12 @@ const opened = shallowRef<{ group?: { object: Group; name: string } } | null>(nu
               </button>
               <button type="button" class="main" @click="editing = ''">Done</button>
             </template>
-            <button v-else type="button" :disabled="!current.descriptor.online" @click="editing = currentId!">
+            <button v-else-if="canEdit" type="button" :disabled="!current.descriptor.online" @click="editing = currentId!">
               <Icon name="pencil-simple" />Edit
             </button>
           </header>
           <p v-if="isEmpty" class="dim">
-            {{ isEditing ? "Add the first tile." : "There are no tiles yet. Choose Edit to add some." }}
+            {{ isEditing ? "Add the first tile." : canEdit ? "There are no tiles yet. Choose Edit to add some." : "There are no tiles yet." }}
           </p>
           <Board ref="board" :key="currentId" :content :is-editing @change="change" @open="form = { tile: $event }" />
         </template>

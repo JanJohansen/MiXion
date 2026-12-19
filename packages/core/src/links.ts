@@ -2,7 +2,6 @@
 
 import { type ErrorCode, MixionError, type Problem } from "./errors";
 import type { Feed, Receiver } from "./feeds";
-import type { Flag } from "./permissions";
 import { type HubMessage, type Identity, type LinkInfo, splitPortRef } from "./protocol";
 import type { Field, Json, PortType } from "./types";
 import { isPlainObject, own } from "./util";
@@ -30,7 +29,8 @@ export interface LinkContext {
   /** Sets an in once, as if somebody had done it by hand. */
   setOnce(link: Link, target: Target, value: Json): Promise<unknown>;
   /** The permissions of somebody that are not about types. */
-  flagsOf(by: Identity): Flag[];
+  /** Makes a call on an object of this owner. */
+  call(target: Target, message: { object: string; call: string; args: Json; by: Identity; source: string }): Promise<unknown>;
   onChange(link: Link): void;
 }
 
@@ -123,7 +123,7 @@ export class Link implements Receiver {
     }
     const call = port.slice("calls.".length);
     const { createdBy: by } = this.stored;
-    this.#watch(target.request({ op: "call", object, call, args, by, may: this.context.flagsOf(by), source: this.from }));
+    this.#watch(this.context.call(target, { object, call, args, by, source: this.from }));
   }
 
   /** The target is back, and needs to know what the source has. */

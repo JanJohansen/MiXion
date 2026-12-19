@@ -2,10 +2,10 @@
 // person is asked each time before one is deployed, and saves the code that an agent has written.
 
 import { isEqual, isPlainObject, type Json, MixionError, own, parseDefinition, type PortType, type ResolvedType } from "@mixion/core";
-import type { DefinitionOf, RemoteObject, ValueOf } from "@mixion/sdk";
+import type { Asker, DefinitionOf, RemoteObject, ValueOf } from "@mixion/sdk";
 import { canBeNode, type Catalog, findNodes, portsText, splitType } from "./flow-catalog";
 import { contentOf, type Content, differences, type Link, type Node, splitEnd } from "./flow-content";
-import { fitValue, type House, type Rules } from "./house";
+import { actingOn, fitValue, type House, type Right, type Rules } from "./house";
 import type { AgentTool, Allow, WrittenCode } from "./program";
 
 type FlowObject = RemoteObject<DefinitionOf<"Flow@1">>;
@@ -46,7 +46,15 @@ export class FlowAuthor {
     readonly catalog: Catalog,
   ) {}
 
-  tools(rules: Rules, mode: FlowMode): AgentTool[] {
+  /** Somebody who may not change flows gets no tools for that. */
+  async modeFor(mode: FlowMode, asker: Asker): Promise<FlowMode> {
+    if (mode !== "draft") return mode;
+    const maker = await this.catalog.maker().catch(() => null); // The tools tell that Flows is not running.
+    return maker && !(await asker.may("edit", [maker.id])).has(maker.id) ? "read" : mode;
+  }
+
+  tools(rules: Rules, mode: FlowMode, asker?: Asker): AgentTool[] {
+    const right: Right = { rules, ...(asker && { asker }) };
     if (mode === "off") return [];
     const nodes: AgentTool = {
       name: "flow_nodes",
@@ -55,14 +63,14 @@ export class FlowAuthor {
         "What fits most of the words comes first.",
       parameters: schema({ words: text('Such as "motion sensor hall" or "wait some time". Leave it out to see all kinds of nodes') }),
       describe: ({ words }) => `Look for nodes${words ? `: ${words}` : ""}`,
-      run: async ({ words }) => findNodes(String(words ?? ""), { house: this.house, catalog: this.catalog, seen: await this.house.seen(rules) }),
+      run: async ({ words }) => findNodes(String(words ?? ""), { house: this.house, catalog: this.catalog, seen: await this.house.seen(right) }),
     };
     const read: AgentTool = {
       name: "flow_read",
       description: "Read a flow: its nodes, links and problems. Without an id, it lists all flows.",
       parameters: schema({ flow: text('Its id, such as "plugin-flow/hall"') }),
       describe: ({ flow }) => (flow ? `Read the flow ${flow}` : "List the flows"),
-      run: ({ flow }) => (flow ? this.#read(rules, flow) : this.#list()),
+      run: ({ flow }) => (flow ? this.#read(right, flow) : this.#list()),
     };
     if (mode === "read") return [nodes, read];
     const draft: AgentTool = {
@@ -83,7 +91,7 @@ export class FlowAuthor {
         removeLinks: { ...LINKS, description: "Links to remove" },
       }),
       describe: ({ flow, name }) => (flow ? `Change the draft of ${flow}` : `Make a draft of a new flow${name ? `: ${name}` : ""}`),
-      run: (args) => this.#draft(rules, args),
+      run: (args) => this.#draft(right, args),
     };
     const deploy: AgentTool = {
       name: "flow_deploy",
@@ -91,7 +99,7 @@ export class FlowAuthor {
       description: "Run the draft of a flow. A person sees what is different, and decides.",
       parameters: schema({ flow: text("Its id") }, ["flow"]),
       describe: ({ flow }) => `Deploy the flow ${flow}`,
-      run: ({ flow }, allow) => this.#deploy(flow, allow),
+      run: ({ flow }, allow) => this.#deploy(right, flow, allow),
     };
     const code: AgentTool = {
       name: "flow_code",
@@ -144,7 +152,7 @@ export class FlowAuthor {
     return flows.length === 0 ? "There are no flows yet." : JSON.stringify(await Promise.all(list));
   }
 
-  async #read(rules: Rules, id: unknown): Promise<string> {
+  async #read(right: Right, id: unknown): Promise<string> {
     const flow = await this.#flow(id);
     const [draft, active, status, problems] = await Promise.all([
       flow.ins.draft.get(),
@@ -154,7 +162,7 @@ export class FlowAuthor {
     ]);
     const content = contentOf(draft);
     this.#seen.set(flow.id, content);
-    const names = new Map((await this.house.seen(rules)).map(({ object }) => [object.id, object.name]));
+    const names = new Map((await this.house.seen(right)).map(({ object }) => [object.id, object.name]));
     const nodes = Object.entries(content.nodes).map(([id, node]) => {
       if (!node.object) return [id, node];
       const name = names.get(node.object);
@@ -179,21 +187,21 @@ export class FlowAuthor {
 
   // --- Drafts ---
 
-  async #draft(rules: Rules, args: Record<string, unknown>): Promise<string> {
+  async #draft(right: Right, args: Record<string, unknown>): Promise<string> {
     const flow = args.flow ? await this.#flow(args.flow) : null;
     const before = flow ? this.#seen.get(flow.id) : { nodes: {}, links: {} };
     if (!before) throw new Error("Read the flow with flow_read first");
-    const after = await this.#changed(rules, before, args);
+    const after = await this.#changed(right, before, args);
     if (isEqual(after as unknown as Json, before as unknown as Json)) throw new Error("This changes nothing. Give nodes or links");
-    if (flow) return this.#save(flow, before, after);
+    if (flow) return this.#save(right, flow, before, after);
 
     const name = String(args.name ?? "").trim() || "New flow";
-    const made = await (await this.catalog.maker()).calls.make({ name, draft: after });
+    const made = await actingOn(await this.catalog.maker(), right).calls.make({ name, draft: after });
     return this.#saved(made.flow, after, made.problems);
   }
 
-  async #save(flow: FlowObject, from: Content, to: Content): Promise<string> {
-    const { problems } = await flow.calls.changeDraft({ from, to }).catch((error: Error) => {
+  async #save(right: Right, flow: FlowObject, from: Content, to: Content): Promise<string> {
+    const { problems } = await actingOn(flow, right).calls.changeDraft({ from, to }).catch((error: Error) => {
       this.#seen.delete(flow.id);
       throw new Error(`${error.message}. Read the flow again`);
     });
@@ -211,7 +219,7 @@ export class FlowAuthor {
   }
 
   /** The flow with what the agent wants. What it may not do is refused here, whatever the model says. */
-  async #changed(rules: Rules, before: Content, given: Record<string, unknown>): Promise<Content> {
+  async #changed(right: Right, before: Content, given: Record<string, unknown>): Promise<Content> {
     const nodes = { ...before.nodes };
     let links = { ...before.links };
     for (const [id, value] of Object.entries(byId(parsed(given.nodes)))) {
@@ -219,7 +227,7 @@ export class FlowAuthor {
       if (value === null) {
         delete nodes[id];
         links = Object.fromEntries(Object.entries(links).filter(([, { from, to }]) => splitEnd(from).node !== id && splitEnd(to).node !== id));
-      } else nodes[id] = await this.#node(rules, id, before.nodes[id], value);
+      } else nodes[id] = await this.#node(right, id, before.nodes[id], value);
     }
     const isLink = (a: Link) => (b: Link) => a.from === b.from && a.to === b.to;
     for (const link of linksOf(given.removeLinks)) {
@@ -233,18 +241,18 @@ export class FlowAuthor {
       links[`l${number}`] = link;
     }
     const after = { nodes, links };
-    await this.#checkLinks(rules, before, after);
+    await this.#checkLinks(right, before, after);
     return after;
   }
 
-  async #node(rules: Rules, id: string, before: Node | undefined, value: unknown): Promise<Node> {
+  async #node(right: Right, id: string, before: Node | undefined, value: unknown): Promise<Node> {
     if (!isPlainObject(value)) throw new Error(`The node "${id}" must be an object with "object" or "create"`);
     const { object, create, ins, name } = value;
     const title = typeof name === "string" && name.trim() ? name.trim() : before?.name;
     const named = title ? { name: title } : {};
     if (object || (!create && before?.object)) {
       const wanted = String(object || before!.object);
-      if (wanted !== before?.object && !(await this.house.seen(rules)).some(({ object }) => object.id === wanted)) {
+      if (wanted !== before?.object && !(await this.house.seen(right)).some(({ object }) => object.id === wanted)) {
         throw new Error(`There is no object "${wanted}". Use flow_nodes to get the ids`);
       }
       if (isPlainObject(ins) && Object.keys(ins).length > 0) {
@@ -260,12 +268,12 @@ export class FlowAuthor {
       const wanted = own(type.ins, port);
       if (!wanted) throw new Error(`${type.id} has no in "${port}". It has: ${Object.keys(type.ins).join(", ") || "none"}`);
       if (setting === null) delete settings[port];
-      else settings[port] = await this.#setting(rules, `${id}.${port}`, wanted, setting);
+      else settings[port] = await this.#setting(right, `${id}.${port}`, wanted, setting);
     }
     return { create: type.id, ...named, ...(Object.keys(settings).length > 0 && { ins: settings }) };
   }
 
-  async #setting(rules: Rules, place: string, type: PortType, value: unknown): Promise<Json> {
+  async #setting(right: Right, place: string, type: PortType, value: unknown): Promise<Json> {
     // What a type variable stands for is decided by the links, and checked together with them.
     if (type.type.startsWith("$")) return value as Json;
     let fitting: Json;
@@ -275,7 +283,7 @@ export class FlowAuthor {
       throw new Error(`${place}: ${(error as Error).message}`);
     }
     const refs = [...refsIn(type, fitting)];
-    const seen = refs.length > 0 ? await this.house.seen(rules) : [];
+    const seen = refs.length > 0 ? await this.house.seen(right) : [];
     for (const ref of refs) {
       if (!seen.some(({ object, canChange }) => object.id === ref && canChange)) throw new Error(`${place}: you may not use "${ref}"`);
     }
@@ -295,14 +303,14 @@ export class FlowAuthor {
   }
 
   /** What people have linked stays as it is. Everything else must be allowed for the agent itself. */
-  async #checkLinks(rules: Rules, before: Content, after: Content): Promise<void> {
+  async #checkLinks(right: Right, before: Content, after: Content): Promise<void> {
     // With the devices, since a node can have been given another one.
     const keyOf = ({ nodes }: Content, { from, to }: Link) =>
       JSON.stringify([from, to, ...[from, to].map((end) => nodes[splitEnd(end).node]?.object ?? "")]);
     const known = new Set(Object.values(before.links).map((link) => keyOf(before, link)));
     const added = Object.values(after.links).filter((link) => !known.has(keyOf(after, link)));
     if (added.length === 0) return;
-    const seen = new Map((await this.house.seen(rules)).map(({ object, canChange }) => [object.id, { name: object.name, canChange }]));
+    const seen = new Map((await this.house.seen(right)).map(({ object, canChange }) => [object.id, { name: object.name, canChange }]));
     for (const link of added) {
       for (const side of ["from", "to"] as const) {
         const { node } = splitEnd(link[side]);
@@ -318,8 +326,8 @@ export class FlowAuthor {
 
   // --- Deploying ---
 
-  async #deploy(id: unknown, allow: Allow): Promise<string> {
-    const flow = await this.#flow(id);
+  async #deploy(right: Right, id: unknown, allow: Allow): Promise<string> {
+    const flow = actingOn(await this.#flow(id), right);
     const { name } = flow.descriptor;
     const [draft, active] = [contentOf(await flow.ins.draft.get()), await flow.outs.active.get()];
     const { problems } = await flow.calls.changeDraft({ from: draft, to: draft });

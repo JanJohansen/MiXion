@@ -13,7 +13,8 @@ export async function connectBrowser(): Promise<Hub> {
   return createHub({
     url: await findHub(),
     name: browserName(),
-    // Its microphone and speaker, for the apps Audio and Chat.
-    wants: { share: ["AudioStation"], read: ["*"], control: ["*"], create: ["*"] },
+    // The profile User, with its microphone and speaker for the apps Audio and Chat. Whoever approves it
+    // can choose another profile.
+    wants: { share: ["AudioStation"], read: ["*"], control: ["*"] },
   });
 }

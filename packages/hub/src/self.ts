@@ -64,8 +64,8 @@ export class Self {
       keep: { "events.audit": KEEP_AUDIT },
     });
     const { outs, events } = self;
-    this.#emitAudit = ({ by, action, target, detail = "" }) =>
-      events.audit.emit({ by: by.user ?? by.device, action, target, detail });
+    this.#emitAudit = ({ by, through, action, target, detail = "" }) =>
+      events.audit.emit({ by: by.user ?? by.device, through: through?.device ?? "", action, target, detail });
     outs.version.set(version);
     outs.started.set(Date.now());
     this.#publishWarnings = () => outs.warnings.set(this.#warnings);

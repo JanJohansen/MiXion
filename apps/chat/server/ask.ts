@@ -2,7 +2,7 @@
 // answered one after another.
 
 import { MixionError } from "@mixion/core";
-import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
+import type { Asker as Person, DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import type { Manager, Session } from "./manager";
 
 /** The hub refuses values above 1 MB. */
@@ -24,6 +24,8 @@ export async function offerAsk(hub: Hub, manager: Manager, { retryMs = 5000 } = 
 
 class Asker {
   #isWorking = false;
+  /** Who asked the questions that wait, in the same order, as far as this program has not been restarted since. */
+  #people: (Person | undefined)[] = [];
   readonly #closing = new AbortController();
 
   constructor(
@@ -39,13 +41,14 @@ class Asker {
     outs.answer.set(outs.answer.value ?? "");
     outs.problem.set(outs.problem.value ?? "");
     outs.queued.set(outs.queued.value ?? []);
-    calls.ask.handle(({ text }, { by, may }) => {
+    calls.ask.handle(({ text }, { by, may, asker }) => {
       if (!text.trim()) throw new MixionError("invalid_value", "The question is empty");
       if (text.length > LONGEST_QUESTION) {
         throw new MixionError("value_too_large", `A question may have ${LONGEST_QUESTION} characters, and this has ${text.length}`);
       }
       const queued = outs.queued.value ?? [];
       if (queued.length >= MOST_QUEUED) throw new MixionError("denied", `${MOST_QUEUED} questions wait already`);
+      this.#people = [...queued.map((_, index) => this.#people[index]), asker?.keep()];
       outs.queued.set([...queued, { text, session: "", device: by.device, maySystem: may.includes("system") }]);
       void this.#work();
     });
@@ -54,6 +57,7 @@ class Asker {
 
   close(): void {
     this.#closing.abort();
+    for (const person of this.#people) person?.end();
   }
 
   async #work(): Promise<void> {
@@ -80,6 +84,7 @@ class Asker {
         }
       }
       outs.problem.set(problem);
+      this.#people.shift()?.end();
       outs.queued.set((outs.queued.value ?? []).slice(1));
     }
     this.#isWorking = false;
@@ -94,10 +99,20 @@ class Asker {
       const hasBegun = Object.keys((await session.outs.messages.get()) ?? {}).length > 0 || (await session.outs.queued.get())?.length;
       return { session: earlier, text: await this.#follow(session, hasBegun ? null : text) };
     }
-    const session = await this.manager.open(await this.#agent(), { startedBy: { device, node: id }, maySystem });
+    const agent = await this.#agent();
+    if (!this.#people[0] && (await this.#usesThings(agent))) {
+      throw new MixionError("denied", "MiXion was restarted before this was answered, and the agent only acts for somebody who asks. Ask again");
+    }
+    const session = await this.manager.open(agent, { startedBy: { device, node: id }, maySystem });
     const [first, ...others] = outs.queued.value!;
     outs.queued.set([{ ...first!, session: session.id }, ...others]);
     return { session: session.id, text: await this.#follow(session, text) };
+  }
+
+  async #usesThings(id: string): Promise<boolean> {
+    const { ins } = this.hub.object(id, "Agent@1");
+    const [tools, flows] = await Promise.all([ins.tools.get(), ins.flows.get()]);
+    return Object.keys(tools ?? {}).length > 0 || (flows ?? "off") !== "off";
   }
 
   async #agent(): Promise<string> {
@@ -135,7 +150,8 @@ class Asker {
     const found = this.hub.discover("Session@1", { id: session.id });
     found.on("removed", () => fail("The conversation was removed"));
     stops.push(() => found.stop());
-    if (question !== null) session.calls.send({ text: question }).catch(reject);
+    const [person] = this.#people;
+    if (question !== null) (person ? session.as(person) : session).calls.send({ text: question }).catch(reject);
     return promise.finally(() => stops.forEach((stop) => stop()));
   }
 }

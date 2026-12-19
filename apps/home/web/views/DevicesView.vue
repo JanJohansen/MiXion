@@ -26,7 +26,8 @@ const sortedDevices = computed(() =>
 /** What it has already is kept, unless the administrator changes that. */
 const suggestion = ({ uid, wants }: DeviceRequest) => {
   const device = devices.value[uid];
-  return device ? joinPermissions(device.permissions, wants) : wants;
+  // A hub from before has fewer kinds, and must not be sent the others.
+  return device && "edit" in wants ? joinPermissions(device.permissions, wants) : wants;
 };
 
 async function attempt(action: () => Promise<unknown>) {

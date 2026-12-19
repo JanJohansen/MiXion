@@ -12,7 +12,7 @@ const hub = createHub({
   uid: process.env.MIXION_UID ?? "plugin-flow",
   name: process.env.MIXION_NAME ?? "Flow",
   key: process.env.MIXION_KEY,
-  wants: { share: ["*", "Functions"], read: ["*"], control: ["*"], create: ["*"] },
+  wants: { share: ["*", "Functions"], read: ["*"], control: ["*"], edit: ["*"], create: ["*"] },
 });
 const operators = await loadOperators(JSON.parse(process.env.MIXION_OPERATORS ?? "[]"), console.error);
 const server = await startFlowServer(hub, { folder: process.env.MIXION_DATA ?? "data", operators });

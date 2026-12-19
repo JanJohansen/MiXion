@@ -10,9 +10,13 @@ import type { Identity } from "./protocol";
 import type { TypeId } from "./types";
 import { isPlainObject } from "./util";
 
-export const ACTIONS = ["share", "read", "control", "create"] as const;
+export const ACTIONS = ["share", "read", "control", "edit", "create", "act"] as const;
 export type Action = (typeof ACTIONS)[number];
 
+/**
+ * `control` is to use something, and `edit` to change what it is. `act` is to do any of this for
+ * somebody who has asked for it, and who may do it.
+ */
 export interface Permissions extends Record<Action, string[]> {
   /** May answer history requests for the ports of other devices. */
   record: boolean;
@@ -35,7 +39,9 @@ export const NOTHING: Permissions = {
   share: [],
   read: [],
   control: [],
+  edit: [],
   create: [],
+  act: [],
   record: false,
   code: false,
   system: false,
@@ -45,12 +51,21 @@ export const EVERYTHING: Permissions = {
   share: ["*"],
   read: ["*"],
   control: ["*"],
+  edit: ["*"],
   create: ["*"],
+  act: ["*"],
   record: true,
   code: true,
   system: true,
   admin: true,
 };
+
+/** Named sets of permissions, for people (DESIGN 12.4). Only the permissions count, and not the name. */
+export const PROFILES = {
+  user: { ...NOTHING, read: ["*"], control: ["*"] },
+  developer: { ...NOTHING, read: ["*"], control: ["*"], edit: ["*"], create: ["*"], code: true },
+  administrator: { ...EVERYTHING, act: [] },
+} as const satisfies Record<string, Permissions>;
 
 /** Objects of these types need this permission, whatever the lists say. */
 const GUARDED_TYPES: ReadonlyMap<string, "admin" | "code"> = new Map([
@@ -158,12 +173,19 @@ export function joinPermissions(a: Permissions, b: Permissions): Permissions {
     share: join("share"),
     read: join("read"),
     control: join("control"),
+    edit: join("edit"),
     create: join("create"),
+    act: join("act"),
     record: a.record || b.record,
     code: a.code || b.code,
     system: a.system || b.system,
     admin: a.admin || b.admin,
   };
+}
+
+/** Permissions as they were stored, perhaps by an older version. `edit` was a part of `control` then. */
+export function completePermissions(stored: Wants = {}): Permissions {
+  return { ...NOTHING, edit: stored.control ?? [], ...stored };
 }
 
 /** What `wanted` has that `given` does not mention. It compares texts, and not their meaning. */
@@ -174,7 +196,9 @@ export function permissionsBeyond(wanted: Permissions, given: Permissions): Perm
     share: rest("share"),
     read: rest("read"),
     control: rest("control"),
+    edit: rest("edit"),
     create: rest("create"),
+    act: rest("act"),
     record: wanted.record && !given.record,
     code: wanted.code && !given.code && !given.admin,
     system: wanted.system && !given.system && !given.admin,
@@ -189,6 +213,8 @@ export function isNothing(permissions: Permissions): boolean {
 /** Something that the log should tell about (DESIGN 13.5). */
 export interface AuditEntry {
   by: Identity;
+  /** The device that did it for them, if they asked it to. */
+  through?: Identity;
   action: string;
   /** An object, a port, a link or a device. */
   target: string;

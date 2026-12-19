@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Edits what a device may do.
 import { ACTIONS, parsePermissions, type Permissions } from "@mixion/core";
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { type Profile, profileOf, withProfile } from "../logic";
 
 const props = defineProps<{ permissions: Permissions; button: string }>();
 const emit = defineEmits<{ submit: [permissions: Permissions]; cancel: [] }>();
@@ -9,12 +10,22 @@ const emit = defineEmits<{ submit: [permissions: Permissions]; cancel: [] }>();
 const TEXTS = {
   share: ["Share", "share objects of these types, or offer them"],
   read: ["Read", "see them, and their values and events"],
-  control: ["Control", "set their ins, and make calls"],
+  control: ["Control", "use them: set their ins, and make calls"],
+  edit: ["Edit", "change what they are, such as the tiles of a dashboard or the nodes of a flow"],
   create: ["Create", "create them from an offer"],
+  act: ["Act", "do all this for whoever asks, if they may do it themselves. For programs that run agents"],
 } as const;
+const PROFILES: Record<Profile, [string, string]> = {
+  user: ["User", "Sees and uses everything, and asks agents"],
+  developer: ["Developer", "Also changes and makes dashboards, flows, groups and functions"],
+  administrator: ["Administrator", "Also approves devices and plugins, and decides who may do what"],
+};
+/** A hub that has not been restarted since an update does not know all of them. */
+const known = ACTIONS.filter((action) => action in props.permissions);
+const hasProfiles = known.includes("edit");
 
 const texts = ref(
-  Object.fromEntries(ACTIONS.map((action) => [action, props.permissions[action].join(", ")])) as Record<
+  Object.fromEntries(known.map((action) => [action, props.permissions[action].join(", ")])) as Record<
     (typeof ACTIONS)[number],
     string
   >,
@@ -25,11 +36,26 @@ const system = ref(props.permissions.system);
 const admin = ref(props.permissions.admin);
 const problem = ref("");
 
-function submit() {
-  const lists = ACTIONS.map((action) => [action, texts.value[action].split(/[\s,]+/).filter(Boolean)]);
+const lists = () => Object.fromEntries(known.map((action) => [action, texts.value[action].split(/[\s,]+/).filter(Boolean)]));
+const flags = () => ({ record: record.value, code: code.value, system: system.value, admin: admin.value });
+const profile = computed(() => {
   try {
-    const flags = { record: record.value, code: code.value, system: system.value, admin: admin.value };
-    emit("submit", parsePermissions({ ...Object.fromEntries(lists), ...flags }));
+    return profileOf(parsePermissions({ ...lists(), ...flags() }));
+  } catch {
+    return "";
+  }
+});
+
+function choose(name: Profile) {
+  const chosen = withProfile(name, parsePermissions({ share: lists().share }));
+  for (const action of known) texts.value[action] = chosen[action].join(", ");
+  ({ record: record.value, code: code.value, system: system.value, admin: admin.value } = chosen);
+}
+
+function submit() {
+  try {
+    const { edit, act, ...rest } = parsePermissions({ ...lists(), ...flags() });
+    emit("submit", (hasProfiles ? { ...rest, edit, act } : rest) as Permissions);
     problem.value = "";
   } catch (error) {
     problem.value = (error as Error).message;
@@ -39,7 +65,15 @@ function submit() {
 
 <template>
   <form @submit.prevent="submit">
-    <label v-for="action in ACTIONS" :key="action">
+    <fieldset v-if="hasProfiles">
+      <legend>Profile</legend>
+      <label v-for="([title, about], name) in PROFILES" :key="name" :class="{ chosen: profile === name }">
+        <input type="radio" name="profile" :checked="profile === name" @change="choose(name)" />
+        <b>{{ title }}</b>
+        <small class="dim">{{ about }}</small>
+      </label>
+    </fieldset>
+    <label v-for="action in known" :key="action">
       <b>{{ TEXTS[action][0] }}</b>
       <input v-model="texts[action]" type="text" placeholder="nothing" spellcheck="false" autocapitalize="off" />
       <small class="dim">{{ TEXTS[action][1] }}</small>
@@ -75,6 +109,33 @@ function submit() {
 form {
   display: grid;
   gap: 0.6rem;
+}
+fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+fieldset label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.1rem 0.5rem;
+  align-items: center;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+fieldset label.chosen {
+  border-color: var(--accent);
+}
+fieldset small {
+  grid-column: 2;
 }
 form > label {
   display: grid;

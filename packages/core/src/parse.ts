@@ -89,11 +89,12 @@ export function parseDefinition(input: unknown, warnings: Problem[] = []): Defin
       return { ...textsOf(event, path), ...hintsOf(event, path), data: fields(event.data, join(path, "data"), context) };
     }),
     calls: record(def.calls, "calls", (port, path): CallPort => {
-      const known = ["label", "description", "control", "detail", "args", "result"];
+      const known = ["label", "description", "control", "detail", "edit", "args", "result"];
       const call = keepKnown(object(port, path), path, known, context);
       return {
         ...textsOf(call, path),
         ...hintsOf(call, path),
+        ...editOf(call, path),
         args: fields(call.args, join(path, "args"), context),
         result: fields(call.result, join(path, "result"), context),
       };
@@ -128,12 +129,12 @@ function parseType(input: unknown, path: string, place: Place, context: Context)
   const known = ["type", ...Object.keys(options)];
   if (place !== "items") known.push("label", "description", "default");
   if (isPort) known.push("persist", "control");
-  if (place === "in") known.push("multi", "setting");
+  if (place === "in") known.push("multi", "setting", "edit");
   if (place === "out") known.push("detail");
   const given = keepKnown(raw, path, known, context);
   if (required && given[required] === undefined) fail(join(path, required), "is missing");
 
-  const result: PlainObject = { type: name, ...textsOf(given, path), ...hintsOf(given, path) };
+  const result: PlainObject = { type: name, ...textsOf(given, path), ...hintsOf(given, path), ...editOf(given, path) };
   for (const [option, read] of Object.entries<Reader>(options)) {
     if (given[option] !== undefined) {
       result[option] = read(given[option], join(path, option), context);
@@ -229,6 +230,11 @@ function hintsOf(given: PlainObject, path: string): Pick<Hints, "control" | "det
     if (given[key]) result[key] = true;
   }
   return result;
+}
+
+function editOf(given: PlainObject, path: string): { edit?: true } {
+  if (given.edit !== undefined && typeof given.edit !== "boolean") fail(join(path, "edit"), "must be true or false");
+  return given.edit ? { edit: true } : {};
 }
 
 function textsOf(given: PlainObject, path: string): Texts {

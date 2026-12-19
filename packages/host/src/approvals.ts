@@ -3,7 +3,7 @@
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { ACTIONS, isNothing, type Permissions, permissionsBeyond } from "@mixion/core";
+import { ACTIONS, completePermissions, isNothing, type Permissions, permissionsBeyond } from "@mixion/core";
 import type { Plugin } from "./plugins";
 
 interface Approval {
@@ -29,7 +29,7 @@ export class Approvals {
   covers({ id, permissions, operators, controls }: Plugin): boolean {
     const approval = this.#read()[id];
     if (!approval || (operators && !approval.operators) || (controls && !approval.controls)) return false;
-    return isNothing(permissionsBeyond(permissions, approval.permissions));
+    return isNothing(permissionsBeyond(permissions, completePermissions(approval.permissions)));
   }
 
   isNew(id: string): boolean {
@@ -81,7 +81,9 @@ const TEXTS = {
   share: "share or offer",
   read: "read",
   control: "control",
+  edit: "change what these are",
   create: "create",
+  act: "do all this for whoever asks, if they may do it themselves",
 } as const;
 
 /** What somebody should know before they approve a plugin. */

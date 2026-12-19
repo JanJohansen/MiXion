@@ -33,7 +33,10 @@ await fetch(`${MODEL_URL}/v1/models`).catch(() => {
 
 const start = () => run("mixion", "start", "--port", "7498", "--hub-port", "7499", "--data", data);
 const isReady = async () => {
-  while (!mixion.text.includes("Open http")) await sleep(100);
+  while (!mixion.text.includes("Open http")) {
+    if (mixion.exitCode !== null) throw new Error("MiXion has stopped");
+    await sleep(100);
+  }
 };
 /** How many messages of each conversation have been printed. */
 const shown = new Map();

@@ -180,7 +180,7 @@ async function until(condition: () => unknown | Promise<unknown>): Promise<void>
 
 /** A harness that does what the test says, and people with different permissions. */
 async function setUp(act: (question: Question) => Promise<void>, { usesTools = true, ins = {} } = {}) {
-  const may: Record<string, Partial<Permissions>> = { child: { read: ["*"], control: ["*"] }, flow: { read: ["*"], control: ["*"] } };
+  const may: Record<string, Partial<Permissions>> = { child: { read: ["*"], control: ["*"] }, flow: { read: ["*"], control: ["*"] }, guest: { read: ["Session", "Lamp"], control: ["Session"] } };
   const gate = {
     permissionsOf: ({ device }: { device: string }) => (may[device] ? { ...NOTHING, ...may[device] } : EVERYTHING),
     ask: () => "denied",
@@ -200,7 +200,7 @@ async function setUp(act: (question: Question) => Promise<void>, { usesTools = t
   const user = connect(broker, "user");
   const session = (await user.create("test.Session@1", { ins: { agent: "owner/agent" } })) as any;
   const child = connect(broker, "child").object(session.id, "Session@1");
-  return { broker, agent, user, session, child, forgotten };
+  return { broker, agent, user, session, child, forgotten, harness };
 }
 const told = async (session: any) => {
   const uses = await session.outs.uses.get();
@@ -367,4 +367,71 @@ test("a harness without tools does not pretend that it has skills", async () => 
   await session.calls.send({ text: "Tea?" });
   await waitFor(session.outs.state, "failed");
   expect(await session.outs.problem.get()).toContain("may use skills");
+});
+
+// --- For whoever asks ---
+
+/** What the agent was told when it tried to do this. */
+const trial = (results: string[], name: string, args: Record<string, unknown>) => async ({ access, allow, answer }: Question) => {
+  const tool = access.tools.find((tool) => tool.name === name)!;
+  results.push(await tool.run(args, allow).catch((error) => error.message));
+  answer.text("ok");
+};
+const USE = { ins: { tools: { all: { access: "use" } } } };
+
+test("an agent can change a dashboard for somebody who may, after asking, and for nobody else", async () => {
+  const results: string[] = [];
+  const args = { object: "boards/hall", name: "content", value: { look: "free" } };
+  const { broker, session, child } = await setUp(trial(results, "mixion_set", args), USE);
+  const board = await connect(broker, "boards").share("Dashboard@1", { key: "hall", name: "Hall" });
+  await child.calls.send({ text: "Change it" });
+  await until(() => results.length === 1);
+  expect(results[0]).toContain("may not change what is in Hall");
+
+  for (const [answer, told] of [["No", "A person said no"], ["Yes", "Done. Hall was told"]] as const) {
+    await session.calls.send({ text: "Change it" });
+    await waitFor(session.outs.state, "waiting");
+    const [[request]] = Object.entries((await session.outs.requests.get())!) as [[string, unknown]];
+    await session.calls.reply({ request, answer });
+    await waitFor(session.outs.state, "idle");
+    expect(results.at(-1)).toContain(told);
+    expect((board.ins.content.value as any)?.look === "free").toBe(answer === "Yes");
+  }
+});
+
+test("each question has its own asker, also in the same conversation", async () => {
+  const results: string[] = [];
+  const args = { object: "ha/desk", name: "on", value: true };
+  const { broker, session } = await setUp(trial(results, "mixion_set", args), USE);
+  // They may talk with the agent, and see the lamp.
+  const guest = connect(broker, "guest").object(session.id, "Session@1");
+  await guest.calls.send({ text: "Light" });
+  await session.calls.send({ text: "Light" });
+  await until(() => results.length === 2);
+  expect(results).toEqual([expect.stringContaining("may not control Desk lamp"), expect.stringContaining("Done. Desk lamp")]);
+});
+
+test("an agent does not tell about what the one who asks may not see", async () => {
+  const results: string[] = [];
+  const { broker, session } = await setUp(trial(results, "mixion_find", { words: "radio" }), USE);
+  await connect(broker, "guest").object(session.id, "Session@1").calls.send({ text: "What is playing?" });
+  await until(() => results.length === 1);
+  await session.calls.send({ text: "What is playing?" });
+  await until(() => results.length === 2);
+  expect(results[0]).toContain("Nothing was found");
+  expect(results[1]).toContain("ha/radio");
+});
+
+test("after a restart nobody is behind a question that waited, so it must be asked again", async () => {
+  const program = { open: () => ({ ask: () => new Promise<void>(() => {}) }) };
+  const { broker, session, harness } = await setUp(() => new Promise(() => {}), USE);
+  for (const text of ["one", "two"]) await session.calls.send({ text });
+  await waitFor(session.outs.state, "working");
+  harness.close();
+  await offerSessions(connect(broker, "pi"), { name: "Test", type: "test.Session", program, usesTools: true, saveMs: 20 });
+  await waitFor(session.outs.state, "failed");
+  await session.calls.send({ text: "three" });
+  await until(async () => String(await session.outs.problem.get()).includes("only acts for somebody who asks"));
+  await session.calls.retry();
+  await waitFor(session.outs.state, "working");
 });

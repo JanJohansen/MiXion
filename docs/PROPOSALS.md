@@ -171,6 +171,10 @@ Wanted since 2026-12-19: what is protected follows from the person's profile, an
 
 **What exists already goes on working.** Browsers that may control something also get `edit` for it, until somebody gives them another profile.
 
-**Agreed on 2026-12-19,** all of it. The details are in DESIGN 12.3, 12.4, 13.2 and 14.7, and are being built.
+**Agreed on 2026-12-19,** all of it. The details are in DESIGN 12.3, 12.4, 13.2 and 14.7. Points 1 to 4, 7 and 8 are built.
+
+**Points 5 and 6 are not built.** Point 6 says that the one who deployed a flow already counts for its links, which was wrong: they belong to the flow server. What is missing is something that lasts. A pass ends when the flow server restarts, but a flow must go on.
+
+**Proposed for both:** the hub keeps a lasting pass, called a mandate. Whoever deploys a flow gives the flow server one for that flow, and it is replaced at the next deploy and removed with the flow. An administrator can give an agent one in the same way, with a profile. The permissions are still looked up each time, so a flow loses what its deployer loses. Administration shows all mandates, and can end them.
 
 **The order:** the permission `edit` and acting for somebody, then dashboards as nodes, and then an agent that makes dashboards. Logging in as a user stays in section 6.

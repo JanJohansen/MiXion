@@ -155,7 +155,7 @@ test("a conversation that a flow starts remembers the node", async () => {
 });
 
 test("an agent that uses things gets a harness with tools, and others hear that a person is needed", async () => {
-  const may: Record<string, Partial<Permissions>> = { child: { read: ["*"], control: ["*"] } };
+  const may: Record<string, Partial<Permissions>> = { child: { read: ["*"], control: ["*"], edit: ["*"] } };
   const gate = {
     permissionsOf: ({ device }: { device: string }) => (may[device] ? { ...NOTHING, ...may[device] } : EVERYTHING),
     enter: (session: Session) => session.admit({ device: session.uid }),

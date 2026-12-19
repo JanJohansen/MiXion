@@ -1,6 +1,7 @@
 // What handles look like to TypeScript. Types known when the program is written get exact
 // ports and values. For other types, use `object.port("outs.on")`, which is checked when used.
 
+import type { Asker } from "./asker";
 import type {
   Descriptor,
   Entry,
@@ -111,6 +112,10 @@ export interface Cause {
 export interface Caller extends Omit<Cause, "stale"> {
   /** Their permissions that are not about types, such as "system". */
   may: Flag[];
+  /** The device that makes the call for them. */
+  through?: Identity;
+  /** To do something for them, which needs the permission `act`. It ends with the call, unless it is kept. */
+  asker?: Asker;
 }
 
 export interface SubscribeOptions {
@@ -291,6 +296,8 @@ export interface RemoteObject<D = Unknown> extends ObjectInfo {
   port(name: `outs.${string}`): RemoteOut<any> & RemoteStream<any>;
   port(name: `events.${string}`): RemoteEvent<any>;
   port(name: `calls.${string}`): RemoteCall<any, any>;
+  /** The same object, where everything is done for somebody who has asked for it. */
+  as(asker: Asker): RemoteObject<D>;
 }
 
 export interface OwnedObject<D = Unknown> extends ObjectInfo {

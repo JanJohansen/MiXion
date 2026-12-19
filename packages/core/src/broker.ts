@@ -13,6 +13,7 @@ import { parseDefinition } from "./parse";
 import { applyPatch } from "./patch";
 import {
   type Action,
+  ACTIONS,
   type AuditEntry,
   EVERYTHING,
   type Flag,
@@ -149,6 +150,12 @@ interface PortSubscription {
   feed: Feed | null;
 }
 
+/** Who is behind something, and the device that does it for them, if it is not their own. */
+interface Actor {
+  by: Identity;
+  through?: Identity;
+}
+
 const UID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const KEY = /^[^\s#]{1,200}$/;
 
@@ -177,6 +184,8 @@ export class Broker {
     },
     mayRead: (by, object) => this.#mayRead(by, object),
   });
+  /** Who has asked which client to do something for them (DESIGN 12.3). */
+  readonly #passes = new Map<string, { by: Identity; holder: Session }>();
   readonly #options: BrokerOptions;
   readonly #linkContext: LinkContext;
 
@@ -189,7 +198,7 @@ export class Broker {
         const type = this.#typeOf(ref);
         return type?.type === "struct" ? type.fields : undefined;
       },
-      flagsOf: (by) => this.#flagsOf(by),
+      call: (target, message) => this.#callOwner(target as Session, message),
       setOnce: (link, target, value) =>
         this.#override(link.to, () =>
           target.request({ op: "set", ...link.target, value, by: link.stored.createdBy, source: link.from }),
@@ -238,6 +247,7 @@ export class Broker {
 
   removeSession(session: Session): void {
     this.#sessions.delete(session);
+    for (const [pass, { holder }] of this.#passes) if (holder === session) this.#passes.delete(pass);
     for (const [id, { session: owner }] of [...this.#offers]) {
       if (owner !== session) continue;
       this.#offers.delete(id);
@@ -275,6 +285,60 @@ export class Broker {
   #require(by: Identity, action: Action, object: Pick<Descriptor, "id" | "lineage">): void {
     if (this.#may(by, action, object)) return;
     throw new MixionError("denied", `${by.user ?? by.device} may not ${action} ${object.id}`);
+  }
+
+  /** Who does this: the client itself, or somebody who has asked it to. */
+  #actor(session: Session, { pass }: PlainObject): Actor {
+    if (pass === undefined) return { by: session.identity };
+    const found = this.#passes.get(pass as string);
+    if (found?.holder === session) return { by: found.by, through: session.identity };
+    throw new MixionError("denied", "Nobody is asking for this any more, so it must be asked for again");
+  }
+
+  /** Both must be allowed to: the one who asked, and the client that does it for them. */
+  #requireActor({ by, through }: Actor, action: Action, object: Pick<Descriptor, "id" | "lineage">): void {
+    if (through && !isPermitted(this.permissionsOf(through), "act", object.lineage, this.types)) {
+      throw new MixionError("denied", `${through.device} may not act for others with ${object.id}`);
+    }
+    this.#require(by, action, object);
+  }
+
+  /** The objects with which the one who asked may do this. Others are left out, also if they do not exist. */
+  may(session: Session, message: PlainObject): string[] {
+    const actor = this.#actor(session, { pass: text(message, "pass") });
+    const action = message.action as Action;
+    if (!ACTIONS.includes(action)) invalid("action", "is not known");
+    return texts(message, "objects").filter((id) => {
+      const object = this.#objects.get(id)?.descriptor;
+      if (!object) return false;
+      const isLimited = !isPermitted(this.permissionsOf(session.identity), "act", object.lineage, this.types);
+      return !isLimited && this.#may(actor.by, action, object);
+    });
+  }
+
+  endPass(session: Session, pass: string): void {
+    if (this.#passes.get(pass)?.holder === session) this.#passes.delete(pass);
+  }
+
+  /** The owner can act for the caller until it has answered, or for longer if it says so. */
+  async #callOwner(
+    owner: Session,
+    { by, through, ...message }: Actor & { object: string; call: string; args: Json; source?: string },
+  ): Promise<PlainObject> {
+    const own = this.permissionsOf(owner.identity);
+    const pass = own.act.length > 0 ? randomId() : null;
+    if (pass) this.#passes.set(pass, { by, holder: owner });
+    // What nobody may do through a client, it cannot pass on either.
+    const limit = through && this.#flagsOf(through);
+    const may = this.#flagsOf(by).filter((flag) => !limit || limit.includes(flag));
+    let isKept = false;
+    try {
+      const result = await owner.request({ op: "call", ...message, by, may, ...(through && { through }), ...(pass && { pass }) });
+      isKept = result.keep === true;
+      return result;
+    } finally {
+      if (pass && !isKept) this.#passes.delete(pass);
+    }
   }
 
   #mayRead(by: Identity, object: string): boolean {
@@ -328,8 +392,8 @@ export class Broker {
     for (const session of [...this.#sessions]) if (session.identity.device === device) session.close();
   }
 
-  audit(by: Identity, action: string, target: string, detail?: string): void {
-    this.#options.onAudit?.({ by, action, target, ...(detail && { detail }) });
+  audit(by: Identity, action: string, target: string, detail?: string, through?: Identity): void {
+    this.#options.onAudit?.({ by, ...(through && { through }), action, target, ...(detail && { detail }) });
   }
 
   // --- Types ---
@@ -517,22 +581,25 @@ export class Broker {
     );
   }
 
-  async remove(session: Session, id: string): Promise<void> {
+  async remove(session: Session, message: PlainObject): Promise<void> {
+    const id = text(message, "object");
+    const actor = this.#actor(session, message);
+    const { by, through } = actor;
     const entry = this.#object(id);
-    if (entry.session !== session && entry.session) {
+    if (entry.session && (entry.session !== session || through)) {
       if (!entry.descriptor.created) {
         throw new MixionError("denied", `${id} was not made from an offer, so only its owner can remove it`);
       }
-      this.#require(session.identity, "create", entry.descriptor);
-      this.audit(session.identity, "remove", id);
+      this.#requireActor(actor, "create", entry.descriptor);
+      this.audit(by, "remove", id, undefined, through);
       await entry.session.request({ op: "remove", object: id });
       return;
     }
     if (!entry.session) {
       // Others may also remove an object that is offline, to clean up.
       const needed = entry.descriptor.created ? "create" : "control";
-      if (!this.permissionsOf(session.identity).admin) this.#require(session.identity, needed, entry.descriptor);
-      this.audit(session.identity, "remove", id);
+      if (through || !this.permissionsOf(by).admin) this.#requireActor(actor, needed, entry.descriptor);
+      this.audit(by, "remove", id, undefined, through);
     }
     for (const link of this.#linksOf(id)) this.#removeLink(link);
     entry.session = null;
@@ -697,7 +764,9 @@ export class Broker {
     if (!found) throw new MixionError("not_found", `Nobody offers to create ${typeId}`);
 
     const type = this.types.get(typeId)!;
-    this.#require(session.identity, "create", { id: found.offer.id, lineage: type.lineage });
+    const actor = this.#actor(session, message);
+    const { by, through } = actor;
+    this.#requireActor(actor, "create", { id: found.offer.id, lineage: type.lineage });
     const ins = message.ins === undefined ? {} : message.ins;
     if (!isPlainObject(ins)) invalid("ins", "must be an object");
     for (const [name, value] of Object.entries(ins)) {
@@ -712,13 +781,14 @@ export class Broker {
     if (existing?.session) throw new MixionError("object_exists", `${object} is already shared`);
     if (existing?.keeper) throw new MixionError("object_exists", `${object} is saved, but offline`);
 
-    this.audit(session.identity, "create", object, typeId);
+    this.audit(by, "create", object, typeId, through);
     await found.session.request({
       op: "create",
       type: typeId,
       key,
       ins: ins as Record<string, Json>,
-      by: session.identity,
+      by,
+      ...(through && { through }),
       name: optional(message, "name", text) ?? found.offer.label,
       labels: optional(message, "labels", labels) ?? {},
       ...(message.parent !== undefined && { parent: text(message, "parent") }),
@@ -727,7 +797,7 @@ export class Broker {
     });
     const entry = this.#object(object);
     if (entry.keeper) {
-      entry.createdBy = session.identity;
+      entry.createdBy = by;
       this.#storedChange();
     }
     return entry.descriptor;
@@ -805,8 +875,11 @@ export class Broker {
     const object = text(message, "object");
     const port = text(message, "port");
     const { descriptor } = this.#object(object);
-    this.#require(session.identity, "control", descriptor);
-    this.#requirePort(this.types.get(descriptor.type)!, port, ["ins"]);
+    const type = this.types.get(descriptor.type)!;
+    const actor = this.#actor(session, message);
+    const { by, through } = actor;
+    this.#requireActor(actor, actionFor(type, port), descriptor);
+    this.#requirePort(type, port, ["ins"]);
     const owner = this.#owner(object);
 
     const links = this.#linksTo(`${object}#${port}`);
@@ -818,14 +891,15 @@ export class Broker {
     // The owner checks a patch, since only the owner is sure to know the value it applies to.
     if (hasValue) refuse(checkValue(this.#typeOf(`${object}#${port}`)!, message.value), port);
 
-    this.audit(session.identity, "set", `${object}#${port}`);
+    this.audit(by, "set", `${object}#${port}`, undefined, through);
     await this.#override(`${object}#${port}`, () =>
       owner.request({
         op: "set",
         object,
         port,
         ...(hasValue ? { value: message.value as Json } : { patch: message.patch as Json }),
-        by: session.identity,
+        by,
+        ...(through && { through }),
       }),
     );
   }
@@ -848,8 +922,9 @@ export class Broker {
     const object = text(message, "object");
     const name = text(message, "call");
     const { descriptor } = this.#object(object);
-    this.#require(session.identity, "control", descriptor);
     const type = this.types.get(descriptor.type)!;
+    const actor = this.#actor(session, message);
+    this.#requireActor(actor, actionFor(type, `calls.${name}`), descriptor);
     const call = own(type.calls, name);
     if (!call) throw new MixionError("not_found", `${type.id} has no calls.${name}`);
     const owner = this.#owner(object);
@@ -863,8 +938,8 @@ export class Broker {
       ...given,
     } as Record<string, Json>;
 
-    this.audit(session.identity, "call", `${object}#calls.${name}`);
-    const result = await owner.request({ op: "call", object, call: name, args, by: session.identity, may: this.#flagsOf(session.identity) });
+    this.audit(actor.by, "call", `${object}#calls.${name}`, undefined, actor.through);
+    const result = await this.#callOwner(owner, { object, call: name, args, ...actor });
     const value = isPlainObject(result.value) ? (result.value as Json) : {};
     refuse(checkValue({ type: "struct", fields: call.result }, value), "result");
     return value;
@@ -1046,8 +1121,8 @@ export class Broker {
     for (const ref of [from, to]) {
       const { object, port } = splitPortRef(ref);
       const { descriptor } = this.#object(object);
-      this.#require(createdBy, ref === from ? "read" : "control", descriptor);
       const type = this.types.get(descriptor.type)!;
+      this.#require(createdBy, ref === from ? "read" : actionFor(type, port), descriptor);
       this.#requirePort(type, port, [...PORT_KINDS], "any");
     }
     const existing = this.#linksTo(to);
@@ -1082,9 +1157,9 @@ export class Broker {
   unlink(session: Session, id: string): void {
     const link = this.#links.get(id);
     if (!link) throw new MixionError("not_found", `There is no link ${id}`);
-    const { object } = link.target;
-    const { lineage } = this.#objects.get(object)?.descriptor ?? { lineage: [] };
-    this.#require(session.identity, "control", { id: object, lineage });
+    const { object, port } = link.target;
+    const { lineage, type } = this.#objects.get(object)?.descriptor ?? { lineage: [], type: "" };
+    this.#require(session.identity, actionFor(this.types.get(type), port), { id: object, lineage });
     this.audit(session.identity, "unlink", link.to, `from ${link.from}`);
     this.#removeLink(link);
   }
@@ -1150,7 +1225,7 @@ export class Broker {
     const by = link.stored.createdBy;
     const isAllowed =
       this.#may(by, "read", { id: from.object, lineage: from.type.lineage }) &&
-      this.#may(by, "control", { id: to.object, lineage: to.type.lineage });
+      this.#may(by, actionFor(to.type, to.port), { id: to.object, lineage: to.type.lineage });
     if (!isAllowed) {
       return { code: "denied", message: `${by.user ?? by.device}, who made it, no longer has permission` };
     }
@@ -1507,7 +1582,7 @@ export class Session implements Outlet, Target {
       case "rename":
         return { object: broker.rename(this, message) };
       case "remove":
-        return broker.remove(this, text(message, "object")).then(() => ({}));
+        return broker.remove(this, message).then(() => ({}));
       case "stored":
         return { values: broker.storedValues(`${this.uid}/${text(message, "key")}`) ?? {} };
       case "offer":
@@ -1553,6 +1628,10 @@ export class Session implements Outlet, Target {
         return broker.set(this, message).then(() => ({}));
       case "call":
         return broker.call(this, message).then((value) => ({ value }));
+      case "pass.end":
+        return broker.endPass(this, text(message, "pass"));
+      case "may":
+        return { objects: broker.may(this, message) };
       case "history":
         return broker.history(this, message);
       case "history.provide":
@@ -1632,6 +1711,13 @@ function optional<T>(
   read: (message: PlainObject, key: string) => T,
 ): T | undefined {
   return message[key] === undefined || message[key] === null ? undefined : read(message, key);
+}
+
+/** What somebody must be permitted to do, to use this in or call. */
+function actionFor(type: ResolvedType | undefined, port: string): Action {
+  const name = port.slice(port.indexOf(".") + 1);
+  const found = type && (port.startsWith("calls.") ? own(type.calls, name) : own(type.ins, name));
+  return found?.edit ? "edit" : "control";
 }
 
 function hasPort(type: ResolvedType, port: string): boolean {

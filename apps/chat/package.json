@@ -48,6 +48,9 @@
       "create": [
         "Session"
       ],
+      "act": [
+        "Session"
+      ],
       "system": true
     },
     "settings": {

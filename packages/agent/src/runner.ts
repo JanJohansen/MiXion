@@ -2,7 +2,7 @@
 
 import { fileURLToPath } from "node:url";
 import { MixionError } from "@mixion/core";
-import type { Caller, DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
+import type { Asker, Caller, DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import { type Agents, isSame } from "./agents";
 import type { FlowAuthor } from "./flow-author";
 import type { House } from "./house";
@@ -26,6 +26,8 @@ const REMOVED_MS = 2000;
 interface Queued {
   text: string;
   names: string[];
+  /** Whose permissions the agent has while it answers. Nobody's, if this program has been restarted since. */
+  asker?: Asker | undefined;
 }
 
 export class SessionRunner {
@@ -33,6 +35,8 @@ export class SessionRunner {
   #abort: AbortController | null = null;
   #isWorking = false;
   #isClosed = false;
+  /** Those of the questions that wait, in the same order. */
+  #askers: (Asker | undefined)[] = [];
   readonly #people: People;
   readonly #flows: FlowAuthor | undefined;
   readonly #pictures: Pictures;
@@ -77,11 +81,12 @@ export class SessionRunner {
       if (!text.trim() && pictures.length === 0) throw new MixionError("invalid_value", "The question is empty");
       await this.#requireRight(caller);
       const names = this.#pictures.save(pictures);
-      this.#setQueued([...this.#queued, { text, names }]);
+      this.#setQueued([...this.#queued, { text, names, asker: this.#keep(caller) }]);
       outs.lastUsed.set(this.hub.now());
       void this.#work();
     });
     calls.stop.handle(() => {
+      for (const asker of this.#askers) asker?.end();
       this.#setQueued([]);
       this.#forgetPictures();
       this.#abort?.abort();
@@ -99,7 +104,7 @@ export class SessionRunner {
       const last = ids.findLastIndex((id) => outs.messages.value![id]!.role === "user");
       if (last < 0) throw new MixionError("invalid_value", "Nothing has been asked yet");
       outs.messages.set(this.#without(ids.slice(last + 1)));
-      void this.#work(true);
+      void this.#work({ asker: this.#keep(caller) });
     });
     calls.rename.handle(({ name }) => this.node.rename({ name: name.trim() || "Conversation" }));
     calls.update.handle(async () => {
@@ -117,6 +122,12 @@ export class SessionRunner {
     this.#abort?.abort();
     this.#stopWatching();
     this.#conversation?.close?.();
+    for (const asker of this.#askers) asker?.end();
+  }
+
+  /** The agent acts for them until the question has been answered. Without tools, it needs nobody. */
+  #keep({ asker }: Caller): Asker | undefined {
+    return this.house ? asker?.keep() : undefined;
   }
 
   /** Removes what the harness has saved, if the conversation is really gone, and not only out of reach. */
@@ -207,17 +218,17 @@ export class SessionRunner {
   }
 
   /** Answers one question at a time, until there are no more or something goes wrong. */
-  async #work(isRetry = false): Promise<void> {
+  async #work(retry?: { asker: Asker | undefined }): Promise<void> {
     if (this.#isWorking) return;
     this.#isWorking = true;
     const { outs } = this.node;
     try {
-      let isGood = !isRetry || (await this.#answer(true));
+      let isGood = !retry || (await this.#answer(true, retry.asker));
       while (isGood && !this.#isClosed && outs.queued.value?.length) {
-        const [{ text, names }, ...others] = this.#queued as [Queued, ...Queued[]];
+        const [{ text, names, asker }, ...others] = this.#queued as [Queued, ...Queued[]];
         this.#add({ role: "user", text, time: this.hub.now(), ...(names.length > 0 && { pictures: names }) });
         this.#setQueued(others);
-        isGood = await this.#answer(false);
+        isGood = await this.#answer(false, asker);
       }
     } catch (error) {
       if (!this.#isClosed) this.hub.onWarning(`${this.node.id} failed: ${(error as Error).stack}`);
@@ -227,7 +238,7 @@ export class SessionRunner {
   }
 
   /** Answers the last message. Returns whether the next question can be asked. */
-  async #answer(isRetry: boolean): Promise<boolean> {
+  async #answer(isRetry: boolean, asker: Asker | undefined): Promise<boolean> {
     const { outs, events } = this.node;
     const abort = new AbortController();
     this.#abort = abort;
@@ -282,8 +293,12 @@ export class SessionRunner {
       if (!this.house && uses) {
         throw new Error(`${definition.name} may use ${uses}, but what runs this conversation cannot. Start a new conversation`);
       }
-      const tools = [...(this.house?.tools(rules) ?? []), ...(this.#flows?.tools(rules, flows) ?? [])];
-      const skills = flows === "draft" ? [...access.skills, FLOW_SKILL] : access.skills;
+      if (this.house && uses === "things in MiXion" && !asker) {
+        throw new Error("MiXion was restarted before this was answered, and the agent only acts for somebody who asks. Ask again");
+      }
+      const mode = asker && this.#flows ? await this.#flows.modeFor(flows, asker) : flows;
+      const tools = [...(this.house?.tools(rules, asker) ?? []), ...(this.#flows?.tools(rules, mode, asker) ?? [])];
+      const skills = mode === "draft" ? [...access.skills, FLOW_SKILL] : access.skills;
       this.#conversation ??= await this.program.open({ key: this.#key, agent: agent ?? "", definition });
       signal.throwIfAborted();
       for (const { id, problem } of missing) this.#use(`Read the skill ${id}`, {}).failed(problem);
@@ -358,6 +373,7 @@ export class SessionRunner {
     } finally {
       clearInterval(timer);
       abort.abort(); // Nothing more can come from this answer.
+      asker?.end();
       if (!this.#isClosed) this.#endUses();
       if (!this.#isClosed) outs.lastUsed.set(this.hub.now());
     }
@@ -389,11 +405,12 @@ export class SessionRunner {
 
   get #queued(): Queued[] {
     const { queued, queuedPictures } = this.node.outs;
-    return (queued.value ?? []).map((text, index) => ({ text, names: [...(queuedPictures.value?.[index] ?? [])] }));
+    return (queued.value ?? []).map((text, index) => ({ text, names: [...(queuedPictures.value?.[index] ?? [])], asker: this.#askers[index] }));
   }
 
   #setQueued(all: Queued[]): void {
     const { queued, queuedPictures } = this.node.outs;
+    this.#askers = all.map(({ asker }) => asker);
     queuedPictures.set(all.map(({ names }) => names));
     queued.set(all.map(({ text }) => text));
   }

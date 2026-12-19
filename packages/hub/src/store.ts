@@ -4,7 +4,7 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { NOTHING, type StoredState, type StoredValues } from "@mixion/core";
+import { completePermissions, type StoredState, type StoredValues } from "@mixion/core";
 import type { StoredDevice } from "./devices";
 
 const TABLES = ["types", "objects", "links", "recorded"] as const;
@@ -68,7 +68,7 @@ export class Store {
     return rows.map(({ data }) => {
       const device = JSON.parse(data) as StoredDevice;
       const { permissions, answered } = device;
-      return { ...device, permissions: { ...NOTHING, ...permissions }, answered: { ...NOTHING, ...answered } };
+      return { ...device, permissions: completePermissions(permissions), answered: completePermissions(answered) };
     });
   }
 

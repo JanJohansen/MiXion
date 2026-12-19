@@ -17,6 +17,8 @@ export interface Texts {
 
 /** How to treat a port. They do not decide what fits. */
 export interface Hints {
+  /** It changes what the object is, and needs the permission `edit` (DESIGN 12.3). Not a hint: to add it is no compatible change. */
+  edit?: true;
   /** Usually typed in and not linked, such as the time of a Delay. */
   setting?: true;
   /** Not worth saving when the object is persistent (DESIGN 7.3). */
@@ -71,7 +73,7 @@ export type Field = ValueType & Texts & { default?: Json };
 /** An in or an out. `multi` and `setting` are for ins only, and `detail` is not for ins. */
 export type Port = PortType & Texts & Hints & { default?: Json; multi?: true };
 export type EventPort = Texts & Pick<Hints, "detail"> & { data: Record<string, Field> };
-export type CallPort = Texts & Pick<Hints, "control" | "detail"> & { args: Record<string, Field>; result: Record<string, Field> };
+export type CallPort = Texts & Pick<Hints, "control" | "detail" | "edit"> & { args: Record<string, Field>; result: Record<string, Field> };
 
 export interface Ports {
   ins: Record<string, Port>;
@@ -139,7 +141,7 @@ type Options<T> = T extends string ? T : T & Texts & { default?: unknown };
 export type FieldInput = Options<ValueTypeInput>;
 export type PortInput =
   | Extract<ValueTypeInput | StreamTypeInput, string>
-  | (Exclude<Options<ValueTypeInput | StreamTypeInput>, string> & { multi?: boolean; setting?: boolean; persist?: boolean; control?: boolean; detail?: boolean });
+  | (Exclude<Options<ValueTypeInput | StreamTypeInput>, string> & { multi?: boolean; setting?: boolean; persist?: boolean; control?: boolean; detail?: boolean; edit?: boolean });
 
 export interface TypeDef {
   /** "Lamp" or "acme.Lamp" */
@@ -156,7 +158,7 @@ export interface TypeDef {
   events?: Record<string, Texts & { detail?: boolean; data?: Record<string, FieldInput> }>;
   calls?: Record<
     string,
-    Texts & { control?: boolean; detail?: boolean; args?: Record<string, FieldInput>; result?: Record<string, FieldInput> }
+    Texts & { control?: boolean; detail?: boolean; edit?: boolean; args?: Record<string, FieldInput>; result?: Record<string, FieldInput> }
   >;
 }
 

@@ -15,6 +15,7 @@ const hub = createHub({
     share: ["Agent", "SessionManager", "Instructions", "Skill", "AgentFiles", "AskAgent"],
     read: ["Harness", "Agent", "Session", "OutsideAgent"],
     control: ["Session"],
+    act: ["Session"],
     create: ["Session"],
     system: true,
   },

@@ -13,13 +13,15 @@ const ALL: Permissions = {
   share: ["*"],
   read: ["*"],
   control: ["*"],
+  edit: ["*"],
   create: ["*"],
+  act: [],
   record: false,
   code: false,
   system: false,
   admin: false,
 };
-const NOTHING: Permissions = { ...ALL, share: [], read: [], control: [], create: [] };
+const NOTHING: Permissions = { ...ALL, share: [], read: [], control: [], edit: [], create: [] };
 
 const cleanUps: (() => unknown)[] = [];
 let folder: string;
@@ -240,10 +242,10 @@ test("the hub's audit event tells who did what", async () => {
   await calls.identify();
   const { entries } = await admin.hub.object("hub/hub", "Hub@1").events.audit.history({ last: 10 });
   expect(entries.map((entry) => ("gap" in entry ? null : entry.value))).toEqual([
-    { by: "admin", action: "set up", target: "admin", detail: "admin" },
-    { by: "admin", action: "approve", target: "lamp", detail: "lamp" },
-    { by: "admin", action: "set", target: "lamp/lamp#ins.brightness", detail: "" },
-    { by: "admin", action: "call", target: "lamp/lamp#calls.identify", detail: "" },
+    { by: "admin", action: "set up", target: "admin", detail: "admin", through: "" },
+    { by: "admin", action: "approve", target: "lamp", detail: "lamp", through: "" },
+    { by: "admin", action: "set", target: "lamp/lamp#ins.brightness", detail: "", through: "" },
+    { by: "admin", action: "call", target: "lamp/lamp#calls.identify", detail: "", through: "" },
   ]);
 });
 

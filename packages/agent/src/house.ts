@@ -2,7 +2,7 @@
 // by the model, since a name or a text from a device can fool a model.
 
 import { checkValue, type Descriptor, isPlainObject, isStream, type Json, matchesPattern, own, type PortType, type ResolvedType } from "@mixion/core";
-import type { DefinitionOf, Discovery, Hub, RemoteObject, ValueOf } from "@mixion/sdk";
+import type { Asker, DefinitionOf, Discovery, Hub, RemoteObject, ValueOf } from "@mixion/sdk";
 import { FlowAuthor } from "./flow-author";
 import { Catalog } from "./flow-catalog";
 import { type FlowTool, FlowTools } from "./flow-tools";
@@ -11,6 +11,15 @@ import type { AgentTool, Allow } from "./program";
 /** The rules of an agent, by their names. */
 export type Rules = ValueOf<DefinitionOf<"Agent@1">["ins"]["tools"]>;
 type Access = Rules[string]["access"];
+
+/**
+ * What an agent may do now: what its rules allow, and whoever asks may do themselves. The hub checks the
+ * second for each change (DESIGN 12.3). Only a program outside MiXion has nobody who asks.
+ */
+export interface Right {
+  rules: Rules;
+  asker?: Asker;
+}
 
 /** What a model must know to use the tools well. */
 export const ABOUT_TOOLS = `You are connected to a home through MiXion. Use mixion_find to find its devices and sensors, and the other mixion tools to read and change them.
@@ -80,7 +89,7 @@ function* candidates(type: PortType, given: unknown): Generator<Json> {
 
 /** A type as a model can read it, without what does not help. */
 export function typeText(type: PortType): string {
-  const leftOut = ["label", "default", "multi", "setting", "persist", "control", "detail"];
+  const leftOut = ["label", "default", "multi", "setting", "persist", "control", "detail", "edit"];
   const { type: name, ...options } = type as { type: string } & Record<string, unknown>;
   const known = Object.entries(options).filter(([key]) => !leftOut.includes(key));
   return known.length === 0 ? name : JSON.stringify({ type: name, ...Object.fromEntries(known) });
@@ -112,7 +121,8 @@ export class House {
   }
 
   /** The tools that an agent gets. None if the rules allow nothing. */
-  tools(rules: Rules): AgentTool[] {
+  tools(rules: Rules, asker?: Asker): AgentTool[] {
+    const right: Right = { rules, ...(asker && { asker }) };
     if (!Object.values(rules).some(({ access }) => access !== "none")) return [];
     const canChange = Object.values(rules).some(({ access }) => access === "ask" || access === "use");
     const find: AgentTool = {
@@ -125,14 +135,14 @@ export class House {
         type: text('Only objects of this type, such as "Lamp"'),
       }),
       describe: ({ words, type }) => `Look for ${[words, type].filter(Boolean).join(", ") || "everything"}`,
-      run: (args) => this.#find(rules, args),
+      run: (args) => this.#find(right, args),
     };
     const read: AgentTool = {
       name: "mixion_read",
       description: "Read the current values of an object, and what can be set and called.",
       parameters: schema({ object: text("Its id, from mixion_find") }, ["object"]),
       describe: ({ object }) => `Read ${this.#nameOf(object)}`,
-      run: async ({ object }) => JSON.stringify(await this.#tell(await this.#get(rules, object))),
+      run: async ({ object }) => JSON.stringify(await this.#tell(await this.#get(right, object))),
     };
     const set: AgentTool = {
       name: "mixion_set",
@@ -143,7 +153,7 @@ export class House {
         ["object", "name", "value"],
       ),
       describe: ({ object, name, value }) => `Set ${this.#nameOf(object)}: ${name} = ${shortJson(value)}`,
-      run: (args, allow) => this.#set(rules, args, allow),
+      run: (args, allow) => this.#set(right, args, allow),
     };
     const call: AgentTool = {
       name: "mixion_call",
@@ -154,14 +164,14 @@ export class House {
         ["object", "name"],
       ),
       describe: ({ object, name, args }) => `Call ${this.#nameOf(object)}: ${name} ${args ? shortJson(args) : ""}`.trim(),
-      run: (args, allow) => this.#call(rules, args, allow),
+      run: (args, allow) => this.#call(right, args, allow),
     };
-    return canChange ? [find, read, set, call, ...this.#flowTools(rules)] : [find, read];
+    return canChange ? [find, read, set, call, ...this.#flowTools(right)] : [find, read];
   }
 
   /** Flows have the tag `ai`, so this is the only way to use them. They can do anything, so `read` is not enough. */
-  #flowTools(rules: Rules): AgentTool[] {
-    const isAllowed = ({ object }: FlowTool) => ["ask", "use"].includes(accessTo(object.descriptor, rules));
+  #flowTools(right: Right): AgentTool[] {
+    const isAllowed = ({ object }: FlowTool) => ["ask", "use"].includes(accessTo(object.descriptor, right.rules));
     return this.#flows.list().filter(isAllowed).map(({ name, title, description, object }) => ({
       name,
       isChange: true,
@@ -170,21 +180,22 @@ export class House {
       describe: ({ text }) => `Use ${title}${text ? `: ${shortJson(text)}` : ""}`,
       run: async ({ text = "" }, allow) => {
         const given = typeof text === "string" ? text : JSON.stringify(text);
-        await this.#allow(rules, object, `Use ${title}${given ? `: ${shortJson(given)}` : ""}?`, allow);
-        return (await this.#flows.use(object.id, given)) || "Done.";
+        await this.#allow(right, object, "control", `Use ${title}${given ? `: ${shortJson(given)}` : ""}?`, allow);
+        return (await this.#flows.use(object.id, given, right.asker)) || "Done.";
       },
     }));
   }
 
-  async #find(rules: Rules, { words = "", type = "" }: Record<string, unknown>): Promise<string> {
+  async #find(right: Right, { words = "", type = "" }: Record<string, unknown>): Promise<string> {
     const wanted = `${words} ${type}`.toLowerCase().split(/\s+/).filter(Boolean);
-    const found: RemoteObject[] = [];
+    const all: RemoteObject[] = [];
     for (const object of await this.all()) {
       const { id, name, lineage, labels } = object.descriptor;
       const about = [id, name, ...lineage, ...Object.values(labels)].join(" ").toLowerCase();
       if (!wanted.every((word) => about.includes(word))) continue;
-      if (accessTo(object.descriptor, rules) !== "none" && (await this.#isFree(object.descriptor))) found.push(object);
+      if (accessTo(object.descriptor, right.rules) !== "none" && (await this.#isFree(object.descriptor))) all.push(object);
     }
+    const found = await permitted(right, "read", all);
     if (found.length === 0) return "Nothing was found. Try fewer or other words, or none to see everything.";
     if (found.length <= FEW) return JSON.stringify(await Promise.all(found.map((object) => this.#tell(object))));
     const list = found.slice(0, MOST_FOUND).map(({ descriptor }) => aboutObject(descriptor));
@@ -192,56 +203,60 @@ export class House {
     return JSON.stringify(list) + (rest > 0 ? `\n${rest} more were found. Use more words.` : "");
   }
 
-  async #set(rules: Rules, { object: id, name, value }: Record<string, unknown>, allow: Allow): Promise<string> {
-    const object = await this.#get(rules, id);
+  async #set(right: Right, { object: id, name, value }: Record<string, unknown>, allow: Allow): Promise<string> {
+    const object = await this.#get(right, id);
     const port = String(name).replace(/^ins\./, "");
     const { ins } = await this.describe(object.type);
     const type = own(ins, port);
     if (!type) throw new Error(`${object.name} has no "${port}" that can be set. It has: ${Object.keys(ins).join(", ") || "none"}`);
     const fitting = fitValue(type, value);
-    await this.#allow(rules, object, `Set ${object.name}: ${port} = ${shortJson(fitting)}?`, allow);
-    await (object.port(`ins.${port}`) as { set(value: Json): Promise<void> }).set(fitting);
+    await this.#allow(right, object, type.edit ? "edit" : "control", `Set ${object.name}: ${port} = ${shortJson(fitting)}?`, allow);
+    await (actingOn(object, right).port(`ins.${port}`) as { set(value: Json): Promise<void> }).set(fitting);
     return `Done. ${object.name} was told: ${port} = ${JSON.stringify(fitting)}`;
   }
 
-  async #call(rules: Rules, { object: id, name, args }: Record<string, unknown>, allow: Allow): Promise<string> {
-    const object = await this.#get(rules, id);
+  async #call(right: Right, { object: id, name, args }: Record<string, unknown>, allow: Allow): Promise<string> {
+    const object = await this.#get(right, id);
     const port = String(name).replace(/^calls\./, "");
     const { calls } = await this.describe(object.type);
     const call = own(calls, port);
     if (!call) throw new Error(`${object.name} has no call "${port}". It has: ${Object.keys(calls).join(", ") || "none"}`);
     const fitting = fitValue({ type: "struct", fields: call.args }, args ?? {}) as Record<string, Json>;
     const shown = Object.keys(fitting).length > 0 ? ` ${shortJson(fitting)}` : "";
-    await this.#allow(rules, object, `Call ${object.name}: ${port}${shown}?`, allow);
-    const result = (await object.calls[port]!(fitting)) as Record<string, Json> | undefined;
+    await this.#allow(right, object, call.edit ? "edit" : "control", `Call ${object.name}: ${port}${shown}?`, allow);
+    const result = (await actingOn(object, right).calls[port]!(fitting)) as Record<string, Json> | undefined;
     return `Done. ${Object.keys(result ?? {}).length > 0 ? JSON.stringify(result) : ""}`.trim();
   }
 
-  async #allow(rules: Rules, { id, descriptor }: RemoteObject, title: string, allow: Allow): Promise<void> {
-    const access = accessTo(descriptor, rules);
-    if (access === "read") throw new Error(`You may only read ${descriptor.name}`);
-    if (access === "ask") await allow({ title, text: id, kind: `object ${id}`, needsSystem: false });
+  /** To change what something is, it asks first, whatever its rules say. */
+  async #allow(right: Right, object: RemoteObject, action: "control" | "edit", title: string, allow: Allow): Promise<void> {
+    const { id, name } = object;
+    const access = accessTo(object.descriptor, right.rules);
+    if (access === "read") throw new Error(`You may only read ${name}`);
+    if ((await permitted(right, action, [object])).length === 0) {
+      throw new Error(`Whoever asks you may not ${action === "edit" ? "change what is in" : "control"} ${name}, so you may not do it for them`);
+    }
+    if (access === "ask" || action === "edit") await allow({ title, text: id, kind: `${action === "edit" ? "edit" : "object"} ${id}`, needsSystem: false });
   }
 
   /** What an agent may not see does not exist for it. */
-  async #get(rules: Rules, id: unknown): Promise<RemoteObject> {
+  async #get(right: Right, id: unknown): Promise<RemoteObject> {
     const object = (await this.all()).find((object) => object.id === id);
-    if (!object || accessTo(object.descriptor, rules) === "none" || !(await this.#isFree(object.descriptor))) {
+    const isSeen = object && accessTo(object.descriptor, right.rules) !== "none" && (await this.#isFree(object.descriptor));
+    if (!isSeen || (await permitted(right, "read", [object])).length === 0) {
       throw new Error(`There is no object "${id}". Use mixion_find to get the ids`);
     }
     return object;
   }
 
   /** The objects that an agent may know about, and whether it may change them, perhaps after asking. */
-  async seen(rules: Rules): Promise<{ object: RemoteObject; canChange: boolean }[]> {
-    const all = await Promise.all(
-      (await this.all()).map(async (object) => {
-        const access = accessTo(object.descriptor, rules);
-        const isSeen = access !== "none" && (await this.#isFree(object.descriptor));
-        return isSeen ? [{ object, canChange: access !== "read" }] : [];
-      }),
-    );
-    return all.flat();
+  async seen(right: Right): Promise<{ object: RemoteObject; canChange: boolean }[]> {
+    const all = await this.all();
+    const isFree = await Promise.all(all.map(({ descriptor }) => this.#isFree(descriptor)));
+    const accessOf = ({ descriptor }: RemoteObject) => accessTo(descriptor, right.rules);
+    const seen = await permitted(right, "read", all.filter((object, index) => isFree[index] && accessOf(object) !== "none"));
+    const changing = new Set(await permitted(right, "control", seen));
+    return seen.map((object) => ({ object, canChange: accessOf(object) !== "read" && changing.has(object) }));
   }
 
   async #isFree({ type }: Descriptor): Promise<boolean> {
@@ -301,6 +316,18 @@ export class House {
   #nameOf(id: unknown): string {
     return this.#found?.objects.find((object) => object.id === id)?.descriptor.name ?? String(id);
   }
+}
+
+/** Those with which whoever asks may do this themselves. */
+async function permitted({ asker }: Right, action: "read" | "control" | "edit", objects: RemoteObject[]): Promise<RemoteObject[]> {
+  if (!asker) return objects;
+  const ids = await asker.may(action, objects.map(({ id }) => id));
+  return objects.filter(({ id }) => ids.has(id));
+}
+
+/** The object, as whoever asks. */
+export function actingOn<D>(object: RemoteObject<D>, { asker }: Right): RemoteObject<D> {
+  return asker ? object.as(asker) : object;
 }
 
 function soon(value: Promise<Json>): Promise<Json> {

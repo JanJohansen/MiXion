@@ -11,7 +11,9 @@ const PERMISSIONS = {
     share: { type: "list", items: "string", default: [] },
     read: { type: "list", items: "string", default: [] },
     control: { type: "list", items: "string", default: [] },
+    edit: { type: "list", items: "string", default: [] },
     create: { type: "list", items: "string", default: [] },
+    act: { type: "list", items: "string", default: [] },
     record: { type: "boolean", default: false },
     code: { type: "boolean", default: false },
     system: { type: "boolean", default: false },
@@ -350,7 +352,7 @@ export const STANDARD_TYPES = [
     events: {
       audit: {
         description: "Somebody has controlled, linked, created or approved something",
-        data: { by: "string", action: "string", target: "string", detail: { type: "string", default: "" } },
+        data: { by: "string", action: "string", target: "string", detail: { type: "string", default: "" }, through: { type: "string", default: "" } },
       },
     },
   },
@@ -479,9 +481,9 @@ export const STANDARD_TYPES = [
     // An agent may not use one as an ordinary object, since a flow can do everything.
     tags: ["system"],
     ins: {
-      draft: { ...FLOW, default: { nodes: {}, links: {}, layout: {} } },
-      autostart: { type: "boolean", default: true },
-      folder: { type: "string", default: "", maxLength: 200, description: 'Where it is in the list of flows, such as "Light/Hall"' },
+      draft: { ...FLOW, edit: true, default: { nodes: {}, links: {}, layout: {} } },
+      autostart: { type: "boolean", edit: true, default: true },
+      folder: { type: "string", edit: true, default: "", maxLength: 200, description: 'Where it is in the list of flows, such as "Light/Hall"' },
     },
     outs: {
       active: FLOW,
@@ -495,18 +497,20 @@ export const STANDARD_TYPES = [
       },
     },
     calls: {
-      deploy: { description: "Check the draft, and run it instead of the active flow" },
+      deploy: { edit: true, description: "Check the draft, and run it instead of the active flow" },
       start: {},
       stop: {},
-      rename: { detail: true, args: { name: "string" } },
+      rename: { detail: true, edit: true, args: { name: "string" } },
       changeDraft: {
         detail: true,
+        edit: true,
         description: "Give the draft other nodes and links, if it still has those in `from`. New nodes get a place. The result tells what prevents a deploy",
         args: { from: FLOW, to: FLOW },
         result: { problems: { type: "map", items: "string" } },
       },
       deployDraft: {
         detail: true,
+        edit: true,
         description: "Deploy, if the draft still is what somebody has seen and agreed to",
         args: { draft: FLOW },
       },
@@ -521,6 +525,7 @@ export const STANDARD_TYPES = [
     ins: {
       rules: {
         type: "map",
+        edit: true,
         default: {},
         description: "What to record. If several rules select a port, it gets the most that any of them gives",
         items: {
@@ -853,6 +858,7 @@ export const STANDARD_TYPES = [
     },
     calls: {
       make: {
+        edit: true,
         description: "Make a flow with this draft. Nodes without a place get one. The result tells what prevents a deploy",
         args: { name: "string", draft: FLOW },
         result: { flow: "string", problems: { type: "map", items: "string" } },
@@ -866,6 +872,7 @@ export const STANDARD_TYPES = [
     icon: "share-network",
     calls: {
       make: {
+        edit: true,
         description: "Make a shared value. Remove it as any other object",
         args: {
           name: { type: "string", description: 'Such as "Somebody is home"' },
@@ -884,10 +891,8 @@ export const STANDARD_TYPES = [
     version: 1,
     description: "A page with tiles that show and set things",
     icon: "squares-four",
-    // Otherwise an agent could make a tile that does something else than it says.
-    tags: ["system"],
-    ins: { content: { ...DASHBOARD, default: {} } },
-    calls: { rename: { detail: true, args: { name: "string" } } },
+    ins: { content: { ...DASHBOARD, edit: true, default: {} } },
+    calls: { rename: { detail: true, edit: true, args: { name: "string" } } },
   },
   {
     name: "Scenes",
@@ -937,9 +942,9 @@ export const STANDARD_TYPES = [
     },
     calls: {
       choose: { description: "Use a scene. The sliders begin again", args: { scene: { type: "string", description: "Its name" } } },
-      save: { description: "Make a scene from how everything is now, or replace it", args: { scene: { type: "string", description: "Its name" } } },
-      forget: { detail: true, description: "Remove a scene", args: { scene: "string" } },
-      rename: { detail: true, args: { name: "string" } },
+      save: { edit: true, description: "Make a scene from how everything is now, or replace it", args: { scene: { type: "string", description: "Its name" } } },
+      forget: { detail: true, edit: true, description: "Remove a scene", args: { scene: "string" } },
+      rename: { detail: true, edit: true, args: { name: "string" } },
     },
   },
   {
@@ -951,12 +956,13 @@ export const STANDARD_TYPES = [
     tags: ["system"],
     calls: {
       make: {
+        edit: true,
         description: "Make a group",
         args: { name: "string", members: { type: "list", items: "string", default: [], description: "The ids of objects" } },
         result: { object: "string" },
       },
-      setMembers: { description: "Decide what belongs to a group", args: { object: "string", members: { type: "list", items: "string" } } },
-      remove: { description: "Remove a group and its scenes", args: { object: "string" } },
+      setMembers: { edit: true, description: "Decide what belongs to a group", args: { object: "string", members: { type: "list", items: "string" } } },
+      remove: { edit: true, description: "Remove a group and its scenes", args: { object: "string" } },
     },
   },
   {
@@ -977,13 +983,14 @@ export const STANDARD_TYPES = [
     icon: "robot",
     tags: ["ai"],
     ins: {
-      harness: { type: "ref", of: "Harness@1", setting: true, description: "Without one, the first that fits" },
-      model: { ...MODEL, setting: true },
-      instructions: { type: "string", default: "", setting: true, description: "What it is, and how it should answer" },
+      harness: { type: "ref", of: "Harness@1", setting: true, edit: true, description: "Without one, the first that fits" },
+      model: { ...MODEL, setting: true, edit: true },
+      instructions: { type: "string", default: "", setting: true, edit: true, description: "What it is, and how it should answer" },
       thinking: {
         type: "string",
         default: "",
         setting: true,
+        edit: true,
         description: "How much the model thinks first, such as `low`. Without one, as the model usually does",
       },
       readAloud: {
@@ -991,14 +998,16 @@ export const STANDARD_TYPES = [
         options: ["spoken", "always", "never"],
         default: "spoken",
         setting: true,
+        edit: true,
         description: "Which answers Chat reads aloud: those to what somebody has said, all of them, or none",
       },
-      tools: { ...RULES, default: {}, setting: true, description: "What it may do with other objects. Nothing from the start" },
+      tools: { ...RULES, default: {}, setting: true, edit: true, description: "What it may do with other objects. Nothing from the start" },
       ownTools: {
         type: "enum",
         options: ["off", "ask"],
         default: "ask",
         setting: true,
+        edit: true,
         description: "Files and commands on the machine, if its harness can use them",
       },
       flows: {
@@ -1006,14 +1015,16 @@ export const STANDARD_TYPES = [
         options: ["off", "read", "draft"],
         default: "off",
         setting: true,
+        edit: true,
         description: "Whether it can see flows, and make drafts of them. A person is asked before one is deployed",
       },
-      folder: { type: "string", default: "", setting: true, description: "Where it works with files. Without one, it gets its own" },
+      folder: { type: "string", default: "", setting: true, edit: true, description: "Where it works with files. Without one, it gets its own" },
       skills: {
         type: "list",
         items: { type: "ref", of: "Skill@1" },
         default: [],
         setting: true,
+        edit: true,
         description: "What it can read about when it needs it",
       },
     },
@@ -1027,9 +1038,10 @@ export const STANDARD_TYPES = [
       },
     },
     calls: {
-      rename: { detail: true, args: { name: "string" } },
+      rename: { detail: true, edit: true, args: { name: "string" } },
       trust: {
         detail: true,
+        edit: true,
         description: "Let it use files and commands without asking. This needs the permission `system`",
         args: { isTrusted: "boolean" },
       },
@@ -1331,6 +1343,7 @@ export const STANDARD_TYPES = [
     ins: {
       keepDays: {
         type: "integer",
+        edit: true,
         min: 0,
         max: 36500,
         unit: "days",
@@ -1339,6 +1352,7 @@ export const STANDARD_TYPES = [
       },
       rules: {
         type: "map",
+        edit: true,
         default: {},
         description: "Other times for some of them. If several fit, the longest is used",
         items: {

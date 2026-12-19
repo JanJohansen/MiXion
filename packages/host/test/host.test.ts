@@ -1,7 +1,7 @@
 // Step 4 of docs/PLAN.md: the Host and the plugin format.
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { cpSync, existsSync, rmSync, utimesSync } from "node:fs";
+import { cpSync, existsSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { NOTHING } from "@mixion/core";
 import { createHub, memoryKey } from "@mixion/sdk";
@@ -189,6 +189,12 @@ test("nothing in a plugin is used before it is approved", async () => {
   expect(approvals.covers(radio!)).toBeFalse();
   approvals.approve(radio!);
   expect(approvals.covers({ ...radio!, controls: "x.ts" })).toBeFalse();
+
+  // An approval from before `edit` and `act` existed.
+  const { edit, act, ...old } = radio!.permissions;
+  writeFileSync(join(root, "other/plugins.json"), JSON.stringify({ radio: { permissions: old, operators: true, isNew: false } }));
+  expect(approvals.covers(radio!)).toBeTrue();
+  expect(approvals.covers({ ...radio!, permissions: { ...radio!.permissions, act: ["*"] } })).toBeFalse();
 }, 40_000);
 
 test("an administrator approves plugins, and turns them off and on, while everything runs", async () => {

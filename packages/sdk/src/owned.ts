@@ -22,6 +22,7 @@ import {
   type StoredValues,
   updateFor,
 } from "@mixion/core";
+import { Asker } from "./asker";
 import type { Client } from "./client";
 import { type Moment, type PastReader, readEntries, readMoments } from "./history";
 import { callHandle, RemoteObjectHandle, RemotePort } from "./remote";
@@ -444,12 +445,13 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
     return { ...page };
   }
 
-  async #call({ call, args, by, may = [], source }: CallMessage): Promise<Record<string, unknown>> {
+  async #call({ call, args, by, through, may = [], pass, source }: CallMessage): Promise<Record<string, unknown>> {
     const isToggle = call === "toggle" && this.definition.lineage.includes("Switchable@1");
     const handler = this.#handlers.get(call) ?? (isToggle ? () => this.#toggle() : undefined);
     if (!handler) throw new MixionError("not_implemented", `${this.id} does not handle ${call}`);
-    const value = await handler(args, { by, may, ...(source && { source }) });
-    return { value: isPlainObject(value) ? value : {} };
+    const asker = pass ? new Asker(this.client, pass, by) : undefined;
+    const value = await handler(args, { by, may, ...(through && { through }), ...(asker && { asker }), ...(source && { source }) });
+    return { value: isPlainObject(value) ? value : {}, ...(asker?.isKept && { keep: true }) };
   }
 
   /**

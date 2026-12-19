@@ -38,6 +38,7 @@
       "share": ["*", "Functions"],
       "read": ["*"],
       "control": ["*"],
+      "edit": ["*"],
       "create": ["*"]
     }
   }

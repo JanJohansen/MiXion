@@ -232,6 +232,30 @@
     }
   },
   {
+    "name": "12.3 edit is for ins and calls, is inherited, and cannot be added or taken away",
+    "steps": [
+      {
+        "define": {
+          "name": "A",
+          "version": 1,
+          "ins": { "a": { "type": "number", "edit": true }, "b": "number" },
+          "outs": { "o": { "type": "number", "edit": true } },
+          "calls": { "c": { "edit": true } }
+        },
+        "status": "stored",
+        "warnings": ["outs.o.edit"]
+      },
+      { "define": { "name": "B", "version": 1, "extends": "A@1" }, "status": "stored" },
+      { "define": { "name": "C", "version": 1, "ins": { "a": { "type": "number", "edit": "yes" } } }, "error": "invalid_value", "paths": ["ins.a.edit"] }
+    ],
+    "result": {
+      "B@1": {
+        "ins": { "a": { "type": "number", "edit": true }, "b": { "type": "number", "edit": null } },
+        "calls": { "c": { "edit": true } }
+      }
+    }
+  },
+  {
     "name": "5.1 a stream is an in or an out, and not part of a value",
     "steps": [
       {
