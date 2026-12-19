@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The dashboards, the groups with scenes, and the dashboard that is shown (DESIGN 14.16).
-import { type Json, matchesPattern } from "@mixion/core";
+import type { Json } from "@mixion/core";
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { ApprovalGate, useHub, useStatus, useValue } from "@mixion/sdk/vue";
 import Icon from "@mixion/ui/Icon.vue";
@@ -10,6 +10,7 @@ import { computed, nextTick, onScopeDispose, ref, shallowRef, useTemplateRef, wa
 import type { Content } from "../shared/tiles";
 import Board from "./Board.vue";
 import GroupDialog from "./GroupDialog.vue";
+import { useMayEdit } from "./may-edit";
 import TileDialog from "./TileDialog.vue";
 
 type Dashboard = RemoteObject<DefinitionOf<"Dashboard@1">>;
@@ -47,13 +48,9 @@ const { value } = useValue(() => dashboard.value?.ins.content);
 const content = computed(() => value.value as Content | null | undefined);
 const isEmpty = computed(() => Object.keys(content.value?.tiles ?? {}).length === 0);
 
-const permissions = shallowRef(hub.permissions);
-onScopeDispose(hub.onStatus(() => (permissions.value = hub.permissions)));
-/** Others can use the dashboard. A hub from before has no such permission, and decides itself. */
-const canEdit = computed(() => {
-  const { edit } = permissions.value;
-  return !edit || (current.value?.descriptor.lineage ?? []).some((type) => edit.some((pattern) => matchesPattern(pattern, type)));
-});
+/** Others can use the dashboard, and choose a scene in a tile. */
+const canEdit = useMayEdit(() => current.value?.descriptor.lineage);
+const canEditGroups = useMayEdit(() => maker.value?.descriptor.lineage);
 
 const problem = ref("");
 async function attempt(action: () => Promise<unknown>) {
@@ -135,7 +132,7 @@ const opened = shallowRef<{ group?: { object: Group; name: string } } | null>(nu
             {{ descriptor.name }}
           </a>
         </div>
-        <section v-if="maker">
+        <section v-if="maker && canEditGroups">
           <h2>Groups with scenes</h2>
           <button
             v-for="{ object, descriptor } in groups"

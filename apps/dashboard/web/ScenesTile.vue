@@ -4,6 +4,7 @@ import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { useValue } from "@mixion/sdk/vue";
 import Icon from "@mixion/ui/Icon.vue";
 import { computed, ref } from "vue";
+import { useMayEdit } from "./may-edit";
 import { useSetting } from "./setting";
 
 const props = defineProps<{ object: RemoteObject }>();
@@ -11,6 +12,7 @@ const group = computed(() => props.object as unknown as RemoteObject<DefinitionO
 const { value: scenes } = useValue(() => group.value.outs.scenes);
 const { value: scene } = useValue(() => group.value.outs.scene);
 const { value: isChanged } = useValue(() => group.value.outs.isChanged);
+const canSave = useMayEdit(() => props.object.descriptor.lineage);
 const sliderOf = (name: string) => useSetting(() => ({ object: props.object, name, hasOut: false }));
 const { value: brightness, set: setBrightness, problem: brightnessProblem } = sliderOf("brightness");
 const { value: warmth, set: setWarmth, problem: warmthProblem } = sliderOf("colorTemperature");
@@ -65,7 +67,7 @@ async function attempt(action: () => Promise<unknown>) {
     />
   </label>
   <button
-    v-if="isChanged && scene"
+    v-if="isChanged && scene && canSave"
     type="button"
     class="quiet save"
     @click="attempt(() => group.calls.save({ scene: scene! }))"
