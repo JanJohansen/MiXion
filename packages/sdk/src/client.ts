@@ -194,7 +194,7 @@ export abstract class Client {
   }
 
   /** Resolves with the first answer. `stop` ends it, and tells the hub if it is a subscription. */
-  declare(declaration: Declaration): { result: Promise<Result>; stop: () => void } {
+  declare(declaration: Declaration): { result: Promise<Result>; stop: () => void; moveLast: () => void } {
     const active = declaration as ActiveDeclaration;
     active.id = 0;
     active.isRefused = false;
@@ -207,6 +207,8 @@ export abstract class Client {
         if (!this.#declarations.delete(active)) return;
         if (this.#subscriptions.delete(active.id)) this.send({ op: "stop", sub: active.id });
       },
+      // After a lost connection, everything is told again in this order.
+      moveLast: () => void (this.#declarations.delete(active) && this.#declarations.add(active)),
     };
   }
 

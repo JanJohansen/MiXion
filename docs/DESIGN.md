@@ -106,7 +106,7 @@ Example:
 - **`null` means "not set".** A port without a default is `null` until it gets a value, so a sensor that has not reported yet does not look like it measured 0. Setting an in to `null` gives it its default again.
 - **Short form:** `"on": "boolean"` means `"on": { "type": "boolean" }`.
 - **Names:** an in and a call may not share a name, and neither may an out and an event. This lets a flow refer to a port simply as `lamp.on`.
-- **`setting: true`** marks an in that is usually only typed in, such as the time of a Delay. An editor shows it as a setting, and as an input only when somebody chooses that.
+- **`setting: true`** marks an in that is usually only typed in, such as the time of a Delay. An editor shows it as a setting, and as an input only when somebody chooses that. On a node for an object that exists it is an input, unless it needs `edit` (12.3).
 - **`control: true`** marks an in, an out or a call that a node in a flow has a control for (11.7).
 - **`detail: true`** marks an out, an event or a call that few need. An editor leaves it out of the node until somebody asks for it, or links it.
 - **`icon`** is what people see a type by, in lists, in flows and on dashboards. A type that extends others has the icon of the first that has one, unless it says something else. Only names are possible, so no type can make a page load something from elsewhere.
@@ -528,6 +528,16 @@ const note = await hub.share("acme.Note@1", { key: "shopping", persist: true });
 - Setting an in on an offline object still fails.
 - The hub saves at most 4 MB for each object, and 1000 objects for each device. Something that changes often, such as a measurement, should have `persist: false` or be recorded instead.
 - A hub inside a page saves nothing.
+
+### 7.4 Another type for an object that exists
+
+The ports of some objects are decided by somebody who uses them, such as a dashboard with a button for a flow (14.16). Its owner can give the object another type while it is shared, with `object.retype("dashboard.Office@2")`.
+
+- **What stays:** its id, its name, the values of the ports that both types have, and everything that is linked to or receives from those.
+- **A port that has gone** leaves its links behind with a problem, so that a person can see and mend them. They work again if the port returns.
+- **A port that both types have** must be the same in both, or it is refused. So is a type that lacks a stream that the object has.
+- **After a compatible addition to its type by its own program,** the object has the new ports at once, and this is not needed.
+- The owner must be permitted to share the new type.
 
 ## 8. API
 
@@ -1124,6 +1134,7 @@ One message per line here:
 {"op":"type.define","id":1,"def":{"name":"acme.Lamp","version":1}}
 {"op":"share","id":2,"key":"ceiling","type":"Lamp@1","name":"Ceiling light"}
 {"op":"rename","id":21,"object":"esp32-a1b2c3/ceiling","name":"Hall light","labels":{"room":"hall"}}
+{"op":"retype","id":22,"object":"esp32-a1b2c3/ceiling","type":"acme.Lamp@1"}
 {"op":"offer","id":3,"type":"time.Delay@1","label":"Delay","category":"Time"}
 {"op":"create","id":4,"type":"time.Delay@1","key":"evening.delay","ins":{"seconds":5}}
 {"op":"discover","id":5,"type":"Switchable@1","where":{"room":"kitchen"}}
@@ -1162,6 +1173,8 @@ One message per line here:
 - A `call` to a device with `act` has a `pass`. The device can send it with `set`, `call`, `create` and `remove`, and they then have `through` when they reach the owner. `"keep":true` in the result of the call keeps the pass until `{"op":"pass.end","pass":"..."}`. The op `may` with a `pass`, an `action` and a list of `objects` gives those of them that are permitted.
 - `stored` gives the saved values of a persistent object to its owner, such as `{"ins.draft":{}}`. The owner asks before it shares the object. The hub saves what it gets from its own subscription to the ports.
 - `rename` gives an object another name or other labels, and is only for its owner. Its id, links and subscriptions stay the same.
+- `retype` gives an object another type (7.4), and is only for its owner.
+- `type.changed` tells a client the whole type after it has added something to it, if it shares objects with that type. It comes before anybody can ask for the new ports.
 - `watch` reports types, offers or links with `added`, `changed` and `removed`, in the same way as `discover` does for objects.
 - `in.stale` and `in.unlinked` tell the owner of a linked in what happens to the source of the link. They are not used for streams.
 - `open` starts to receive a stream, and `stop` ends it. The hub sends `open` to the owner when the first receiver comes, with the number of the `channel` to use, and `stop` when the last one has left. Opening an in gives what it is linked to, also when the link changes.
@@ -1832,7 +1845,12 @@ A dashboard is a page in MiXion with tiles that show and set things. It is not m
 
 **A camera is only asked for pictures while somebody can see its tile,** and not while the page is behind another one.
 
-**What a flow decides.** A tile of the kind `button` or `text` becomes a port of the dashboard: a button is an event, and a text is an in. Each dashboard has a type of its own for these, which extends `Dashboard@1`, in the same way as functions have (11.4). It can then be put into a flow as a node. A tile that is added gives a compatible type, and one that is removed gives a new version.
+**What a flow decides.** A tile of the kind `button` or `text` is a port of the dashboard: a button is an event, and a text is an in that takes any value. The dashboard can then be put into a flow as a node, like any other object.
+
+- **Each dashboard has a type of its own,** such as `dashboard.Office@1`, which extends `Dashboard@1`. Its name comes from the name that the dashboard had first, and does not change with it.
+- **The server of the app makes the type** from the tiles, each time they change (7.4). A button that is added is a compatible addition. If one is removed or gets another label, the type gets a new version, and a link to what was removed shows a problem in the flow.
+- **The tile has the name of its port** in `port`, such as `events.goodNight` or `ins.message`. It stays when the tile gets another name, so that no link is lost.
+- **To press a button** is the call `press` with the name of the button, which anybody who may use the dashboard can make, also an agent.
 
 ### 14.17 Scenes
 

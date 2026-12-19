@@ -1,5 +1,5 @@
 import { createHub } from "@mixion/sdk";
-import { offerDashboards } from "./dashboards";
+import { startDashboards } from "./dashboards";
 import { startScenes } from "./scenes";
 
 const hub = createHub({
@@ -9,4 +9,4 @@ const hub = createHub({
   key: process.env.MIXION_KEY,
   wants: { share: ["Dashboard", "Scenes", "ScenesMaker"], read: ["*"], control: ["*"] },
 });
-await Promise.all([offerDashboards(hub), startScenes(hub)]);
+await Promise.all([startDashboards(hub), startScenes(hub)]);

@@ -3,10 +3,11 @@
 import { isStream, type Port, type ResolvedType } from "@mixion/core";
 import { type Cell, COLUMNS, type Grid, readGrid } from "./grid";
 
-export type TileKind = "object" | "value" | "scenes" | "area" | "graph";
+export type TileKind = "object" | "value" | "scenes" | "area" | "graph" | "button" | "text";
 export interface TileContent {
   kind: string;
   object?: string;
+  /** Of the object. For a button or a text it is of the dashboard, see `flowPorts`. */
   port?: string;
   /** For a graph: each line, such as "garden/sensor#outs.temperature". */
   ports?: string[];
@@ -19,6 +20,30 @@ export interface Content {
   tiles?: Record<string, TileContent>;
   grid?: Record<string, number[]>;
   free?: Record<string, number[]>;
+}
+
+/** What a flow decides: the kinds of tiles that are ports of the dashboard, and where. */
+export const FLOW_KINDS = { button: "events", text: "ins" } as const;
+export const isFlowKind = (kind: string): kind is keyof typeof FLOW_KINDS => Object.hasOwn(FLOW_KINDS, kind);
+/** The ins and calls that every dashboard has. */
+export const TAKEN = ["content", "rename", "press"];
+
+const PORT = /^(events|ins)\.([A-Za-z][A-Za-z0-9]{0,63})$/;
+export interface FlowPorts {
+  ins: Record<string, { type: "any"; label: string; default: "" }>;
+  events: Record<string, { label: string }>;
+}
+/** The ports that the tiles give a dashboard. The first tile with a port decides its label. */
+export function flowPorts(tiles: Readonly<Record<string, TileContent>>): FlowPorts {
+  const ports: FlowPorts = { ins: {}, events: {} };
+  for (const { kind, port = "", name } of Object.values(tiles)) {
+    const [, side, id = ""] = PORT.exec(port) ?? [];
+    if (!isFlowKind(kind) || side !== FLOW_KINDS[kind] || TAKEN.includes(id) || Object.hasOwn(ports[FLOW_KINDS[kind]], id)) continue;
+    const label = name?.trim() || id;
+    if (kind === "button") ports.events[id] = { label };
+    else ports.ins[id] = { type: "any", label, default: "" }; // One without a default could not be added later.
+  }
+  return ports;
 }
 
 /** What people use most comes first, where there is more than one. */

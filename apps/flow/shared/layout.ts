@@ -44,8 +44,9 @@ export function portsOf(id: string, flow: FlowContent, around: Surroundings): No
   const type = node && typeOfNode(node, around);
   if (!type) return { from: usedPorts(id, flow, "from"), to: usedPorts(id, flow, "to") };
   const hidden = new Set(detailsOf(id, flow, type).filter(({ isShown }) => !isShown).map(({ port }) => port));
+  // An object that exists has its settings as inputs, but not what it is made of, such as the tiles of a dashboard.
   const isShown = (kind: string, name: string, port: Port) =>
-    kind === "ins" ? !port.setting || node.object || isShownSetting(flow, id, name) : !hidden.has(`${kind}.${name}`);
+    kind === "ins" ? !port.setting || (node.object && !port.edit) || isShownSetting(flow, id, name) : !hidden.has(`${kind}.${name}`);
   const values = (kind: "ins" | "outs"): PortPlace[] =>
     Object.entries(type[kind])
       .filter(([name, port]) => isShown(kind, name, port))

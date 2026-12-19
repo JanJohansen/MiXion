@@ -100,6 +100,14 @@ test("a device that is not known shows the ports that have links", () => {
   ]);
 });
 
+test("what an object is made of is not an input of its node, unless it is linked", () => {
+  const board = { nodes: { board: { object: "lamp" }, not: { create: "logic.Not@1" } }, links: {} };
+  const place = { ...around, typeOfObject: () => "Dashboard@1" };
+  expect(portsOf("board", board, place).to).toEqual([]);
+  const linked = { ...board, links: { l: { from: "not.output", to: "board.content" } } };
+  expect(portsOf("board", linked, place).to.map(({ name }) => name)).toEqual(["content"]);
+});
+
 test("moving a node does not need a deploy", () => {
   expect(isDeployed(flow, null)).toBeFalse();
   expect(isDeployed({ ...flow, layout: {} }, flow)).toBeTrue();

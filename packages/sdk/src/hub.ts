@@ -210,6 +210,10 @@ export class Hub extends Client {
 
   protected handle(message: HubMessage): Result | void | Promise<Result | void> {
     if (message.op === "create") return this.#onCreate(message);
+    if (message.op === "type.changed") {
+      for (const object of this.#owned.values()) if (object.type === message.type.id) object.definition = message.type;
+      return;
+    }
     if (message.op === "stop") {
       for (const object of this.#owned.values()) if (object.stopSubscription(message.sub)) return;
       return;

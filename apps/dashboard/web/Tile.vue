@@ -5,11 +5,11 @@ import { useValue } from "@mixion/sdk/vue";
 import { useControls } from "@mixion/ui/controls";
 import Icon from "@mixion/ui/Icon.vue";
 import { iconOf, kindOf } from "@mixion/ui/kinds";
-import { useLists } from "@mixion/ui/lists";
+import { type ObjectItem, useLists } from "@mixion/ui/lists";
 import PluginArea from "@mixion/ui/PluginArea.vue";
 import { formatNumber, portTypeOf, shortText } from "@mixion/ui/text";
 import { computed, ref } from "vue";
-import { mainPorts, type TileContent } from "../shared/tiles";
+import { FLOW_KINDS, isFlowKind, mainPorts, type TileContent } from "../shared/tiles";
 import GraphTile from "./GraphTile.vue";
 import ScenesTile from "./ScenesTile.vue";
 import { useSetting } from "./setting";
@@ -19,6 +19,8 @@ const props = defineProps<{
   tile: TileContent;
   /** Of the inside, for what a plugin draws. */
   height: number;
+  /** The dashboard that has it. */
+  dashboard: ObjectItem;
 }>();
 
 const { objects, types, offers } = useLists();
@@ -58,15 +60,34 @@ const text = computed(() => {
   return { text: formatNumber(Math.round(value.value * 10) / 10), unit };
 });
 
+// What a flow decides is a port of the dashboard. It is there a moment after the tile.
+const flowKind = computed(() => (isFlowKind(props.tile.kind) ? props.tile.kind : undefined));
+const portName = computed(() => props.tile.port?.split(".")[1] ?? "");
+const isReady = computed(() => {
+  const { type, online } = props.dashboard.descriptor;
+  const ports = flowKind.value && types.value.get(type)?.[FLOW_KINDS[flowKind.value]];
+  return online && ports !== undefined && Object.hasOwn(ports, portName.value);
+});
+const { value: message } = useValue<Json>(() =>
+  flowKind.value === "text" && isReady.value ? (props.dashboard.object.port(props.tile.port as "ins.x") as any) : undefined,
+);
+const messageText = computed(() => {
+  const given = message.value;
+  if (typeof given === "string") return given;
+  return typeof given === "number" ? formatNumber(Math.round(given * 10) / 10) : shortText(undefined, given);
+});
+
 const controls = useControls();
 const body = computed(() => controls?.bodies.value.get(type.value?.id ?? ""));
 
 const problem = ref("");
-async function press() {
+async function call(object: ObjectItem["object"], name: string, args = {}) {
   problem.value = "";
-  const call = item.value!.object.port(`calls.${ports.value.press}` as never) as unknown as () => Promise<unknown>;
-  await Promise.resolve(call()).catch((error: Error) => (problem.value = error.message));
+  const make = object.port(`calls.${name}` as never) as unknown as (args: object) => Promise<unknown>;
+  await Promise.resolve(make(args)).catch((error: Error) => (problem.value = error.message));
 }
+const press = () => call(item.value!.object, ports.value.press!);
+const pressButton = () => call(props.dashboard.object, "press", { button: portName.value });
 const inputValue = (event: Event) => (event.target as HTMLInputElement).value;
 const slide = (event: Event) => {
   const number = Number(inputValue(event));
@@ -76,8 +97,15 @@ const trouble = computed(() => problem.value || toggleProblem.value || settingPr
 </script>
 
 <template>
-  <div class="tile" :class="[`kind-${kind}`, { lit: isOn, offline: !isOnline && tile.kind !== 'graph' }]">
-    <header v-if="tile.kind === 'graph'">
+  <div class="tile" :class="[`kind-${kind}`, { lit: isOn, offline: flowKind ? !isReady : !isOnline && tile.kind !== 'graph' }]">
+    <button v-if="flowKind === 'button'" type="button" class="whole" :disabled="!isReady" @click="pressButton">
+      <Icon :name="tile.icon || 'hand-tap'" />{{ tile.name }}
+    </button>
+    <header v-else-if="flowKind === 'text'">
+      <Icon :name="tile.icon || 'text-t'" />
+      <strong>{{ tile.name }}</strong>
+    </header>
+    <header v-else-if="tile.kind === 'graph'">
       <Icon :name="tile.icon || 'chart-line'" />
       <strong>{{ tile.name || "Graph" }}</strong>
     </header>
@@ -96,12 +124,13 @@ const trouble = computed(() => problem.value || toggleProblem.value || settingPr
       />
     </header>
     <GraphTile v-if="tile.kind === 'graph'" :ports="tile.ports ?? []" :hours="tile.hours ?? 24" />
-    <p v-else-if="!item" class="dim">It is not there, or you may not see it.</p>
-    <p v-else-if="!isOnline" class="dim">Offline</p>
-    <ScenesTile v-else-if="tile.kind === 'scenes'" :object="item.object" />
-    <PluginArea v-else-if="tile.kind === 'area' && body" :body :object="item.object" :extra="height - body.height" />
-    <VideoTile v-else-if="isVideo" :object="item.object" :port="shown" />
-    <template v-else>
+    <p v-else-if="flowKind === 'text'" class="text">{{ messageText }}</p>
+    <p v-else-if="!flowKind && !item" class="dim">It is not there, or you may not see it.</p>
+    <p v-else-if="!flowKind && !isOnline" class="dim">Offline</p>
+    <ScenesTile v-else-if="tile.kind === 'scenes'" :object="item!.object" />
+    <PluginArea v-else-if="tile.kind === 'area' && body" :body :object="item!.object" :extra="height - body.height" />
+    <VideoTile v-else-if="isVideo" :object="item!.object" :port="shown" />
+    <template v-else-if="!flowKind">
       <label v-if="setType?.type === 'enum'" class="line">
         <select
           :value="setting"
@@ -180,6 +209,29 @@ strong {
 .switch {
   --accent: var(--kind);
   flex: none;
+}
+.whole {
+  display: flex;
+  flex: 1;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  margin: -0.75rem -0.9rem;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.whole:active {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.text {
+  flex: 1;
+  overflow: auto;
+  font-size: 1.15rem;
+  white-space: pre-line;
 }
 .line {
   display: flex;

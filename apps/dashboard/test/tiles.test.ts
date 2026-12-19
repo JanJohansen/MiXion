@@ -2,7 +2,7 @@
 
 import { expect, test } from "bun:test";
 import { type TypeDef, TypeRegistry } from "@mixion/core";
-import { boxBelow, fitBox, gridOf, mainPorts, numberOuts, readFree, suggest } from "../shared/tiles";
+import { boxBelow, fitBox, flowPorts, gridOf, mainPorts, numberOuts, readFree, suggest } from "../shared/tiles";
 
 const registry = new TypeRegistry();
 const typeOf = (id: string) => registry.get(id)!;
@@ -50,4 +50,18 @@ test("a grid can become a free layout, and a free one a grid for a phone", () =>
   expect(gridOf(readFree(["a", "b"], {}, grid))).toEqual(grid);
   expect(boxBelow(free, grid.b)).toEqual({ x: 0, y: 512, w: 264, h: 140 });
   expect(fitBox({ x: -5, y: Number.NaN, w: 1, h: 99 })).toEqual({ x: 0, y: 0, w: 120, h: 100 });
+});
+
+test("only buttons and texts are ports of the dashboard", () => {
+  const ports = flowPorts({
+    a: { kind: "button", port: "events.goodNight", name: " Good night " },
+    b: { kind: "text", port: "ins.message" },
+    same: { kind: "button", port: "events.goodNight", name: "Another" },
+    taken: { kind: "text", port: "ins.press" },
+    wrongSide: { kind: "text", port: "events.x" },
+    odd: { kind: "button", port: "events.a b" },
+    none: { kind: "button" },
+    lamp: { kind: "value", object: "a/lamp", port: "outs.on" },
+  });
+  expect(ports).toEqual({ events: { goodNight: { label: "Good night" } }, ins: { message: { type: "any", label: "message", default: "" } } });
 });

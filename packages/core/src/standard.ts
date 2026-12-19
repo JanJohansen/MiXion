@@ -226,9 +226,9 @@ const DASHBOARD = {
       items: {
         type: "struct",
         fields: {
-          kind: { type: "string", description: "What it looks like, such as \"object\" or \"value\"" },
+          kind: { type: "string", description: "What it looks like, such as \"object\" or \"value\". \"button\" and \"text\" are ports of the dashboard, for flows" },
           object: { type: "string", default: "", description: "The id of what it shows" },
-          port: { type: "string", default: "", description: "Or only this port of it, such as \"outs.temperature\"" },
+          port: { type: "string", default: "", description: "Or only this port of it, such as \"outs.temperature\". For a button or text: the port of the dashboard, such as \"events.goodNight\" or \"ins.message\"" },
           ports: { type: "list", items: "string", default: [], description: "For a graph: each line, such as \"garden/sensor#outs.temperature\"" },
           hours: { type: "number", default: 24, description: "For a graph: how far back it begins" },
           name: { type: "string", default: "", description: "If it is not that of the object" },
@@ -891,8 +891,11 @@ export const STANDARD_TYPES = [
     version: 1,
     description: "A page with tiles that show and set things",
     icon: "squares-four",
-    ins: { content: { ...DASHBOARD, edit: true, default: {} } },
-    calls: { rename: { detail: true, edit: true, args: { name: "string" } } },
+    ins: { content: { ...DASHBOARD, setting: true, edit: true, default: {} } },
+    calls: {
+      rename: { detail: true, edit: true, args: { name: "string" } },
+      press: { detail: true, description: "Press a button that a flow decides about", args: { button: { type: "string", description: 'Its event, such as "goodNight"' } } },
+    },
   },
   {
     name: "Scenes",

@@ -20,7 +20,7 @@ node pi.mjs              a test
 | `upgrade.mjs` | data from an earlier version. First `node copy.mjs <version> old` | | what is stored by `packages/hub`, `packages/agent` or `apps/chat` | pretended |
 | `folders.mjs` | the tree of flows: folders, dragging, and other names | | `apps/flow` | none |
 | `icons.mjs` | the icons and colours of nodes, choosing an icon for a function, and the size of nodes | | `apps/flow`, `apps/explorer`, `TypeIcon.vue` and `IconPicker.vue` in `packages/ui`, `icon` in `packages/core` | none |
-| `dashboards.mjs` | a dashboard and a group with scenes: made, moved by pointer and keys, in a grid and free, and used, also as on a phone | | `apps/dashboard`, `FormDialog.vue` in `packages/ui` | none |
+| `dashboards.mjs` | a dashboard and a group with scenes: made, moved by pointer and keys, in a grid and free, and used, also in a flow and as on a phone | | `apps/dashboard`, `FormDialog.vue` in `packages/ui` | none |
 | `look.mjs` | the page around the apps: icons, side bars, light and dark, Settings, and as on a phone | | `apps/home`, `Workbench.vue`, `Icon.vue` and `frame.ts` in `packages/ui` | none |
 | `models.mjs` | the plugin Model servers, with a key | | `connectors/models`, settings in `packages/host` | pretended |
 | `graph.mjs` | nodes with a look of their own, also with mistakes | | `operators/graph`, controls in `apps/flow` and `packages/sdk` | none |

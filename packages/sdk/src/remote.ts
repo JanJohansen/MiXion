@@ -341,6 +341,11 @@ export class RemoteObjectHandle {
     return port;
   }
 
+  /** The port is not there any more. */
+  protected forget(name: string): void {
+    this.#ports.delete(name);
+  }
+
   protected createPort(name: string): unknown {
     return name.startsWith("calls.")
       ? callHandle(this.client, this.id, name, this.asker)

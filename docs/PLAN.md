@@ -327,7 +327,7 @@ Wanted since 2026-12-18. A dashboard is a page in MiXion, with an editor where t
 - [x] Tiles for devices and shared values, in a grid or placed freely, with a preview while they are dragged (2026-12-18, DESIGN 14.16)
 - [x] The permission `edit`, agents that act for whoever asks, and profiles (2026-12-19, DESIGN 12.3 and 12.4), which the next point needs
 - [ ] In a flow, an agent acts for whoever deployed it, and an agent can have a profile of its own (DESIGN 14.7)
-- [ ] The dashboard as a node in flows, with a port for each tile that a flow decides
+- [x] The dashboard as a node in flows, with a port for each tile that a flow decides (2026-12-19, DESIGN 7.4 and 14.16)
 - [x] MiXion's own scenes, with brightness and colour temperature for the lamps. What a slider changes counts until a scene is chosen again, and "Save" keeps it (2026-12-18, DESIGN 14.17)
 - [x] Making groups with scenes, and a tile for them (2026-12-18)
 - [x] Graph and camera (2026-12-18)

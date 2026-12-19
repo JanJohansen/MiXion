@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "bun:test";
 import { Broker, type Json, type StoredState } from "@mixion/core";
 import { createHub, type DefinitionOf, type Hub, type RemoteObject } from "@mixion/sdk";
 import { waitFor } from "@mixion/sdk/testing";
-import { offerDashboards } from "../server/dashboards";
+import { startDashboards } from "../server/dashboards";
 import { startScenes } from "../server/scenes";
 import { changesIn, targetsOf } from "../server/targets";
 
@@ -204,9 +204,100 @@ test("a colour gives way to a colour temperature, and comes back", async () => {
   expect(changesIn(red, red)).toEqual({});
 });
 
+/** What a hub has after a restart. */
+async function restart({ broker }: House): Promise<House> {
+  await Bun.sleep(10);
+  const stored = broker.snapshot();
+  const values = Object.fromEntries(stored.objects.map(({ id }) => [id, broker.storedValues(id) ?? {}]));
+  broker.close();
+  return new House(JSON.parse(JSON.stringify({ ...stored, values })));
+}
+
+test("each dashboard has a type of its own, with a port for each tile that a flow decides", async () => {
+  const house = new House();
+  await startDashboards(house.connect("dash"));
+  const make = (name: string) => house.user.create("Dashboard@1", { name });
+  const office = (await make("Office")) as any;
+  const second = await make("office");
+  const typeOf = (id: string, { user } = house) => {
+    const found = user.discover("Dashboard@1");
+    cleanUps.push(() => found.stop());
+    return () => found.objects.find((object) => object.id === id)?.type;
+  };
+  const until = async (is: () => unknown) => {
+    for (const end = Date.now() + 4000; !is(); await Bun.sleep(2)) if (Date.now() > end) throw new Error(`Not in time: ${is}`);
+  };
+  const type = typeOf(office.id);
+  await until(() => type() === "dashboard.Office@1");
+  const other = typeOf(second.id);
+  await until(() => other() === "dashboard.Office2@1");
+
+  // A button is an event, and a text is an in.
+  await office.ins.content.patch({ tiles: { a: { kind: "button", port: "events.goodNight", name: "Good night" }, lamp: { kind: "object", object: "a/main" } } });
+  const ports = async () => {
+    const { ins, events } = await house.user.describe(type()!);
+    const { content: _, ...own } = ins;
+    return { ins: own, events };
+  };
+  const isThere = async (kind: "ins" | "events", name: string) => {
+    for (const end = Date.now() + 4000; !(name in (await ports())[kind]); await Bun.sleep(2)) if (Date.now() > end) throw new Error(`No ${name}`);
+  };
+  await isThere("events", "goodNight");
+  expect(type()).toBe("dashboard.Office@1"); // To add something is compatible.
+  const pressed: string[] = [];
+  office.events.goodNight.subscribe(() => pressed.push("good night"));
+  await office.ins.content.patch({
+    tiles: { b: { kind: "text", port: "ins.message" }, wrong: { kind: "text", port: "ins.content" }, odd: { kind: "button", port: "ins.x" } },
+  });
+  await isThere("ins", "message");
+  expect((await ports()).ins).toMatchObject({ message: { type: "any", label: "message" } });
+  expect(Object.keys((await ports()).ins)).toEqual(["message"]);
+  await office.ins.message.set(21.5);
+  await office.calls.press({ button: "goodNight" });
+  await until(() => pressed.length === 1);
+  await expect(office.calls.press({ button: "message" })).rejects.toThrow("no button");
+
+  // Another label, and a button that is removed, give a new version. The text keeps its value.
+  await office.ins.content.patch({ tiles: { a: { name: "Sleep well everybody" } } });
+  await until(() => type() === "dashboard.Office@2");
+  expect((await ports()).events.goodNight!.label).toBe("Sleep well everybody");
+  await office.ins.content.patch({ tiles: { a: null } });
+  await until(() => type() === "dashboard.Office@3");
+  expect(Object.keys((await ports()).events)).toEqual([]);
+  expect(await office.ins.message.get()).toBe(21.5);
+  await office.calls.rename({ name: "Work" });
+  expect(type()).toBe("dashboard.Office@3");
+  expect(house.warnings).toEqual([]);
+
+  const next = await restart(house);
+  const again = typeOf(office.id, next);
+  await startDashboards(next.connect("dash"));
+  await until(() => next.user.status === "online" && again() === "dashboard.Office@3");
+  expect(await (next.user.object(office.id) as any).ins.message.get()).toBe(21.5);
+  await next.user.object(office.id).remove(); // As before: anybody who may make them.
+  expect(next.warnings).toEqual([]);
+});
+
+test("a dashboard from before has its tiles, and gets a type", async () => {
+  const house = new House();
+  const old = house.connect("dash");
+  await old.offer("Dashboard@1", { persist: true }, () => {});
+  const { id, ins } = await house.user.create("Dashboard@1", { name: "Køkken" });
+  await ins.content.patch({ tiles: { a: { kind: "object", object: "a/main" } } });
+  const next = await restart(house);
+  await startDashboards(next.connect("dash"));
+  const { descriptor } = next.user.object(id);
+  expect(descriptor.id).toBe(id);
+  const found = next.user.discover("Dashboard@1");
+  await found.ready;
+  expect(found.objects.map(({ id, type }) => [id, type])).toEqual([[id, "dashboard.Koekken@1"]]);
+  expect(Object.keys((await next.user.object(id, "Dashboard@1").ins.content.get())!.tiles!)).toEqual(["a"]);
+  expect(next.warnings).toEqual([]);
+});
+
 test("a dashboard is saved by the hub, and two people can change it at once", async () => {
   const house = new House();
-  await offerDashboards(house.connect("dash"));
+  await startDashboards(house.connect("dash"));
   const dashboard = await house.user.create("Dashboard@1", { name: "Kitchen" });
   const tile = (object: string) => ({ tiles: { [object]: { kind: "object", object } }, grid: { [object]: [0, 0, 3, 2] } });
   const other = house.connect("other").object(dashboard.id, "Dashboard@1");

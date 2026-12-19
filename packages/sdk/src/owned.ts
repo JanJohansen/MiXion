@@ -296,6 +296,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
   readonly #streams = new Map<string, OwnedStreamPort>();
   readonly #handlers = new Map<string, CallHandler>();
   #stopSharing: (() => void) | null = null;
+  #moveLast = (): void => {};
   #toggling: Promise<void> = Promise.resolve();
   /** What was found out last, since it is sent in pages. */
   #past: { key: string; moments: Moment[] } | null = null;
@@ -304,7 +305,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
   constructor(
     client: Client,
     id: string,
-    readonly definition: ResolvedType,
+    public definition: ResolvedType,
     readonly options: ShareOptions & { key: string },
     stored: StoredValues = {},
   ) {
@@ -343,13 +344,14 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
 
   async share(): Promise<void> {
     const { ins: _, outs: __, keep: ___, onRemove: ____, history: _____, ...options } = this.options;
-    const { result, stop } = this.client.declare({
+    const { result, stop, moveLast } = this.client.declare({
       subject: this.id,
       build: () => ({ op: "share", type: this.type, ...options }),
       onOffline: () => this.goOffline(),
       onResult: ({ object }) => (this.descriptor = object as typeof this.descriptor),
     });
     this.#stopSharing = stop;
+    this.#moveLast = moveLast;
     await result;
   }
 
@@ -360,6 +362,25 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
     this.descriptor = { ...this.descriptor, ...change };
     if (this.client.status !== "online") return;
     await this.client.request({ op: "rename", object: this.id, ...change });
+  }
+
+  async retype(type: string): Promise<void> {
+    const before = this.definition;
+    const after = (await this.client.request({ op: "describe", type })).type as ResolvedType;
+    // The hub asks for the new ports before it answers.
+    this.definition = after;
+    const { object } = await this.client.request({ op: "retype", object: this.id, type }).catch((error) => {
+      this.definition = before;
+      throw error;
+    });
+    this.descriptor = object as typeof this.descriptor;
+    this.#moveLast(); // Its new type must be registered before it.
+    for (const name of this.#sourcePorts.keys()) {
+      const [kind, id] = name.split(".", 2) as ["ins" | "outs" | "events", string];
+      if (Object.hasOwn(after[kind], id)) continue;
+      this.#sourcePorts.delete(name);
+      this.forget(name);
+    }
   }
 
   override async remove(): Promise<void> {

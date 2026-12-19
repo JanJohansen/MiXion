@@ -3,12 +3,13 @@
 // land, and it is saved when it is put down.
 import type { Json } from "@mixion/core";
 import Icon from "@mixion/ui/Icon.vue";
+import type { ObjectItem } from "@mixion/ui/lists";
 import { computed, onMounted, onScopeDispose, ref, shallowRef } from "vue";
 import { COLUMNS, type Grid, inOrder, narrowed, place, readGrid, without, writeCell } from "../shared/grid";
 import { type Box, type Content, fitBox, GAP, gridOf, readFree, ROW } from "../shared/tiles";
 import Tile from "./Tile.vue";
 
-const props = defineProps<{ content: Content; isEditing: boolean }>();
+const props = defineProps<{ content: Content; isEditing: boolean; dashboard: ObjectItem }>();
 const emit = defineEmits<{ change: [change: Record<string, Json>]; open: [tile: string] }>();
 
 /** With less than this, the page has half as many columns. */
@@ -205,7 +206,7 @@ function remove(id: string) {
       @pointerdown="grab(id, 'place', $event)"
       @keydown.self="onKey(id, $event)"
     >
-      <Tile :tile="content.tiles![id]!" :height="insideOf(id)" :inert="isEditing" />
+      <Tile :tile="content.tiles![id]!" :dashboard :height="insideOf(id)" :inert="isEditing" />
       <template v-if="isEditing">
         <span class="actions" @pointerdown.stop>
           <button type="button" aria-label="Change this tile" title="Change this tile" @click="emit('open', id)">

@@ -167,6 +167,8 @@ export type ClientMessage =
   | ({ op: "share"; id: number; type: TypeId } & ShareOptions)
   /** Gives an own object another name or other labels, while it is shared. */
   | { op: "rename"; id: number; object: string; name?: string; labels?: Record<string, string> }
+  /** Gives an own object another type, while it is shared (DESIGN 7.4). */
+  | { op: "retype"; id: number; object: string; type: TypeId }
   /** Asks for the saved values of an own object, before it is shared. */
   | { op: "stored"; id: number; key: string }
   | { op: "offer"; id: number; type: TypeId; label?: string; category?: string }
@@ -205,6 +207,8 @@ export type HubMessage =
   /** The client must keep this, and send it in hello from now on. */
   | { op: "key"; key: string }
   | { op: "permissions"; permissions: Permissions }
+  /** The client has added something to a type that objects of its own have (DESIGN 7.4). */
+  | { op: "type.changed"; type: ResolvedType }
   /** The client may no longer share an object, or offer a type. */
   | { op: "withdrawn"; object?: string; offer?: TypeId }
   | ({ op: "added" | "changed" | "removed"; sub: number } & Found)

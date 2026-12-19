@@ -12,27 +12,28 @@ It then checks that nothing from its tests is still running, commits what is fin
 
 Last updated 2026-12-19. This file tells where the work stopped, and what is next.
 
-**In short:** step 10, audio and voice, and the camera in step 11 are built, and are used at home: the doorbell works with video and sound. A voice that was made again with DPDFNet is much better, also with the "k" before sentences. The node Graph can now draw several lines, which begin with what happened earlier, and two flows show it. Ports now say what they are for, and there is a node that knows the time of day. Films, Plex and talking through the doorbell wait. Flows can share values, such as "Somebody is home", and an agent can make flows and functions in Chat, which a person decides about. Qwen on Seppia does it right in 62 of 63 tries. All apps have a new frame, with icons, a side bar and light or dark, and flows are in folders, with icons, colours and nodes that can be made larger. Dashboards are built too, and an agent may now do only what the person who asks it may do. Dashboards as nodes in flows come next. [PROPOSALS.md](PROPOSALS.md) has the details, which have been agreed on.
+**In short:** step 10, audio and voice, and the camera in step 11 are built, and are used at home: the doorbell works with video and sound. A voice that was made again with DPDFNet is much better, also with the "k" before sentences. The node Graph can now draw several lines, which begin with what happened earlier, and two flows show it. Ports now say what they are for, and there is a node that knows the time of day. Films, Plex and talking through the doorbell wait. Flows can share values, such as "Somebody is home", and an agent can make flows and functions in Chat, which a person decides about. Qwen on Seppia does it right in 62 of 63 tries. All apps have a new frame, with icons, a side bar and light or dark, and flows are in folders, with icons, colours and nodes that can be made larger. Dashboards are built too, and an agent may now do only what the person who asks it may do. A dashboard can also be a node in a flow, with buttons and texts. Dashboards that an agent makes come next. [PROPOSALS.md](PROPOSALS.md) has the details, which have been agreed on.
 
 ## First, when you are back
 
 1. **Restart MiXion,** if it says that there is a new version, and then **approve Pi again** in Administration. It asks for a new permission, to act for whoever asks. Until then, its agents do not answer.
 2. **Give a tablet or a guest the profile User** in Administration, when its browser is approved. It can then use everything, but not change dashboards, flows or agents, and neither can an agent that it asks. Browsers that are known already keep what they can do. A new browser asks for the profile User from the start.
-3. **Try the new look,** if you have not: hide the side bar with Ctrl+B, choose light or dark in Settings at the bottom left, drag a flow into a folder, and drag the corner of a node.
-4. **Hold the mouse over a port** of a node in Flows, to see what it is for. Functions and scripts have a field for it, under each port.
-5. **Make a shared value** in Flows, with the button "New shared value" at the bottom left. Put it in two flows, and see that the latest change counts.
-6. **Let an agent make a flow.** In Chat, open the agent, choose "See them, and make drafts" under Flows, and save. Then write "Help me make a flow that …". It asks before it is deployed. "Help me change this flow", to the right in Flows, begins such a message.
-7. **Try what is new in Chat,** after MiXion has been restarted: the button with a speaker beside "Hold to talk" reads all answers aloud, the one with a picture sends pictures, and the list beside it chooses how much the model thinks. The last two are only there if the model server says that the model can. The agent has the usual choices.
-8. **Choose what is said in one go** in Audio, under "Voices". With OmniVoice, try "The first sentence, then the rest together".
-9. **Copy a voice with Pocket 100M,** which is installed. For that, accept the terms at https://huggingface.co/kyutai/pocket-tts, make a token that may read at https://huggingface.co/settings/tokens, and write it in the settings of the plugin.
+3. **Put a dashboard into a flow.** Add a tile of the kind "A button for flows" or "A text from a flow", and find the dashboard under the devices in Flows.
+4. **Try the new look,** if you have not: hide the side bar with Ctrl+B, choose light or dark in Settings at the bottom left, drag a flow into a folder, and drag the corner of a node.
+5. **Hold the mouse over a port** of a node in Flows, to see what it is for. Functions and scripts have a field for it, under each port.
+6. **Make a shared value** in Flows, with the button "New shared value" at the bottom left. Put it in two flows, and see that the latest change counts.
+7. **Let an agent make a flow.** In Chat, open the agent, choose "See them, and make drafts" under Flows, and save. Then write "Help me make a flow that …". It asks before it is deployed. "Help me change this flow", to the right in Flows, begins such a message.
+8. **Try what is new in Chat,** after MiXion has been restarted: the button with a speaker beside "Hold to talk" reads all answers aloud, the one with a picture sends pictures, and the list beside it chooses how much the model thinks. The last two are only there if the model server says that the model can. The agent has the usual choices.
+9. **Choose what is said in one go** in Audio, under "Voices". With OmniVoice, try "The first sentence, then the rest together".
+10. **Copy a voice with Pocket 100M,** which is installed. For that, accept the terms at https://huggingface.co/kyutai/pocket-tts, make a token that may read at https://huggingface.co/settings/tokens, and write it in the settings of the plugin.
 
 If these have not been done already:
 
-10. **Approve "Speech on the processor" and "OmniVoice"** in Administration. Then open **Audio**, choose "Models", and press Install on each: about 660 MB, 200 MB, 15 MB and 9 GB. If there is a Python with OmniVoice already, give its whole path in the setting "Python" of OmniVoice instead.
-11. **Try it** in Audio, under "Try it", then make a voice under "Voices", and talk in Chat with the new button beside the field for messages.
-12. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The app Audio must be open in the browser, and has the button. Stop the flow after trying it.
-13. **Browsers that are known already** ask for a new permission, to share their microphone and speaker. If Audio or the button in Chat says that it is denied, approve the browser again in Administration.
-14. **Approve "Outside agents (MCP)"** in Administration, if programs outside MiXion should use the things in it. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
+11. **Approve "Speech on the processor" and "OmniVoice"** in Administration. Then open **Audio**, choose "Models", and press Install on each: about 660 MB, 200 MB, 15 MB and 9 GB. If there is a Python with OmniVoice already, give its whole path in the setting "Python" of OmniVoice instead.
+12. **Try it** in Audio, under "Try it", then make a voice under "Voices", and talk in Chat with the new button beside the field for messages.
+13. **Import the demo flow** in Flows, from [examples/flows/talk-with-an-agent.json](../examples/flows/talk-with-an-agent.json). Choose this browser as the device, and a model on the node Agent, then deploy. The app Audio must be open in the browser, and has the button. Stop the flow after trying it.
+14. **Browsers that are known already** ask for a new permission, to share their microphone and speaker. If Audio or the button in Chat says that it is denied, approve the browser again in Administration.
+15. **Approve "Outside agents (MCP)"** in Administration, if programs outside MiXion should use the things in it. Then choose "New outside agent" in Chat, and paste the text that it shows into the program.
 
 ## Questions to be answered
 
@@ -59,7 +60,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Flows have shared values** since 2026-12-18 (DESIGN 11.9): objects with a type of their own, that any number of flows set and follow. It was tested in a browser, and with two flows and a restart in the tests.
 - **An agent can make flows and functions** since 2026-12-18 (DESIGN 11.10), in Chat. It was tested in a browser with Pi and a pretended model: a function that a person tried and saved, and a flow that turned a lamp on after a yes. Qwen on Seppia made 62 of 63 flows and functions right, in a pretended home.
 - **The new look is built** since 2026-12-18 (PLAN 11C, DESIGN 11.2 and 14.2): the frame, Settings, folders, icons and colours, and the size of nodes. Types have a field `icon`, and functions and scripts choose theirs in the editor. It was tested in a browser, also as narrow as a phone, but flows are still hard to draw there.
-- **Dashboards can be made and used** since 2026-12-18 (PLAN 11D, DESIGN 14.16 and 14.17), with tiles for objects, values, scenes, graphs and cameras, and groups with scenes. It was tested in a browser with two pretended lamps and a pretended camera, also as narrow as a phone, but not on a real tablet or with real lamps.
+- **Dashboards can be made and used** since 2026-12-18 (PLAN 11D, DESIGN 14.16 and 14.17), with tiles for objects, values, scenes, graphs and cameras, and groups with scenes. It was tested in a browser with two pretended lamps and a pretended camera, also as narrow as a phone, but not on a real tablet or with real lamps. Since 2026-12-19 each has a type of its own, such as `dashboard.Office@1`, and can be a node in a flow: a button there turned a lamp, and a text showed a temperature.
 - **Agents could use flows as ordinary objects** until 2026-12-18, also to deploy them without asking, although the design says never. This was found while the tools for flows were made, and is corrected.
 - **Agents and conversations work in flows** (DESIGN 14.7): Text box → Conversation with Basic → Show, with an Agent linked to the conversation. It was tested in a browser with a pretend model server, also after a restart, but not yet with the real Seppia.
 - **Seppia is a plugin.** It has the modes `off`, `auto` and `on` (DESIGN 14.6). With `auto`, it starts when somebody asks a question, and stops when it has not been used for 30 minutes. It was tested with the real model, and its files are in [connectors/seppia/](../connectors/seppia/).
@@ -71,7 +72,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **The Recorder could show a gap after the first event or record that followed it.** This was found by a test that sometimes failed, and is corrected. What was recorded before is not changed.
 - **Chat reads answers aloud, sends pictures and chooses how much a model thinks** since 2026-12-19 (DESIGN 14.7 and 14.11). It was tested in a browser with Pi and Basic, a pretended language model and the real models for speech. No real language model has seen a picture from it, or been told how much to think.
 - **An agent acts for whoever asks it** since 2026-12-19 (DESIGN 12.3, 12.4 and 14.7), which the hub checks. The new permission `edit` is needed to change what something is, and browsers get one of three profiles. It was tested in a browser with Pi and a pretended model: a user, who could not change a dashboard through an agent, and the same one as a developer. Data from the version before was opened with it.
-- Everything is committed on `main`, and the full check passes with 952 tests.
+- Everything is committed on `main`, and the full check passes with 957 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -137,7 +138,7 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 
 ## Next tasks, in this order
 
-1. **The rest of dashboards** (PLAN 11D). Next is the dashboard as a node in flows, with a type of its own for each, such as `dashboard.Office@1`. A button or text that is added is there at once, and one that is removed gives a new version. Then comes the microphone with the certificate, see the question above. The provider of the domain name has no way for a program to change it that certificates can use, so one name under it would be handed over to a provider that has. Certificates can then be renewed without anybody doing something.
+1. **The rest of dashboards** (PLAN 11D). Next are dashboards that an agent makes, which needs no decision: it asks before it changes one. Then comes the microphone with the certificate, see the question above. The provider of the domain name has no way for a program to change it that certificates can use, so one name under it would be handed over to a provider that has. Certificates can then be renewed without anybody doing something.
 2. **Mandates** for flows and agents, when they have been agreed on (PROPOSALS 9).
 3. **Drawing flows on a phone,** which is what is left of PLAN 11C.
 4. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.

@@ -241,6 +241,71 @@ try {
   await page.getByRole("button", { name: "Done" }).click();
   await page.screenshot({ path: `${here}/dashboards-graph.png` });
 
+  // --- What a flow decides ---
+
+  await page.getByRole("button", { name: "Edit" }).click();
+  for (const [kind, name] of [["A button for flows", "Good night"], ["A text from a flow", "Message"]]) {
+    await page.getByRole("button", { name: "Add a tile" }).click();
+    await dialog.getByRole("radio", { name: kind }).check();
+    await expect("it needs a name", () => dialog.getByRole("button", { name: "Add", exact: true }).isDisabled(), true);
+    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    await page.screenshot({ path: `${here}/dashboards-flow-dialog.png` });
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    await tile(name).waitFor();
+  }
+  await page.getByRole("button", { name: "Done" }).click();
+  const address = page.url();
+  const board = address.split("#/")[1];
+  const flow = {
+    mixion: "flow", version: 1, name: "Good night",
+    draft: {
+      nodes: { board: { object: board }, hall: { object: "example-hall/lamp" }, warm: { object: "example-kitchen/temperature" } },
+      links: { press: { from: "board.goodNight", to: "hall.toggle" }, tell: { from: "warm.temperature", to: "board.message" } },
+      layout: { warm: [0, 0], board: [380, 0], hall: [760, 0] },
+    },
+    devices: {}, plugins: [], code: {},
+  };
+  const problemsIn = async () => (await page.locator(".problem").allInnerTexts()).join(" | ");
+  await page.goto("http://localhost:7498/apps/flow/");
+  await page.locator('input[type="file"]').setInputFiles({ name: "flow.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(flow)) });
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await page.locator("section.node").nth(2).waitFor();
+  await page.getByRole("button", { name: "Show all" }).click();
+  await page.getByRole("button", { name: "Deploy" }).click();
+  await page.getByText("Running", { exact: true }).waitFor();
+  await expect("the flow has no problems", problemsIn, "");
+  const node = page.locator('[data-node="board"]');
+  await expect("the dashboard is a node with its two ports", async () => {
+    const text = await node.innerText();
+    return [/Good night|goodNight/.test(text), /Message|message/.test(text), /content|rename|press/.test(text)];
+  }, [true, true, false]);
+  await page.screenshot({ path: `${here}/dashboards-node.png` });
+  const flowAddress = page.url();
+
+  await page.goto(address);
+  const hall = tile("Hall").getByRole("switch");
+  const was = await hall.getAttribute("aria-checked");
+  await tile("Good night").getByRole("button", { name: "Good night" }).click();
+  await expect("the button turns the lamp, through the flow", () => hall.getAttribute("aria-checked"), was === "true" ? "false" : "true");
+  await expect("the text is what the flow says", async () => /\d/.test(await tile("Message").innerText()), true);
+  await page.screenshot({ path: `${here}/dashboards-flow.png` });
+
+  await page.getByRole("button", { name: "Edit" }).click();
+  await tile("Message").getByRole("button", { name: "Change this tile" }).click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Outside the house");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
+  await expect("another name changes no link", async () => /\d/.test(await tile("Outside the house").innerText()), true);
+  await tile("Good night").getByRole("button", { name: "Remove this tile" }).click();
+  await tile("Good night").waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.goto(flowAddress);
+  await expect("the flow tells about a button that was removed", async () => /goodNight/.test(await problemsIn()), true);
+  await page.screenshot({ path: `${here}/dashboards-removed-button.png` });
+  await page.goto(address);
+  await tile("Light").waitFor();
+
   // --- A phone ---
 
   await page.setViewportSize({ width: 390, height: 800 });

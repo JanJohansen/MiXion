@@ -9,6 +9,7 @@ import { Feed, type Outlet, type Receiver, Subscriber } from "./feeds";
 import { Keeper, keptPorts, type StoredValues } from "./keeper";
 import { LinkTypes, type PortRef } from "./link-types";
 import { Link, type LinkContext, type StoredLink, type Target, type Unnumbered } from "./links";
+import { compareShared } from "./merge";
 import { parseDefinition } from "./parse";
 import { applyPatch } from "./patch";
 import {
@@ -402,16 +403,19 @@ export class Broker {
     const given = parseDefinition(def);
     const { status, type, changed, warnings } = this.types.define(def as TypeDef);
     session.definitions.set(type.id, given);
-    for (const id of changed) {
-      this.#notify("types", id, { type: this.types.get(id)! });
-    }
     if (status === "merged") {
+      // Its owner must know the new ports before anybody can ask for them.
+      const own = new Set([...this.#objects.values()].filter((entry) => entry.session === session).map(({ descriptor }) => descriptor.type));
+      for (const id of changed) if (own.has(id)) session.send({ op: "type.changed", type: this.types.get(id)! });
       for (const entry of this.#objects.values()) {
         if (!changed.includes(entry.descriptor.type)) continue;
         this.#refreshDescriptor(entry);
         this.#refreshKeeper(entry);
       }
       this.#storedChange();
+    }
+    for (const id of changed) {
+      this.#notify("types", id, { type: this.types.get(id)! });
     }
     return { type: type.id, status, warnings };
   }
@@ -511,6 +515,39 @@ export class Broker {
     entry.descriptor = descriptor;
     this.#announce(descriptor);
     this.#storedChange();
+    return descriptor;
+  }
+
+  /** Only for the owner. What both types have goes on as before (DESIGN 7.4). */
+  retype(session: Session, message: PlainObject): Descriptor {
+    const entry = this.#object(text(message, "object"));
+    const { id, type: before } = entry.descriptor;
+    if (entry.session !== session) throw new MixionError("denied", `${id} can only get another type from its owner`);
+    const type = this.types.get(text(message, "type"));
+    if (!type) throw new MixionError("type_unknown", `The type ${message.type} is not registered`);
+    this.#requireShare(session, type);
+    const old = this.types.get(before)!;
+    const problems = compareShared(old, type);
+    for (const port of ["ins", "outs"].flatMap((kind) => Object.keys(old[kind as "ins"]).map((name) => `${kind}.${name}`))) {
+      if (isStreamPort(old, port) && !hasPort(type, port)) problems.push({ path: port, message: "is a stream, which must stay" });
+    }
+    if (problems.length > 0) throw new MixionError("type_conflict", `${id} cannot become ${type.id}`, problems);
+
+    const descriptor = { ...entry.descriptor, type: type.id, lineage: type.lineage, missing: this.#missing(type, session) };
+    const isChanged = !isEqual(entry.descriptor, descriptor);
+    entry.descriptor = descriptor;
+    if (isChanged) this.#announce(descriptor);
+    for (const feed of this.#feeds.values()) {
+      if (feed.object !== id) continue;
+      if (!hasPort(type, feed.port)) this.#stopFeed(feed, session);
+      else this.#startFeed(feed);
+    }
+    this.#recheckLinks(this.#linksOf(id));
+    for (const subscription of this.#subscriptions) {
+      if (subscription.object === id) this.#refreshSubscription(subscription);
+    }
+    this.#refreshKeeper(entry);
+    if (isChanged) this.#storedChange();
     return descriptor;
   }
 
@@ -1082,6 +1119,14 @@ export class Broker {
     entry.session.send({ op: "subscribe", id: feed.upstream, object: feed.object, ports: [feed.port] });
   }
 
+  /** Its port has gone. Those that receive from it keep the last value, which is now stale. */
+  #stopFeed(feed: Feed, owner: Session): void {
+    if (feed.upstream === null) return;
+    owner.upstreams.delete(feed.upstream);
+    owner.send({ op: "stop", sub: feed.upstream });
+    feed.goOffline();
+  }
+
   /** Asks the owner for the whole value again. */
   #restartFeed(feed: Feed): void {
     const owner = this.#objects.get(feed.object)?.session;
@@ -1581,6 +1626,8 @@ export class Session implements Outlet, Target {
         return { object: broker.share(this, message) };
       case "rename":
         return { object: broker.rename(this, message) };
+      case "retype":
+        return { object: broker.retype(this, message) };
       case "remove":
         return broker.remove(this, message).then(() => ({}));
       case "stored":

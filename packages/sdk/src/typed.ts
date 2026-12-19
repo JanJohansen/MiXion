@@ -314,6 +314,10 @@ export interface OwnedObject<D = Unknown> extends ObjectInfo {
         OwnedCall<FieldsIn<Section<D, "calls">[K], "args">, FieldsIn<Section<D, "calls">[K], "result">> };
   /** Gives it another name or other labels. What is linked to it stays linked. */
   rename(change: { name?: string; labels?: Record<string, string> }): Promise<void>;
+  /** Gives it another type. The ports that both have go on as before (DESIGN 7.4). */
+  retype(type: string): Promise<void>;
+  /** Its type as it is now. */
+  describe(): Promise<ResolvedType>;
   port(name: `ins.${string}`): OwnedIn<any> & RemoteStream<any>;
   port(name: `outs.${string}`): OwnedOut<any> & OwnedStream<any>;
   port(name: `events.${string}`): OwnedEvent<any>;

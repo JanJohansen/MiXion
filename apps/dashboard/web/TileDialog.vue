@@ -7,7 +7,7 @@ import { useLists } from "@mixion/ui/lists";
 import { newId } from "@mixion/ui/text";
 import { computed, ref, watch } from "vue";
 import { freeCell, readGrid, writeCell } from "../shared/grid";
-import { boxBelow, type Content, mainPorts, numberOuts, readFree, shownOuts, suggest } from "../shared/tiles";
+import { boxBelow, type Content, FLOW_KINDS, isFlowKind, mainPorts, numberOuts, readFree, shownOuts, suggest, TAKEN } from "../shared/tiles";
 import ObjectPicker from "./ObjectPicker.vue";
 
 const props = defineProps<{
@@ -25,7 +25,9 @@ const fits = (type: ResolvedType) =>
   hasArea(type) || shownOuts(type).length > 0 || Object.keys(mainPorts(type)).length > 0;
 
 const was = props.tile ? props.content.tiles?.[props.tile] : undefined;
-const what = ref(was?.kind === "graph" ? "graph" : "object");
+const KINDS = { object: "One thing", graph: "A graph", button: "A button for flows", text: "A text from a flow" };
+const what = ref(was && (was.kind === "graph" || isFlowKind(was.kind)) ? was.kind : "object");
+const isFlows = computed(() => isFlowKind(what.value));
 const chosen = ref<string[]>(was?.object ? [was.object] : []);
 const name = ref(was?.name ?? "");
 const lines = ref<string[]>([...(was?.ports ?? [])]);
@@ -47,10 +49,21 @@ watch(chosen, () => (port.value = ""));
 const outs = computed(() =>
   shownOuts(type.value!).map(([name, out]) => ({ port: `outs.${name}`, label: out.label ?? name })),
 );
-const isReady = computed(() => (what.value === "graph" ? lines.value.length > 0 : type.value !== undefined));
+const isReady = computed(() => {
+  if (isFlows.value) return name.value.trim() !== "";
+  return what.value === "graph" ? lines.value.length > 0 : type.value !== undefined;
+});
+
+/** The port keeps its name when the tile gets another, so that no link is lost. */
+function portFor(kind: keyof typeof FLOW_KINDS): string {
+  if (was?.kind === kind && was.port) return was.port;
+  const used = Object.values(props.content.tiles ?? {}).map(({ port = "" }) => port.split(".")[1]);
+  return `${FLOW_KINDS[kind]}.${newId(name.value, (id) => TAKEN.includes(id) || used.includes(id), kind)}`;
+}
 
 function wanted(): { tile: Record<string, Json>; w: number; h: number } {
   if (what.value === "graph") return { tile: { kind: "graph", ports: lines.value, hours: hours.value }, w: 6, h: 4 };
+  if (isFlowKind(what.value)) return { tile: { kind: what.value, port: portFor(what.value) }, w: 3, h: what.value === "button" ? 1 : 2 };
   const { kind, port: shown, w, h } = suggested.value!;
   const object = chosen.value[0]!;
   if (port.value) return { tile: { kind: "value", object, port: port.value }, w: 3, h: 2 };
@@ -87,10 +100,13 @@ function submit(): Promise<unknown> {
     @close="emit('close')"
   >
     <div class="kinds" role="radiogroup" aria-label="What it shows">
-      <label><input v-model="what" type="radio" value="object" /> One thing</label>
-      <label><input v-model="what" type="radio" value="graph" /> A graph</label>
+      <label v-for="(title, kind) in KINDS" :key="kind"><input v-model="what" type="radio" :value="kind" /> {{ title }}</label>
     </div>
-    <template v-if="what === 'graph'">
+    <p v-if="isFlows" class="dim">
+      Put this dashboard into a flow, as any other object.
+      {{ what === "button" ? "The button is one of its events there." : "The text is one of its ins there, and shows what is linked to it." }}
+    </p>
+    <template v-else-if="what === 'graph'">
       <ObjectPicker key="graph" v-model="lines" :ports-of="numberOuts" is-many />
       <label>
         Show the last
@@ -111,7 +127,7 @@ function submit(): Promise<unknown> {
     </template>
     <label>
       Name
-      <input v-model="name" type="text" :placeholder="what === 'graph' ? 'None' : (item?.descriptor.name ?? 'As the object')" />
+      <input v-model="name" type="text" :placeholder="isFlows ? (what === 'button' ? 'Such as Good night' : 'Such as Message') : what === 'graph' ? 'None' : (item?.descriptor.name ?? 'As the object')" />
     </label>
   </FormDialog>
 </template>
@@ -119,6 +135,7 @@ function submit(): Promise<unknown> {
 <style scoped>
 .kinds {
   display: flex;
-  gap: 1.2rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.2rem;
 }
 </style>

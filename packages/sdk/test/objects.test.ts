@@ -186,6 +186,67 @@ describe("values", () => {
     expect(await errorCode(user.request({ op: "rename", object: "owner/lamp", name: "x" }))).toBe("denied");
   });
 
+  test("its owner can give an object another type, and what both have goes on (DESIGN 7.4)", async () => {
+    const broker = createBroker();
+    const owner = connect(broker, "owner");
+    const user = connect(broker, "user");
+    const define = (version: number, ins: object, events: object = {}) =>
+      owner.defineType({ name: "acme.Board", version, ins: { page: "number", ...ins }, events } as never) as Promise<string>;
+    const board = (await owner.share(await define(1, { note: "string" }), { key: "board", persist: true })) as any;
+    const seen = user.object("owner/board") as any;
+    const pages: [number, boolean][] = [];
+    const notes: [string, boolean][] = [];
+    seen.ins.page.subscribe((value: number, { stale }: any) => pages.push([value, stale]));
+    seen.ins.note.subscribe((value: string, { stale }: any) => notes.push([value, stale]));
+    await seen.ins.page.set(1);
+    await seen.ins.note.set("hello");
+    const source = (await owner.share(await owner.defineType({ name: "acme.Source", version: 1, outs: { text: "string", page: "number" } }), { key: "source" })) as any;
+    await user.link("owner/source#outs.text", "owner/board#ins.note");
+    await user.link("owner/source#outs.page", "owner/board#ins.page");
+    const problems = new Map<string, unknown>();
+    user.links.watch(({ to, problem }) => void problems.set(to, problem?.code));
+
+    // After a compatible addition, the object has the new ports at once.
+    await define(1, { note: "string" }, { pressed: {} });
+    expect(Object.keys(board.definition.events)).toEqual(["pressed"]);
+    let pressed = 0;
+    seen.events.pressed.subscribe(() => pressed++);
+    await until(() => owner.log.some((message) => message.op === "subscribe" && (message.ports as string[]).includes("events.pressed")));
+    board.events.pressed.emit();
+    await until(() => pressed === 1);
+
+    // One that lacks a port.
+    await board.retype(await define(2, {}, { pressed: {} }));
+    expect((await seen.describe()).id).toBe("acme.Board@2");
+    await until(() => problems.get("owner/board#ins.note") === "link_mismatch");
+    expect(problems.get("owner/board#ins.page")).toBeUndefined();
+    await until(() => notes.at(-1)?.[1] === true);
+    expect(broker.storedValues("owner/board")).toEqual({ "ins.page": 1 });
+    source.outs.page.set(2);
+    source.outs.text.set("later");
+    await until(() => pages.at(-1)?.[0] === 2);
+    expect(board.ins.page.value).toBe(2);
+
+    // The port comes back, and its link works again.
+    await board.retype(await define(3, { note: "string" }));
+    await until(() => board.ins.note.value === "later" && notes.at(-1)?.[0] === "later");
+
+    expect(await errorCode(board.retype(await owner.defineType({ name: "acme.Board", version: 4, ins: { page: "string" } })))).toBe("type_conflict");
+    expect(board.definition.id).toBe("acme.Board@3");
+    expect(await errorCode(board.retype("acme.Board@9"))).toBe("type_unknown");
+    expect(await errorCode(user.request({ op: "retype", object: "owner/board", type: "acme.Board@1" }))).toBe("denied");
+
+    // It has the new type also after a lost connection.
+    const found = user.discover("acme.Board@3");
+    await found.ready;
+    owner.disconnect();
+    await until(() => found.objects[0]?.descriptor.online === false);
+    await until(() => found.objects[0]?.descriptor.online === true);
+    expect(found.objects.length).toBe(1);
+    const told = (owner.log as any[]).filter(({ op }) => op === "type.define" || op === "share").slice(-7);
+    expect(told.findIndex(({ type }) => type === "acme.Board@3")).toBeGreaterThan(told.findIndex(({ def }) => def?.version === 3));
+  });
+
   test("setting null gives the default, and starting values can be given", async () => {
     const broker = createBroker();
     const starting = { ins: { brightness: 5 }, outs: { on: true } };

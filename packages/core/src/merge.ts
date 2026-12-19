@@ -48,6 +48,15 @@ export function comparePorts(stored: Ports, given: Ports): Problem[] {
   return problems;
 }
 
+/** The same for an object that gets another type: only the ports that both have must fit. */
+export function compareShared(before: Ports, after: Ports): Problem[] {
+  const shared = (from: Ports, other: Ports) =>
+    Object.fromEntries(
+      PORT_KINDS.map((kind) => [kind, Object.fromEntries(Object.entries(from[kind]).filter(([name]) => Object.hasOwn(other[kind], name)))]),
+    ) as unknown as Ports;
+  return comparePorts(shared(before, after), shared(after, before));
+}
+
 function mergePorts(a: Ports, b: Ports, problems: Problem[]): Ports {
   const merged: Partial<Record<PortKind, Record<string, AnyPort>>> = {};
   for (const kind of PORT_KINDS) {

@@ -185,7 +185,7 @@ const opened = shallowRef<{ group?: { object: Group; name: string } } | null>(nu
           <p v-if="isEmpty" class="dim">
             {{ isEditing ? "Add the first tile." : canEdit ? "There are no tiles yet. Choose Edit to add some." : "There are no tiles yet." }}
           </p>
-          <Board ref="board" :key="currentId" :content :is-editing @change="change" @open="form = { tile: $event }" />
+          <Board ref="board" :key="currentId" :dashboard="current" :content :is-editing @change="change" @open="form = { tile: $event }" />
         </template>
         <p v-else-if="chosen && !current" class="dim">
           There is no dashboard with this address, or you may not see it.
