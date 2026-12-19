@@ -36,6 +36,8 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
   const heard = ref("");
   const isHeld = ref(false);
   const isSending = ref(false);
+  /** Somebody has asked for a new conversation, and not said anything yet. */
+  const isNew = ref(false);
   let pressedAt = 0;
 
   async function isAloud(agent: string): Promise<boolean> {
@@ -82,6 +84,8 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
     /** Its id, for a link to Chat. */
     session: computed(() => session.value?.id ?? ""),
     isThere: voice.isThere,
+    /** Not while something is on its way to the conversation that is shown. */
+    canRenew: computed(() => session.value !== undefined && !isListening.value),
     isSpeaking: computed(() => (voice.line.value?.state.mouth ?? "idle") !== "idle"),
     /** Something happens, or somebody is asked for something. */
     isActive: computed(() => isListening.value || isBusy.value || asked.value.length > 0 || (voice.line.value?.state.mouth ?? "idle") !== "idle"),
@@ -89,6 +93,7 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
       if (station.value?.isTalking) return "Speak now";
       if (isHeld.value) return "Wait…";
       if (isListening.value) return "Writing what you said…";
+      if (isNew.value) return "What you say next begins a new conversation";
       if (state.value === "loading") return "The model is starting…";
       return state.value === "working" && !answer.value ? "Thinking…" : "";
     }),
@@ -97,6 +102,7 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
     press(): void {
       problem.value = "";
       heard.value = "";
+      isNew.value = false;
       pressedAt = Date.now();
       isHeld.value = true;
       const interrupt = () => void (isBusy.value && session.value?.calls.stop().catch(() => {}));
@@ -108,6 +114,14 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
       if (Date.now() - pressedAt < TOUCH_MS) problem.value = "Hold the button while you speak";
     },
     hush: voice.hush,
+    /** What is said next begins a new conversation. The one before is still in Chat. */
+    renew(): void {
+      voice.leave();
+      last.value = null;
+      heard.value = "";
+      problem.value = "";
+      isNew.value = true;
+    },
     async reply(request: string, answer: string): Promise<void> {
       problem.value = "";
       await session.value?.calls.reply({ request, answer }).catch((error: Error) => (problem.value = error.message));

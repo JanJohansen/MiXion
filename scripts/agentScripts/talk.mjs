@@ -8,6 +8,8 @@ import { here } from "./place.mjs";
 const textOf = (content) => (typeof content === "string" ? content : (content ?? []).map(({ text = "" }) => text).join(""));
 /** The questions of each conversation that the model was asked, the latest last. */
 const asked = [];
+/** It takes about 20 seconds to read aloud. */
+const STORY = "Once there was a lamp that was afraid of the dark. ".repeat(8);
 createServer(async (request, response) => {
   if (request.url === "/v1/models") {
     response.writeHead(200, { "content-type": "application/json" });
@@ -32,7 +34,8 @@ createServer(async (request, response) => {
     send({ tool_calls: [{ index: 0, id: `call_${asked.length}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] });
     send({}, "tool_calls");
   } else {
-    send({ content: renames ? "It has a **new** name now." : `It is **twelve** degrees, answer ${asked.length}.` });
+    const isLong = /story/.test(textOf(messages[at].content));
+    send({ content: renames ? "It has a **new** name now." : isLong ? STORY : `It is **twelve** degrees, answer ${asked.length}.` });
     send({}, "stop");
   }
   response.end("data: [DONE]\n\n");
@@ -147,6 +150,49 @@ await stage.play(async () => {
   check("the conversation is in Chat", (await chat.locator(".message.user").count()) === 2);
   await beside.getByRole("button", { name: "Close" }).click();
   check("what was said can be closed", (await beside.count()) === 0);
+
+  // --- One voice at a time ---
+
+  const silence = (place) => place.getByRole("button", { name: "Be silent" });
+  const appears = (place) => silence(place).waitFor({ timeout: 2500 }).then(() => true, () => false);
+  await say(page, chat, "Tell me a story");
+  await silence(chat).waitFor();
+  check("what is asked in Chat is only read by Chat", !(await appears(beside)));
+  await silence(chat).click();
+  await silence(chat).waitFor({ state: "detached" });
+  check("and Chat can stop it", true);
+
+  await corner.getByRole("link", { name: "Dashboards" }).click();
+  await say(page, corner, "Tell me another story");
+  await silence(beside).waitFor();
+  await beside.getByRole("link", { name: "Open in Chat" }).click();
+  check("Chat can stop what another page reads", await appears(chat));
+  check("which goes on until then", await silence(beside).isVisible());
+  await silence(chat).click({ timeout: 2000 }).catch(() => silence(beside).click());
+  await silence(beside).waitFor({ state: "detached" });
+  check("and then it is silent", (await silence(chat).count()) === 0);
+
+  const count = asked.length;
+  await chat.getByLabel("Message").fill("Write me a story");
+  await page.keyboard.press("Enter");
+  while (asked.length === count) await stage.sleep(50);
+  check("nobody reads the answer to what is written in Chat", !(await appears(beside)));
+  await silence(beside).click({ timeout: 500 }).catch(() => {});
+
+  // --- A new conversation ---
+
+  await corner.getByRole("link", { name: "Dashboards" }).click();
+  await button.click();
+  await beside.getByRole("button", { name: "New conversation" }).click();
+  await beside.getByText("What you say next begins a new conversation").waitFor();
+  await page.screenshot({ path: `${here}/talk-new.png` });
+  await say(page, corner, "What is the time?");
+  await beside.getByText(/It is twelve degrees/).waitFor();
+  check("a new conversation begins when somebody wants it", asked.at(-1).length === 1, JSON.stringify(asked.at(-1)));
+  await say(page, corner, "And now?");
+  while (asked.at(-1).length === 1) await stage.sleep(50);
+  check("and goes on", asked.at(-1).length === 2, JSON.stringify(asked.at(-1)));
+  await beside.getByRole("button", { name: "Close" }).click();
 
   // --- The tile ---
 

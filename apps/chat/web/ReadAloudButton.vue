@@ -6,7 +6,7 @@ import { computed } from "vue";
 import { useVoice } from "./voice";
 
 /** What the conversation says itself, and what counts. */
-const { now } = defineProps<{ now: ReadAloud; disabled?: boolean }>();
+const { now, session } = defineProps<{ now: ReadAloud; /** None before it has begun. */ session?: string; disabled?: boolean }>();
 const emit = defineEmits<{ choose: [value: "always" | "never"] }>();
 const { isThere, leave } = useVoice();
 const about = computed(() =>
@@ -16,7 +16,7 @@ const about = computed(() =>
 );
 function choose() {
   const next = now === "always" ? "never" : "always";
-  if (next === "never") leave();
+  if (next === "never") leave(session);
   emit("choose", next);
 }
 </script>

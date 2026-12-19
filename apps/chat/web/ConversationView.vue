@@ -99,12 +99,12 @@ const post = (text: string) =>
 const send = async (text: string) => {
   isAtEnd = true;
   if (readAloud.value === "always") await readTyped(id);
-  else leave();
+  else leave(id);
   return post(text);
 };
 const ask: Ask = async (text, read) => {
   isAtEnd = true;
-  if (readAloud.value === "never") leave();
+  if (readAloud.value === "never") leave(id);
   else await read(id);
   await post(text);
 };
@@ -259,6 +259,7 @@ function remove() {
         <ReadAloudButton
           v-if="has('ins', 'readAloud')"
           :now="readAloud"
+          :session="id"
           :disabled="!isOnline"
           @choose="(value) => attempt(({ ins }) => ins.readAloud.set(value))"
         />

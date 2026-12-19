@@ -1777,10 +1777,12 @@ At most about 400 letters are said in one go, since OmniVoice divides a longer t
 
 **On every page,** a button with a microphone is among the icons of the apps, once the microphone has been turned on. Somebody holds it and speaks, and the answer is read aloud and shown beside it. Settings tells what it talks with:
 
-- **An agent,** which is the first one unless another has been chosen. The same conversation goes on if the last question or answer was less than 10 minutes ago, and otherwise a new one begins. All of them are in Chat too, with a link to the one that is shown. If the agent asks for something, such as permission to turn on a lamp, the answers are buttons there. A function or a script can only be answered in Chat, where the code can be read.
+- **An agent,** which is the first one unless another has been chosen. The same conversation goes on if the last question or answer was less than 10 minutes ago, and otherwise a new one begins. "New conversation" beside the answer begins one at once. A short press on the microphone shows the answer again, so this can be done before anything is said. All of them are in Chat too, with a link to the one that is shown. If the agent asks for something, such as permission to turn on a lamp, the answers are buttons there. A function or a script can only be answered in Chat, where the code can be read.
 - **The flows that listen to this browser.** The sound then goes to whatever the station is linked to, and the page starts no conversation. Only one of the two hears what is said, so that nobody answers twice.
 
 A dashboard can have such a button too, with an agent of its own (14.16). Chat, that tile and the button on every page each make their own two nodes, which are removed when the page is closed.
+
+**Only one of them reads aloud at a time,** in all pages of one browser. The one that was used last reads, and the others are silent and stop following their conversation until they are used again. When a conversation is opened in Chat while its answer is being read, the voice goes on, and "Be silent" in Chat stops it too. This does not concern flows, which use the station.
 
 **Which answers are read aloud** is decided by the in `readAloud` of the agent: those to what somebody has said, which it is from the start, all of them, or none. The button with a speaker beside "Hold to talk" turns all of them on or off for one conversation, which remembers it. An answer is only read aloud in the browser that asked, so that a tablet on a wall does not begin to speak because somebody types on a phone. Each answer also has a small button that reads it aloud.
 

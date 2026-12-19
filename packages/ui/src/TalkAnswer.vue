@@ -4,7 +4,7 @@ import type { Talk } from "./talk";
 import { answersTo } from "./talk-logic";
 
 const { talk } = defineProps<{ talk: Talk }>();
-const { heard, answer, asked, session, isSpeaking, status, problem, hush, reply } = talk;
+const { heard, answer, asked, session, isSpeaking, canRenew, status, problem, hush, renew, reply } = talk;
 </script>
 
 <template>
@@ -23,6 +23,7 @@ const { heard, answer, asked, session, isSpeaking, status, problem, hush, reply 
   <p v-if="session || isSpeaking" class="after">
     <button v-if="isSpeaking" type="button" title="Stop reading aloud. The rest of the answer is still written" @click="hush">Be silent</button>
     <a v-if="session" :href="`/apps/chat/#/session/${encodeURI(session)}`">Open in Chat</a>
+    <button v-if="session" type="button" :disabled="!canRenew" title="What you say next begins a new conversation. This one is still in Chat" @click="renew">New conversation</button>
   </p>
 </template>
 
@@ -54,6 +55,7 @@ const { heard, answer, asked, session, isSpeaking, status, problem, hush, reply 
 }
 .after {
   display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
   align-items: center;
   font-size: 0.9rem;
