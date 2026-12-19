@@ -30,6 +30,8 @@ agree on a change to the document first. Do not quietly build something else.
 - `bun mixion plugin add <git url>`: a plugin from another repository, also in `plugins/`
 - `bun mixion plugin approve <name>`: lets a plugin have the permissions in its package.json, as in Administration
 - `bun mixion certificate`: lets tablets and phones at home use MiXion, with a file to install on each
+- `bun mixion certificate --letsencrypt <name>`: the same with a domain name, without a file. Only the user can run it,
+  since it needs their name and router, and accepts terms
 - `bun mixion backup [folder]` and `bun mixion restore <folder>`: everything that is stored
 - `bun run demo`: the demo in `examples/demo`
 - `bun scripts/load-test.ts`: the load test of the plan, with a hub of its own on port 7499

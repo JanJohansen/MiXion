@@ -1,24 +1,30 @@
 // How a tablet gets to trust MiXion's own certificate (DESIGN 12.6): /certificate tells a person what
 // to do, /certificate/MiXion.crt is the file, and /certificate.json is for Administration.
 
+import { X509Certificate } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fingerprintOf } from "./certificate";
+import { lifeLeft } from "./letsencrypt";
 
 export interface Trust {
   /** Where other machines find the Host. Empty if they cannot. */
   addresses: string[];
   /** Missing if the certificate is from an authority that everybody trusts. */
   rootFile?: string;
+  /** What the Host uses. */
+  certFile?: string;
 }
 
 const FILE = "/certificate/MiXion.crt";
 
-export function answerTrust(path: string, { addresses, rootFile }: Trust): Response | null {
+export function answerTrust(path: string, { addresses, rootFile, certFile }: Trust): Response | null {
   // Nothing here is secret: the certificate is sent to everybody who connects.
   const read = () => (rootFile ? readFileSync(rootFile, "utf8") : null);
   if (path === "/certificate.json") {
     const root = read();
-    return Response.json({ addresses, fingerprint: root && fingerprintOf(root) });
+    // MiXion's own cannot fail to be renewed, since that asks nobody.
+    const other = !rootFile && certFile ? endOf(readFileSync(certFile, "utf8")) : null;
+    return Response.json({ addresses, fingerprint: root && fingerprintOf(root), ...other });
   }
   if (path !== "/certificate" && path !== FILE) return null;
   const root = read();
@@ -34,6 +40,11 @@ export function answerTrust(path: string, { addresses, rootFile }: Trust): Respo
   return new Response(pageFor(fingerprintOf(root)), {
     headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": "frame-ancestors 'none'" },
   });
+}
+
+/** It should be renewed when a third is left, and those from others often are. */
+function endOf(certificate: string): { ends: string; isLate: boolean } {
+  return { ends: new Date(new X509Certificate(certificate).validTo).toISOString(), isLate: lifeLeft(certificate) < 1 / 4 };
 }
 
 /** In four lines, since nobody can compare 32 pairs in one. */

@@ -15,7 +15,7 @@ node copy.mjs            copies the repository, with what is not committed
 node pi.mjs              a test
 ```
 
-**They work in a copy,** in `mixion-agent-scripts` in the temporary folder, with data of their own and the ports 7496 to 7499. MiXion can therefore be in use meanwhile. Run `copy.mjs` again after each change. `AGENT_SCRIPTS_PLACE` chooses another folder. Pictures are saved there too.
+**They work in a copy,** in `mixion-agent-scripts` in the temporary folder, with data of their own and the ports 7494 to 7499. MiXion can therefore be in use meanwhile. Run `copy.mjs` again after each change. `AGENT_SCRIPTS_PLACE` chooses another folder. Pictures are saved there too.
 
 **Some are divided into parts.** `node streams.mjs recorder flow` only runs those two, after the same start. Without names, all parts run, and one that fails does not stop the next. A wrong name shows which there are.
 
@@ -29,6 +29,7 @@ node pi.mjs              a test
 | `dashboards.mjs` | a dashboard and a group with scenes: made, moved by pointer and keys, in a grid and free, and used, also in a flow and as on a phone | | `apps/dashboard`, `FormDialog.vue` in `packages/ui` | none |
 | `look.mjs` | the page around the apps: icons, side bars, light and dark, Settings, and as on a phone | | `apps/home`, `Workbench.vue`, `Icon.vue` and `frame.ts` in `packages/ui` | none |
 | `certificate.mjs` | MiXion's own certificate: the part under System, the page for tablets with its file, and a tablet that asks for approval. It does not install the file, since that would change this computer | | `certificate.ts`, `trust.ts` and `web.ts` in `packages/host`, `renewed.ts` in `packages/hub`, `SystemView.vue` in `apps/home` | none |
+| `letsencrypt.mjs` | a certificate for a domain name: a renewal that fails and the warning under System, one that works, a browser that uses the name, and the way back | | `acme.ts`, `letsencrypt.ts`, `trust.ts` and `cli.ts` in `packages/host`, `SystemView.vue` in `apps/home` | none. The authority is pretended |
 | `models.mjs` | the plugin Model servers, with a key | | `connectors/models`, settings in `packages/host` | pretended |
 | `graph.mjs` | nodes with a look of their own, also with mistakes | | `operators/graph`, controls in `apps/flow` and `packages/sdk` | none |
 | `descriptions.mjs` | what ports are for: on nodes, in the Inspector, and in the editor for functions. Also the node Time of day | | the flow editor in `apps/flow`, `operators/time` | none |

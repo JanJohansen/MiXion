@@ -1,6 +1,6 @@
 # Use MiXion on a tablet or a phone
 
-Tablets and phones at home need a certificate from MiXion, so that the connection is encrypted and the browser allows the microphone and H.264 video. It is made once, and one file is installed on each device. [DESIGN.md](../DESIGN.md), 12.6, tells how it works.
+Tablets and phones at home need a certificate from MiXion, so that the connection is encrypted and the browser allows the microphone and H.264 video. It is made once, and one file is installed on each device. [DESIGN.md](../DESIGN.md), 12.6, tells how it works. With a domain name, nothing has to be installed: see [LETSENCRYPT.md](LETSENCRYPT.md).
 
 ## On the computer where MiXion runs
 
@@ -26,7 +26,7 @@ From then on, other devices at home can reach MiXion. Each browser must still be
 
 - **The page does not open.** The firewall of the computer may stop it. In Windows, let ports 7401 and 7421 in on private networks. Also see that the tablet is on the same network, since a network for guests often cannot reach the others.
 - **MiXion says at the start that the computer no longer has the address.** Run `bun mixion certificate` again, and restart. The tablets keep their file, but must open the new address, and be approved again there.
-- **The kiosk browser still warns.** Some apps that show web pages do not use certificates that a person has installed. Look for a setting about certificates in the app. Otherwise a certificate from Let's Encrypt is needed, see "Waiting for later" in [STARTFROMHERE.md](../STARTFROMHERE.md).
+- **The kiosk browser still warns.** Some apps that show web pages do not use certificates that a person has installed. Look for a setting about certificates in the app. Otherwise a certificate from Let's Encrypt is needed, see [LETSENCRYPT.md](LETSENCRYPT.md).
 - **Firefox on Android** does not use the file either, unless a setting says so.
 - **The tablet is silent after it has been started,** until somebody touches the page. All browsers do that. A kiosk browser may have a setting that lets pages play sound by themselves.
 

@@ -17,7 +17,7 @@ MiXion connects the devices at home, so that you can see and control them in a b
 | Pi | agents that can do things, and not only answer |
 | Speech on the processor | talking with agents, when its models have been installed in **Audio**, under "Models" |
 
-Another browser must be approved in Administration, under **Devices**. The profile **User** can use everything, but not change dashboards, flows or agents. **Developer** can change them too. [TABLETS.md](TABLETS.md) tells how tablets and phones get in.
+Another browser must be approved in Administration, under **Devices**. The profile **User** can use everything, but not change dashboards, flows or agents. **Developer** can change them too. [TABLETS.md](TABLETS.md) tells how tablets and phones get in, and [LETSENCRYPT.md](LETSENCRYPT.md) how they can do it with a domain name.
 
 ## The apps
 

@@ -15,8 +15,8 @@ Last updated 2026-12-19. This file tells where the work stopped, and what is nex
 ## In short
 
 - **Built and used at home:** devices, flows, the Recorder, agents in Chat, voice, graphs, and the doorbell with video and sound.
-- **Built in the last days, and hardly used yet:** the new look, shared values, flows and dashboards that an agent makes, dashboards with scenes, permissions that follow the person who asks, a certificate for tablets, and a button on every page to talk with an agent.
-- **Nothing is half finished.** Everything is committed, the full check passes with 1016 tests, and no test is running.
+- **Built in the last days, and hardly used yet:** the new look, shared values, flows and dashboards that an agent makes, dashboards with scenes, permissions that follow the person who asks, certificates for tablets, also from Let's Encrypt, and a button on every page to talk with an agent.
+- **Nothing is half finished.** Everything is committed, the full check passes with 1023 tests, and no test is running.
 - **A real model makes dashboards well,** 17 of 18, see "What was measured" below. No question waits for an answer.
 - **Films, Plex, users, and talking through the doorbell wait.**
 
@@ -83,9 +83,10 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **An agent acts for whoever asks it** since 2026-12-19 (DESIGN 12.3, 12.4 and 14.7), which the hub checks. The new permission `edit` is needed to change what something is, and browsers get one of three profiles. It was tested in a browser with Pi and a pretended model: a user, who could not change a dashboard through an agent, and the same one as a developer. Data from the version before was opened with it.
 - **A flow has the permissions of whoever deployed it,** and an agent can have permissions of its own, since 2026-12-19 (DESIGN 11.5 and 12.3). It was tested in a browser: a flow whose permissions were ended stopped, and worked again after a deploy, and a user's agent could do more than the user while it had the profile Developer.
 - **MiXion makes its own certificate** since 2026-12-19 (DESIGN 12.6), with `bun mixion certificate`. Clients with Bun, OpenSSL and Java accepted it after they got the file. It was tested in a browser on this computer, which continued in spite of the warning, but not on a real tablet.
+- **MiXion can get a certificate from Let's Encrypt** since 2026-12-19 (DESIGN 12.6), with `bun mixion certificate --letsencrypt <name>`, and renews it. It was tested with a pretended authority, which checks signatures and reads the code as the real one does, and in a browser. `openssl` accepted the request for a certificate. It has not been tried with the real Let's Encrypt, or with their test server.
 - **An agent can make and change dashboards** since 2026-12-19 (DESIGN 14.16), after a person has said yes. It was tested in a browser with Pi and a pretended model. A real model has made them in a pretended home, 17 of 18 right, but not yet in a browser or with real devices.
 - **The microphone and the speaker of a browser work on every page** since 2026-12-19 (DESIGN 14.11), once they are turned on in Settings. A button among the icons talks with an agent, or with the flows that listen, and a dashboard can have a tile for an agent. It was tested in a browser with pretended models, also as a user on a page as narrow as a phone, but not on a real tablet.
-- Everything is committed on `main`, and the full check passes with 1016 tests.
+- Everything is committed on `main`, and the full check passes with 1023 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -149,7 +150,7 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 41. **How that works** (2026-12-19): `edit` is a permission of its own, browsers get a profile now and users come later, an agent asks before it edits, and some things are closed to all agents. In a flow, the one who deployed it counts.
 42. **`qwen4-35b-a3b` is good enough to make flows** (2026-12-19): 62 of 63 were right.
 43. **A flow has a mandate from whoever deployed it,** which the hub keeps (2026-12-19). Flows from before go on until they are deployed again. An administrator can give an agent permissions of its own, and end both.
-44. **MiXion makes its own certificate** (2026-12-19, DESIGN 12.6), since tablets that are only used at home need no domain name. One file is installed on each. Let's Encrypt can replace it later, see "Waiting for later".
+44. **MiXion makes its own certificate** (2026-12-19, DESIGN 12.6), since tablets that are only used at home need no domain name. One file is installed on each. Let's Encrypt can replace it, see 54.
 45. **The microphone and the speaker belong to the browser,** and not to the app Audio (2026-12-19). They are turned on in Settings, and a button on every page talks with an agent. A conversation goes on if it was used in the last 10 minutes.
 46. **Drawing flows on a phone is for later** (2026-12-19). A computer must have a proper place to work, and a tablet may get one too.
 47. **The profile User may create the two nodes for speech** (2026-12-19), since it could not talk with an agent without them.
@@ -159,10 +160,12 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 51. **MiXion should work with many models** (2026-12-19), so a model need not be measured before it is used.
 52. **Pocket 100M works well** at home (2026-12-19), so that task is done.
 53. **What is written for users is in [userguides/](userguides/)** (2026-12-19).
+54. **MiXion gets certificates from Let's Encrypt itself, through port 80** (2026-12-19, DESIGN 12.6). A reverse proxy may have port 80 later, and then passes one path on.
 
 ## Next tasks, in this order
 
-1. **See how it is to talk with an agent while standing at a tablet,** when one has been set up with [TABLETS.md](userguides/TABLETS.md).
+1. **For the user: get a certificate from Let's Encrypt** with [LETSENCRYPT.md](userguides/LETSENCRYPT.md). Begin with `--test`. Correct the steps for UniFi in the guide afterwards, if they are wrong.
+2. **See how it is to talk with an agent while standing at a tablet,** when one has been set up with [TABLETS.md](userguides/TABLETS.md).
 
 **What was measured about dashboards on 2026-12-19,** with `qwen4-35b-a3b` on Seppia, and six sentences three times each (`bun scripts/dashboard-models`):
 
@@ -239,12 +242,7 @@ Everything with Claude or GitHub Copilot, choosing a licence for MiXion (then ch
 
 **Reminder: try MiXion on a real tablet** with [TABLETS.md](userguides/TABLETS.md) (put off on 2026-12-19). Use one tablet first, in Chrome and then in the kiosk browser. To find out: whether the kiosk browser opens MiXion without a warning. An app that shows web pages may not use the file, and then needs a setting in the app, or a certificate from Let's Encrypt.
 
-**A certificate from Let's Encrypt,** if guests or an app need one that everybody trusts (looked into on 2026-12-19). There is a domain name, whose provider has no way for a program to change its records, a static address, and a port can be opened. The choices, with the suggested one first:
+**Other ways to a certificate from Let's Encrypt,** if port 80 cannot or should not be open (looked into on 2026-12-19). They also give certificates for `*`. The DNS provider that is used has no way for a program to change its records.
 
-1. **Another DNS provider answers for that one record.** A CNAME, added once by hand, points `_acme-challenge.home.<domain>` to a name at a provider that programs can change, such as deSEC. Let's Encrypt follows it. A ready-made program such as `lego` then gets and renews a certificate for `*.home.<domain>`, and MiXion uses the files with `--hostname`, `--cert` and `--key`, as it can today. No port is opened, and nothing must be built. Not tried yet. Later, MiXion could do this itself.
-2. **MiXion answers the question itself.** Let's Encrypt asks for a DNS record, `_acme-challenge.home.<domain>`, each time a certificate is renewed. An NS record, added once by hand, can say that the static address answers for that one name. MiXion then has a very small DNS server, on port 53, that only knows this record and only runs during a renewal. It works today, and gives a certificate for `*.home.<domain>`. To find out first: whether the internet provider lets port 53 in.
-3. **Port 80, with a file** (HTTP-01). It works today too, but not for `*`, so the names become public. The router must give another answer inside the home.
-4. **The permanent record, with Google's authority.** It needs a project at Google Cloud and a key that is used once, within 7 days. Google uses version 01 of the standard, and version 04 has another record.
-5. **The permanent record, with Let's Encrypt.** Version 04 of the standard is in its last call, and their server is being changed to it. They have given no date.
-
-Certificates from Let's Encrypt last for 90 days, for 64 from 2027-02-10, and for 45 from 2028-02-16, so renewing by hand is only good for a try.
+1. **Another DNS provider answers for that one record.** A CNAME, added once by hand, points `_acme-challenge.home.<domain>` to a name at a provider that programs can change, such as deSEC. A ready-made program such as `lego` gets and renews the certificate, and MiXion uses the files with `--hostname`, `--cert` and `--key`. No port is opened, and nothing must be built. Not tried yet.
+2. **A record that is added once and stays,** which Let's Encrypt is preparing. They have given no date.

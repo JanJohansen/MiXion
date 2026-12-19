@@ -1099,7 +1099,7 @@ A profile only fills in the permissions. The hub does not store its name, and no
 
 ### 12.6 Certificates
 
-Keys are sent when connecting, so connections must be encrypted. Browsers also allow microphone and camera access, and decode H.264, only over HTTPS or on localhost. The hub and the Host therefore need a certificate that clients trust. There are two ways to get one, and both give ordinary files, so a home can change from one to the other.
+Keys are sent when connecting, so connections must be encrypted. Browsers also allow microphone and camera access, and decode H.264, only over HTTPS or on localhost. The hub and the Host therefore need a certificate that clients trust. There are three ways to get one, and all give ordinary files, so a home can change from one to another.
 
 **MiXion's own certificate** (decided on 2026-12-19, for tablets that only are used at home). It needs no domain name, open port, account or internet, but one file must be installed once on each phone and tablet.
 
@@ -1121,15 +1121,32 @@ A browser also has a button to continue in spite of the warning. It should not b
 
 **What to know:** Firefox on Android, and some apps that show web pages, do not use certificates that a person has installed, unless a setting says so. A program in Bun or Node gets the file with `NODE_EXTRA_CA_CERTS`. An ESP32 has it in its program.
 
-**A domain name you own, with Let's Encrypt.** Nothing has to be installed, so this suits guests, and apps that only trust known authorities. It works without making the hub reachable from the internet:
+**A domain name you own, with Let's Encrypt** (decided on 2026-12-19). Nothing has to be installed on the devices, so this suits guests, and apps that only trust known authorities. The router must send one port from the internet to MiXion.
 
-1. A DNS record such as `hub.home.example.com` points to the hub's LAN address.
-2. Let's Encrypt checks that you own the domain by asking for a certain DNS record (the DNS-01 method). It never connects to the hub.
-3. The certificate is renewed automatically, which requires a DNS provider with an API, or that MiXion answers for that one record itself. The second is not built.
+```
+bun mixion certificate --letsencrypt mixion.example.com --test  only tries it
+bun mixion certificate --letsencrypt mixion.example.com         gets the certificate
+```
 
-Two things to know: some routers block names that point to LAN addresses and need an exception, and names in certificates are publicly listed. A certificate for `*.home.example.com` avoids showing the individual names.
+1. A DNS record, added once, gives the name the public address of the home. Inside the home, the router gives the same name the address of the computer, so that devices reach MiXion directly.
+2. The router sends port 80 from the internet to port 7480 on the computer. `--check-port` chooses another.
+3. MiXion asks for a certificate. Let's Encrypt connects to port 80 and reads a code, to see that MiXion has the name (the HTTP-01 method).
+4. The hub and the Host use the certificate, with the ports 7401 and 7421, as they use the other one.
 
-The files are given with `--hostname`, `--cert` and `--key`, which are used instead of MiXion's own. Both are read again every hour, so a renewed certificate is used without a restart.
+- **The hub and the web pages cannot be reached from the internet.** Port 7480 has a small server of its own, which only runs while a certificate is made, usually for less than a minute. It knows one path with one code, and answers 404 to everything else. At other times nothing listens there.
+- **Port 80 cannot be limited to Let's Encrypt.** They check from several places, and do not tell which. A reverse proxy can later have port 80, and pass `/.well-known/acme-challenge/` on to port 7480.
+- **The name becomes public,** since all such certificates are listed. They cannot be for all names under a domain (`*`), which needs a DNS record for each renewal.
+- **MiXion renews it** when a third of its time is left, whatever that time is, since Let's Encrypt makes it shorter in the coming years. It looks at the start and every 12 hours. Each certificate has a new key.
+- **If that fails, the old one is used,** and it tries again 12 hours later. The reason is printed, and Administration warns under System when less than a quarter of the time is left.
+- **`--test` uses Let's Encrypt's test server,** which has much higher limits. It shows if the name, the router and the firewall are right, and changes nothing.
+- **Files:** `letsencrypt/` in the data folder has the certificate, its key, the key of the account, the names and the port. No e-mail address is given.
+- **The command that was run last decides.** `bun mixion certificate` goes back to MiXion's own certificate, and tablets that have its file need nothing new.
+
+[LETSENCRYPT.md](userguides/LETSENCRYPT.md) is the guide for people.
+
+**A certificate from somewhere else.** The files are given with `--hostname`, `--cert` and `--key`, which are used instead of the others. This is the way for a program that answers with DNS records, which needs no open port and can make certificates for `*`. Some routers block names that point to addresses in the home, and then need an exception.
+
+All certificates are read again every hour, so a renewed one is used without a restart.
 
 ## 13. Architecture
 
@@ -1997,7 +2014,7 @@ A scene is how a group of things should be, such as "Evening" in the kitchen. Mi
 | Models for speech | objects from any plugin; the one with the highest priority that is ready is used |
 | Voices | a sample, its text and settings for each model, which belong to the app Audio |
 | Finding the hub | mDNS, or a fixed address |
-| Certificates | MiXion's own, with a file to install on each tablet; a domain name with Let's Encrypt can replace it |
+| Certificates | MiXion's own, with a file to install on each tablet, or from Let's Encrypt for a domain name, with port 80 open |
 | Repository | one repository for MiXion; plugins may have their own |
 | Settings of plugins | filled in by the administrator in the browser, stored by the Host; secrets are never shown again |
 | Plugins | background program, web app and operators in one format, also used by our own apps |

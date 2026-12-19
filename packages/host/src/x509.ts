@@ -1,6 +1,6 @@
-// Makes the two certificates of DESIGN 12.6: a root for a home, and one for its servers. Neither Bun
-// nor Node can make certificates, and `openssl` is not on every machine. Only what these two need is
-// here (RFC 5280), with keys on the curve P-256.
+// Makes the two certificates of DESIGN 12.6: a root for a home, and one for its servers. It also makes
+// the request for a certificate from somebody else. Neither Bun nor Node can do this, and `openssl` is
+// not on every machine. Only what these need is here (RFC 5280 and 2986), with keys on the curve P-256.
 
 import { createHash, createPublicKey, generateKeyPairSync, type KeyObject, randomBytes, sign } from "node:crypto";
 import { isIPv4 } from "node:net";
@@ -41,26 +41,49 @@ export function makeRoot({ name, allowed, ...period }: Period & { name: string; 
   return { cert, key: pemOf(keys.privateKey) };
 }
 
-/** A certificate for a server with these names and IPv4 addresses. `issuer` is the name of the root. */
-export function makeServerCertificate(options: Period & { names: string[]; root: Pair; issuer: string }): Pair {
-  const { names, root, issuer, ...period } = options;
+/** `issuer` is the name of the root. */
+type ServerOptions = Period & { names: string[]; root: Pair; issuer: string };
+
+/** A certificate for a server with these names and IPv4 addresses. */
+export function makeServerCertificate(options: ServerOptions): Pair {
   const keys = newKeys();
-  const cert = certificate({
+  return { cert: signServerCertificate(keys.publicKey, options), key: pemOf(keys.privateKey) };
+}
+
+/** The same for a key that somebody else has. */
+export function signServerCertificate(publicKey: KeyObject, { names, root, issuer, ...period }: ServerOptions): string {
+  return certificate({
     ...period,
     issuer,
     subject: "MiXion at home", // The space tells that it is no name to look up.
-    publicKey: keys.publicKey,
+    publicKey,
     signWith: root.key,
     extensions: [
       extension("2.5.29.19", sequence(), "critical"),
       extension("2.5.29.15", bits(Uint8Array.of(0b1000_0000), 7), "critical"), // digitalSignature
       extension("2.5.29.37", sequence(oid(SERVER_AUTH))),
-      extension("2.5.29.17", sequence(...names.map((name) => (isIPv4(name) ? tlv(IP, ipBytes(name)) : tlv(DNS, text(name)))))),
-      extension("2.5.29.14", octets(keyId(keys.publicKey))),
+      namesExtension(names),
+      extension("2.5.29.14", octets(keyId(publicKey))),
       extension("2.5.29.35", sequence(tlv(0x80, keyId(createPublicKey(root.key))))),
     ],
   });
-  return { cert, key: pemOf(keys.privateKey) };
+}
+
+/** A new key, in PEM format. */
+export function makeKey(): string {
+  return pemOf(newKeys().privateKey);
+}
+
+/** Asks for a certificate for these names, and shows that we have the key. In DER format. */
+export function makeRequest(names: string[], key: string): Uint8Array {
+  const extensions = tlv(0x31, sequence(namesExtension(names)));
+  const content = sequence(
+    integer(Uint8Array.of(0)), // Version 1.
+    sequence(), // Only the names below count.
+    createPublicKey(key).export({ type: "spki", format: "der" }),
+    tlv(0xa0, sequence(oid("1.2.840.113549.1.9.14"), extensions)),
+  );
+  return sequence(content, sequence(oid(ECDSA)), bits(sign("sha256", content, key), 0));
 }
 
 /** If a root with this would accept the name or address. */
@@ -69,6 +92,8 @@ export function isAllowed(allowed: string[], name: string): boolean {
 }
 
 const SERVER_AUTH = "1.3.6.1.5.5.7.3.1";
+/** With SHA-256. */
+const ECDSA = "1.2.840.10045.4.3.2";
 /** Kinds of names in certificates. */
 const DNS = 0x82;
 const IP = 0x87;
@@ -91,7 +116,7 @@ function certificate(options: {
   extensions: Uint8Array[];
 }): string {
   const { issuer, subject, from, until, publicKey, signWith, extensions } = options;
-  const algorithm = sequence(oid("1.2.840.10045.4.3.2")); // ECDSA with SHA-256
+  const algorithm = sequence(oid(ECDSA));
   const serial = randomBytes(16);
   serial[0] = (serial[0]! & 0x7f) | 0x40; // Never negative, and always the same length.
   const content = sequence(
@@ -113,6 +138,10 @@ function certificate(options: {
 function keyId(key: KeyObject): Uint8Array {
   // The last 65 bytes are the key itself, for this curve.
   return createHash("sha1").update(key.export({ type: "spki", format: "der" }).subarray(-65)).digest();
+}
+
+function namesExtension(names: string[]): Uint8Array {
+  return extension("2.5.29.17", sequence(...names.map((name) => (isIPv4(name) ? tlv(IP, ipBytes(name)) : tlv(DNS, text(name))))));
 }
 
 function ipBytes(address: string): Uint8Array {

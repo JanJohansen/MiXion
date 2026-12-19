@@ -11,6 +11,9 @@ interface Outside {
   addresses: string[];
   /** Of MiXion's own certificate. Null if it is from an authority that everybody trusts. */
   fingerprint: string | null;
+  /** When such a certificate ends, and if it should have been renewed by now. */
+  ends?: string;
+  isLate?: boolean;
 }
 const outside = ref<Outside | null>(null);
 onMounted(async () => {
@@ -21,6 +24,7 @@ onMounted(async () => {
     // The Host is restarting, or is older than this page.
   }
 });
+const dayOf = (time: string) => new Date(time).toLocaleDateString(undefined, { dateStyle: "long" });
 /** In four lines, as on the page that tablets open. */
 const linesOf = (fingerprint: string) => fingerprint.match(/.{1,24}/g)!.map((line) => line.replaceAll(":", " ").trim()).join("\n");
 </script>
@@ -64,6 +68,15 @@ const linesOf = (fingerprint: string) => fingerprint.match(/.{1,24}/g)!.map((lin
             <pre>{{ linesOf(outside.fingerprint) }}</pre>
             <p class="dim">Compare with this page on the computer where MiXion runs, and not on another tablet.</p>
           </template>
+          <p v-else-if="outside.ends && outside.isLate" class="warn">
+            The certificate ends on {{ dayOf(outside.ends) }}, and should have been renewed by now. After that day, other
+            devices cannot use MiXion. MiXion prints the reason where it runs, also when it is restarted,
+            unless another program renews it.
+          </p>
+          <p v-else-if="outside.ends" class="dim">
+            They need no file, since every device trusts the certificate. It is good until {{ dayOf(outside.ends) }}. A
+            new one is used without a restart.
+          </p>
         </template>
       </div>
     </section>

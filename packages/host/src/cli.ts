@@ -4,6 +4,7 @@
 // bun mixion plugin add <git url>     installs a plugin from another repository
 // bun mixion plugin approve <name>    lets a plugin do what it asks for
 // bun mixion certificate              lets tablets and phones at home use MiXion
+//   --letsencrypt <name>              with a certificate that every device trusts
 // bun mixion backup [folder]          copies everything that is stored
 // bun mixion restore <folder>         puts it back
 
@@ -16,6 +17,7 @@ import { addPlugin } from "./add-plugin";
 import { Approvals, describePlugin } from "./approvals";
 import { backUp, restore, timeText } from "./backup";
 import { lostAddresses, makeCertificate, ownCertificate, ownNames } from "./certificate";
+import { getCertificate, leaveLetsEncrypt, letsEncryptCertificate, renewCertificate } from "./letsencrypt";
 import { createPlugin } from "./new-plugin";
 import { findPlugins, type Plugin } from "./plugins";
 import { Supervisor } from "./supervisor";
@@ -29,6 +31,7 @@ bun mixion plugin new <name>
 bun mixion plugin add <git url>[#version] [--name name]
 bun mixion plugin approve <name>
 bun mixion certificate [name or address]... [--new] [--data data]
+bun mixion certificate --letsencrypt <name on the internet>... [--test] [--check-port 7480]
 bun mixion backup [folder] [--data data]
 bun mixion restore <folder> [--data data] [--replace]
 
@@ -36,8 +39,9 @@ bun mixion restore <folder> [--data data] [--replace]
 --dev uses new commits while MiXion runs: it builds web apps, and restarts the plugins that have
 changed. With --every-save, it uses each file as soon as it is saved, also one that is half finished.
 
-To use MiXion from tablets and phones at home, run "bun mixion certificate" once. With a certificate
-from somebody else, give its files and the name in it, or several with --hostname for each:
+To use MiXion from tablets and phones at home, run "bun mixion certificate" once. With --letsencrypt,
+nothing is installed on them, but it needs a domain name, and port 80 sent to this computer. Use --test
+first, which changes nothing. docs/userguides tells about both. With a certificate from somebody else, give its files and the name in it, or several with --hostname for each:
   bun mixion start --hostname hub.home.example.com --cert cert.pem --key key.pem
 The encrypted ports are 7401 and 7421, unless --https-port and --hub-network-port say otherwise.`;
 
@@ -52,6 +56,9 @@ const { values, positionals } = parseArgs({
     "every-save": { type: "boolean", default: false },
     replace: { type: "boolean", default: false },
     new: { type: "boolean", default: false },
+    letsencrypt: { type: "boolean", default: false },
+    test: { type: "boolean", default: false },
+    "check-port": { type: "string", default: "7480" },
     hostname: { type: "string", multiple: true },
     cert: { type: "string" },
     key: { type: "string" },
@@ -67,7 +74,7 @@ try {
   else if (command === "plugin" && rest[0] === "new" && rest[1]) newPlugin(rest[1]);
   else if (command === "plugin" && rest[0] === "add" && rest[1]) await installPlugin(rest[1]);
   else if (command === "plugin" && rest[0] === "approve" && rest[1]) approvePlugin(rest[1]);
-  else if (command === "certificate") await certificate(rest);
+  else if (command === "certificate") await (values.letsencrypt ? fromLetsEncrypt(rest) : certificate(rest));
   else if (command === "backup") await makeBackup(rest[0]);
   else if (command === "restore" && rest[0]) await restoreBackup(rest[0]);
   else {
@@ -159,14 +166,11 @@ async function start(): Promise<void> {
   if (host.networkUrl) console.log(`From other machines: ${host.networkUrl}`);
   if (network?.rootFile) {
     console.log(`A new tablet or phone begins at ${host.networkUrl}/certificate`);
-    // The hub and the Host see by themselves when there is a new one.
-    setInterval(() => {
-      try {
-        ownCertificate(certificateFolder());
-      } catch (error) {
-        console.error(`The certificate could not be renewed: ${(error as Error).message}`);
-      }
-    }, 12 * 60 * 60 * 1000);
+    keepRenewed(async () => void ownCertificate(certificateFolder()));
+  } else if (network && !values.cert) {
+    keepRenewed(async () => {
+      if (await renewCertificate(letsEncryptFolder())) console.log("There is a new certificate from Let's Encrypt, which is used within an hour.");
+    });
   }
   for (const address of lostAddresses(network?.rootFile ? network.hostnames : [])) {
     console.error(`This computer no longer has the address ${address}. Run "bun mixion certificate" again, and restart`);
@@ -174,13 +178,23 @@ async function start(): Promise<void> {
   console.log("");
 }
 
-/** A certificate that is given comes before MiXion's own. */
+/** Also at the start, since MiXion may have been off for a while. The hub and the Host see by themselves when there is a new one. */
+function keepRenewed(renew: () => Promise<void>): void {
+  const tryIt = () =>
+    renew().catch((error: Error) => console.error(`The certificate could not be renewed. MiXion tries again in 12 hours.\n${error.message}`));
+  void tryIt();
+  setInterval(tryIt, 12 * 60 * 60 * 1000);
+}
+
+/** A certificate that is given comes first, then the one from Let's Encrypt, and then MiXion's own. */
 function networkOptions(): HostNetworkOptions | null {
   const { hostname: hostnames, cert, key } = values;
   const ports = { port: Number(values["https-port"]), hubPort: Number(values["hub-network-port"]) };
   if (hostnames && cert && key) return { hostnames, certFile: cert, keyFile: key, ...ports };
   if (hostnames || cert || key) throw new Error("--hostname, --cert and --key must be given together");
   try {
+    const known = letsEncryptCertificate(letsEncryptFolder());
+    if (known) return { hostnames: known.names, certFile: known.certFile, keyFile: known.keyFile, ...ports };
     const own = ownCertificate(certificateFolder());
     return own && { hostnames: own.names, certFile: own.certFile, keyFile: own.keyFile, rootFile: own.rootFile, ...ports };
   } catch (error) {
@@ -194,11 +208,40 @@ function certificateFolder(): string {
   return join(values.data, "certificate");
 }
 
+function letsEncryptFolder(): string {
+  return join(values.data, "letsencrypt");
+}
+
+async function fromLetsEncrypt(names: string[]): Promise<void> {
+  const port = Number(values["check-port"]);
+  const agree = (terms: string) => {
+    if (values.test) return true; // Its certificates are of no use to anybody.
+    console.log(`Let's Encrypt has terms: ${terms}`);
+    return confirm("Do you accept them?");
+  };
+  if (names.length > 0) console.log(`Let's Encrypt now connects to port 80 of ${names.join(" and ")}, which must reach port ${port} here.`);
+  await getCertificate({ folder: letsEncryptFolder(), names, port, agree, isTest: values.test });
+  if (values.test) {
+    console.log("\nThe test went well, and nothing was changed. Run the same without --test to get the real certificate.");
+    return;
+  }
+  const address = `https://${names[0]!.toLowerCase()}:${values["https-port"]}`;
+  console.log("\nMiXion has the certificate, and renews it by itself. Port 80 must stay as it is in the router.\n");
+  console.log("1. See that the router gives the name the address of this computer, for devices at home.");
+  console.log(`2. Restart MiXion. Other devices then open ${address}, and need no file.`);
+  console.log(`   If Windows asks, let Bun use private networks. The ports are ${values["https-port"]} and ${values["hub-network-port"]}.`);
+  console.log("\nEach browser must still be approved in Administration, also those that used another address before.");
+}
+
 async function certificate(given: string[]): Promise<void> {
+  if (values.test) throw new Error("--test is for --letsencrypt");
   const names = given.length > 0 ? given : await ownNames();
   const own = makeCertificate({ folder: certificateFolder(), names, isNew: values.new });
   const port = values["https-port"];
   console.log(`Made a certificate for ${own.names.join(" and ")}.\n`);
+  if (leaveLetsEncrypt(letsEncryptFolder())) {
+    console.log("It is used instead of the one from Let's Encrypt. Port 80 can be closed in the router.\n");
+  }
   console.log(`1. Restart MiXion. It can then be used from other machines, at https://${own.names[0]}:${port}`);
   console.log(`   If Windows asks, let Bun use private networks. The ports are ${port} and ${values["hub-network-port"]}.`);
   console.log("2. Reserve the address for this computer in your router, so that it stays the same.");

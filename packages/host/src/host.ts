@@ -136,6 +136,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
   const trust: Trust = {
     addresses: outside ? network!.hostnames.map((name) => `https://${name}:${outside.port}`) : [],
     rootFile: network?.rootFile,
+    certFile: network?.certFile,
   };
   const server = serveWeb({ listenOn: "127.0.0.1", port, hubUrl: () => hubUrl, controls, trust: () => trust }, active);
   const url = `http://localhost:${server.port}`;

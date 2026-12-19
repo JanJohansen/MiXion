@@ -143,9 +143,14 @@ function jsonOf(settings: Settings): string {
 }
 
 /** Nobody reads a file that is half written. */
-function write(file: string, content: string): void {
+export function write(file: string, content: string): void {
   writeFileSync(`${file}.new`, content, { mode: 0o600 });
   renameSync(`${file}.new`, file);
+}
+
+/** If others than those at home could find it. */
+export function isPublicName(name: string): boolean {
+  return isName(name) && name.includes(".") && !isIPv4(name) && !isAllowed(PRIVATE, name);
 }
 
 function isName(name: string): boolean {
