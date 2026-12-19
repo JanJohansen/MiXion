@@ -35,12 +35,7 @@ If these have not been done already:
 
 ## Questions to be answered
 
-**How each dashboard gets a type of its own,** which is wanted since 2026-12-19. This would change DESIGN 14.16, and nothing of it is built:
-
-1. **The lineage** would be such as `Dashboard@1`, `dashboard.Office@1`. A button on the page is an event of the second, and a text is an in. Names without a dot are only for the standard types.
-2. **`Dashboard@1` would lose the tag `system`,** since types that extend it also get the tag, and no agent could then use a dashboard in a flow. What decides the tiles moves to an object of its own with that tag, like `ScenesMaker@1`. An agent could then press a button on a dashboard, but not change what is on it.
-3. **A button or text that is added** is there at once. One that is removed gives a new version of the type, and the dashboard is away for a moment while it changes.
-4. **Dashboards that exist already** are converted when MiXion starts, with their tiles.
+**How an agent acts for whoever asks it** (2026-12-19). The principle is decided, see 40 below. The details are proposed in [PROPOSALS.md](PROPOSALS.md), section 9, and nothing of it is built. It changes DESIGN 12.3, 14.7 and 14.16. Dashboards as nodes, each with a type of its own such as `dashboard.Office@1`, wait for it. A button or text that is added is there at once, and one that is removed gives a new version of the type. Dashboards that exist already keep their tiles.
 
 ## Where we are
 
@@ -132,6 +127,7 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 37. **A person's browser saves the code that an agent has written,** so no harness needs the permission `code` (2026-12-18, DESIGN 11.10).
 38. **The large stream of the doorbell waits** until the small one is not good enough (2026-12-18).
 39. **Reading aloud can be chosen for each agent and each conversation** (2026-12-19). Only the browser that asked reads the answer.
+40. **Protection follows from the profile of the person,** and an agent acts on behalf of whoever asks it, unless something else has been decided for it (2026-12-19). A general user can have an agent use a dashboard, and a developer or an administrator can also have it changed.
 
 ## Next tasks, in this order
 

@@ -1,6 +1,6 @@
 # MiXion – proposals for what comes next
 
-Written on 2026-12-18 for steps 11B to 11D in [PLAN.md](PLAN.md), and changed the same day after the first answers. All of it has been agreed on, except section 6, which is for later. When a part is built, it moves to [DESIGN.md](DESIGN.md), and in the end this file is deleted.
+Written on 2026-12-18 for steps 11B to 11D in [PLAN.md](PLAN.md), and changed the same day after the first answers. All of it has been agreed on, except section 6, which is for later, and section 9 from 2026-12-19, where only the principle is. When a part is built, it moves to [DESIGN.md](DESIGN.md), and in the end this file is deleted.
 
 **See it first:** open [mockups/workbench.html](mockups/workbench.html) in a browser. Nothing in it is real. Try to:
 - drag a tile on the dashboard, and see the others make room before you let go
@@ -140,3 +140,33 @@ Users and groups are for later. Until then, dashboards work on browsers that are
 7. A password, and a short PIN for changing the user on a tablet that is approved.
 8. There is a domain name, so tablets need no certificate installed.
 9. The tablets are new enough. Dashboards may use what modern browsers can do.
+
+## 9. An agent acts for whoever asks it
+
+Wanted since 2026-12-19: what is protected follows from the person's profile, and an agent acts on behalf of whoever asked, unless something else has been decided for it. A general user can ask an agent to use a dashboard, but not to change it. An administrator or a developer can have an agent do both.
+
+**How it is today.** An agent acts with the permissions of its harness, which for Pi is everything, and within the agent's own rules. Who asked only counts for files, commands and saving code. Somebody who may only use Chat can therefore have an agent do what they may not do themselves. Objects with the tag `system`, such as dashboards, are closed to all agents, whoever asks.
+
+**Proposed:**
+
+1. **What an agent may do is what all of these permit:** the person who asks, the rules of the agent, and the harness. Each question has its own asker, also when two people write in the same conversation. If somebody loses a permission, it counts at once.
+2. **The hub checks it,** and not only the harness. When somebody asks, the harness may act for that person, and only while it answers. It can never act for somebody who has not asked it.
+3. **To use and to edit are two permissions.** Today, `control` is both. The new permission `edit` is for changing what something is: the tiles of a dashboard, the nodes of a flow, the members of a group. A type marks which of its ins and calls need it. To press a button on a dashboard is still `control`.
+4. **Profiles are named sets of permissions.** They can be given to a browser when it is approved, and to a user when users come (section 6):
+
+   | Profile | May |
+   |---|---|
+   | User | see and use things, and ask agents |
+   | Developer | also edit and create: dashboards, flows, groups, functions |
+   | Administrator | also approve devices and plugins, and decide permissions |
+
+5. **It can be decided differently for an agent,** by an administrator: it then acts with a profile of its own, whoever asks.
+6. **In a flow nobody asks.** The agent acts for the one who deployed the flow, which already counts for its links.
+7. **Some things no agent may do, whoever asks:** answer its own requests, change agents and their rules, and approve devices, plugins or permissions. A text from a device can fool a model, and the person would not notice.
+8. **An agent asks before it edits,** as it does before it deploys a flow. A person can say "always in this conversation", except for a deploy.
+
+**What it gives dashboards.** `Dashboard@1` loses the tag `system`, and its content needs `edit`. No maker object is needed. Each dashboard can then have a type of its own, such as `Dashboard@1`, `dashboard.Office@1`, and be a node in flows. Flows and groups with scenes follow in the same way.
+
+**What exists already goes on working.** Browsers that may control something also get `edit` for it, until somebody gives them another profile.
+
+**The order:** the permission `edit` and acting for somebody, then dashboards as nodes, and then an agent that makes dashboards. Logging in as a user stays in section 6.
