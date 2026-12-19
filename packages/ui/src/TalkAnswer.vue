@@ -4,7 +4,7 @@ import type { Talk } from "./talk";
 import { answersTo } from "./talk-logic";
 
 const { talk } = defineProps<{ talk: Talk }>();
-const { heard, answer, asked, session, isSpeaking, canRenew, status, problem, hush, renew, reply } = talk;
+const { heard, answer, asked, session, isSpeaking, canRenew, status, problem, handOver, hush, renew, reply } = talk;
 </script>
 
 <template>
@@ -16,13 +16,13 @@ const { heard, answer, asked, session, isSpeaking, canRenew, status, problem, hu
     <p v-if="request.text" class="text">{{ request.text }}</p>
     <div class="chips">
       <button v-for="option in answersTo(request)" :key="option" type="button" @click="reply(request.id, option)">{{ option }}</button>
-      <a v-if="answersTo(request).length === 0" :href="`/apps/chat/#/session/${encodeURI(session)}`">Answer in Chat</a>
+      <a v-if="answersTo(request).length === 0" :href="`/apps/chat/#/session/${encodeURI(session)}`" @click="handOver">Answer in Chat</a>
     </div>
   </div>
   <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
   <p v-if="session || isSpeaking" class="after">
     <button v-if="isSpeaking" type="button" title="Stop reading aloud. The rest of the answer is still written" @click="hush">Be silent</button>
-    <a v-if="session" :href="`/apps/chat/#/session/${encodeURI(session)}`">Open in Chat</a>
+    <a v-if="session" :href="`/apps/chat/#/session/${encodeURI(session)}`" @click="handOver">Open in Chat</a>
     <button v-if="session" type="button" :disabled="!canRenew" title="What you say next begins a new conversation. This one is still in Chat" @click="renew">New conversation</button>
   </p>
 </template>

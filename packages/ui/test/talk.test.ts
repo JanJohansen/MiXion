@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { answersTo, goesOn, latestAnswer, partnerOf, readAloudNow } from "../src/talk-logic";
+import { answersTo, goesOn, latestAnswer, latestQuestion, partnerOf, readAloudNow } from "../src/talk-logic";
 
 test("a conversation decides about its voice before its agent does", () => {
   expect(readAloudNow("agent", "always")).toBe("always");
@@ -24,6 +24,13 @@ test("the answer is what came after the latest question, as it is said", () => {
   const marked = "## Paris\nIt is **there**, with `code` and [a link](http://house).\n```ts\n1\n```";
   expect(latestAnswer({ "1": said("assistant", marked) })).toBe("Paris\nIt is there, with code and a link.\n\n1");
   expect(latestAnswer(null)).toBe("");
+});
+
+test("the latest question is known, also before it has an answer", () => {
+  const messages = { "1": { role: "user", text: "Hello" }, "2": { role: "assistant", text: "Hi!" } };
+  expect(latestQuestion(messages)).toEqual({ id: "1", text: "Hello" });
+  expect(latestQuestion({ ...messages, "3": { role: "user", text: " Where? " } })).toEqual({ id: "3", text: "Where?" });
+  expect(latestQuestion(null)).toBeNull();
 });
 
 test("a request with code has no buttons, since it must be read first", () => {

@@ -34,8 +34,10 @@ const isShown = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 const isActive = computed(() => talk.isActive.value || isFlowTalking.value);
 const trouble = computed(() => talk.problem.value || problem.value);
-watch([isActive, trouble], ([isActive, trouble], [, before]) => {
+watch([isActive, trouble, talk.isHere], ([isActive, trouble, isHere], [, before, wasHere]) => {
   clearTimeout(timer);
+  // Chat shows it now.
+  if (wasHere && !isHere) return void (isShown.value = false);
   // A problem that somebody has seen and closed does not come back by itself.
   if (isActive || (trouble && trouble !== before)) isShown.value = true;
   if (!isActive) timer = setTimeout(() => (isShown.value = false), AWAY_MS);

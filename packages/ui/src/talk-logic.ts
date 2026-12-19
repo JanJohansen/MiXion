@@ -21,6 +21,12 @@ interface Said {
   role: string;
   text?: string;
 }
+/** The latest question, whoever asked it. */
+export function latestQuestion(messages: Readonly<Record<string, Said>> | null | undefined): { id: string; text: string } | null {
+  const [id, said] = Object.entries(messages ?? {}).findLast(([, { role }]) => role === "user") ?? [];
+  return id && said ? { id, text: said.text?.trim() ?? "" } : null;
+}
+
 /** The answer to the latest question, as far as it has been written. Their names are in the order that they came. */
 export function latestAnswer(messages: Readonly<Record<string, Said>> | null | undefined): string {
   const all = Object.values(messages ?? {});

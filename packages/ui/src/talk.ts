@@ -5,7 +5,7 @@ import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { useHub, useValue } from "@mixion/sdk/vue";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { useLists } from "./lists";
-import { goesOn, type Last, latestAnswer, readAloudNow } from "./talk-logic";
+import { goesOn, type Last, latestAnswer, latestQuestion, readAloudNow } from "./talk-logic";
 import { createVoice, type Ask } from "./voice";
 
 /** Shorter than this, the button was only touched. */
@@ -38,7 +38,21 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
   const isSending = ref(false);
   /** Somebody has asked for a new conversation, and not said anything yet. */
   const isNew = ref(false);
+  /** The latest question was asked with this button, and the answer is not followed somewhere else. */
+  const isHere = ref(false);
+  const question = computed(() => latestQuestion(messages.value));
+  // Somebody else can go on with the conversation, such as in Chat.
+  watch(
+    () => question.value?.id,
+    () => {
+      if (!question.value || question.value.text === said) return;
+      isHere.value = false;
+      heard.value = "";
+    },
+  );
   let pressedAt = 0;
+  /** The latest question that was asked with this button. */
+  let said = "";
 
   async function isAloud(agent: string): Promise<boolean> {
     const [own, ofAgent] = await Promise.all([session.value?.ins.readAloud.get(), objectOf<"Agent@1">(agent)?.ins.readAloud.get()]);
@@ -46,6 +60,8 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
   }
   const ask: Ask = async (text, read) => {
     heard.value = text;
+    said = text.trim();
+    isHere.value = true;
     isSending.value = true;
     try {
       const agent = agentId();
@@ -87,8 +103,11 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
     /** Not while something is on its way to the conversation that is shown. */
     canRenew: computed(() => session.value !== undefined && !isListening.value),
     isSpeaking: computed(() => (voice.line.value?.state.mouth ?? "idle") !== "idle"),
-    /** Something happens, or somebody is asked for something. */
-    isActive: computed(() => isListening.value || isBusy.value || asked.value.length > 0 || (voice.line.value?.state.mouth ?? "idle") !== "idle"),
+    /** Something happens with what was asked here, or somebody is asked for something. */
+    isActive: computed(
+      () => isListening.value || (isHere.value && (isBusy.value || asked.value.length > 0 || (voice.line.value?.state.mouth ?? "idle") !== "idle")),
+    ),
+    isHere,
     status: computed(() => {
       if (station.value?.isTalking) return "Speak now";
       if (isHeld.value) return "Wait…";
@@ -97,7 +116,7 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
       if (state.value === "loading") return "The model is starting…";
       return state.value === "working" && !answer.value ? "Thinking…" : "";
     }),
-    problem: computed(() => problem.value || voice.problem.value || (state.value === "failed" ? failure.value : "") || ""),
+    problem: computed(() => problem.value || voice.problem.value || (isHere.value && state.value === "failed" ? failure.value : "") || ""),
 
     press(): void {
       problem.value = "";
@@ -114,6 +133,10 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
       if (Date.now() - pressedAt < TOUCH_MS) problem.value = "Hold the button while you speak";
     },
     hush: voice.hush,
+    /** The conversation is opened in Chat. The voice goes on. */
+    handOver(): void {
+      isHere.value = false;
+    },
     /** What is said next begins a new conversation. The one before is still in Chat. */
     renew(): void {
       voice.leave();

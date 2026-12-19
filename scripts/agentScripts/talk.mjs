@@ -148,6 +148,9 @@ await stage.play(async () => {
   const chat = page.frameLocator('iframe[title="Chat"]');
   await chat.getByText("Give it a new name").first().waitFor();
   check("the conversation is in Chat", (await chat.locator(".message.user").count()) === 2);
+  await beside.waitFor({ state: "detached" });
+  check("what was said is only shown in Chat then", true);
+  await button.click();
   await beside.getByRole("button", { name: "Close" }).click();
   check("what was said can be closed", (await beside.count()) === 0);
 
@@ -158,6 +161,7 @@ await stage.play(async () => {
   await say(page, chat, "Tell me a story");
   await silence(chat).waitFor();
   check("what is asked in Chat is only read by Chat", !(await appears(beside)));
+  check("and nothing is shown beside the button", (await beside.count()) === 0);
   await silence(chat).click();
   await silence(chat).waitFor({ state: "detached" });
   check("and Chat can stop it", true);
@@ -167,17 +171,18 @@ await stage.play(async () => {
   await silence(beside).waitFor();
   await beside.getByRole("link", { name: "Open in Chat" }).click();
   check("Chat can stop what another page reads", await appears(chat));
-  check("which goes on until then", await silence(beside).isVisible());
-  await silence(chat).click({ timeout: 2000 }).catch(() => silence(beside).click());
-  await silence(beside).waitFor({ state: "detached" });
-  check("and then it is silent", (await silence(chat).count()) === 0);
+  await stage.sleep(1500);
+  check("which goes on until then, and is not shown there too", (await silence(chat).isVisible()) && (await beside.count()) === 0);
+  await silence(chat).click();
+  await silence(chat).waitFor({ state: "detached" });
+  check("and then it is silent", true);
 
   const count = asked.length;
   await chat.getByLabel("Message").fill("Write me a story");
   await page.keyboard.press("Enter");
   while (asked.length === count) await stage.sleep(50);
-  check("nobody reads the answer to what is written in Chat", !(await appears(beside)));
-  await silence(beside).click({ timeout: 500 }).catch(() => {});
+  check("nobody reads the answer to what is written in Chat", !(await appears(chat)));
+  check("and it is not shown beside the button", (await beside.count()) === 0);
 
   // --- A new conversation ---
 
