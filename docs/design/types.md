@@ -1,0 +1,209 @@
+# Types and value types
+
+A part of the [design](../DESIGN.md), which tells where each section is.
+
+## 4. Types
+
+### 4.1 Definition format
+
+```ts
+interface TypeDef {
+  name: string;                 // "Lamp" or "acme.Lamp"
+  version: number;              // whole number, raised only for breaking changes
+  extends?: string | string[];  // "Switchable@1"
+  description?: string;
+  icon?: string;                // "timer", the name of an icon (14.2)
+  tags?: string[];              // "light", "audio"
+
+  ins?:    Record<string, Port>;      // others may set or feed these
+  outs?:   Record<string, Port>;      // the object provides these
+  events?: Record<string, EventPort>; // things that happen, with no current value
+  calls?:  Record<string, CallPort>;  // request and reply
+}
+```
+
+Example:
+
+```json
+{
+  "name": "Lamp",
+  "version": 1,
+  "extends": "Switchable@1",
+  "description": "A light with adjustable brightness",
+  "tags": ["light"],
+  "ins":    { "brightness": { "type": "number", "min": 0, "max": 100, "unit": "%", "default": 100 } },
+  "outs":   { "brightness": { "type": "number", "min": 0, "max": 100, "unit": "%" } },
+  "events": { "overheated": { "data": { "temperature": { "type": "number", "unit": "°C" } } } },
+  "calls":  { "identify": { "description": "Blink so a person can find it" } }
+}
+```
+
+- **The key is the port's id.** Ports may also have a `label` for display.
+- **A type has a `default`, an object has a `value`.** The definition is shared by every lamp, while the value belongs to one lamp.
+- **`null` means "not set".** A port without a default is `null` until it gets a value, so a sensor that has not reported yet does not look like it measured 0. Setting an in to `null` gives it its default again.
+- **Short form:** `"on": "boolean"` means `"on": { "type": "boolean" }`.
+- **Names:** an in and a call may not share a name, and neither may an out and an event. This lets a flow refer to a port simply as `lamp.on`.
+- **`setting: true`** marks an in that is usually only typed in, such as the time of a Delay. An editor shows it as a setting, and as an input only when somebody chooses that. On a node for an object that exists it is an input, unless it needs `edit` (12.3).
+- **`control: true`** marks an in, an out or a call that a node in a flow has a control for (11.7).
+- **`detail: true`** marks an out, an event or a call that few need. An editor leaves it out of the node until somebody asks for it, or links it.
+- **`icon`** is what people see a type by, in lists, in flows and on dashboards. A type that extends others has the icon of the first that has one, unless it says something else. Only names are possible, so no type can make a page load something from elsewhere.
+- **`persist: false`** marks an in or out that is not worth saving when its object is persistent (7.3).
+- **Unknown options are ignored with a warning** to the program that registers the type. A program made for a later version of MiXion can then still use an older hub, and a spelling mistake such as `maximum` for `max` is noticed. An unknown *type* is refused.
+
+### 4.2 The four kinds of port
+
+| Kind | Set by | Use for |
+|---|---|---|
+| `ins` | other clients or a link | settings, and streams to consume |
+| `outs` | the object's owner | reported state, and streams produced |
+| `events` | the object's owner | occurrences: button pressed |
+| `calls` | other clients or a linked event | actions that need arguments or a reply |
+
+In a flow diagram, ins and calls are on the left of a node, and outs and events are on the right.
+
+**Streams are ordinary ins and outs.** The type decides how the port behaves: a `number` has a current value, and `audio` is a flow of frames. A microphone has an `audio` out, and a speaker has an `audio` in.
+
+**An in and an out may have the same name.** The in is what was *requested*, and the out is what is *actually the case*. A lamp that has lost power has `ins.on = true` and `outs.on = false`.
+
+An in can **follow** one out, unless it is declared `"multi": true`. This suits AND, OR and mixers. The owner then receives each value or frame together with its source. Events are different: any number of them can be linked to the same in or call (section 9).
+
+### 4.3 Inheritance
+
+- `extends` takes one or more types, which must already be registered.
+- A type has all the ports of its parents, and its objects are found when someone searches for a parent. A client that knows `Switchable` can therefore control lamps, sockets and types added later.
+- A child may change an inherited port's `default`, `label` and `description`, and mark it with `setting`, `persist`, `control` or `detail`, but nothing else.
+- If two parents define the same port differently, the type is rejected. Inheriting the same port twice from one shared ancestor is fine.
+- A type also has the tags of its parents, so a search for `light` finds `acme.Lamp` if it extends `Lamp`.
+- A `Switchable` has the call `toggle`. The SDK handles it by setting `ins.on`, unless the program does something else.
+- Prefer small parents that describe one ability (`Switchable`, `AudioSource`) over large ones.
+
+### 4.4 Versions
+
+The version changes only when existing clients would break.
+
+| Change | Version |
+|---|---|
+| Add an in or out **with a default**, or a stream | same |
+| Add an event or call | same |
+| Add an optional call argument with a default | same |
+| Change a description, label, icon or tag | same |
+| Add an in or out without a default, or a required call argument | new |
+| Rename or remove a port, or change its type, range, default or direction | new |
+| Change the data of an event or the result of a call | new |
+| Change `extends` | new |
+
+An object can offer `Lamp@1` and `Lamp@2` together while clients move over.
+
+### 4.5 Publishing types at run time
+
+Any approved device can register a type. Sharing *objects* of that type is what needs approval (section 12). The hub compares the definition with what it already has:
+
+| The definition is | Result |
+|---|---|
+| new | stored |
+| identical to the stored one, or lacks only ports that could be added without a new version | accepted, nothing changes |
+| the stored one plus compatible additions | merged, and clients using the type are told |
+| incompatible | rejected with `type_conflict` and a list of the differences |
+
+- **Old and new programs can run together.** If a lamp was built before `identify` existed, the hub lists that port as `missing` in the lamp's descriptor. Clients can check `lamp.has("calls.identify")`.
+- **Leaving out a port does not remove it.** The hub cannot tell a removal from an older program, so a removal needs a new version.
+- **The order does not matter.** If the new `acme.Plug@1` has an out without a default that the old one lacks, the second to register is refused, whichever it is. Otherwise the same two programs would work or fail depending on which connected first.
+- **If descriptions, labels or icons differ, the shortest is used.** The hub cannot tell which is newer, and using the last one would change the text each time a device reconnects. Tags are combined.
+- **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
+- **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
+- **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.
+- **The standard types so far** are `Switchable`, `Lamp`, `TemperatureSensor`, `AudioSource`, `Collection`, `Hub`, `Devices`, `Plugins`, `Flow`, `Flows`, `Functions`, `SharedValues`, `Recorder`, `ModelProvider`, `Harness`, `Agent`, `Session`, `AskAgent`, `Tool`, `SessionManager`, `Instructions`, `Skill`, `AgentFiles`, `OutsideAgent`, `AudioSink`, `AudioStation`, `SpeechModel`, `SpeechToTextModel`, `TextToSpeechModel`, `Voice`, `Voices`, `SpeechToText` and `TextToSpeech`.
+- **During development,** `hub --dev` allows an incompatible replacement if no other client is sharing objects of that type.
+
+Types other than the standard ones normally live in the hub's memory only. Clients register them again when they reconnect.
+
+## 5. Value types
+
+### 5.1 Standard types
+
+**Values**
+
+| Type | Options |
+|---|---|
+| `boolean` | |
+| `integer`, `number` | `min`, `max`, `step`, `unit` |
+| `string` | `maxLength` |
+| `enum` | `options` |
+| `time` | milliseconds since 1970 |
+| `color` | `#rrggbb` |
+| `ref` | `of`: the type of object it refers to |
+| `struct` | `fields`: a fixed set of named value types |
+| `list` | `items`: a value type. Ordered, always sent whole |
+| `map` | `items`: a value type. Entries have a key and are updated one by one |
+| `any` | any of the above |
+
+**Streams**
+
+| Type | Options | Default delivery |
+|---|---|---|
+| `audio` | `formats`, sample rate, channels | realtime |
+| `video` | `formats`, maximum size and frame rate | realtime |
+| `text` | | reliable |
+| `records` | `items`: a value type | reliable |
+| `bytes` | `mime` | reliable |
+
+**Realtime** drops old frames when a client is slow. **Reliable** drops nothing, but ends the stream of a client that falls too far behind, with `too_slow`. The client stays connected, and can open it again.
+
+This small set is used instead of full JSON Schema because an ESP32 can check it, and a generic UI can choose a control from it: a slider for a `number` with a range, a switch for a `boolean`. It can be exported to JSON Schema, for example to offer calls as tools to an AI model.
+
+- `step` is a hint for controls and is not checked, since decimal numbers are rarely exact.
+- `maxLength` counts Unicode characters, not bytes, so every language gets the same answer.
+- `null` is refused inside a value, also in `any`, because it means "delete" in a change (6.1). What is not set is left out.
+
+### 5.2 Matching: what may be linked to what
+
+The question is always: *can every value from this out be used by that in?* It works like assignment in TypeScript and compares structure, not names.
+
+| From | To | Allowed |
+|---|---|---|
+| a type | the same type | yes |
+| any value type | `any` | yes |
+| `any` | a specific type | no, use a Convert operator |
+| `integer` | `number` | yes |
+| `enum` | `string` | yes |
+| `enum` | `enum` | if the target has all the options |
+| `struct` | `struct` | if all required target fields are present and match; extra fields are ignored. A field with a default is not required, but if the source may leave it out, it does not satisfy a required one |
+| `list`, `map` | same kind | if the items match |
+| `ref` of `Lamp@1` | `ref` of `Switchable@1` | yes, when the first extends the second |
+| `audio`, `video` | same type | yes; formats are agreed when the stream opens |
+| `bytes` | `bytes` | unless both have a `mime` and they differ |
+
+- **Units** must be equal if both ports have one. Nothing is converted silently.
+- **Ranges** do not prevent a link. A value outside the target's range is refused, the in keeps its previous value, and the link shows the problem. An editor should warn when the ranges differ.
+
+### 5.3 Generic ports
+
+`any` is not enough for an operator such as Fallback. If its ins and out were all `any`, the out could not be linked to a lamp, because the type would be lost.
+
+Such operators use a **type variable**, written with `$`:
+
+```json
+{
+  "name": "logic.Fallback",
+  "version": 1,
+  "ins": {
+    "value":    { "type": "$T" },
+    "fallback": { "type": "$T" },
+    "after":    { "type": "number", "unit": "s", "default": 30 }
+  },
+  "outs": { "value": { "type": "$T" } }
+}
+```
+
+- All ports marked `$T` on one object have the same type. This is the same idea as `<T>` in TypeScript.
+- The first link decides what `T` is. If a `boolean` is linked to `value`, the other two become `boolean` as well.
+- A later link may widen `T` from `integer` to `number`, or from `enum` to `string`, if all existing links still fit. Two enums with different options give `string`.
+- `T` becomes free again when the last link is removed.
+- `T` takes the unit of the linked port, but not its range. Otherwise an operator linked to a sensor with the range 0–100 would refuse values from a second source that goes to 120.
+- Linking an out to an in of type `any` does not decide `T`, since `any` accepts everything. A Fallback linked to a Log can therefore still be linked to a lamp.
+- A `$T` port cannot have a default in the type, because the type of the default would be unknown. Each object can still be given a value.
+- In version 1, a type variable can stand for a value type but not for a stream.
+
+So use **`any`** when the type does not matter (Log, Display), and **`$T`** when it must be the same in several places (Fallback, Select, Equals).
+
+**Left out of version 1:** unions such as "number or string", conditions on `$T`, and any kind of computed type. These make matching hard to explain in an editor.

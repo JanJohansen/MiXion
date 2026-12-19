@@ -1,6 +1,8 @@
 # MiXion – proposals for what comes next
 
-Written on 2026-12-18 for steps 11B to 11D in [PLAN.md](PLAN.md), and changed the same day after the first answers. All of it has been agreed on, except section 6, which is for later, and section 9 from 2026-12-19, which has been agreed on too. When a part is built, it moves to [DESIGN.md](DESIGN.md), and in the end this file is deleted.
+**This is history.** What was built is in the [design](../DESIGN.md), and what was not is in the [plan](../PLAN.md).
+
+Written on 2026-12-18 for steps 11B to 11D in [PLAN.md](../PLAN.md), and changed the same day after the first answers. All of it has been agreed on, except section 6, which is for later, and section 9 from 2026-12-19, which has been agreed on too. When a part is built, it moves to [DESIGN.md](../DESIGN.md), and in the end this file is deleted.
 
 **See it first:** open [mockups/workbench.html](mockups/workbench.html) in a browser. Nothing in it is real. Try to:
 - drag a tile on the dashboard, and see the others make room before you let go

@@ -1,6 +1,8 @@
 # MiXion – AI (proposal)
 
-This is the proposal for step 9A in [PLAN.md](PLAN.md). When a part has been agreed on and built, it moves to [DESIGN.md](DESIGN.md). In the end this file is deleted.
+**This is history.** What was built is in the [design](../DESIGN.md), and what was not is in the [plan](../PLAN.md).
+
+This is the proposal for step 9A in [PLAN.md](../PLAN.md). When a part has been agreed on and built, it moves to [DESIGN.md](../DESIGN.md). In the end this file is deleted.
 
 **Agreed on 2026-12-14:** everything in the table in section 1 is an object, a conversation is separate from the agent it uses, a changed definition is used by new conversations, the harnesses may use their own tools, local models come first, and the order in section 9. Also: instructions and skills are files that objects show and edit (section 4), the permission `system` with `ask` as the start (section 7), removal of old sessions with a time that can be changed (DESIGN 14.7), and model servers that start and stop by themselves (section 3). **Built:** the connector for Seppia, finding its program and models, starting and stopping it automatically, the plugin "Model servers" (DESIGN 14.8), and conversations without tools, with the session manager and the chat app. Also Pi, with tools and requests (DESIGN 14.7 and 14.9), and instructions and skills as files with objects (DESIGN 14.7). **Decided on 2026-12-15:** the MCP server comes next, and GitHub Copilot and Claude come later. **Built on 2026-12-15:** the MCP server, the node "Ask an agent", and flows as tools. What is left here is for later, and section 10 has the answers.
 

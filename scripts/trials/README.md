@@ -1,6 +1,6 @@
 # Trials
 
-Small scripts that showed how to connect Pi, GitHub Copilot and Claude before anything was built (docs/AI.md, section 2). They are examples to copy from in step 9A, and are deleted when its plugins exist. They are not a workspace, and not a part of `bun run check`.
+Small scripts that showed how to connect Pi, GitHub Copilot and Claude before anything was built (docs/archive/AI.md, section 2). They are examples to copy from in step 9A, and are deleted when its plugins exist. They are not a workspace, and not a part of `bun run check`.
 
 ```
 cd scripts/trials

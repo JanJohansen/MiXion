@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Step 11B is built, except that no real model has been measured. Step 11C is built, and 11D is built, except that it has not been tried on a real tablet. [PROPOSALS.md](PROPOSALS.md) has the details. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Step 11B is built, except that no real model has been measured. Step 11C is built, and 11D is built, except that it has not been tried on a real tablet. [PROPOSALS.md](archive/PROPOSALS.md) has the details. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
 
 ## Approach
 
@@ -175,7 +175,7 @@ This comes after the first connectors, so there is real data to record.
 **Result** (measured on one machine): a call through the hub takes 0.3 ms, and 99% take less than 2 ms, also while 5,000 values a second are recorded or history is read all the time.
 
 ### 9A. AI chat
-Models, agents and conversations as objects, run by programs that others have made: Pi, GitHub Copilot and Claude. The proposal is in [AI.md](AI.md), and moves to the design when it has been agreed on.
+Models, agents and conversations as objects, run by programs that others have made: Pi, GitHub Copilot and Claude. The proposal is in [AI.md](archive/AI.md), and moves to the design when it has been agreed on.
 
 1. Model servers and a simple conversation:
    - [x] Seppia as a plugin
@@ -312,7 +312,7 @@ Agreed on 2026-12-18:
 **Done when** "Help me make a flow that turns on the hall lamp for two minutes when somebody walks by at night" gives a draft that works, with a local model, and nothing happens in the house before somebody has said yes.
 
 ### 11C. A better user interface
-Wanted since 2026-12-18. It comes after 11B, so that the agent gets its place in the flow editor and the screen is not made twice. There is a [mockup](mockups/workbench.html), and the details are in [PROPOSALS.md](PROPOSALS.md), section 4.
+Wanted since 2026-12-18. It comes after 11B, so that the agent gets its place in the flow editor and the screen is not made twice. There is a [mockup](archive/mockups/workbench.html), and the details are in [PROPOSALS.md](archive/PROPOSALS.md), section 4.
 
 - [x] The frame, which has been agreed on: icons to the far left, a side bar that can be hidden and made wider, administration and settings at the bottom. All apps have the same side bar, and Settings has light and dark (2026-12-18, DESIGN 14.2)
 - [x] A tree of flows, with folders, and other names for flows (2026-12-18, DESIGN 11.2)
@@ -322,7 +322,7 @@ Wanted since 2026-12-18. It comes after 11B, so that the agent gets its place in
 - [x] "Help me change this flow" in the flow editor, which opens Chat (2026-12-18, DESIGN 11.10)
 
 ### 11D. Dashboards
-Wanted since 2026-12-18. A dashboard is a page in MiXion, with an editor where tiles are dragged and made larger. It must fit tablets of several sizes, and phones. The details are in [PROPOSALS.md](PROPOSALS.md), section 5.
+Wanted since 2026-12-18. A dashboard is a page in MiXion, with an editor where tiles are dragged and made larger. It must fit tablets of several sizes, and phones. The details are in [PROPOSALS.md](archive/PROPOSALS.md), section 5.
 
 - [x] Tiles for devices and shared values, in a grid or placed freely, with a preview while they are dragged (2026-12-18, DESIGN 14.16)
 - [x] The permission `edit`, agents that act for whoever asks, and profiles (2026-12-19, DESIGN 12.3 and 12.4), which the next point needs
@@ -375,7 +375,7 @@ Still to come:
 ### Later
 - **Trying MiXion on a real tablet** with its own certificate, in Chrome and in a kiosk browser. [TABLETS.md](userguides/TABLETS.md) tells how
 - **Drawing flows on a phone** (moved from step 11C on 2026-12-19). Flows are made on a computer, which needs a proper place to work, and maybe on a tablet
-- **Users and groups** (moved from step 11E on 2026-12-18, prepared in DESIGN 12.4). Until then, a tablet is approved as a device, as today. It needs a design of its own first, and the first thoughts are in [PROPOSALS.md](PROPOSALS.md), section 6. Agreed: each person can log in, and each tablet has a user of its own. People use a password, and a short PIN to change the user on a tablet that is approved. Done when a tablet that is logged in as a guest can use the light in the living room, and can neither see nor open a lock
+- **Users and groups** (moved from step 11E on 2026-12-18, prepared in DESIGN 12.4). Until then, a tablet is approved as a device, as today. It needs a design of its own first, and the first thoughts are in [PROPOSALS.md](archive/PROPOSALS.md), section 6. Agreed: each person can log in, and each tablet has a user of its own. People use a password, and a short PIN to change the user on a tablet that is approved. Done when a tablet that is logged in as a guest can use the light in the living room, and can neither see nor open a lock
 - **Films and Plex** (moved from step 11 on 2026-12-18): the direct route with temporary URLs, a video library, then Plex, and long lists through `Collection`. Done when a film can be paused and searched through without affecting another viewer, a camera and a film can be linked to the same player type, and a library of 5,000 titles can be browsed without downloading all of it, in a page that follows its changes
 - **Talking through the doorbell** (moved from step 11 on 2026-12-18)
 - Nodes for a microphone and a speaker that are connected to a machine, without a browser

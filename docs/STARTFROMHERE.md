@@ -20,7 +20,7 @@ Last updated 2026-12-19. This file tells where the work stopped, and what is nex
 - **A real model makes dashboards well,** 17 of 18, see "What was measured" below. No question waits for an answer.
 - **Films, Plex, users, and talking through the doorbell wait.**
 
-[DESIGN.md](DESIGN.md) is what is built, [PLAN.md](PLAN.md) the order, and [PROPOSALS.md](PROPOSALS.md) what was agreed on for the look, the dashboards and the agents. [GUIDE.md](userguides/GUIDE.md) is for those who use MiXion.
+[DESIGN.md](DESIGN.md) is what is built, [PLAN.md](PLAN.md) the order, and [PROPOSALS.md](archive/PROPOSALS.md) what was agreed on for the look, the dashboards and the agents. [GUIDE.md](userguides/GUIDE.md) is for those who use MiXion.
 
 ## First, when you are back
 
@@ -52,7 +52,7 @@ None.
 
 ## Where we are
 
-Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, [AI.md](AI.md), is for later. Of step 11, the camera is built, and films wait.
+Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, [AI.md](archive/AI.md), is for later. Of step 11, the camera is built, and films wait.
 
 - **MiXion can hear and speak** (DESIGN 14.11 to 14.13): the app Audio, the nodes "Speech to text" and "Text to speech", a button in Chat, voices, and models with priorities. It was tested in a browser with the real models for speech, but the person was a computer voice and the language model was pretended. The first sound came 1.3 seconds after the button was released. It has been used at home since, with a real microphone and Qwen on Seppia.
 - **Streams work** (DESIGN 10 and 13.3): text, records, sound and video through the hub, while somebody receives them, and nothing is kept. They can be linked in the Explorer and in flows, and the Recorder keeps `records`. `bun examples/streams.ts` shows how it works, and `bun scripts/load-test.ts` measures it.
