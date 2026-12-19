@@ -1,23 +1,23 @@
 // Runs plugins and serves their web apps (DESIGN 14.2).
 
-import { readFileSync } from "node:fs";
 import { MixionError } from "@mixion/core";
+import { type CertificateFiles, serveWithCertificate } from "@mixion/hub";
 import { createHub, type TypeDef } from "@mixion/sdk";
 import { effectOf, follow, type FollowMode } from "./follow";
 import { describe, PluginManager } from "./manager";
-import type { Plugin } from "./plugins";
 import { ControlFiles } from "./controls";
+import type { Trust } from "./trust";
 import { serveWeb } from "./web";
 
 /** Makes the web apps reachable from other machines, always encrypted (DESIGN 12.6). */
-export interface HostNetworkOptions {
-  /** The name in the certificate. */
-  hostname: string;
+export interface HostNetworkOptions extends CertificateFiles {
+  /** The names and addresses in the certificate. The first is shown to people. */
+  hostnames: string[];
   port: number;
-  certFile: string;
-  keyFile: string;
-  /** The address of the hub for other machines. */
-  hubUrl: string;
+  /** Where the hub is for other machines. */
+  hubPort: number;
+  /** The file that makes tablets trust the certificate, if it is MiXion's own. */
+  rootFile?: string;
 }
 
 export interface HostOptions {
@@ -120,9 +120,25 @@ export async function startHost(options: HostOptions): Promise<Host> {
 
   const active = () => manager.active();
   const controls = new ControlFiles(log);
-  const server = serveWeb({ listenOn: "127.0.0.1", port, hubUrl, controls }, active);
+  const { network } = options;
+  const outside =
+    network &&
+    serveWithCertificate(
+      network,
+      network.port,
+      (port, tls) => {
+        // The hub has the same names, and only answers to them.
+        const hubUrl = (name: string) => `wss://${network.hostnames.includes(name) ? name : network.hostnames[0]}:${network.hubPort}`;
+        return serveWeb({ listenOn: "0.0.0.0", port, hubUrl, controls, trust: () => trust, tls }, active);
+      },
+      log,
+    );
+  const trust: Trust = {
+    addresses: outside ? network!.hostnames.map((name) => `https://${name}:${outside.port}`) : [],
+    rootFile: network?.rootFile,
+  };
+  const server = serveWeb({ listenOn: "127.0.0.1", port, hubUrl: () => hubUrl, controls, trust: () => trust }, active);
   const url = `http://localhost:${server.port}`;
-  const outside = options.network ? openNetwork(options.network, active, controls, log) : null;
 
   manager.startPrograms().catch((error) => log(`The plugins could not be started: ${error.message}`));
   shareSelf().catch((error) => log(`The Host could not share itself: ${error.message}`));
@@ -196,44 +212,12 @@ export async function startHost(options: HostOptions): Promise<Host> {
 
   return {
     url,
-    networkUrl: outside?.url ?? null,
+    networkUrl: trust.addresses[0] ?? null,
     async stop() {
       following?.stop();
       await manager.stop();
       hub.close();
       await Promise.all([server.stop(true), outside?.stop()]);
-    },
-  };
-}
-
-function openNetwork(
-  options: HostNetworkOptions,
-  plugins: () => Plugin[],
-  controls: ControlFiles,
-  log: (text: string) => void,
-) {
-  const { hostname, certFile, keyFile, hubUrl } = options;
-  const read = () => ({ cert: readFileSync(certFile, "utf8"), key: readFileSync(keyFile, "utf8") });
-  let tls = read();
-  const open = (port: number) => serveWeb({ listenOn: "0.0.0.0", port, hubUrl, controls, tls }, plugins);
-  let server = open(options.port);
-  const port = server.port!;
-  const timer = setInterval(async () => {
-    try {
-      const now = read();
-      if (now.cert === tls.cert && now.key === tls.key) return;
-      await server.stop(true);
-      tls = now;
-      server = open(port);
-    } catch (error) {
-      log(`The renewed certificate is not used: ${(error as Error).message}`);
-    }
-  }, 60 * 60 * 1000);
-  return {
-    url: `https://${hostname}:${port}`,
-    stop: () => {
-      clearInterval(timer);
-      return server.stop(true);
     },
   };
 }

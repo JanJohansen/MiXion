@@ -3,6 +3,7 @@
 // bun mixion plugin new <name>        makes a plugin from the template
 // bun mixion plugin add <git url>     installs a plugin from another repository
 // bun mixion plugin approve <name>    lets a plugin do what it asks for
+// bun mixion certificate              lets tablets and phones at home use MiXion
 // bun mixion backup [folder]          copies everything that is stored
 // bun mixion restore <folder>         puts it back
 
@@ -10,13 +11,15 @@ import { randomBytes } from "node:crypto";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { type Host, startHost } from "./host";
+import { type Host, type HostNetworkOptions, startHost } from "./host";
 import { addPlugin } from "./add-plugin";
 import { Approvals, describePlugin } from "./approvals";
 import { backUp, restore, timeText } from "./backup";
+import { lostAddresses, makeCertificate, ownCertificate, ownNames } from "./certificate";
 import { createPlugin } from "./new-plugin";
 import { findPlugins, type Plugin } from "./plugins";
 import { Supervisor } from "./supervisor";
+import { linesOf } from "./trust";
 
 const ROOT = resolve(import.meta.dir, "../../..");
 /** What a process ends with when an administrator has asked for a restart. */
@@ -25,6 +28,7 @@ const USAGE = `bun mixion start [--port 7400] [--hub-port 7420] [--data data] [-
 bun mixion plugin new <name>
 bun mixion plugin add <git url>[#version] [--name name]
 bun mixion plugin approve <name>
+bun mixion certificate [name or address]... [--new] [--data data]
 bun mixion backup [folder] [--data data]
 bun mixion restore <folder> [--data data] [--replace]
 
@@ -32,7 +36,8 @@ bun mixion restore <folder> [--data data] [--replace]
 --dev uses new commits while MiXion runs: it builds web apps, and restarts the plugins that have
 changed. With --every-save, it uses each file as soon as it is saved, also one that is half finished.
 
-To use MiXion from other machines, give a name and a certificate for it:
+To use MiXion from tablets and phones at home, run "bun mixion certificate" once. With a certificate
+from somebody else, give its files and the name in it, or several with --hostname for each:
   bun mixion start --hostname hub.home.example.com --cert cert.pem --key key.pem
 The encrypted ports are 7401 and 7421, unless --https-port and --hub-network-port say otherwise.`;
 
@@ -46,7 +51,8 @@ const { values, positionals } = parseArgs({
     dev: { type: "boolean", default: false },
     "every-save": { type: "boolean", default: false },
     replace: { type: "boolean", default: false },
-    hostname: { type: "string" },
+    new: { type: "boolean", default: false },
+    hostname: { type: "string", multiple: true },
     cert: { type: "string" },
     key: { type: "string" },
     "https-port": { type: "string", default: "7401" },
@@ -61,6 +67,7 @@ try {
   else if (command === "plugin" && rest[0] === "new" && rest[1]) newPlugin(rest[1]);
   else if (command === "plugin" && rest[0] === "add" && rest[1]) await installPlugin(rest[1]);
   else if (command === "plugin" && rest[0] === "approve" && rest[1]) approvePlugin(rest[1]);
+  else if (command === "certificate") await certificate(rest);
   else if (command === "backup") await makeBackup(rest[0]);
   else if (command === "restore" && rest[0]) await restoreBackup(rest[0]);
   else {
@@ -98,10 +105,8 @@ async function keepStarted(): Promise<never> {
 }
 
 async function start(): Promise<void> {
-  const { hostname, cert, key, data, setup } = values;
-  if ([hostname, cert, key].some(Boolean) && !(hostname && cert && key)) {
-    throw new Error("--hostname, --cert and --key must be given together");
-  }
+  const { data, setup } = values;
+  const network = networkOptions();
   const follow = values["every-save"] ? "saves" : values.dev ? "commits" : undefined;
   const hubPort = values["hub-port"];
   const hubKey = randomBytes(32).toString("base64url");
@@ -113,8 +118,11 @@ async function start(): Promise<void> {
       fileURLToPath(import.meta.resolve("@mixion/hub/main")),
       ...["--port", hubPort, "--data", data],
       ...(setup ? ["--setup"] : []),
-      ...(hostname && cert && key
-        ? ["--hostname", hostname, "--cert", cert, "--key", key, "--network-port", values["hub-network-port"]]
+      ...(network
+        ? [
+            ...network.hostnames.flatMap((name) => ["--hostname", name]),
+            ...["--cert", network.certFile, "--key", network.keyFile, "--network-port", String(network.hubPort)],
+          ]
         : []),
     ],
     env: () => ({ MIXION_HOST_KEY: hubKey }),
@@ -144,22 +152,60 @@ async function start(): Promise<void> {
     hubKey,
     port: Number(values.port),
     ...(follow && { follow }),
-    ...(hostname &&
-      cert &&
-      key && {
-        network: {
-          hostname,
-          certFile: cert,
-          keyFile: key,
-          port: Number(values["https-port"]),
-          hubUrl: `wss://${hostname}:${values["hub-network-port"]}`,
-        },
-      }),
+    ...(network && { network }),
   });
   console.log(`\nMiXion is running. Open ${host.url}`);
   if (follow) console.log(`It uses ${follow === "saves" ? "each file that is saved" : "new commits"} while it runs.`);
   if (host.networkUrl) console.log(`From other machines: ${host.networkUrl}`);
+  if (network?.rootFile) {
+    console.log(`A new tablet or phone begins at ${host.networkUrl}/certificate`);
+    // The hub and the Host see by themselves when there is a new one.
+    setInterval(() => {
+      try {
+        ownCertificate(certificateFolder());
+      } catch (error) {
+        console.error(`The certificate could not be renewed: ${(error as Error).message}`);
+      }
+    }, 12 * 60 * 60 * 1000);
+  }
+  for (const address of lostAddresses(network?.rootFile ? network.hostnames : [])) {
+    console.error(`This computer no longer has the address ${address}. Run "bun mixion certificate" again, and restart`);
+  }
   console.log("");
+}
+
+/** A certificate that is given comes before MiXion's own. */
+function networkOptions(): HostNetworkOptions | null {
+  const { hostname: hostnames, cert, key } = values;
+  const ports = { port: Number(values["https-port"]), hubPort: Number(values["hub-network-port"]) };
+  if (hostnames && cert && key) return { hostnames, certFile: cert, keyFile: key, ...ports };
+  if (hostnames || cert || key) throw new Error("--hostname, --cert and --key must be given together");
+  try {
+    const own = ownCertificate(certificateFolder());
+    return own && { hostnames: own.names, certFile: own.certFile, keyFile: own.keyFile, rootFile: own.rootFile, ...ports };
+  } catch (error) {
+    // The home must still work on this computer.
+    console.error(`Other machines cannot use MiXion, since its certificate cannot be used: ${(error as Error).message}`);
+    return null;
+  }
+}
+
+function certificateFolder(): string {
+  return join(values.data, "certificate");
+}
+
+async function certificate(given: string[]): Promise<void> {
+  const names = given.length > 0 ? given : await ownNames();
+  const own = makeCertificate({ folder: certificateFolder(), names, isNew: values.new });
+  const port = values["https-port"];
+  console.log(`Made a certificate for ${own.names.join(" and ")}.\n`);
+  console.log(`1. Restart MiXion. It can then be used from other machines, at https://${own.names[0]}:${port}`);
+  console.log(`   If Windows asks, let Bun use private networks. The ports are ${port} and ${values["hub-network-port"]}.`);
+  console.log("2. Reserve the address for this computer in your router, so that it stays the same.");
+  console.log(`3. Open https://${own.names[0]}:${port}/certificate once on each tablet and phone, and follow it.`);
+  console.log("   It warns the first time. Compare this fingerprint with the one that the tablet shows:");
+  console.log(`\n${linesOf(own.fingerprint)}\n`);
+  console.log("Each browser must still be approved in Administration.");
 }
 
 function newPlugin(name: string): void {

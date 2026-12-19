@@ -2,6 +2,7 @@
 //
 // To be reachable from other machines, it needs a name and a certificate for it:
 //   --hostname hub.home.example.com --cert cert.pem --key key.pem [--network-port 7421]
+// --hostname can be given several times.
 
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -16,7 +17,7 @@ const { values } = parseArgs({
     port: { type: "string", default: "7420" },
     data: { type: "string", default: "data" },
     setup: { type: "boolean", default: false },
-    hostname: { type: "string" },
+    hostname: { type: "string", multiple: true },
     "network-port": { type: "string", default: "7421" },
     cert: { type: "string" },
     key: { type: "string" },
@@ -28,8 +29,8 @@ console.log(`Hub: ${[hub.url, hub.networkUrl].filter(Boolean).join(" and ")}`);
 
 function start() {
   try {
-    const { hostname, cert: certFile, key: keyFile, setup } = values;
-    if ([hostname, certFile, keyFile].some(Boolean) && !(hostname && certFile && keyFile)) {
+    const { hostname: hostnames, cert: certFile, key: keyFile, setup } = values;
+    if ([hostnames, certFile, keyFile].some(Boolean) && !(hostnames && certFile && keyFile)) {
       throw new Error("--hostname, --cert and --key must be given together");
     }
     // The program that starts the hub and the Host gives both of them the same key.
@@ -39,10 +40,10 @@ function start() {
       file: join(values.data, "hub.sqlite"),
       setup,
       ...(hostKey && { trusted: [{ uid: "host", key: hostKey, permissions: HOST_PERMISSIONS }] }),
-      ...(hostname &&
+      ...(hostnames &&
         certFile &&
         keyFile && {
-          network: { hostname, certFile, keyFile, port: Number(values["network-port"]), announce: true },
+          network: { hostnames, certFile, keyFile, port: Number(values["network-port"]), announce: true },
         }),
       onSetupCode: (code) =>
         console.log(`\nTo become the administrator, open MiXion in a browser and enter this setup code: ${code}\n`),

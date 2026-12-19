@@ -272,12 +272,12 @@ test("a program that was started with the hub has its key from there", async () 
 test("other machines need encryption and the right name, and notice a hub by mDNS", async () => {
   const certFile = join(FIXTURES, "localhost.cert.pem");
   const keyFile = join(FIXTURES, "localhost.key.pem");
-  expect(() => start({ isOpen: true, network: { hostname: "localhost", port: 0, certFile, keyFile } })).toThrow(
+  expect(() => start({ isOpen: true, network: { hostnames: ["localhost"], port: 0, certFile, keyFile } })).toThrow(
     "without approval",
   );
-  expect(() => start({ network: { hostname: "x", port: 0, certFile: "missing.pem", keyFile } })).toThrow();
+  expect(() => start({ network: { hostnames: ["x"], port: 0, certFile: "missing.pem", keyFile } })).toThrow();
 
-  const server = start({ network: { hostname: "localhost", port: 0, certFile, keyFile, announce: true } });
+  const server = start({ network: { hostnames: ["localhost"], port: 0, certFile, keyFile, announce: true } });
   expect(server.networkUrl).toMatch(/^wss:\/\/localhost:\d+$/);
   const ca = readFileSync(certFile, "utf8");
   const connect = (headers: Record<string, string> = {}) =>
@@ -310,7 +310,7 @@ test("a renewed certificate is used without a restart", async () => {
     copyFileSync(join(FIXTURES, `${name}.cert.pem`), certFile);
   };
   install("localhost");
-  const server = start({ network: { hostname: "localhost", port: 0, certFile, keyFile, checkMs: 50 } });
+  const server = start({ network: { hostnames: ["localhost"], port: 0, certFile, keyFile, checkMs: 50 } });
   const url = server.networkUrl!.replace("wss", "https");
   const isTrusted = async (name: string) => {
     const ca = readFileSync(join(FIXTURES, `${name}.cert.pem`), "utf8");

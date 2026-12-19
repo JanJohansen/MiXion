@@ -331,7 +331,8 @@ Wanted since 2026-12-18. A dashboard is a page in MiXion, with an editor where t
 - [x] MiXion's own scenes, with brightness and colour temperature for the lamps. What a slider changes counts until a scene is chosen again, and "Save" keeps it (2026-12-18, DESIGN 14.17)
 - [x] Making groups with scenes, and a tile for them (2026-12-18)
 - [x] Graph and camera (2026-12-18)
-- [ ] A certificate that tablets and phones trust, which the microphone and H.264 need (DESIGN 12.6). There is a domain name that can be used, so nothing has to be installed on them
+- [x] A certificate that tablets and phones trust, which the microphone and H.264 need (2026-12-19, DESIGN 12.6). MiXion makes it, and one file is installed on each tablet
+- [ ] Trying it on a real tablet, in Chrome and in a kiosk browser
 - [ ] The microphone and the speaker of a browser on every page, and a button to talk with an agent
 - [ ] Dashboards that an agent makes
 

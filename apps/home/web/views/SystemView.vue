@@ -1,9 +1,28 @@
 <script setup lang="ts">
+import { onMounted, ref } from "vue";
 import { useRestart } from "../restart";
 import { useStore } from "../store";
 
 const { hub, needsRestart } = useStore();
 const { problem, isRestarting, restart } = useRestart();
+
+/** How other devices reach MiXion, as the Host tells at /certificate.json. */
+interface Outside {
+  addresses: string[];
+  /** Of MiXion's own certificate. Null if it is from an authority that everybody trusts. */
+  fingerprint: string | null;
+}
+const outside = ref<Outside | null>(null);
+onMounted(async () => {
+  try {
+    const answer = await fetch("/certificate.json", { cache: "no-store" });
+    if (answer.ok) outside.value = await answer.json();
+  } catch {
+    // The Host is restarting, or is older than this page.
+  }
+});
+/** In four lines, as on the page that tablets open. */
+const linesOf = (fingerprint: string) => fingerprint.match(/.{1,24}/g)!.map((line) => line.replaceAll(":", " ").trim()).join("\n");
 </script>
 
 <template>
@@ -23,6 +42,31 @@ const { problem, isRestarting, restart } = useRestart();
         {{ isRestarting ? "Restarting…" : "Restart" }}
       </button>
     </section>
+    <section v-if="outside" class="panel" aria-labelledby="others">
+      <div>
+        <h2 id="others">Tablets and phones</h2>
+        <p v-if="outside.addresses.length === 0" class="dim">
+          Only this computer can use MiXion now. Run <code>bun mixion certificate</code> where MiXion is installed, and
+          restart, to let other devices at home use it.
+        </p>
+        <template v-else>
+          <p class="dim">Other devices open MiXion here, and must be approved under Devices:</p>
+          <ul>
+            <li v-for="address in outside.addresses" :key="address">
+              <code>{{ address }}</code>
+            </li>
+          </ul>
+          <template v-if="outside.fingerprint">
+            <p class="dim">
+              A new device must trust MiXion's certificate first. Open <code>{{ outside.addresses[0] }}/certificate</code> on
+              it, and follow what it says. This is the fingerprint to compare with:
+            </p>
+            <pre>{{ linesOf(outside.fingerprint) }}</pre>
+            <p class="dim">Compare with this page on the computer where MiXion runs, and not on another tablet.</p>
+          </template>
+        </template>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -34,6 +78,18 @@ section {
   align-items: center;
   justify-content: space-between;
   padding: 1rem;
+}
+ul {
+  margin: 0.4rem 0;
+  padding-left: 1.2rem;
+}
+code,
+pre {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+pre {
+  margin: 0.6rem 0;
 }
 .warn {
   color: var(--warn);

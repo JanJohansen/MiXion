@@ -1,6 +1,7 @@
 // Announces the hub on the local network with mDNS, as `_mixion._tcp` (DESIGN 13.1). The other
 // side is `findHubs` in @mixion/sdk/find.
 
+import { isIPv4 } from "node:net";
 import createMdns from "multicast-dns";
 
 const SERVICE = "_mixion._tcp.local";
@@ -11,12 +12,14 @@ export interface Announcement {
 }
 
 export function announce(options: {
-  hostname: string;
+  hostnames: string[];
   port: number;
   onWarning: (text: string) => void;
 }): Announcement {
-  const { hostname, port, onWarning } = options;
-  const name = `mixion-${hostname.split(".", 1)[0]}.${SERVICE}`;
+  const { hostnames, port, onWarning } = options;
+  // Others expect a name here, and only `findHubs` understands an address.
+  const hostname = hostnames.find((name) => !isIPv4(name)) ?? hostnames[0]!;
+  const name = `mixion-${isIPv4(hostname) ? hostname.replaceAll(".", "-") : hostname.split(".", 1)[0]}.${SERVICE}`;
   const answers = (ttl: number) => [
     { name: SERVICE, type: "PTR" as const, ttl, data: name },
     { name, type: "SRV" as const, ttl, data: { target: hostname, port } },

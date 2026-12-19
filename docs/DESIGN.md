@@ -1099,19 +1099,37 @@ A profile only fills in the permissions. The hub does not store its name, and no
 
 ### 12.6 Certificates
 
-Keys are sent when connecting, so connections must be encrypted. Browsers also allow microphone and camera access only over HTTPS, or on localhost. The hub and the Host therefore need a certificate that clients trust.
+Keys are sent when connecting, so connections must be encrypted. Browsers also allow microphone and camera access, and decode H.264, only over HTTPS or on localhost. The hub and the Host therefore need a certificate that clients trust. There are two ways to get one, and both give ordinary files, so a home can change from one to the other.
 
-**Preferred: a domain name you own.** This works without making the hub reachable from the internet:
+**MiXion's own certificate** (decided on 2026-12-19, for tablets that only are used at home). It needs no domain name, open port, account or internet, but one file must be installed once on each phone and tablet.
+
+```
+bun mixion certificate                          for the address and the name of this computer
+bun mixion certificate 192.168.1.10 tablet.lan  for others
+```
+
+- **MiXion is its own certificate authority.** The command makes a **root certificate**, which is the file for the tablets and lasts for 10 years, and a **server certificate**, which the hub and the Host use. They are in `certificate/` in the data folder.
+- **It is used from the next start,** without any options. Until the command has been run, no other machine can reach MiXion (13.1).
+- **An address is enough.** Without names, the certificate is for the address that the computer has on the network, and for its name with `.local`, which newer devices can find. The address should be reserved in the router. MiXion says so at the start if the computer no longer has it. The command can be run again with other names, and the tablets need nothing new.
+- **The server certificate lasts for 90 days,** and the Host makes a new one when 30 days are left. The tablets do not notice, since they trust the root.
+- **The root can only be used for a home.** Whoever has its key could otherwise pretend to be any web site to the tablets. The root therefore has a list of the names it may be used for: those that end with `.local`, `.lan`, `.home`, `.internal` and `.home.arpa`, and any other names that the command was given when the root was made. It is only for web servers, and not for programs or e-mail. Browsers check this. A name outside the list needs a new root, with `--new`, which must be installed again. Addresses are not limited, since Bun and others cannot check such a limit, and then refuse all addresses. Web sites on the internet are opened by their names, so this matters little.
+- **The key of the root stays in the data folder,** and is in backups, so that a restored MiXion still works with the tablets. A backup already has to be kept where nobody else can read it.
+
+**How a tablet gets the file.** The Host has a page for it, `https://<address>:7401/certificate`, with the file and what to do on Android, iPad and Windows. The browser warns the first time, since it does not trust MiXion yet. Somebody in the network could then give it another file, so the page asks the person to compare the **fingerprint** with the one in Administration, under System, on the computer itself.
+
+A browser also has a button to continue in spite of the warning. It should not be used every day, since it would also accept a stranger.
+
+**What to know:** Firefox on Android, and some apps that show web pages, do not use certificates that a person has installed, unless a setting says so. A program in Bun or Node gets the file with `NODE_EXTRA_CA_CERTS`. An ESP32 has it in its program.
+
+**A domain name you own, with Let's Encrypt.** Nothing has to be installed, so this suits guests, and apps that only trust known authorities. It works without making the hub reachable from the internet:
 
 1. A DNS record such as `hub.home.example.com` points to the hub's LAN address.
 2. Let's Encrypt checks that you own the domain by asking for a certain DNS record (the DNS-01 method). It never connects to the hub.
-3. The certificate is renewed automatically, which requires a DNS provider with an API.
+3. The certificate is renewed automatically, which requires a DNS provider with an API, or that MiXion answers for that one record itself. The second is not built.
 
-Nothing has to be installed on phones, tablets or ESP32 devices. Two things to know: some routers block names that point to LAN addresses and need an exception, and names in certificates are publicly listed. A certificate for `*.home.example.com` avoids showing the individual names.
+Two things to know: some routers block names that point to LAN addresses and need an exception, and names in certificates are publicly listed. A certificate for `*.home.example.com` avoids showing the individual names.
 
-**Alternative:** a private certificate authority, which must be installed on every client.
-
-The details are settled in step 5 of the plan. Until then, everything runs on localhost.
+The files are given with `--hostname`, `--cert` and `--key`, which are used instead of MiXion's own. Both are read again every hour, so a renewed certificate is used without a restart.
 
 ## 13. Architecture
 
@@ -1139,7 +1157,7 @@ All relayed media uses WebSocket in version 1. On a poor Wi-Fi connection this c
 
 **Finding the hub:** the hub announces itself on the LAN with mDNS, as `_mixion._tcp`. Devices and programs can then find it without configuration, and a fixed address can always be given instead. Browsers cannot search with mDNS. They get the hub's address from the Host that served the page.
 
-**Ports:** programs on the same machine use port 7420 for the hub and 7400 for the Host, without encryption. These ports cannot be reached from other machines. Other machines use 7421 and 7401, which are always encrypted. The hub and the Host open them, and the hub announces itself, only if they are given a certificate.
+**Ports:** programs on the same machine use port 7420 for the hub and 7400 for the Host, without encryption. These ports cannot be reached from other machines. Other machines use 7421 and 7401, which are always encrypted. The hub and the Host open them, and the hub announces itself, only if there is a certificate (12.6). The hub and the Host can have several names and addresses there, and a page gets the hub's address with the same name as it was opened with.
 
 **Reconnecting**
 
@@ -1379,7 +1397,7 @@ export default async function detect(settings) {
 
 **Settings** are for one browser, and everybody has them: light, dark or as the machine has it, and which app to begin with.
 
-**Administration** is a part of this page, for those with `admin`: plugins, devices, and a button that restarts all of MiXion, for example after an update. The hub, the Host and all programs then start again, and web apps that have changed are built.
+**Administration** is a part of this page, for those with `admin`: plugins, devices, how tablets and phones reach MiXion (12.6), and a button that restarts all of it, for example after an update. The hub, the Host and all programs then start again, and web apps that have changed are built.
 
 The Host is a convenience. A connector can also be started by hand or on another machine, and is then approved like any other device.
 
@@ -1945,6 +1963,7 @@ A scene is how a group of things should be, such as "Evening" in the kitchen. Mi
 | Models for speech | objects from any plugin; the one with the highest priority that is ready is used |
 | Voices | a sample, its text and settings for each model, which belong to the app Audio |
 | Finding the hub | mDNS, or a fixed address |
+| Certificates | MiXion's own, with a file to install on each tablet; a domain name with Let's Encrypt can replace it |
 | Repository | one repository for MiXion; plugins may have their own |
 | Settings of plugins | filled in by the administrator in the browser, stored by the Host; secrets are never shown again |
 | Plugins | background program, web app and operators in one format, also used by our own apps |
@@ -1953,5 +1972,4 @@ A scene is how a group of things should be, such as "Evening" in the kitchen. Mi
 
 | Question | Proposal | Needed before |
 |---|---|---|
-| Certificates | own domain with Let's Encrypt (12.6) | step 5, use from other machines |
 | Trademarks | search the EU and Danish registers for "MiXion" | publishing or selling it |

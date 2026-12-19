@@ -6,27 +6,29 @@ import { extname, join, resolve, sep } from "node:path";
 import type { ControlFiles } from "./controls";
 import { answerIcon, iconUrl, isIconName } from "./icons";
 import type { Plugin } from "./plugins";
+import { answerTrust, type Trust } from "./trust";
 
 export interface WebOptions {
   /** The address to listen on: this machine only, or the network. */
   listenOn: "127.0.0.1" | "0.0.0.0";
   port: number;
-  /** The address of the hub, for the pages. */
-  hubUrl: string;
+  /** The address of the hub, for pages that were opened with this name. */
+  hubUrl: (name: string) => string;
   controls: ControlFiles;
+  trust: () => Trust;
   tls?: { cert: string; key: string };
 }
 
 /** So that a page can tell that the Host has been restarted. */
 const started = Date.now();
 
-export function serveWeb({ listenOn, port, hubUrl, controls, tls }: WebOptions, plugins: () => Plugin[]) {
+export function serveWeb({ listenOn, port, hubUrl, controls, trust, tls }: WebOptions, plugins: () => Plugin[]) {
   return Bun.serve({
     hostname: listenOn,
     port,
     ...(tls && { tls }),
     fetch(request) {
-      const { pathname } = new URL(request.url);
+      const { hostname, pathname } = new URL(request.url);
       // They can be approved and turned off at any time.
       const all = plugins();
       const apps = new Map(all.filter(({ web }) => web).map((plugin) => [plugin.id, plugin]));
@@ -45,7 +47,10 @@ export function serveWeb({ listenOn, port, hubUrl, controls, tls }: WebOptions, 
         });
       }
       // Browsers cannot search for the hub, so web apps ask for its address here.
-      if (pathname === "/mixion.json") return Response.json({ hub: hubUrl, started });
+      if (pathname === "/mixion.json") return Response.json({ hub: hubUrl(hostname), started });
+      // How other devices get to trust this address.
+      const trusting = answerTrust(pathname, trust());
+      if (trusting) return trusting;
 
       // How plugins show their own nodes, for the flow editor and the Explorer.
       if (pathname === "/controls.json") return Response.json(controls.list(all));

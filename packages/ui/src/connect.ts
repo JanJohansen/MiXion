@@ -5,7 +5,8 @@ import { createHub, findHub, type Hub } from "@mixion/sdk";
 import "./frame"; // Light or dark, from the start.
 
 export function browserName(): string {
-  const system = /Android|iPhone|iPad|Windows|Mac|Linux/.exec(navigator.userAgent)?.[0];
+  // In this order, since Android also says that it is Linux, and an iPhone that it is like a Mac.
+  const system = ["Android", "iPhone", "iPad", "Windows", "Mac", "Linux"].find((name) => navigator.userAgent.includes(name));
   return system ? `Browser on ${system}` : "Browser";
 }
 

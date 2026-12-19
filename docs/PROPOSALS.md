@@ -140,7 +140,7 @@ Users and groups are for later. Until then, dashboards work on browsers that are
 5. Users and groups come later.
 6. Each person can log in, and each tablet has a user of its own.
 7. A password, and a short PIN for changing the user on a tablet that is approved.
-8. There is a domain name, so tablets need no certificate installed.
+8. There is a domain name, so tablets need no certificate installed. (Changed on 2026-12-19: MiXion makes its own certificate, which is installed once on each tablet. The domain name can be used later.)
 9. The tablets are new enough. Dashboards may use what modern browsers can do.
 
 ## 9. An agent acts for whoever asks it

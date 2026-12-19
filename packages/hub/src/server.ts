@@ -1,11 +1,11 @@
 // The hub on the network: a broker behind a WebSocket server.
 
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { Broker, MAX_FRAME_BYTES, MixionError, type Session } from "@mixion/core";
 import type { ServerWebSocket } from "bun";
 import { announce } from "./announce";
 import { Devices, HUB_UID, type TrustedDevice } from "./devices";
+import { type CertificateFiles, serveWithCertificate } from "./renewed";
 import { Self } from "./self";
 import { Store } from "./store";
 
@@ -27,18 +27,13 @@ const HELLO_MS = 10_000;
 const TICKET_MS = 10_000;
 
 /** Makes the hub reachable from other machines, always encrypted (DESIGN 12.6). */
-export interface NetworkOptions {
-  /** The name in the certificate, such as "hub.home.example.com". */
-  hostname: string;
+export interface NetworkOptions extends CertificateFiles {
+  /** The names and addresses in the certificate, such as "hub.home.example.com". The first is shown to people. */
+  hostnames: string[];
   /** 0 picks a free port. */
   port: number;
-  /** Files in PEM format. They are read again when they have been renewed. */
-  certFile: string;
-  keyFile: string;
   /** Announce the hub with mDNS. */
   announce?: boolean;
-  /** How often to see if the certificate has been renewed. */
-  checkMs?: number;
 }
 
 export interface HubServerOptions {
@@ -281,7 +276,7 @@ export function startHub(options: HubServerOptions = {}): HubServer {
   return {
     url: `ws://${LOCALHOST}:${local.port}`,
     port: local.port!,
-    networkUrl: outside && `wss://${network!.hostname}:${outside.port}`,
+    networkUrl: outside && `wss://${network!.hostnames[0]}:${outside.port}`,
     get setupCode() {
       return devices?.setupCode ?? null;
     },
@@ -297,40 +292,16 @@ type Listen = (
 ) => Bun.Server<SocketData>;
 
 function openNetwork(options: NetworkOptions, listen: Listen, warn: (text: string) => void) {
-  const { hostname, certFile, keyFile, checkMs = 60 * 60 * 1000 } = options;
-  const read = () => ({ cert: readFileSync(certFile, "utf8"), key: readFileSync(keyFile, "utf8") });
-  const open = (port: number) => listen("0.0.0.0", port, [hostname], tls);
-  let tls = read();
-  let server = open(options.port);
-  const port = server.port!;
-  const announcement = options.announce ? announce({ hostname, port, onWarning: warn }) : null;
-
-  // A renewed certificate needs a new server. The clients reconnect by themselves.
-  const timer = setInterval(async () => {
-    try {
-      const now = read();
-      if (now.cert === tls.cert && now.key === tls.key) return;
-      const before = tls;
-      await server.stop(true);
-      tls = now;
-      try {
-        server = open(port);
-      } catch (error) {
-        tls = before;
-        server = open(port);
-        throw error;
-      }
-    } catch (error) {
-      warn(`The renewed certificate is not used: ${(error as Error).message}`);
-    }
-  }, checkMs);
-
+  const { hostnames } = options;
+  const open = (port: number, tls: { cert: string; key: string }) => listen("0.0.0.0", port, hostnames, tls);
+  const server = serveWithCertificate(options, options.port, open, warn);
+  const { port } = server;
+  const announcement = options.announce ? announce({ hostnames, port, onWarning: warn }) : null;
   return {
     port,
     async stop() {
-      clearInterval(timer);
       await announcement?.stop();
-      await server.stop(true);
+      await server.stop();
     },
   };
 }
