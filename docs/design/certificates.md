@@ -40,6 +40,12 @@ With `files`, both calls are refused, since it was decided where they came from.
 
 A browser also has a button to continue in spite of the warning. It should not be used every day, since it would also accept a stranger.
 
+**The page around the apps tells somebody who has continued** (agreed on 2026-12-19). A line at the top has a link to `/certificate`, also while the browser waits for approval, since the file should be installed before the browser gets its key. It can be closed until the page is loaded again.
+
+- **How it knows:** a page cannot read what the browser thinks of a certificate. But browsers like Chrome refuse to register a service worker after such a warning, and say that there was a certificate error. The page tries with `/trusted.js`, which is empty and is for no page, and removes it at once if it was accepted. Just after a page has been opened, Edge sometimes only told about an unknown error, so the page tries up to 5 times, with 2 seconds between.
+- **Only that error counts.** With another browser, or any other error, nothing is shown, since a wrong warning would be worse. It was tried in Edge: with trust, after the real warning, and when all errors are ignored. Safari and Firefox have not been tried.
+- **It only asks over HTTPS, and with MiXion's own certificate,** since `/certificate` has nothing to offer with another one.
+
 **What to know:** Firefox on Android, and some apps that show web pages, do not use certificates that a person has installed, unless a setting says so. A program in Bun or Node gets the file with `NODE_EXTRA_CA_CERTS`. An ESP32 has it in its program.
 
 **A domain name you own, with Let's Encrypt** (decided on 2026-12-19). Nothing has to be installed on the devices, so this suits guests, and apps that only trust known authorities. The router must send one port from the internet to MiXion.

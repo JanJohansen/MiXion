@@ -2,7 +2,10 @@
 // The file is not installed, since that would change this computer. The tests of the Host check that
 // clients with the file trust it. Here, the "tablet" continues in spite of the warning.
 import { execFileSync, execSync, spawn } from "node:child_process";
+import { createHash, X509Certificate } from "node:crypto";
+import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { connect } from "node:tls";
 import { chromium } from "playwright-core";
 import { here, root } from "./place.mjs";
 
@@ -13,7 +16,7 @@ const env = { ...process.env, MIXION_KEYS: `${data}/keys` };
 const ports = ["--port", "7498", "--hub-port", "7499", "--https-port", "7496", "--hub-network-port", "7497", "--data", data];
 const OUTSIDE = "https://127.0.0.1:7496";
 let out = "";
-let browser, page, mixion;
+let browser, trusting, page, mixion;
 
 function start() {
   out = "";
@@ -95,6 +98,32 @@ try {
     await tablet.goto(address);
     await check(`${address} waits for an administrator`, () => tablet.getByText(/approve/i).first().isVisible());
   }
+  const notice = (page) => page.getByRole("link", { name: "Install the certificate" });
+  await check("somebody who continued is told, before the approval", () => notice(tablet).isVisible());
+  await tablet.screenshot({ path: `${here}/certificate-notice.png` });
+  await tablet.getByRole("button", { name: "Close" }).click();
+  await check("which can be closed", () => notice(tablet).isHidden());
+  await tablet.reload();
+  await notice(tablet).click();
+  await check("and leads to the page with the file", () => tablet.getByRole("link", { name: "Download MiXion.crt" }).isVisible());
+  await tablet.goto(OUTSIDE);
+
+  // As if the file were installed: this browser accepts the key that MiXion uses now. The command above
+  // has made another one, which is in the folder and used later.
+  const socket = connect({ host: "127.0.0.1", port: 7496, rejectUnauthorized: false });
+  await once(socket, "secureConnect");
+  const key = new X509Certificate(socket.getPeerCertificate().raw).publicKey.export({ type: "spki", format: "der" });
+  socket.destroy();
+  trusting = await chromium.launch({ channel: "msedge", args: [`--ignore-certificate-errors-spki-list=${createHash("sha256").update(key).digest("base64")}`] });
+  const context = await trusting.newContext();
+  const trusted = await context.newPage();
+  const [worker] = await Promise.all([context.waitForEvent("serviceworker"), trusted.goto(OUTSIDE)]);
+  await check("a browser with the file has tried", () => worker.url().endsWith("/trusted.js"));
+  await check("nothing of that is left", () => trusted.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length === 0));
+  await trusted.getByText(/approve/i).first().waitFor();
+  await check("and it is told nothing", async () => (await notice(trusted).count()) === 0);
+  await check("nor is the computer itself", async () => (await notice(page).count()) === 0);
+
   const can = await tablet.evaluate(() => [isSecureContext, Boolean(navigator.mediaDevices?.getUserMedia), "VideoDecoder" in window]);
   await check("it has the microphone and H.264", () => can.every(Boolean));
   await page.goto("http://localhost:7498/apps/home/#/home/devices");
@@ -120,6 +149,7 @@ try {
   process.exitCode = 1;
 } finally {
   await browser?.close();
+  await trusting?.close();
   await stop();
   rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }

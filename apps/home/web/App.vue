@@ -9,6 +9,7 @@ import { type Address, addressIn, hashOf, HOME, isSameAddress, parseAddress, SET
 import { useRestart } from "./restart";
 import { useStore } from "./store";
 import TalkCorner from "./TalkCorner.vue";
+import { isUntrusted } from "./trust";
 import AdminView from "./views/AdminView.vue";
 
 const { apps, isAdmin, needsRestart, sound, waitingCount } = useStore();
@@ -31,6 +32,9 @@ watchEffect(() => {
   const title = isInSettings.value ? "Settings" : isInAdmin.value ? "Administration" : app.value?.title;
   document.title = title ? `${title} – MiXion` : "MiXion";
 });
+
+const needsCertificate = ref(false);
+void isUntrusted().then((is) => (needsCertificate.value = is));
 
 // --- Frames ---
 
@@ -121,87 +125,124 @@ function onLoad(id: string): void {
 </script>
 
 <template>
-  <ApprovalGate>
-    <div class="page">
-      <nav aria-label="Apps">
-        <a
-          v-for="{ id, title, icon } in apps"
-          :key="id"
-          :href="`#/${id}`"
-          :title="titleOf(title, id === current.app)"
-          :aria-label="title"
-          :aria-current="id === current.app ? 'page' : undefined"
-          @click="choose($event, id === current.app)"
-        >
-          <Icon v-if="icon" :name="icon" :filled="id === current.app" />
-          <span v-else class="letter" aria-hidden="true">{{ title.slice(0, 1).toUpperCase() }}</span>
-        </a>
-        <span class="space" />
-        <TalkCorner v-if="hasSound" @click="openLink" />
-        <a
-          v-if="isAdmin"
-          :href="`#/${HOME}`"
-          :title="titleOf('Administration', isInAdmin)"
-          aria-label="Administration"
-          :aria-current="isInAdmin ? 'page' : undefined"
-          @click="choose($event, isInAdmin)"
-        >
-          <Icon name="shield-check" :filled="isInAdmin" />
-          <span v-if="waitingCount > 0" class="badge" :title="`${waitingCount} waiting for approval`">{{ waitingCount }}</span>
-        </a>
-        <a
-          :href="`#/${HOME}${SETTINGS}`"
-          :title="titleOf('Settings', isInSettings)"
-          aria-label="Settings"
-          :aria-current="isInSettings ? 'page' : undefined"
-          @click="choose($event, isInSettings)"
-        >
-          <Icon name="gear-six" :filled="isInSettings" />
-        </a>
-      </nav>
+  <div class="all">
+    <p v-if="needsCertificate" class="certificate" role="status">
+      <span>
+        This device does not trust MiXion's certificate, so it cannot tell MiXion from a stranger.
+        <a href="/certificate">Install the certificate</a>
+      </span>
+      <button type="button" aria-label="Close" @click="needsCertificate = false"><Icon name="x" /></button>
+    </p>
+    <div class="rest">
+      <ApprovalGate>
+        <div class="page">
+          <nav aria-label="Apps">
+            <a
+              v-for="{ id, title, icon } in apps"
+              :key="id"
+              :href="`#/${id}`"
+              :title="titleOf(title, id === current.app)"
+              :aria-label="title"
+              :aria-current="id === current.app ? 'page' : undefined"
+              @click="choose($event, id === current.app)"
+            >
+              <Icon v-if="icon" :name="icon" :filled="id === current.app" />
+              <span v-else class="letter" aria-hidden="true">{{ title.slice(0, 1).toUpperCase() }}</span>
+            </a>
+            <span class="space" />
+            <TalkCorner v-if="hasSound" @click="openLink" />
+            <a
+              v-if="isAdmin"
+              :href="`#/${HOME}`"
+              :title="titleOf('Administration', isInAdmin)"
+              aria-label="Administration"
+              :aria-current="isInAdmin ? 'page' : undefined"
+              @click="choose($event, isInAdmin)"
+            >
+              <Icon name="shield-check" :filled="isInAdmin" />
+              <span v-if="waitingCount > 0" class="badge" :title="`${waitingCount} waiting for approval`">{{ waitingCount }}</span>
+            </a>
+            <a
+              :href="`#/${HOME}${SETTINGS}`"
+              :title="titleOf('Settings', isInSettings)"
+              aria-label="Settings"
+              :aria-current="isInSettings ? 'page' : undefined"
+              @click="choose($event, isInSettings)"
+            >
+              <Icon name="gear-six" :filled="isInSettings" />
+            </a>
+          </nav>
 
-      <div class="content">
-        <iframe
-          v-for="{ id, url } in opened"
-          v-show="id === current.app"
-          :key="id"
-          :ref="(frame) => keepFrame(id, frame)"
-          :src="url"
-          :title="apps?.find((other) => other.id === id)?.title"
-          allow="microphone; camera; fullscreen; clipboard-write; autoplay"
-          @load="onLoad(id)"
-        />
-        <AdminView v-if="current.app === HOME" :path="current.path" />
-        <p v-else-if="apps && !app" class="dim empty">
-          {{ current.app ? "This app is not here, or has been turned off." : "No plugin has a web app." }}
-        </p>
-      </div>
+          <div class="content">
+            <iframe
+              v-for="{ id, url } in opened"
+              v-show="id === current.app"
+              :key="id"
+              :ref="(frame) => keepFrame(id, frame)"
+              :src="url"
+              :title="apps?.find((other) => other.id === id)?.title"
+              allow="microphone; camera; fullscreen; clipboard-write; autoplay"
+              @load="onLoad(id)"
+            />
+            <AdminView v-if="current.app === HOME" :path="current.path" />
+            <p v-else-if="apps && !app" class="dim empty">
+              {{ current.app ? "This app is not here, or has been turned off." : "No plugin has a web app." }}
+            </p>
+          </div>
 
-      <footer :class="{ quiet: !STATUS_TEXT[status] && !(isAdmin && needsRestart) }">
-        <span v-if="STATUS_TEXT[status]" class="status" role="status">{{ STATUS_TEXT[status] }}</span>
-        <span v-else class="online">Connected</span>
-        <a v-if="waitingCount > 0" :href="`#/${HOME}/devices`">{{ waitingCount === 1 ? "1 device waits" : `${waitingCount} devices wait` }} for approval</a>
-        <span class="space" />
-        <button
-          v-if="isAdmin && needsRestart"
-          type="button"
-          class="update"
-          :title="problem || 'There is a new version of MiXion'"
-          :disabled="isRestarting"
-          @click="restart"
-        >
-          {{ isRestarting ? "Restarting…" : "New version: restart" }}
-        </button>
-      </footer>
+          <footer :class="{ quiet: !STATUS_TEXT[status] && !(isAdmin && needsRestart) }">
+            <span v-if="STATUS_TEXT[status]" class="status" role="status">{{ STATUS_TEXT[status] }}</span>
+            <span v-else class="online">Connected</span>
+            <a v-if="waitingCount > 0" :href="`#/${HOME}/devices`">{{ waitingCount === 1 ? "1 device waits" : `${waitingCount} devices wait` }} for approval</a>
+            <span class="space" />
+            <button
+              v-if="isAdmin && needsRestart"
+              type="button"
+              class="update"
+              :title="problem || 'There is a new version of MiXion'"
+              :disabled="isRestarting"
+              @click="restart"
+            >
+              {{ isRestarting ? "Restarting…" : "New version: restart" }}
+            </button>
+          </footer>
+        </div>
+      </ApprovalGate>
     </div>
-  </ApprovalGate>
+  </div>
 </template>
 
 <style scoped>
+.all {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.rest {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.certificate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.4rem 0.8rem;
+  border-bottom: 1px solid var(--warn);
+  background: var(--panel);
+}
+.certificate button {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--dim);
+}
 .page {
   display: grid;
   grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr);
-  height: 100dvh;
+  height: 100%;
   --workbench: 100%;
 }
 nav {

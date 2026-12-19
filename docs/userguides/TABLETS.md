@@ -14,7 +14,7 @@ From then on, other devices at home can reach MiXion. Each browser must still be
 
 ## On each tablet
 
-`<address>` is the one that System shows. **MiXion does not ask for the certificate by itself,** so begin with the page in step 1. Somebody who opens MiXion at once, and continues in spite of the warning, gets in without it.
+`<address>` is the one that System shows. **Begin with the page in step 1,** and not with MiXion itself. Somebody who opens MiXion at once, and continues in spite of the warning, gets in without the certificate. In Chrome and Edge, a line at the top then says so, with a link to that page.
 
 1. Open `https://<address>:7401/certificate` in Chrome, or in Safari on an iPad. The browser warns this first time. Continue anyway.
 2. Download the file, and install it as the page says. On Android this is in Settings: search for "CA certificate". The device needs a screen lock.

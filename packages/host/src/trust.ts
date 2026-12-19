@@ -1,5 +1,6 @@
 // How a tablet gets to trust MiXion's own certificate (DESIGN 12.6): /certificate tells a person what
-// to do, /certificate/MiXion.crt is the file, and /certificate.json is for Administration.
+// to do, /certificate/MiXion.crt is the file, and /certificate.json is for Administration. With
+// /trusted.js, a page finds out whether the browser trusts it.
 
 import { X509Certificate } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -16,6 +17,7 @@ export interface Trust {
 }
 
 const FILE = "/certificate/MiXion.crt";
+const PROBE = "/trusted.js";
 
 export function answerTrust(path: string, { addresses, rootFile, certFile }: Trust): Response | null {
   // Nothing here is secret: the certificate is sent to everybody who connects.
@@ -25,6 +27,11 @@ export function answerTrust(path: string, { addresses, rootFile, certFile }: Tru
     // MiXion's own cannot fail to be renewed, since that asks nobody.
     const other = !rootFile && certFile ? endOf(readFileSync(certFile, "utf8")) : null;
     return Response.json({ addresses, fingerprint: root && fingerprintOf(root), ...other });
+  }
+  if (path === PROBE) {
+    return new Response("// Empty. A browser only registers it as a service worker if it trusts the certificate.\n", {
+      headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" },
+    });
   }
   if (path !== "/certificate" && path !== FILE) return null;
   const root = read();

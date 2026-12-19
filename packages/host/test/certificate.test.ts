@@ -169,6 +169,9 @@ test("the hub and the Host use it with each of its names, and a tablet can get t
     expect(file.text).toBe(ca);
     const page = await ask(`https://localhost:${port}/certificate`, ca);
     expect(page.text).toContain(linesOf(own.fingerprint));
+    // A browser wants this type for a service worker, which tells whether it trusts the certificate.
+    const probe = await fetch(`${host.url}/trusted.js`);
+    expect([probe.status, probe.headers.get("content-type")]).toEqual([200, "text/javascript; charset=utf-8"]);
     // Administration shows the same on the computer itself.
     const told = await (await fetch(`${host.url}/certificate.json`)).json();
     expect(told).toEqual({ addresses: [`https://127.0.0.1:${port}`, `https://localhost:${port}`], fingerprint: own.fingerprint });
