@@ -17,7 +17,7 @@ Last updated 2026-12-19. This file tells where the work stopped, and what is nex
 - **Built and used at home:** devices, flows, the Recorder, agents in Chat, voice, graphs, and the doorbell with video and sound.
 - **Built in the last days, and hardly used yet:** the new look, shared values, flows and dashboards that an agent makes, dashboards with scenes, permissions that follow the person who asks, a certificate for tablets, and a button on every page to talk with an agent.
 - **Nothing is half finished.** Everything is committed and pushed, the full check passes with 997 tests, and no test is running.
-- **Next is drawing flows on a phone.** Three questions wait for an answer first, see below.
+- **Next is to see how well a real model makes dashboards.** It needs a model that runs, so ask first. Two questions also wait for an answer, see below.
 - **Films, Plex, users, and talking through the doorbell wait.**
 
 [DESIGN.md](DESIGN.md) is what is built, [PLAN.md](PLAN.md) the order, and [PROPOSALS.md](PROPOSALS.md) what was agreed on for the look, the dashboards and the agents.
@@ -53,7 +53,6 @@ Asked on 2026-12-19, and not answered yet. What is suggested is how it works now
 
 1. **The profile User may create the two nodes for speech,** since it could not talk with an agent without them (DESIGN 12.4). Browsers that lack this ask for it after the restart. Suggested: yes.
 2. **A conversation by the button goes on if it was used in the last 10 minutes,** and otherwise a new one begins. Suggested: try it first.
-3. **Drawing flows on a phone comes next.** Suggested: yes, and to begin with how it should work, since the design does not tell yet.
 
 ## Where we are
 
@@ -73,7 +72,7 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **Graph draws several lines** since 2026-12-18 (DESIGN 11.8): sensors are linked to its in `numbers`, and each line has a name and a colour. They begin with the history from the Recorder, or else from Home Assistant or Energinet, which now answer for it (DESIGN 6.4). It works at home, with both flows.
 - **Flows have shared values** since 2026-12-18 (DESIGN 11.9): objects with a type of their own, that any number of flows set and follow. It was tested in a browser, and with two flows and a restart in the tests.
 - **An agent can make flows and functions** since 2026-12-18 (DESIGN 11.10), in Chat. It was tested in a browser with Pi and a pretended model: a function that a person tried and saved, and a flow that turned a lamp on after a yes. Qwen on Seppia made 62 of 63 flows and functions right, in a pretended home.
-- **The new look is built** since 2026-12-18 (PLAN 11C, DESIGN 11.2 and 14.2): the frame, Settings, folders, icons and colours, and the size of nodes. Types have a field `icon`, and functions and scripts choose theirs in the editor. It was tested in a browser, also as narrow as a phone, but flows are still hard to draw there.
+- **The new look is built** since 2026-12-18 (PLAN 11C, DESIGN 11.2 and 14.2): the frame, Settings, folders, icons and colours, and the size of nodes. Types have a field `icon`, and functions and scripts choose theirs in the editor. It was tested in a browser, also as narrow as a phone. Flows are hard to draw there, which is for later.
 - **Dashboards can be made and used** since 2026-12-18 (PLAN 11D, DESIGN 14.16 and 14.17), with tiles for objects, values, scenes, graphs and cameras, and groups with scenes. It was tested in a browser with two pretended lamps and a pretended camera, also as narrow as a phone, but not on a real tablet or with real lamps. Since 2026-12-19 each has a type of its own, such as `dashboard.Office@1`, and can be a node in a flow: a button there turned a lamp, and a text showed a temperature.
 - **Agents could use flows as ordinary objects** until 2026-12-18, also to deploy them without asking, although the design says never. This was found while the tools for flows were made, and is corrected.
 - **Agents and conversations work in flows** (DESIGN 14.7): Text box → Conversation with Basic → Show, with an Agent linked to the conversation. It was tested in a browser with a pretend model server, also after a restart, but not yet with the real Seppia.
@@ -156,12 +155,12 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 43. **A flow has a mandate from whoever deployed it,** which the hub keeps (2026-12-19). Flows from before go on until they are deployed again. An administrator can give an agent permissions of its own, and end both.
 44. **MiXion makes its own certificate** (2026-12-19, DESIGN 12.6), since tablets that are only used at home need no domain name. One file is installed on each. Let's Encrypt can replace it later, see "Waiting for later".
 45. **The microphone and the speaker belong to the browser,** and not to the app Audio (2026-12-19). They are turned on in Settings, and a button on every page talks with an agent. A conversation goes on if it was used in the last 10 minutes.
+46. **Drawing flows on a phone is for later** (2026-12-19). A computer must have a proper place to work, and a tablet may get one too.
 
 ## Next tasks, in this order
 
-1. **Drawing flows on a phone,** which is what is left of PLAN 11C. DESIGN 11.2 describes the editor, and says nothing about this yet, so agree on that first. Flows can already be opened on a narrow page. Begin by trying to add a node, link it and change a setting there, to see what is hard.
-2. **See how well a real model makes dashboards,** and how it is to talk with one while standing at a tablet.
-3. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
+1. **See how well a real model makes dashboards,** and how it is to talk with one while standing at a tablet.
+2. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
 
 **Where the "k" comes from, found on 2026-12-18.** A recording that is used at home has a soft sound between its first two sentences. OmniVoice read 60 sentences with each version of it:
 

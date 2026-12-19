@@ -1,6 +1,6 @@
 # MiXion plan
 
-Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Step 11B is built, except that no real model has been measured. Step 11C is built, except for drawing flows on a phone, and 11D is built, except that it has not been tried on a real tablet. [PROPOSALS.md](PROPOSALS.md) has the details. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
+Status: draft 5, 2026-12-13. The design is in [DESIGN.md](DESIGN.md). Steps 0 to 4 are built, except that the names in step 0 are not registered. The API review in step 2 is still to be done. Step 5 is built, except that it has not been tried with a phone and a certificate that the phone trusts. Step 6 is built. Steps 6b and 6c are built. Steps 7, 8, 9A, 9B and 10 are built. Of step 11, the camera is built, and films wait. Step 11B is built, except that no real model has been measured. Step 11C is built, and 11D is built, except that it has not been tried on a real tablet. [PROPOSALS.md](PROPOSALS.md) has the details. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
 
 ## Approach
 
@@ -318,7 +318,7 @@ Wanted since 2026-12-18. It comes after 11B, so that the agent gets its place in
 - [x] A tree of flows, with folders, and other names for flows (2026-12-18, DESIGN 11.2)
 - [x] Icons from Phosphor on nodes and functions, and a colour for each kind of node (2026-12-18, DESIGN 4.1 and 14.2)
 - [x] The size of nodes in a flow can be changed (2026-12-18, DESIGN 11.2)
-- [ ] The other apps. Settings and phones are built (2026-12-18), but flows are still hard to draw on a phone
+- [x] The other apps, with Settings, and on phones (2026-12-18). Flows can be opened on a phone, but are hard to draw there, which is under "Later"
 - [x] "Help me change this flow" in the flow editor, which opens Chat (2026-12-18, DESIGN 11.10)
 
 ### 11D. Dashboards
@@ -372,6 +372,7 @@ Still to come:
 
 ### Later
 - **Trying MiXion on a real tablet** with its own certificate, in Chrome and in a kiosk browser. [TABLETS.md](TABLETS.md) tells how
+- **Drawing flows on a phone** (moved from step 11C on 2026-12-19). Flows are made on a computer, which needs a proper place to work, and maybe on a tablet
 - **Users and groups** (moved from step 11E on 2026-12-18, prepared in DESIGN 12.4). Until then, a tablet is approved as a device, as today. It needs a design of its own first, and the first thoughts are in [PROPOSALS.md](PROPOSALS.md), section 6. Agreed: each person can log in, and each tablet has a user of its own. People use a password, and a short PIN to change the user on a tablet that is approved. Done when a tablet that is logged in as a guest can use the light in the living room, and can neither see nor open a lock
 - **Films and Plex** (moved from step 11 on 2026-12-18): the direct route with temporary URLs, a video library, then Plex, and long lists through `Collection`. Done when a film can be paused and searched through without affecting another viewer, a camera and a film can be linked to the same player type, and a library of 5,000 titles can be browsed without downloading all of it, in a page that follows its changes
 - **Talking through the doorbell** (moved from step 11 on 2026-12-18)
