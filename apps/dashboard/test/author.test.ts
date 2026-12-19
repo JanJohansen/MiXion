@@ -139,6 +139,28 @@ test("a no changes nothing, and neither does what is wrong", async () => {
   await waitFor(content(dashboard), { tiles: {}, grid: {} });
 });
 
+test("an agent is told about panels, and leaves tiles in them", async () => {
+  const { use, content, asked } = await start();
+  const { dashboard } = await use("change", KITCHEN);
+  await content(dashboard).patch({
+    tiles: { more: { kind: "panel", name: "More" }, light: { panel: "more" } },
+    grid: { more: [0, 8, 6, 1], light: [0, 0, 3, 2] },
+  } as never);
+  const read = await use("read", { dashboard });
+  expect(read.note).toContain("Only people make panels");
+  expect(read.tiles.more).toEqual({ panel: "More", at: [0, 8], size: [6, 1] });
+  expect(read.tiles.light).toMatchObject({ object: "home/lamp", in: "more" });
+  await use("change", { dashboard, tiles: { light: { name: "Lamp", size: [4, 2] } } });
+  const after = (await content(dashboard).get())!;
+  expect(after.tiles!.light).toMatchObject({ name: "Lamp", panel: "more" });
+  expect(after.grid!.light).toEqual([0, 0, 4, 2]);
+  await use("change", { dashboard, tiles: { more: null } });
+  expect(asked.at(-1)!.text).toContain("Removed:\n  More (a panel)");
+  const { tiles } = (await content(dashboard).get())!;
+  expect(Object.keys(tiles!).sort()).toEqual(["air", "day", "light", "night"]);
+  expect(tiles!.light!.panel).toBeUndefined();
+});
+
 test("who asks and the agent's rules decide", async () => {
   const { use, toolsFor, askerOf, asked, content } = await start();
   const { dashboard } = await use("change", KITCHEN);

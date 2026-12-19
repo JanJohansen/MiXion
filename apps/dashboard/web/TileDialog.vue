@@ -6,7 +6,8 @@ import FormDialog from "@mixion/ui/FormDialog.vue";
 import { useLists } from "@mixion/ui/lists";
 import { newId } from "@mixion/ui/text";
 import { computed, ref, watch } from "vue";
-import { canShow, type Content, isFlowKind, newPort, numberOuts, placeNew, shownOuts, SIZES, suggest } from "../shared/tiles";
+import { changesTo, PAGE, panelOf, panelsIn, placeNew, putIn } from "../shared/layout";
+import { canShow, type Content, isFlowKind, newPort, numberOuts, shownOuts, SIZES, suggest, type TileContent } from "../shared/tiles";
 import ObjectPicker from "./ObjectPicker.vue";
 
 const props = defineProps<{
@@ -23,8 +24,8 @@ const hasArea = (type: ResolvedType) => controls?.bodies.value.has(type.id) ?? f
 const fits = (type: ResolvedType) => hasArea(type) || canShow(type);
 
 const was = props.tile ? props.content.tiles?.[props.tile] : undefined;
-const KINDS = { object: "One thing", graph: "A graph", button: "A button for flows", text: "A text from a flow" };
-const what = ref(was && (was.kind === "graph" || isFlowKind(was.kind)) ? was.kind : "object");
+const KINDS = { object: "One thing", graph: "A graph", button: "A button for flows", text: "A text from a flow", panel: "A panel with other tiles" };
+const what = ref(was && (was.kind === "graph" || was.kind === "panel" || isFlowKind(was.kind)) ? was.kind : "object");
 const isFlows = computed(() => isFlowKind(what.value));
 const chosen = ref<string[]>(was?.object ? [was.object] : []);
 const name = ref(was?.name ?? "");
@@ -47,13 +48,20 @@ watch(chosen, () => (port.value = ""));
 const outs = computed(() =>
   shownOuts(type.value!).map(([name, out]) => ({ port: `outs.${name}`, label: out.label ?? name })),
 );
+const panels = computed(() => panelsIn(props.content).filter((id) => id !== props.tile));
+const panel = ref(props.tile ? panelOf(props.content, props.tile) : PAGE);
+const placeholder = computed(() => {
+  const examples: Record<string, string> = { button: "Such as Good night", text: "Such as Message", panel: "Such as All the lamps", graph: "None" };
+  return examples[what.value] ?? item.value?.descriptor.name ?? "As the object";
+});
 const isReady = computed(() => {
-  if (isFlows.value) return name.value.trim() !== "";
+  if (isFlows.value || what.value === "panel") return name.value.trim() !== "";
   return what.value === "graph" ? lines.value.length > 0 : type.value !== undefined;
 });
 
 function wanted(): { tile: Record<string, Json>; w: number; h: number } {
   if (what.value === "graph") return { tile: { kind: "graph", ports: lines.value, hours: hours.value }, ...SIZES.graph };
+  if (what.value === "panel") return { tile: { kind: "panel" }, ...SIZES.panel };
   if (isFlowKind(what.value)) {
     const port = was?.kind === what.value && was.port ? was.port : newPort(what.value, name.value, props.content.tiles ?? {});
     return { tile: { kind: what.value, port }, ...SIZES[what.value] };
@@ -67,14 +75,19 @@ function submit(): Promise<unknown> {
   const { tile, w, h } = wanted();
   const own = name.value.trim();
   const named = { ...tile, ...(own && { name: own }) };
-  // What it had before and does not have now is removed.
-  const cleared = { object: null, port: null, ports: null, hours: null, name: null };
-  if (props.tile) return props.save({ tiles: { [props.tile]: { ...cleared, ...named } } });
-  const tiles = props.content.tiles ?? {};
+  const wantedPanel = what.value === "panel" ? PAGE : panel.value;
+  const { content } = props;
+  const tiles = content.tiles ?? {};
+  if (props.tile) {
+    const { icon, panel: before } = was!;
+    const changed = { ...named, ...(icon && { icon }), ...(before && what.value !== "panel" && { panel: before }) } as unknown as TileContent;
+    return props.save(changesTo(content, putIn({ ...content, tiles: { ...tiles, [props.tile]: changed } }, props.tile, wantedPanel)));
+  }
   const called = own || (what.value === "graph" ? "graph" : item.value!.descriptor.name);
   const id = newId(called, (id) => Object.hasOwn(tiles, id), "tile");
-  const { cell, box } = placeNew(props.content, w, h);
-  return props.save({ tiles: { [id]: named }, grid: { [id]: cell }, ...(box && { free: { [id]: box } }) });
+  const { cell, box } = placeNew(content, w, h, wantedPanel);
+  const placed = { ...named, ...(wantedPanel !== PAGE && { panel: wantedPanel }) };
+  return props.save({ tiles: { [id]: placed }, grid: { [id]: cell }, ...(box && { free: { [id]: box } }) });
 }
 </script>
 
@@ -92,6 +105,9 @@ function submit(): Promise<unknown> {
     <p v-if="isFlows" class="dim">
       Put this dashboard into a flow, as any other object.
       {{ what === "button" ? "The button is one of its events there." : "The text is one of its ins there, and shows what is linked to it." }}
+    </p>
+    <p v-else-if="what === 'panel'" class="dim">
+      It opens and closes when somebody presses its name. Drag tiles into it, or choose it in the form of a tile.
     </p>
     <template v-else-if="what === 'graph'">
       <ObjectPicker key="graph" v-model="lines" :ports-of="numberOuts" is-many />
@@ -114,7 +130,14 @@ function submit(): Promise<unknown> {
     </template>
     <label>
       Name
-      <input v-model="name" type="text" :placeholder="isFlows ? (what === 'button' ? 'Such as Good night' : 'Such as Message') : what === 'graph' ? 'None' : (item?.descriptor.name ?? 'As the object')" />
+      <input v-model="name" type="text" :placeholder />
+    </label>
+    <label v-if="what !== 'panel' && panels.length > 0">
+      Where
+      <select v-model="panel">
+        <option :value="PAGE">On the page</option>
+        <option v-for="id in panels" :key="id" :value="id">In {{ content.tiles![id]!.name || id }}</option>
+      </select>
     </label>
   </FormDialog>
 </template>

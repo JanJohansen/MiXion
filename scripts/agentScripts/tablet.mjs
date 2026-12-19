@@ -220,6 +220,11 @@ await stage.play(async () => {
   await tablet.screenshot({ path: `${here}/tablet-lamps.png` });
   await light.getByRole("button", { name: "Evening", exact: true }).tap();
   await becomes("the scene brings everything back", lamps, ({ table, counter }) => table.on && table.brightness === 60 && !counter.on);
+  await slide("brightness of Kitchen counter", 0.5, line("counter"));
+  await becomes("the slider of a lamp that is off turns it on", lamps, ({ counter }) => counter.on && counter.brightness > 40 && counter.brightness < 60);
+  await slide("brightness of Kitchen counter", 0.002, line("counter"));
+  await becomes("and turns it off at 0, where it remembers its brightness", lamps, ({ counter }) => !counter.on && counter.brightness > 40);
+  await light.getByRole("button", { name: "Evening", exact: true }).tap();
 
   // --- A finger that is held on the tile of the agent ---
 

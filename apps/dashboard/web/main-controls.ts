@@ -4,6 +4,7 @@
 import type { Json, Port, ResolvedType } from "@mixion/core";
 import type { ObjectItem } from "@mixion/ui/lists";
 import { computed, ref } from "vue";
+import { isLamp } from "../shared/scenes";
 import { mainPorts } from "../shared/tiles";
 import { useSetting } from "./setting";
 
@@ -24,6 +25,14 @@ export function useMainControls(about: () => { item: ObjectItem | undefined; typ
   const setting = settingOf("set");
   const setType = computed(() => type.value?.ins[ports.value.set ?? ""] as Settable | undefined);
   const isOn = computed(() => toggle.value.value === true);
+  /** The slider of a lamp also turns it on and off (DESIGN 14.16). */
+  function setSetting(value: Json): void {
+    const isDimmer = isLamp(type.value) && ports.value.toggle === "on" && ports.value.set === "brightness";
+    const isLit = !isDimmer || (value as number) > 0;
+    // The brightness comes first, so that the lamp does not light up with the old one.
+    if (isLit) void setting.set(value);
+    if (isDimmer && isLit !== isOn.value) void toggle.set(isLit);
+  }
 
   const pressProblem = ref("");
   async function press() {
@@ -42,7 +51,7 @@ export function useMainControls(about: () => { item: ObjectItem | undefined; typ
     setToggle: toggle.set,
     setType,
     setting: setting.value,
-    setSetting: setting.set,
+    setSetting,
     press,
     now,
     /** When everything has been sent. */

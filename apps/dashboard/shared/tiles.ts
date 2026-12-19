@@ -2,9 +2,9 @@
 
 import { isStream, type Port, type ResolvedType } from "@mixion/core";
 import { newId } from "@mixion/ui/text";
-import { type Cell, COLUMNS, freeCell, type Grid, readGrid, writeCell } from "./grid";
+import { type Cell, COLUMNS, type Grid, readGrid } from "./grid";
 
-export type TileKind = "object" | "value" | "scenes" | "talk" | "area" | "graph" | "button" | "text";
+export type TileKind = "object" | "value" | "scenes" | "talk" | "area" | "graph" | "button" | "text" | "panel";
 export interface TileContent {
   kind: string;
   object?: string;
@@ -15,6 +15,8 @@ export interface TileContent {
   hours?: number;
   name?: string;
   icon?: string;
+  /** The panel that it is in, see `panelOf`. */
+  panel?: string;
 }
 export interface Content {
   look?: "grid" | "free";
@@ -93,7 +95,7 @@ export const numberOuts = (type: ResolvedType) =>
   Object.entries(type.outs).filter(([, port]) => port.type === "number" || port.type === "integer");
 
 /** How large new tiles are, in cells. */
-export const SIZES = { value: { w: 3, h: 2 }, graph: { w: 6, h: 4 }, button: { w: 3, h: 1 }, text: { w: 3, h: 2 } } as const;
+export const SIZES = { value: { w: 3, h: 2 }, graph: { w: 6, h: 4 }, button: { w: 3, h: 1 }, text: { w: 3, h: 2 }, panel: { w: 6, h: 1 } } as const;
 
 /** Somebody can talk with it, so its settings are not what a tile is for. */
 const isAgent = (type: ResolvedType) => type.lineage.includes("Agent@1");
@@ -124,7 +126,7 @@ export interface Box {
 export const ROW = 64;
 export const GAP = 12;
 /** The width that one column has when a grid becomes a free layout, and the other way. */
-const COLUMN = 92;
+export const COLUMN = 92;
 const SNAP = 4;
 const LEAST = { w: 120, h: 60 };
 
@@ -167,11 +169,4 @@ export function gridOf(boxes: Readonly<Record<string, Box>>): Grid {
     return [id, [Math.round(x / COLUMN), Math.round(y / (ROW + GAP)), ...size]] as const;
   });
   return readGrid(Object.keys(boxes), Object.fromEntries(cells));
-}
-
-/** The first place with room for a new tile, in both layouts if the dashboard has a free one. */
-export function placeNew({ look, tiles = {}, grid = {}, free = {} }: Content, w: number, h: number): { cell: number[]; box?: number[] } {
-  const cells = readGrid(Object.keys(tiles), grid);
-  const cell = freeCell(cells, w, h);
-  return { cell: writeCell(cell), ...(look === "free" && { box: writeCell(boxBelow(readFree(Object.keys(tiles), free, cells), cell)) }) };
 }

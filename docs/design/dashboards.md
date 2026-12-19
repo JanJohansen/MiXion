@@ -11,7 +11,7 @@ A dashboard is a page in MiXion with tiles that show and set things. It is not m
 | Part of `content` | What it has |
 |---|---|
 | `look` | `grid` or `free` |
-| `tiles` | by id: the kind of tile, its name and icon if they are not those of the object, the object that it shows, and its settings |
+| `tiles` | by id: the kind of tile, its name and icon if they are not those of the object, the object that it shows, its settings, and the panel that it is in |
 | `grid` | by id: column, row, width and height, in cells |
 | `free` | by id: x, y, width and height, in pixels |
 
@@ -27,16 +27,26 @@ A dashboard is a page in MiXion with tiles that show and set things. It is not m
 | `area` | what a plugin has made for its type (11.8) |
 | `graph` | lines for any number of outs, without a flow. They begin with what is known of earlier, as in the node Graph |
 | `button`, `text` | what a flow decides, see below |
+| `panel` | other tiles, which it shows and hides |
 
 **On a narrow page,** the grid has fewer columns, and tiles keep their order from top to bottom. The last one in a row takes the room that is left. A free layout becomes a grid there, in the same order.
 
-**A free layout begins as the grid looks** on the page where it is first chosen. On a page that is not as wide as where it was made, all of it is drawn smaller, so that nothing is outside.
+**A free layout begins as the grid looks** on the page where it is first chosen. On a page that is not as wide as where it was made, all of it is drawn smaller, so that nothing is outside. When a grid becomes free again, tiles keep the places that they had, and a new one that would cover them goes below all others.
 
 **While a tile is dragged,** the page shows where it will land, and the others make room at once. It is only saved when it is put down. Everything can also be done with the keyboard: an arrow moves the tile, with Shift it changes the size, and Delete removes it. On a narrow page, tiles can be added and removed, but not moved.
 
 **What a tile shows** is chosen from the type when the object is added: a switch for an in that is on or off, a slider or a list for one with a range or with choices, a button for something that happens once, and otherwise its value. A value that was just set is shown for 3 seconds. If the object has not answered by then, the tile shows how it really is.
 
-**A slider shows the out, and sets the in.** A lamp that is off tells the brightness 0, while its in still has what it will be when it is turned on (14.5).
+**A slider shows the out, and sets the in.** A lamp that is off tells the brightness 0, while its in still has what it will be when it is turned on (14.5). To move the slider of a lamp that is off turns it on, and to move it to 0 turns the lamp off.
+
+**A panel holds other tiles,** such as one for each lamp. When it is closed, only its name is there. It opens and closes when somebody presses that, and the tiles below it move down while it is open.
+
+- **Each browser remembers which are open,** so a tablet and a computer can differ. They are closed from the start. While a dashboard is being changed, all of them are open.
+- **A tile is in a panel if its middle is put there,** by dragging or with the keyboard. It can also be chosen in the form of the tile.
+- **The inside is always a grid,** also in a free layout, with as many columns as the panel is wide. The places of its tiles are counted from its corner, so they follow when it is moved.
+- **What is saved is how the dashboard is when all panels are closed.** How high an open one is, and what it moves, is worked out by the page.
+- **A panel cannot be in another.** If one is removed, its tiles are put on the page.
+- **What is in a closed panel is not shown at all,** so a camera in it is not asked for pictures.
 
 **A camera is only asked for pictures while somebody can see its tile,** and not while the page is behind another one.
 
@@ -60,7 +70,7 @@ A dashboard is a page in MiXion with tiles that show and set things. It is not m
 - **What somebody said yes to is what is saved.** If the dashboard has been changed since the agent read it, the agent must read it again.
 - **A tile with something that the agent may not see** stays, and the agent is told that it is there, but not what it is.
 - **In a free layout,** an agent can add tiles below the others, but not move them. People place them.
-- **It does not remove a dashboard,** or choose between a grid and a free layout.
+- **It does not remove a dashboard,** choose between a grid and a free layout, make a panel, or move tiles in and out of one. It is told which panel a tile is in, and can change the tile there.
 
 The object `Dashboards@1` of the app has the call `arrange`, which works out the tiles and their places, and changes nothing. It has the tag `system`, so agents only use it through the tools.
 

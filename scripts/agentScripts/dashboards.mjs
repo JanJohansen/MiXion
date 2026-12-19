@@ -306,6 +306,91 @@ try {
   await page.goto(address);
   await tile("Light").waitFor();
 
+  // --- A panel ---
+
+  await page.setViewportSize({ width: 1400, height: 1800 });
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Add a tile" }).click();
+  await dialog.getByRole("radio", { name: "A panel with other tiles" }).check();
+  await expect("a panel needs a name", () => dialog.getByRole("button", { name: "Add", exact: true }).isDisabled(), true);
+  await dialog.getByLabel("Name", { exact: true }).fill("Lamps");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
+  await tile("Lamps").getByText("There is nothing in it yet.").waitFor();
+  /** Drags a tile until its corner is here. */
+  const dragTo = async (name, x, y) => {
+    const [fromX, fromY] = await boxOf(name);
+    await page.mouse.move(fromX + 60, fromY + 30);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y + 30, { steps: 8 });
+    await page.mouse.up();
+  };
+  const isAt = async (name, x, y) => {
+    const box = await boxOf(name);
+    return Math.abs(box[0] - x) <= 3 && Math.abs(box[1] - y) <= 3;
+  };
+  const isInPanel = async (name) => {
+    const [[x, y, w, h], [left, top, width, height]] = [await boxOf(name), await boxOf("Lamps")];
+    return x >= left - 1 && y >= top + 64 && x + w <= left + width + 1 && y + h <= top + height + 1;
+  };
+  const [lightX, lightY] = await boxOf("Light");
+  await dragTo("Lamps", lightX, lightY);
+  await expect("a panel is moved as any other tile", () => isAt("Lamps", lightX, lightY), true);
+  await dragTo("Hall", lightX, lightY + 76);
+  await expect("a tile is dragged into it", () => isInPanel("Hall"), true);
+  await tile("Over the table").getByRole("button", { name: "Change this tile" }).click();
+  await dialog.getByLabel("Where").selectOption({ label: "In Lamps" });
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
+  await expect("or put there in its form", () => isInPanel("Over the table"), true);
+  await page.screenshot({ path: `${here}/dashboards-panel-edit.png` });
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect("a panel is closed from the start", () => tile("Hall").count(), 0);
+  const closedY = (await boxOf("Light"))[1];
+  const title = tile("Lamps").getByRole("button", { name: "Lamps" });
+  await title.click();
+  await expect("it opens", () => isInPanel("Hall"), true);
+  await expect("and moves what is below it", async () => (await boxOf("Light"))[1] > closedY + 76, true);
+  const wasOn = await hall.getAttribute("aria-checked");
+  await hall.click();
+  await expect("what is in it can be used", () => hall.getAttribute("aria-checked"), wasOn === "true" ? "false" : "true");
+  await page.screenshot({ path: `${here}/dashboards-panel.png` });
+  await page.reload();
+  await tile("Lamps").waitFor();
+  await expect("this browser remembers that it is open", () => isInPanel("Hall"), true);
+  await page.setViewportSize({ width: 390, height: 1400 });
+  await expect("it is as wide as a phone", async () => (await isInPanel("Hall")) && (await isInPanel("Over the table")) && (await boxOf("Lamps"))[2] > 330, true);
+  await page.screenshot({ path: `${here}/dashboards-panel-phone.png` });
+  await title.click();
+  await expect("and closes there", () => tile("Hall").count(), 0);
+  await page.setViewportSize({ width: 1400, height: 1800 });
+
+  await page.getByRole("button", { name: "Edit" }).click();
+  await tile("Hall").focus();
+  for (let step = 0; step < 4 && (await isInPanel("Hall")); step++) {
+    const was = await boxOf("Hall");
+    await page.keyboard.press("ArrowUp");
+    await expect("a key moves it up in the panel, or out of it", async () => String(await boxOf("Hall")) !== String(was), true);
+  }
+  await expect("until it is above the panel", async () => (await boxOf("Hall"))[1] < (await boxOf("Lamps"))[1], true);
+  await page.keyboard.press("ArrowDown");
+  await expect("and down into it again", () => isInPanel("Hall"), true);
+
+  await layout.selectOption("free");
+  await page.locator('[data-look="free"]').waitFor();
+  const [panelX, panelY] = await boxOf("Lamps");
+  await expect("it is also in a free layout", () => isInPanel("Hall"), true);
+  await dragTo("Lamps", panelX + 80, panelY + 40);
+  await expect("where it can be anywhere", () => isAt("Lamps", panelX + 80, panelY + 40), true);
+  await expect("with what is in it", async () => (await isInPanel("Hall")) && (await isInPanel("Over the table")), true);
+  await page.screenshot({ path: `${here}/dashboards-panel-free.png` });
+  await layout.selectOption("grid");
+  await page.locator('[data-look="grid"]').waitFor();
+  await tile("Lamps").getByRole("button", { name: "Remove this tile" }).click();
+  await tile("Lamps").waitFor({ state: "detached" });
+  await expect("its tiles stay when it is removed", async () => [await tile("Hall").count(), await tile("Over the table").count()], [1, 1]);
+  await page.getByRole("button", { name: "Done" }).click();
+
   // --- A phone ---
 
   await page.setViewportSize({ width: 390, height: 800 });

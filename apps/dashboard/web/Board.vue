@@ -4,9 +4,12 @@
 import type { Json } from "@mixion/core";
 import Icon from "@mixion/ui/Icon.vue";
 import type { ObjectItem } from "@mixion/ui/lists";
-import { computed, onMounted, onScopeDispose, ref, shallowRef } from "vue";
-import { COLUMNS, type Grid, inOrder, narrowed, place, readGrid, without, writeCell } from "../shared/grid";
-import { type Box, type Content, fitBox, GAP, gridOf, readFree, ROW } from "../shared/tiles";
+import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
+import { COLUMNS } from "../shared/grid";
+import { begunFree, changesTo, movedTo, PAGE, panelOf, placesIn, removed } from "../shared/layout";
+import { type Box, COLUMN, type Content, GAP, ROW } from "../shared/tiles";
+import { useOpenPanels } from "./open-panels";
+import PanelTile from "./PanelTile.vue";
 import Tile from "./Tile.vue";
 
 const props = defineProps<{ content: Content; isEditing: boolean; dashboard: ObjectItem }>();
@@ -23,49 +26,36 @@ const isNarrow = computed(() => width.value < NARROW);
 const isFree = computed(() => props.content.look === "free" && !isNarrow.value);
 const canMove = computed(() => props.isEditing && !isNarrow.value);
 
-const ids = computed(() => Object.keys(props.content.tiles ?? {}));
-const savedGrid = computed(() => readGrid(ids.value, props.content.grid ?? {}));
-const savedBoxes = computed(() => readFree(ids.value, props.content.free ?? {}, savedGrid.value));
+const panels = useOpenPanels(props.dashboard.descriptor.id);
+/** While it is being changed, all of it can be seen. */
+const isOpen = (id: string) => props.isEditing || panels.isOpen(id);
+const isPanel = (id: string) => props.content.tiles![id]!.kind === "panel";
+const isEmpty = (id: string) => !Object.keys(props.content.tiles!).some((other) => panelOf(props.content, other) === id);
+const view = computed(() => ({ width: width.value, isNarrow: isNarrow.value, isOpen }));
+
+/** How it would be if what is held were put down now. */
+const held = shallowRef<{ id: string; content: Content } | null>(null);
+const saved = computed(() => placesIn(props.content, view.value));
+const places = computed(() => (held.value ? placesIn(held.value.content, view.value) : saved.value));
+/**
+ * Also the order for the keyboard and for those who listen. It stays the same while a tile is held,
+ * since an element that is moved in the page loses the focus.
+ */
+const order = computed(() => Object.keys(saved.value).filter((id) => id in places.value));
+/** Gives it back when a tile got another place in the order, so that the next key reaches it too. */
+watch(order, async () => {
+  const focused = document.activeElement;
+  if (!(focused instanceof HTMLElement) || !board.value?.contains(focused)) return;
+  await nextTick();
+  if (focused.isConnected && document.activeElement === document.body) focused.focus();
+});
 
 /**
  * A free layout that was made on a wider page is drawn smaller, so that all of it can be seen. It
  * does not follow what is held, which would then move away from the pointer.
  */
-const widest = computed(() => Math.max(0, ...Object.values(savedBoxes.value).map(({ x, w }) => x + w)));
+const widest = computed(() => Math.max(0, ...Object.values(saved.value).map(({ x, w }) => x + w)));
 const scale = computed(() => (isFree.value ? Math.min(1, width.value / Math.max(1, widest.value)) : 1));
-
-interface Held {
-  id: string;
-  grid?: Grid;
-  boxes?: Record<string, Box>;
-}
-/** How it would be if what is held were put down now. */
-const held = shallowRef<Held | null>(null);
-const boxes = computed(() => held.value?.boxes ?? savedBoxes.value);
-const cells = computed(() => {
-  const grid = props.content.look === "free" ? gridOf(savedBoxes.value) : (held.value?.grid ?? savedGrid.value);
-  return isNarrow.value ? narrowed(grid, COLUMNS / 2) : grid;
-});
-/**
- * Also the order for the keyboard and for those who listen. It stays the same while a tile is held,
- * since an element that is moved in the page loses the focus.
- */
-const order = computed(() => {
-  if (isFree.value) return inOrder(gridOf(savedBoxes.value));
-  return inOrder(isNarrow.value ? cells.value : savedGrid.value);
-});
-
-const columns = computed(() => (isNarrow.value ? COLUMNS / 2 : COLUMNS));
-const column = computed(() => (width.value + GAP) / columns.value);
-const places = computed<Record<string, Box>>(() => {
-  if (isFree.value) return boxes.value;
-  return Object.fromEntries(
-    Object.entries(cells.value).map(([id, { x, y, w, h }]) => [
-      id,
-      { x: x * column.value, y: y * (ROW + GAP), w: w * column.value - GAP, h: h * (ROW + GAP) - GAP },
-    ]),
-  );
-});
 const height = computed(() => scale.value * Math.max(0, ...Object.values(places.value).map(({ y, h }) => y + h)));
 const styleOf = (id: string) => {
   const { x, y, w, h } = places.value[id]!;
@@ -75,44 +65,26 @@ const styleOf = (id: string) => {
 /** What a plugin draws gets what is left below the name. */
 const insideOf = (id: string) => Math.max(40, places.value[id]!.h - 62);
 
-/** The place or the size, changed by this many pixels. */
-function changed(id: string, part: "place" | "size", right: number, down: number): Held {
-  const isPlace = part === "place";
-  if (isFree.value) {
-    const { x, y, w, h } = savedBoxes.value[id]!;
-    const [across, along] = [right / scale.value, down / scale.value];
-    // It stays inside the page.
-    const most = Math.max(width.value, widest.value);
-    const box = isPlace
+/** The content with the place or the size of a tile changed by this many pixels. */
+function changed(id: string, part: "place" | "size", right: number, down: number): Content {
+  const { x, y, w, h } = saved.value[id]!;
+  const [across, along] = [right / scale.value, down / scale.value];
+  // In a free layout it stays inside the page.
+  const most = isFree.value ? Math.max(width.value, widest.value) : Number.POSITIVE_INFINITY;
+  const box: Box =
+    part === "place"
       ? { x: Math.min(x + across, most - w), y: y + along, w, h }
       : { x, y, w: Math.min(w + across, most - x), h: h + along };
-    return { id, boxes: { ...savedBoxes.value, [id]: fitBox(box) } };
-  }
-  const { x, y, w, h } = savedGrid.value[id]!;
-  const across = Math.round(right / column.value);
-  const along = Math.round(down / (ROW + GAP));
-  const cell = isPlace ? { x: x + across, y: y + along, w, h } : { x, y, w: w + across, h: h + along };
-  return { id, grid: place(savedGrid.value, id, cell) };
+  return movedTo(props.content, width.value, id, box, part);
 }
-function save({ grid, boxes, id }: Held) {
-  if (boxes) {
-    if (String(writeCell(boxes[id]!)) !== String(writeCell(savedBoxes.value[id]!))) {
-      emit("change", { free: { [id]: writeCell(boxes[id]!) } });
-    }
-    return;
-  }
-  const moved = Object.entries(grid!)
-    .map(([id, cell]) => [id, writeCell(cell)] as const)
-    .filter(([id, cell]) => String(cell) !== String(props.content.grid?.[id]));
-  if (moved.length > 0) emit("change", { grid: Object.fromEntries(moved) });
+const isSame = (content: Content) => Object.keys(changesTo(props.content, content)).length === 0;
+function save(content: Content) {
+  if (!isSame(content)) emit("change", changesTo(props.content, content));
 }
 
-/** A free layout begins as the grid looks on this page. Tiles that have a place in it already keep it. */
 function choose(look: string) {
-  const isNew = (id: string) => props.content.free?.[id]?.length !== 4;
-  const begun = look === "free" && !isNarrow.value ? ids.value.filter(isNew) : [];
-  const free = begun.map((id) => [id, writeCell(fitBox(places.value[id]!))]);
-  emit("change", { look, ...(free.length > 0 && { free: Object.fromEntries(free) }) });
+  const free = look === "free" && !isNarrow.value ? begunFree(props.content, view.value) : {};
+  emit("change", { look, ...(Object.keys(free).length > 0 && { free }) });
 }
 defineExpose({ choose });
 
@@ -125,13 +97,13 @@ function grab(id: string, part: "place" | "size", event: PointerEvent) {
   (event.currentTarget as HTMLElement).closest<HTMLElement>("[data-tile]")?.focus();
   const move = ({ pointerId, clientX, clientY }: PointerEvent) => {
     if (pointerId !== event.pointerId) return;
-    held.value = changed(id, part, clientX - event.clientX, clientY - event.clientY);
+    held.value = { id, content: changed(id, part, clientX - event.clientX, clientY - event.clientY) };
   };
   const drop = ({ pointerId }: PointerEvent) => {
     if (pointerId !== event.pointerId) return;
     const last = held.value;
     stop!();
-    if (last) save(last);
+    if (last) save(last.content);
   };
   const cancel = () => stop!();
   const onEscape = ({ key }: KeyboardEvent) => key === "Escape" && stop!();
@@ -165,24 +137,20 @@ function onKey(id: string, event: KeyboardEvent) {
   const arrow = ARROWS[event.key];
   if (!arrow || !canMove.value) return;
   event.preventDefault();
-  const [across, along] = isFree.value ? [GAP, GAP] : [column.value, ROW + GAP];
+  // Inside a panel there is always a grid.
+  const isInGrid = !isFree.value || panelOf(props.content, id) !== PAGE;
+  const column = isFree.value ? COLUMN : (width.value + GAP) / COLUMNS;
+  const [across, along] = (isInGrid ? [column, ROW + GAP] : [GAP, GAP]).map((step) => step * scale.value) as [number, number];
   const part = event.shiftKey ? "size" : "place";
   let next = changed(id, part, arrow[0] * across, arrow[1] * along);
-  // One step down changes nothing if the tile below is higher than that, so it goes past it.
-  const isSame = () => next.grid && String(writeCell(next.grid[id]!)) === String(writeCell(savedGrid.value[id]!));
-  for (let steps = 2; part === "place" && arrow[1] === 1 && isSame() && steps <= 12; steps++) {
-    next = changed(id, part, 0, steps * along);
+  // One step up or down changes nothing if the tile there is higher than that, or if it is at the edge
+  // of a panel, so it goes past it.
+  for (let steps = 2; part === "place" && isInGrid && arrow[1] !== 0 && isSame(next) && steps <= 12; steps++) {
+    next = changed(id, part, 0, arrow[1] * steps * along);
   }
   save(next);
 }
-function remove(id: string) {
-  const left = Object.entries(without(savedGrid.value, id)).map(([other, cell]) => [other, writeCell(cell)]);
-  emit("change", {
-    tiles: { [id]: null },
-    grid: { ...Object.fromEntries(left), [id]: null },
-    free: { [id]: null },
-  });
-}
+const remove = (id: string) => save(removed(props.content, id));
 </script>
 
 <template>
@@ -197,7 +165,7 @@ function remove(id: string) {
       v-for="id in order"
       :key="id"
       class="place"
-      :class="{ held: held?.id === id }"
+      :class="{ held: held?.id === id, around: isPanel(id) }"
       :data-tile="id"
       role="group"
       :aria-label="content.tiles![id]!.name || content.tiles![id]!.object || 'Graph'"
@@ -206,7 +174,15 @@ function remove(id: string) {
       @pointerdown="grab(id, 'place', $event)"
       @keydown.self="onKey(id, $event)"
     >
-      <Tile :tile="content.tiles![id]!" :dashboard :height="insideOf(id)" :inert="isEditing" />
+      <PanelTile
+        v-if="isPanel(id)"
+        :tile="content.tiles![id]!"
+        :is-open="isOpen(id)"
+        :is-empty="isEmpty(id)"
+        :inert="isEditing"
+        @toggle="panels.toggle(id)"
+      />
+      <Tile v-else :tile="content.tiles![id]!" :dashboard :height="insideOf(id)" :inert="isEditing" />
       <template v-if="isEditing">
         <span class="actions" @pointerdown.stop>
           <button type="button" aria-label="Change this tile" title="Change this tile" @click="emit('open', id)">
@@ -254,6 +230,11 @@ function remove(id: string) {
   z-index: 1;
   opacity: 0.75;
   cursor: grabbing;
+}
+/* It is below what is in it. */
+.editing .place.around:focus,
+.place.around.held {
+  z-index: auto;
 }
 @media (prefers-reduced-motion: no-preference) {
   .holding .place {

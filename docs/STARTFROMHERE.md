@@ -14,8 +14,8 @@ Last updated 2026-12-20. [README.md](README.md) tells what is in the other docum
 
 - **Built and used at home:** devices, flows, the Recorder, agents in Chat, voice, graphs, and the doorbell with video and sound. Since 2026-12-19 also a tablet with Android, with MiXion's own certificate, talking with an agent, and MiXion as an app.
 - **Built in the last days, and hardly used yet:** the new look, shared values, flows and dashboards that an agent makes, dashboards with scenes, permissions that follow the person who asks, and certificates from Let's Encrypt.
-- **Built last:** a group can show a line for each of its lamps in its tile, a lamp that is off tells the brightness 0, and a user, such as a tablet, no longer sees the buttons to change groups and scenes. None of it has been used with real lamps yet.
-- **Nothing is half finished.** Everything is committed on `main`, the full check passes with 1028 tests, and no test is running.
+- **Built last:** panels on dashboards, which hold other tiles and open and close. The slider of a lamp also turns it on and off. A group can show a line for each of its lamps in its tile, a lamp that is off tells the brightness 0, and a user, such as a tablet, no longer sees the buttons to change groups and scenes. None of it has been used with real lamps yet.
+- **Nothing is half finished.** Everything is committed on `main`, the full check passes with 1040 tests, and no test is running.
 
 ## Next tasks, in this order
 
@@ -33,7 +33,4 @@ The rest of what could be tried is in the [guide](userguides/GUIDE.md) now.
 
 ## Questions to be answered
 
-1. **A panel on dashboards** that holds other tiles and can hide them, see the [plan](PLAN.md): how should it work?
-2. **Should the slider of a lamp that is off turn it on?** Today it only sets the brightness that the lamp will have when it is turned on.
-
-A reverse proxy and Let's Encrypt wait until they have been explained and there is time, see the [plan](PLAN.md).
+None. A reverse proxy and Let's Encrypt wait until they have been explained and there is time, see the [plan](PLAN.md).

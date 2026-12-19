@@ -115,6 +115,7 @@ export class DashboardAuthor {
     const names = new Map((await this.house.seen(right)).map(({ object }) => [object.id, object.name]));
     const about = ({ kind, object = "", port = "", ports = [], hours, name = "" }: Tile): object => {
       const named = name ? { name } : {};
+      if (kind === "panel") return { panel: name };
       if (kind === "button" || kind === "text") return { [kind]: name, port };
       if (kind === "graph") return { graph: ports.map((line) => (names.has(splitLine(line).object) ? line.replace("#outs.", "#") : HIDDEN)), hours, ...named };
       if (!names.has(object)) return { object: HIDDEN };
@@ -122,9 +123,16 @@ export class DashboardAuthor {
     };
     const list = Object.entries(tiles).map(([id, tile]) => {
       const [x, y, w, h] = own(grid, id) ?? [];
-      return [id, { ...about(tile), ...(look !== "free" && h !== undefined && { at: [x, y], size: [w, h] }) }];
+      const isInside = tile.kind !== "panel" && tile.panel && own(tiles, tile.panel)?.kind === "panel";
+      return [id, { ...about(tile), ...(isInside && { in: tile.panel }), ...(look !== "free" && h !== undefined && { at: [x, y], size: [w, h] }) }];
     });
-    return { ...(look === "free" && { note: "Its tiles are placed freely by people, so leave out at and size" }), tiles: Object.fromEntries(list) };
+    const notes = [
+      ...(look === "free" ? ["Its tiles are placed freely by people, so leave out at and size"] : []),
+      ...(Object.values(tiles).some(({ kind }) => kind === "panel")
+        ? ['A panel holds the tiles that are "in" it, and their places are counted from its corner. Only people make panels, and move tiles in and out']
+        : []),
+    ];
+    return { ...(notes.length > 0 && { note: notes.join(". ") }), tiles: Object.fromEntries(list) };
   }
 
   async #change(right: Right, args: Record<string, unknown>, allow: Allow): Promise<string> {
@@ -184,6 +192,7 @@ export class DashboardAuthor {
     const line = (line: string) => `${names.get(splitLine(line).object) ?? splitLine(line).object}: ${splitLine(line).port}`;
     const about = ({ kind, object = "", port = "", ports = [], name = "" }: Tile): string => {
       if (kind === "button" || kind === "text") return `${name} (a ${kind} for flows)`;
+      if (kind === "panel") return `${name} (a panel)`;
       if (kind === "graph") return `${name ? `${name}, a` : "A"} graph of ${ports.map(line).join(", ")}`;
       const title = names.get(object) ?? object;
       const shows = kind === "value" && port ? `: ${port.replace(/^outs\./, "")}` : "";

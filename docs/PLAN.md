@@ -126,7 +126,7 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 - An agent that makes whole plugins
 
 **Dashboards**
-- A panel that holds other tiles, and can show and hide them, such as the sliders of the lamps. Proposed on 2026-12-20, and to be agreed on first
+- Panels that an agent makes, and tiles that it moves in and out of them
 
 **Sound, video and phones**
 - Talking through the doorbell

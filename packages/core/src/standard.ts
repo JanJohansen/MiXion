@@ -226,7 +226,8 @@ const DASHBOARD = {
       items: {
         type: "struct",
         fields: {
-          kind: { type: "string", description: "What it looks like, such as \"object\" or \"value\". \"button\" and \"text\" are ports of the dashboard, for flows" },
+          kind: { type: "string", description: "What it looks like, such as \"object\" or \"value\". \"button\" and \"text\" are ports of the dashboard, for flows. A \"panel\" holds other tiles, and can be closed" },
+          panel: { type: "string", default: "", description: "The id of the panel that it is in. Its place is then counted from the corner of the panel" },
           object: { type: "string", default: "", description: "The id of what it shows" },
           port: { type: "string", default: "", description: "Or only this port of it, such as \"outs.temperature\". For a button or text: the port of the dashboard, such as \"events.goodNight\" or \"ins.message\"" },
           ports: { type: "list", items: "string", default: [], description: "For a graph: each line, such as \"garden/sensor#outs.temperature\"" },
