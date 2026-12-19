@@ -94,6 +94,10 @@ test("an agent finds, reads and changes what its rules allow", async () => {
   const [found] = await use(tools, "find", { words: "desk office", type: "Lamp" });
   expect(found).toMatchObject({ object: "ha/desk", name: "Desk lamp", canSet: { on: { type: "boolean" } } });
   expect(await use(tools, "find", { words: "garage" })).toContain("Nothing was found");
+  // By what it measures or what can be set, but only by the whole name of it.
+  expect((await use(tools, "find", { words: "Brightness office" })).map(({ object }: any) => object)).toEqual(["ha/desk"]);
+  expect((await use(tools, "find", { words: "song" })).map(({ object }: any) => object)).toEqual(["ha/radio"]);
+  expect(await use(tools, "find", { words: "bright" })).toContain("Nothing was found");
 
   expect(await use(tools, "set", { object: "ha/desk", name: "on", value: "True" })).toContain("Done");
   await waitFor(desk.outs.on, true);

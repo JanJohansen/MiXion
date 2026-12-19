@@ -134,7 +134,7 @@ export class House {
     const find: AgentTool = {
       name: "mixion_find",
       description:
-        "Find devices, sensors and other objects in this home. All words must be in the name, id, type or labels. " +
+        "Find devices, sensors and other objects in this home. All words must be in the name, id, type or labels, or be what it measures, such as temperature. " +
         "If few are found, their values come too.",
       parameters: schema({
         words: text('Such as "kitchen lamp". Leave it out to see everything'),
@@ -198,7 +198,8 @@ export class House {
     for (const object of await this.all()) {
       const { id, name, lineage, labels } = object.descriptor;
       const about = [id, name, ...lineage, ...Object.values(labels)].join(" ").toLowerCase();
-      if (!wanted.every((word) => about.includes(word))) continue;
+      const others = wanted.filter((word) => !about.includes(word));
+      if (others.length > 0 && !(await this.#hasPorts(object.type, others))) continue;
       if (accessTo(object.descriptor, right.rules) !== "none" && (await this.#isFree(object.descriptor))) all.push(object);
     }
     const found = await permitted(right, "read", all);
@@ -207,6 +208,13 @@ export class House {
     const list = found.slice(0, MOST_FOUND).map(({ descriptor }) => aboutObject(descriptor));
     const rest = found.length - list.length;
     return JSON.stringify(list) + (rest > 0 ? `\n${rest} more were found. Use more words.` : "");
+  }
+
+  /** "Kitchen air" is found by "kitchen temperature", but a lamp with a colorTemperature is not. */
+  async #hasPorts(type: string, names: string[]): Promise<boolean> {
+    const { ins, outs } = await this.describe(type);
+    const ports = new Set(Object.keys({ ...ins, ...outs }).map((name) => name.toLowerCase()));
+    return names.every((name) => ports.has(name));
   }
 
   async #set(right: Right, { object: id, name, value }: Record<string, unknown>, allow: Allow): Promise<string> {

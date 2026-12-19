@@ -334,6 +334,7 @@ Wanted since 2026-12-18. A dashboard is a page in MiXion, with an editor where t
 - [x] A certificate that tablets and phones trust, which the microphone and H.264 need (2026-12-19, DESIGN 12.6). MiXion makes it, and one file is installed on each tablet, as [TABLETS.md](TABLETS.md) tells. Trying it on a real one is under "Later"
 - [x] The microphone and the speaker of a browser on every page, and a button to talk with an agent, also as a tile (2026-12-19, DESIGN 14.11 and 14.16)
 - [x] Dashboards that an agent makes, after a person has said yes (2026-12-19, DESIGN 14.16)
+- [x] Measuring how well a real model makes them, with `bun scripts/dashboard-models` (2026-12-19): `qwen4-35b-a3b` made 17 of 18 right, in about 2 seconds each
 
 **Done when** a tablet in the kitchen can choose a scene, change its brightness and colour temperature, show the temperature and the humidity, and talk with an agent.
 

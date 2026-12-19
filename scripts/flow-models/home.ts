@@ -32,7 +32,8 @@ const TYPES = [
 ] as const;
 
 /** By key: the type, the name, the room, and the values from the start. */
-const DEVICES: Record<string, [type: string, name: string, room: string, values: Record<string, Json>]> = {
+type Devices = Record<string, [type: string, name: string, room: string, values: Record<string, Json>]>;
+const DEVICES: Devices = {
   "hall-motion": ["acme.Motion", "Motion in the hall", "Hall", { motion: false }],
   "kitchen-motion": ["acme.Motion", "Motion in the kitchen", "Kitchen", { motion: false }],
   "bed-button": ["acme.Button", "Button by the bed", "Bedroom", {}],
@@ -55,6 +56,14 @@ const DEVICES: Record<string, [type: string, name: string, room: string, values:
 };
 export const SOMEBODY_HOME = "Somebody is home";
 
+/** What another test needs in the home, besides what flows are made with. */
+export interface More {
+  types: readonly object[];
+  devices: Devices;
+  /** Starts other programs. */
+  start(connect: (uid: string) => Hub): Promise<void>;
+}
+
 export class Home {
   readonly #folder = mkdtempSync(join(tmpdir(), "mixion-flow-models-"));
   readonly #objects = new Map<string, any>();
@@ -73,8 +82,10 @@ export class Home {
   #clock: PretendedClock | null = null;
   user!: Hub;
 
-  static async start(before?: { name: string; draft: FlowContent }): Promise<Home> {
-    const home = new Home();
+  private constructor(readonly more?: More) {}
+
+  static async start(before?: { name: string; draft: FlowContent }, more?: More): Promise<Home> {
+    const home = new Home(more);
     await home.#begin();
     await home.user.object("flow/SharedValues", "SharedValues@1").calls.make({ name: SOMEBODY_HOME, kind: "boolean" });
     if (before) {
@@ -97,10 +108,11 @@ export class Home {
 
   async #begin(): Promise<void> {
     const devices = this.#connect("home");
-    for (const type of TYPES) await devices.defineType({ version: 1, ...type } as never);
-    for (const [key, about] of Object.entries(DEVICES)) await this.#share(devices, key, ...about);
+    for (const type of [...TYPES, ...(this.more?.types ?? [])]) await devices.defineType({ version: 1, ...type } as never);
+    for (const [key, about] of Object.entries({ ...DEVICES, ...this.more?.devices })) await this.#share(devices, key, ...about);
     this.user = this.#connect("user");
     this.#server = await startFlowServer(this.#connect("flow"), { folder: this.#folder, operators: [...logic, ...math, ...time] });
+    await this.more?.start((uid) => this.#connect(uid));
   }
 
   async #share(hub: Hub, key: string, type: string, name: string, room: string, values: Record<string, Json>): Promise<void> {
@@ -127,7 +139,7 @@ export class Home {
   // --- For the model ---
 
   /** The tools of an agent that may make flows. What it has written is saved, as a person would in Chat. */
-  tools(): { tools: AgentTool[]; allow: Allow } {
+  tools(): { tools: AgentTool[]; allow: Allow; house: House } {
     const house = new House(this.#connect("agent"));
     const allow: Allow = async ({ code }) => {
       if (!code) return (this.deployed++, "Yes");
@@ -137,7 +149,7 @@ export class Home {
       this.written.push(code);
       return type;
     };
-    return { tools: [...house.tools(RULES), ...house.flowAuthor().tools(RULES, "draft")], allow };
+    return { tools: [...house.tools(RULES), ...house.flowAuthor().tools(RULES, "draft")], allow, house };
   }
 
   async flows(): Promise<{ id: string; name: string; status: string; problems: Record<string, string> }[]> {

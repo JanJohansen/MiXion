@@ -1593,7 +1593,7 @@ Some ins of the agent also decide what it may do, and also where it works with f
 | `skills` | the skills that have been chosen for it, see below |
 | `flows` | whether it can see flows and make drafts of them: `off`, `read` or `draft` (11.10) |
 
-**MiXion's objects.** An agent gets four tools: `mixion_find`, `mixion_read`, `mixion_set` (an in) and `mixion_call`. Those for flows (11.10) and dashboards (14.16) are extra. One tool for each call of each device would be hundreds in a house with Home Assistant. Rules say which objects they work on:
+**MiXion's objects.** An agent gets four tools: `mixion_find`, `mixion_read`, `mixion_set` (an in) and `mixion_call`. Those for flows (11.10) and dashboards (14.16) are extra. One tool for each call of each device would be hundreds in a house with Home Assistant. `mixion_find` looks for words in the name, id, type and labels, and for the whole name of an in or an out, so "kitchen temperature" finds "Kitchen air" if that has a `temperature`. Rules say which objects they work on:
 
 ```json
 {

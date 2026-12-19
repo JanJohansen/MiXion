@@ -16,8 +16,8 @@ Last updated 2026-12-19. This file tells where the work stopped, and what is nex
 
 - **Built and used at home:** devices, flows, the Recorder, agents in Chat, voice, graphs, and the doorbell with video and sound.
 - **Built in the last days, and hardly used yet:** the new look, shared values, flows and dashboards that an agent makes, dashboards with scenes, permissions that follow the person who asks, a certificate for tablets, and a button on every page to talk with an agent.
-- **Nothing is half finished.** Everything is committed and pushed, the full check passes with 997 tests, and no test is running.
-- **Next is to see how well a real model makes dashboards.** It needs a model that runs, so ask first. Two questions also wait for an answer, see below.
+- **Nothing is half finished.** Everything is committed, the full check passes with 1011 tests, and no test is running.
+- **A real model makes dashboards well,** 17 of 18, see "What was measured" below. What is next waits for an answer about the button to talk, see "Questions to be answered".
 - **Films, Plex, users, and talking through the doorbell wait.**
 
 [DESIGN.md](DESIGN.md) is what is built, [PLAN.md](PLAN.md) the order, and [PROPOSALS.md](PROPOSALS.md) what was agreed on for the look, the dashboards and the agents.
@@ -49,10 +49,9 @@ If these have not been done already:
 
 ## Questions to be answered
 
-Asked on 2026-12-19, and not answered yet. What is suggested is how it works now.
+Asked on 2026-12-19, and not answered yet.
 
-1. **The profile User may create the two nodes for speech,** since it could not talk with an agent without them (DESIGN 12.4). Browsers that lack this ask for it after the restart. Suggested: yes.
-2. **A conversation by the button goes on if it was used in the last 10 minutes,** and otherwise a new one begins. Suggested: try it first.
+1. **A button "New conversation" for the button to talk.** Today, a conversation goes on if it was used in the last 10 minutes, and otherwise a new one begins. Suggested: put it beside "Open in Chat", in what is shown when somebody talks, also on the tile of a dashboard. A short press on the microphone shows that too, so a new conversation can be begun before anything is said. The 10 minutes stay.
 
 ## Where we are
 
@@ -87,9 +86,9 @@ Steps 0 to 10 of [PLAN.md](PLAN.md) are built. What is left of the AI proposal, 
 - **An agent acts for whoever asks it** since 2026-12-19 (DESIGN 12.3, 12.4 and 14.7), which the hub checks. The new permission `edit` is needed to change what something is, and browsers get one of three profiles. It was tested in a browser with Pi and a pretended model: a user, who could not change a dashboard through an agent, and the same one as a developer. Data from the version before was opened with it.
 - **A flow has the permissions of whoever deployed it,** and an agent can have permissions of its own, since 2026-12-19 (DESIGN 11.5 and 12.3). It was tested in a browser: a flow whose permissions were ended stopped, and worked again after a deploy, and a user's agent could do more than the user while it had the profile Developer.
 - **MiXion makes its own certificate** since 2026-12-19 (DESIGN 12.6), with `bun mixion certificate`. Clients with Bun, OpenSSL and Java accepted it after they got the file. It was tested in a browser on this computer, which continued in spite of the warning, but not on a real tablet.
-- **An agent can make and change dashboards** since 2026-12-19 (DESIGN 14.16), after a person has said yes. It was tested in a browser with Pi and a pretended model, but no real model has made one yet.
+- **An agent can make and change dashboards** since 2026-12-19 (DESIGN 14.16), after a person has said yes. It was tested in a browser with Pi and a pretended model. A real model has made them in a pretended home, 17 of 18 right, but not yet in a browser or with real devices.
 - **The microphone and the speaker of a browser work on every page** since 2026-12-19 (DESIGN 14.11), once they are turned on in Settings. A button among the icons talks with an agent, or with the flows that listen, and a dashboard can have a tile for an agent. It was tested in a browser with pretended models, also as a user on a page as narrow as a phone, but not on a real tablet.
-- Everything is committed on `main`, and the full check passes with 997 tests.
+- Everything is committed on `main`, and the full check passes with 1011 tests.
 - **The repository is on GitHub,** at https://github.com/JanJohansen/MiXion, and is public. All commits use GitHub's noreply address, which is set for this repository. Push only when asked to.
 
 ## Seppia
@@ -156,11 +155,18 @@ With only the model chosen, Seppia takes what is free on the graphics card, whic
 44. **MiXion makes its own certificate** (2026-12-19, DESIGN 12.6), since tablets that are only used at home need no domain name. One file is installed on each. Let's Encrypt can replace it later, see "Waiting for later".
 45. **The microphone and the speaker belong to the browser,** and not to the app Audio (2026-12-19). They are turned on in Settings, and a button on every page talks with an agent. A conversation goes on if it was used in the last 10 minutes.
 46. **Drawing flows on a phone is for later** (2026-12-19). A computer must have a proper place to work, and a tablet may get one too.
+47. **The profile User may create the two nodes for speech** (2026-12-19), since it could not talk with an agent without them.
 
 ## Next tasks, in this order
 
-1. **See how well a real model makes dashboards,** and how it is to talk with one while standing at a tablet.
+1. **See how it is to talk with an agent while standing at a tablet,** when one has been set up with [TABLETS.md](TABLETS.md).
 2. **Copy a voice with Pocket 100M,** and compare how the models sound. All models stay, so that they can be compared.
+
+**What was measured about dashboards on 2026-12-19,** with `qwen4-35b-a3b` on Seppia, and six sentences three times each (`bun scripts/dashboard-models`):
+
+- **First, 15 of 18 were right.** "A graph of the temperature" in the kitchen was wrong all three times. Twice, `mixion_find` did not find the sensor "Kitchen air" by "kitchen temperature", since only its out has that name, and the model used another room instead.
+- **`mixion_find` now also looks for the whole name of an in or an out** (DESIGN 14.7). After that, 17 of 18 were right, in about 2 seconds each. The last one also had a tile with the temperature now, which nobody had asked for.
+- **Flows did not become worse by it:** 63 of 63 were right.
 
 **Where the "k" comes from, found on 2026-12-18.** A recording that is used at home has a soft sound between its first two sentences. OmniVoice read 60 sentences with each version of it:
 
