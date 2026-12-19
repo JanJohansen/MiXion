@@ -62,6 +62,31 @@ try {
   await check("it begins with this page", () => new URL(start_url, manifest.url).href === page.url().split("#")[0]);
 
   const apps = page.getByRole("navigation", { name: "Apps" });
+  /** The bars of Android around the app must have the colour of those in the page. */
+  const fits = async (file) => {
+    const { url, data } = await browserItself.send("Page.getAppManifest");
+    const { theme_color, background_color, ...rest } = JSON.parse(data);
+    const isFitting = await page.evaluate(
+      ([bar, back]) => {
+        const probe = document.body.appendChild(document.createElement("i"));
+        const rgb = (colour) => ((probe.style.color = colour), getComputedStyle(probe).color);
+        const colours = [bar, document.querySelector("meta[name=theme-color]").content, back].map(rgb);
+        probe.remove();
+        const [inPage, behind] = [document.querySelector("nav[aria-label=Apps]"), document.documentElement].map((part) => getComputedStyle(part).backgroundColor);
+        return colours.join() === [inPage, inPage, behind].join();
+      },
+      [theme_color, background_color],
+    );
+    return isFitting && url.endsWith(`/${file}`) && JSON.stringify(rest) === same;
+  };
+  await apps.waitFor();
+  const { theme_color: _, background_color: __, ...others } = JSON.parse(manifest.data);
+  const same = JSON.stringify(others);
+  await check("the app has the light colours of the page", () => fits("manifest.webmanifest"));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await check("and the dark ones when the machine is dark", () => fits("manifest-dark.webmanifest"));
+  await page.emulateMedia({ colorScheme: "light" });
+  await check("and light again", () => fits("manifest.webmanifest"));
   const app = (name) => apps.getByRole("link", { name, exact: true });
   await app("Flows").click();
   const flows = page.frameLocator('iframe[title="Flows"]');
@@ -109,6 +134,7 @@ try {
   /** The colour behind everything, as it is drawn. */
   const isDark = (place) => place.locator("html").evaluate((html) => /^rgb\((\d+)/.exec(getComputedStyle(html).backgroundColor)?.[1] < 60);
   await check("dark is for all apps, also those that are open", async () => (await isDark(flows)) && (await isDark(page)));
+  await check("also around the app, when dark was chosen in Settings", () => fits("manifest-dark.webmanifest"));
   await picture("dark");
   await app("Settings").click();
   await page.getByLabel("Begin with").selectOption({ label: "Recorder" });

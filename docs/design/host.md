@@ -97,6 +97,7 @@ export default async function detect(settings) {
 
 - **It is the same browser.** In Chrome, the app and a tab share the key and the settings, so it need not be approved again, and only one of them has the microphone and the speaker for flows (14.11).
 - **It needs the connection as before.** There is no service worker that keeps pages, since an old copy of MiXion without the hub could do nothing.
+- **Its bars have the colours of the page.** Android takes the colour of the bar at the bottom from the manifest, which can have only one, also in its dark mode. So there is a light and a dark manifest, and the page offers the one that fits the look it has when it is installed. If the look is changed later, the bar follows when Chrome updates the app, or when it is installed again.
 - **It belongs to one address.** If the address of the computer changes, it must be installed again.
 - **Google is told about it** when Chrome on Android installs an app, since Google's server makes the package. Chrome sends the name, the icons, and the address of MiXion at home, but no cookies. A shortcut should not need this. The [source of Chromium](https://raw.githubusercontent.com/chromium/chromium/main/components/webapps/browser/android/webapk/webapk_proto_builder.cc) tells what is sent.
 
