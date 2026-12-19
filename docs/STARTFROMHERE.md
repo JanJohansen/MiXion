@@ -1,14 +1,12 @@
 # Start from here
 
-**To end a day's work, write this in Claude Code:**
+**When something is finished, write `/wrapup` in Claude Code.** It cleans up, compares this file with what was done and corrects it, runs the full check, commits, and pushes `main` to GitHub. Then it shows what it has checked. The steps are in [wrapup](../.claude/skills/wrapup/SKILL.md), which other agents can follow too. A new session must be able to go on from this file alone.
 
-> Sum up, clean up and prepare to continue later. Especially startfromhere.md. Include this latest instruction. Then push. - ready to resume from scratch.
-
-It then checks that nothing from its tests is still running, removes what they have left behind, commits what is finished, brings this file up to date with this instruction at the top, and pushes `main` to GitHub. A new session must be able to go on from this file alone.
-
-**To continue, open Claude Code in this folder and write:**
+**To continue, write `/clear` or open Claude Code in this folder, and write:**
 
 > Read docs/STARTFROMHERE.md and continue with the next task.
+
+**Is this file up to date?** `git log $(git log -1 --format=%H -- docs/STARTFROMHERE.md)..HEAD` shows the commits after it was last changed. If there are any, somebody forgot `/wrapup`, so read them first.
 
 Last updated 2026-12-19. [README.md](README.md) tells what is in the other documents.
 

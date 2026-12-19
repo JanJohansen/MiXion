@@ -3,7 +3,7 @@
 Read these before changing anything:
 
 - [docs/STARTFROMHERE.md](docs/STARTFROMHERE.md): where the work stopped, and what is next. Keep it at one page, and
-  bring it up to date when a day's work ends.
+  bring it up to date when something is finished, as [wrapup](.claude/skills/wrapup/SKILL.md) tells.
 - [docs/DESIGN.md](docs/DESIGN.md): what MiXion is, the vocabulary, and which file in `docs/design/` has which section.
   Then read the sections about what is to be changed, and those that they refer to. Not all of them.
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): where things are, and what has cost time before.
