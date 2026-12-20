@@ -115,5 +115,5 @@ What was chosen, with the newest at the end. [DESIGN.md](DESIGN.md) tells how it
 ## 2026-12-20
 
 - **A group can show a line for each of its devices in its tile,** which is chosen in the group, and is off from the start. The inside of the tile scrolls if there is no room. A lamp that is changed there follows the slider of the group from its own level, and it counts as a change of the scene.
-- **A lamp that is off tells the brightness 0.** This is done where the device is handled, and not in dashboards. A slider shows the out, and sets the in. On a dashboard it also turns the lamp on.
+- **A lamp that is off tells the brightness 0.** This is done where the device is handled, and not in dashboards. A slider shows the out, and sets the in. On a dashboard it also turns the lamp on. That 0 turns it off was added when it was built, and has not been asked about.
 - **Dashboards have panels,** which hold other tiles, and open and close when their name is pressed. The tiles below move down, and each browser remembers what is open.

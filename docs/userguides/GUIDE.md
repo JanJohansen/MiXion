@@ -44,6 +44,8 @@ The icons are to the far left, or at the bottom on a phone.
 
 **Scenes:** press "New group", choose the lamps, and save. Set the lamps as you like them, open the group again, write a name such as "Evening", and press "Save as it is now". The group can be a tile too. Choose "Show each device in the tile" in the group to change its lamps one by one there, and make the tile higher if you want to see them all.
 
+**The slider of a lamp** also turns it on, and 0 turns it off.
+
 **Panels:** a tile can be "A panel with other tiles", such as one for all lamps. Drag tiles into it while you change the dashboard. Press its name to open or close it. Each browser remembers which are open.
 
 **Together with flows:** a tile can be "A button for flows" or "A text from a flow". Find the dashboard among the devices in Flows, and link it there.
