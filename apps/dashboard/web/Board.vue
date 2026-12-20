@@ -63,7 +63,7 @@ const styleOf = (id: string) => {
   return { transform: `translate(${left}px, ${top}px) scale(${scale.value})`, width: `${w}px`, height: `${h}px` };
 };
 /** What a plugin draws gets what is left below the name. */
-const insideOf = (id: string) => Math.max(40, places.value[id]!.h - 62);
+const insideOf = (id: string) => Math.max(40, places.value[id]!.h - 66);
 
 /** The content with the place or the size of a tile changed by this many pixels. */
 function changed(id: string, part: "place" | "size", right: number, down: number): Content {
@@ -211,7 +211,7 @@ const remove = (id: string) => save(removed(props.content, id));
   position: absolute;
   top: 0;
   left: 0;
-  border-radius: 0.95rem;
+  border-radius: 1.25rem;
   transform-origin: 0 0;
 }
 .editing .place {
@@ -246,25 +246,36 @@ const remove = (id: string) => save(removed(props.content, id));
 }
 .actions {
   position: absolute;
-  top: -0.6rem;
-  right: -0.6rem;
+  top: -0.5rem;
+  right: -0.5rem;
   display: flex;
-  gap: 0.25rem;
+  gap: 0.3rem;
 }
-.actions button {
-  min-height: 0;
-  padding: 0.3rem;
+.actions button,
+.actions button:hover:enabled {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border-color: var(--border-default);
   border-radius: 50%;
+  background: var(--bg-elevated);
+  --icon: 1.2rem;
 }
 .corner {
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 1.4rem;
-  height: 1.4rem;
-  border-radius: 0 0 0.95rem 0;
-  background: linear-gradient(135deg, transparent 60%, var(--accent) 60%);
+  width: 2.75rem;
+  height: 2.75rem;
   cursor: nwse-resize;
   touch-action: none;
+}
+/* Only the drawing is round, since what is outside a round corner cannot be pressed. */
+.corner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 0 0 1.25rem 0;
+  background: linear-gradient(135deg, transparent 70%, var(--accent) 70%);
 }
 </style>

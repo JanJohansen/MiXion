@@ -11,7 +11,7 @@ Each thing is told in one place. The others refer to it.
 | what was chosen, when and why | [DECISIONS.md](DECISIONS.md) |
 | what was measured, and what it taught | [MEASUREMENTS.md](MEASUREMENTS.md) |
 | how to work on the code, and what to watch out for | [DEVELOPMENT.md](DEVELOPMENT.md), after [AGENTS.md](../AGENTS.md) |
-| how the workbench was drawn before it was built | [mockups/](mockups/) |
+| how the workbench and dashboards were drawn before they were built | [mockups/](mockups/) |
 | how something was planned and tested at the time | [archive/](archive/) |
 
 ## Where something new goes

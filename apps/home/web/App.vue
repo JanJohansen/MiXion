@@ -2,7 +2,7 @@
 // The icons of all web apps, and the chosen one in a frame beside them. An app that has been opened
 // stays open while others are shown, so nothing in it is lost (DESIGN 14.2, 14.18).
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
-import { firstApp, hasSound, isPaletteKey, isSideKey, PALETTE_EVENT, theme, toggleSideIn } from "@mixion/ui/frame";
+import { type Alone, ALONE_EVENT, firstApp, hasSound, isPaletteKey, isSideKey, PALETTE_EVENT, theme, toggleSideIn } from "@mixion/ui/frame";
 import Icon from "@mixion/ui/Icon.vue";
 import { computed, onScopeDispose, ref, watch, watchEffect } from "vue";
 import { type Address, addressIn, hashOf, HOME, isSameAddress, parseAddress, SETTINGS, urlInFrame } from "./address";
@@ -62,6 +62,19 @@ const keepFrame = (id: string, frame: unknown) => {
   else frames.delete(id);
 };
 const shownIn = (id: string) => addressIn(frames.get(id)?.contentWindow?.location.href ?? "", location.origin);
+
+/** The app that is shown without the icons and the line at the bottom, since it has asked for that. */
+const aloneApp = ref("");
+const isAlone = computed(() => app.value !== undefined && app.value.id === aloneApp.value);
+function onAlone(event: Event): void {
+  const { page, isAlone } = (event as CustomEvent<Alone>).detail;
+  const id = [...frames].find(([, frame]) => frame.contentWindow === page)?.[0];
+  if (!id) return;
+  if (isAlone) aloneApp.value = id;
+  else if (aloneApp.value === id) aloneApp.value = "";
+}
+window.addEventListener(ALONE_EVENT, onAlone);
+onScopeDispose(() => window.removeEventListener(ALONE_EVENT, onAlone));
 
 /** Choosing what is shown already shows or hides its side bar. */
 function choose(event: MouseEvent, isShown: boolean): void {
@@ -159,7 +172,8 @@ function onLoad(id: string): void {
     <div class="rest">
       <ApprovalGate>
         <div class="page">
-          <nav aria-label="Apps">
+          <!-- Not removed, since the button to talk goes on listening. -->
+          <nav v-show="!isAlone" aria-label="Apps">
             <span class="brand" aria-hidden="true" title="MiXion">MX</span>
             <a
               v-for="{ id, title, icon } in apps"
@@ -218,7 +232,7 @@ function onLoad(id: string): void {
             </p>
           </div>
 
-          <footer :class="{ quiet: !STATUS_TEXT[status] && !(isAdmin && needsRestart) && waitingCount === 0 }">
+          <footer v-show="!isAlone" :class="{ quiet: !STATUS_TEXT[status] && !(isAdmin && needsRestart) && waitingCount === 0 }">
             <span v-if="STATUS_TEXT[status]" class="status" role="status">{{ STATUS_TEXT[status] }}</span>
             <span v-else class="online">Connected</span>
             <span v-if="!STATUS_TEXT[status] && lists.objects.value.size > 0" class="counts mono">
@@ -392,6 +406,8 @@ nav a:hover .tip {
 }
 .content {
   position: relative;
+  /* Also when the icons beside it are hidden. */
+  grid-area: 1 / 2;
   min-width: 0;
   min-height: 0;
 }
@@ -490,7 +506,7 @@ footer {
     grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
   }
   .content {
-    grid-row: 1;
+    grid-area: 1 / 1;
   }
   footer {
     grid-row: 2;

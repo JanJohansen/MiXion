@@ -9,12 +9,16 @@ import { type ObjectItem, useLists } from "@mixion/ui/lists";
 import PluginArea from "@mixion/ui/PluginArea.vue";
 import { formatNumber, portTypeOf, shortText } from "@mixion/ui/text";
 import { computed, ref } from "vue";
+import { isLamp } from "../shared/scenes";
 import { FLOW_KINDS, isFlowKind, type TileContent } from "../shared/tiles";
+import BigValue from "./BigValue.vue";
 import GraphTile from "./GraphTile.vue";
 import MainInput from "./MainInput.vue";
 import { useMainControls } from "./main-controls";
 import ScenesTile from "./ScenesTile.vue";
 import TalkTile from "./TalkTile.vue";
+import TileHead from "./TileHead.vue";
+import TurnButton from "./TurnButton.vue";
 import VideoTile from "./VideoTile.vue";
 
 const props = defineProps<{
@@ -28,13 +32,14 @@ const props = defineProps<{
 const { objects, types, offers } = useLists();
 const item = computed(() => objects.value.get(props.tile.object ?? ""));
 const type = computed(() => types.value.get(item.value?.descriptor.type ?? ""));
-const isOnline = computed(() => item.value?.descriptor.online ?? false);
+/** It is not there, or offline. A button, a text and a graph need no object of their own. */
+const isWaiting = computed(() => !flowKind.value && props.tile.kind !== "graph" && !item.value?.descriptor.online);
 const category = computed(() => [...offers.value.values()].find((offer) => offer.type === type.value?.id)?.category);
 const kind = computed(() => kindOf(type.value, category.value));
 const icon = computed(() => props.tile.icon || iconOf(type.value, kind.value));
 const name = computed(() => props.tile.name || item.value?.descriptor.name || "");
 
-const { ports, isOn, setToggle, setType, setting, setSetting, press, problem: controlProblem } = useMainControls(() => ({
+const { ports, isOn, state, setToggle, setType, setting, setSetting, press, problem: controlProblem } = useMainControls(() => ({
   item: item.value,
   type: props.tile.kind === "object" ? type.value : undefined,
 }));
@@ -83,53 +88,57 @@ const trouble = computed(() => problem.value || controlProblem.value);
 </script>
 
 <template>
-  <div class="tile" :class="[`kind-${kind}`, { lit: isOn, offline: flowKind ? !isReady : !isOnline && tile.kind !== 'graph' }]">
-    <button v-if="flowKind === 'button'" type="button" class="whole" :disabled="!isReady" @click="pressButton">
-      <Icon :name="tile.icon || 'hand-tap'" />{{ tile.name }}
-    </button>
-    <header v-else-if="flowKind === 'text'">
-      <Icon :name="tile.icon || 'text-t'" />
+  <div
+    class="tile"
+    :class="[`kind-${kind}`, { lit: isOn && !isWaiting, offline: flowKind ? !isReady : isWaiting }]"
+  >
+    <button v-if="flowKind === 'button'" type="button" class="whole plain" :disabled="!isReady" @click="pressButton">
+      <span class="badge"><Icon :name="tile.icon || 'hand-tap'" /></span>
       <strong>{{ tile.name }}</strong>
-    </header>
-    <header v-else-if="tile.kind === 'graph'">
-      <Icon :name="tile.icon || 'chart-line'" />
-      <strong>{{ tile.name || "Graph" }}</strong>
-    </header>
-    <header v-else>
-      <Icon :name="icon" :filled="isOn" />
-      <strong>{{ name || tile.object }}</strong>
-      <button
-        v-if="ports.toggle"
-        type="button"
-        role="switch"
-        class="switch"
-        :aria-checked="isOn"
-        :aria-label="name"
-        :disabled="!isOnline"
-        @click="setToggle(!isOn)"
+    </button>
+    <template v-else-if="flowKind === 'text'">
+      <TileHead :icon="tile.icon || 'text-t'" :name="tile.name ?? ''" />
+      <BigValue v-if="typeof message === 'number'" :text="messageText" />
+      <p v-else class="text">{{ messageText }}</p>
+    </template>
+    <template v-else-if="tile.kind === 'graph'">
+      <TileHead :icon="tile.icon || 'chart-line'" :name="tile.name || 'Graph'" />
+      <GraphTile :ports="tile.ports ?? []" :hours="tile.hours ?? 24" />
+    </template>
+    <template v-else-if="isWaiting">
+      <TileHead :icon :name="name || tile.object || ''" />
+      <p class="dim why">{{ item ? "Offline" : "It is not there, or you may not see it." }}</p>
+    </template>
+    <ScenesTile v-else-if="tile.kind === 'scenes'" :object="item!.object" :icon :name />
+    <TalkTile v-else-if="tile.kind === 'talk'" :agent="tile.object!" :icon :name />
+    <template v-else-if="tile.kind === 'area' && body">
+      <TileHead :icon :name />
+      <PluginArea :body :object="item!.object" :extra="height - body.height" />
+    </template>
+    <VideoTile v-else-if="isVideo" :object="item!.object" :port="shown" :icon :name />
+    <template v-else>
+      <div v-if="ports.toggle" class="first">
+        <TurnButton :icon :name :is-on="isOn" :state @turn="setToggle(!isOn)" />
+        <button v-if="ports.press" type="button" class="touch press" @click="press">Press</button>
+      </div>
+      <TileHead v-else :icon :name>
+        <span v-if="shownType && setType" class="beside" :class="{ stale }">{{ text.text }} {{ text.unit }}</span>
+        <span v-else-if="state" class="beside">{{ state }}</span>
+        <span v-if="stale && shownType" class="old" title="This may not be true any more"><Icon name="clock-counter-clockwise" /><span>Old value</span></span>
+        <button v-if="ports.press && (setType || shownType)" type="button" class="touch press" @click="press">Press</button>
+      </TileHead>
+      <MainInput
+        v-if="setType"
+        class="set"
+        :type="setType"
+        :value="setting"
+        :label="`${setType.label ?? ports.set} of ${name}`"
+        :icon="isLamp(type) ? 'sun' : undefined"
+        :disabled="false"
+        @set="setSetting"
       />
-    </header>
-    <GraphTile v-if="tile.kind === 'graph'" :ports="tile.ports ?? []" :hours="tile.hours ?? 24" />
-    <p v-else-if="flowKind === 'text'" class="text">{{ messageText }}</p>
-    <p v-else-if="!flowKind && !item" class="dim">It is not there, or you may not see it.</p>
-    <p v-else-if="!flowKind && !isOnline" class="dim">Offline</p>
-    <ScenesTile v-else-if="tile.kind === 'scenes'" :object="item!.object" />
-    <TalkTile v-else-if="tile.kind === 'talk'" :agent="tile.object!" :name />
-    <PluginArea v-else-if="tile.kind === 'area' && body" :body :object="item!.object" :extra="height - body.height" />
-    <VideoTile v-else-if="isVideo" :object="item!.object" :port="shown" />
-    <template v-else-if="!flowKind">
-      <label v-if="setType" class="line">
-        <MainInput :type="setType" :value="setting" :label="`${setType.label ?? ports.set} of ${name}`" :disabled="!isOnline" @set="setSetting" />
-      </label>
-      <button v-if="ports.press" type="button" :disabled="!isOnline" @click="press">Press</button>
-      <p
-        v-if="shownType && !(setType && ports.toggle)"
-        class="big"
-        :class="{ stale }"
-        :title="stale ? 'This may not be true any more' : undefined"
-      >
-        {{ text.text }} <small>{{ text.unit }}</small>
-      </p>
+      <BigValue v-else-if="shownType" :text="text.text" :unit="text.unit" :is-old="stale" />
+      <button v-else-if="ports.press && !ports.toggle" type="button" class="touch only" @click="press">Press</button>
     </template>
     <p v-if="trouble" class="problem" role="alert">{{ trouble }}</p>
   </div>
@@ -137,86 +146,104 @@ const trouble = computed(() => problem.value || controlProblem.value);
 
 <style scoped>
 .tile {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.6rem;
   justify-content: space-between;
   height: 100%;
-  padding: 0.75rem 0.9rem;
+  padding: 0.85rem;
   overflow: hidden;
-  border-radius: 0.95rem;
+  border-radius: 1.25rem;
   background: var(--panel);
-  box-shadow: 0 0 0 1px var(--line);
+  box-shadow: inset 0 0 0 1px var(--line);
+  container: tile / size;
 }
 .lit {
-  background: color-mix(in srgb, var(--kind) 14%, var(--panel));
+  background: color-mix(in srgb, var(--fill) 12%, var(--panel));
 }
-header {
-  --icon: 1.4rem;
-  display: flex;
-  gap: 0.55rem;
-  align-items: center;
-  min-height: 1.6rem;
+.offline :deep(strong) {
   color: var(--dim);
-}
-.lit header .icon {
-  color: var(--kind);
-}
-strong {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.offline strong {
-  color: var(--dim);
-}
-.switch {
-  --accent: var(--kind);
-  flex: none;
 }
 .whole {
   display: flex;
   flex: 1;
-  gap: 0.5rem;
+  gap: 0.75rem;
   align-items: center;
-  justify-content: center;
-  margin: -0.75rem -0.9rem;
-  border: 0;
+  justify-content: start;
+  margin: -0.85rem;
+  padding: 0 0.9rem 0 0.5rem;
   border-radius: inherit;
-  background: none;
-  color: var(--text);
-  font-size: 1.05rem;
-  font-weight: 600;
+  text-align: left;
 }
-.whole:active {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+.whole .badge {
+  color: var(--accent);
+}
+.whole strong {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+}
+.dashboard .whole:active:enabled {
+  background: var(--accent-subtle);
 }
 .text {
   flex: 1;
+  padding: 0 0.25rem;
   overflow: auto;
   font-size: 1.15rem;
   white-space: pre-line;
 }
-.line {
-  display: flex;
+.why {
+  padding: 0 0.25rem;
 }
-.big {
-  overflow: hidden;
-  font-size: 1.75rem;
-  line-height: 1.1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.first {
+  display: flex;
+  flex: none;
+  gap: 0.6rem;
+  align-items: center;
+}
+.dashboard .press {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+}
+.only {
+  flex: 1;
+}
+.set {
+  flex: none;
+}
+.beside {
+  flex: none;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.big small {
+.beside.stale {
   color: var(--dim);
-  font-size: 0.95rem;
 }
-.stale {
-  color: var(--dim);
+.old {
+  --icon: 1.15rem;
+  display: flex;
+  flex: none;
+  gap: 0.3rem;
+  align-items: center;
+  color: var(--warn);
+  font-size: 0.9rem;
+}
+@container tile (width < 190px) {
+  .old > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tile {
+    transition: background 0.2s;
+  }
 }
 </style>

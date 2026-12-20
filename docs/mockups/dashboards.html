@@ -1,0 +1,1378 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MiXion: dashboards for tablets and touch, a mockup</title>
+<style>
+/*
+ * MiXion dashboards, an interactive mockup (DESIGN 14.16 and 14.18). Nothing in it is connected.
+ * The colours are those of packages/ui/src/style.css. New ones are --lit, --on-lit and --track.
+ * The grid is the one that dashboards have now: 12 columns, rows of 64 pixels and 12 between.
+ */
+:root {
+  color-scheme: dark;
+  --bg-chrome: #0c0e12;
+  --bg-canvas: #101318;
+  --bg-sidebar: #13171e;
+  --bg-surface: #171b23;
+  --bg-elevated: #1d222c;
+  --bg-active: #252c38;
+  --border-subtle: rgb(255 255 255 / 0.07);
+  --border-default: rgb(255 255 255 / 0.11);
+  --text: #e6eaf2;
+  --dim: #98a2b3;
+  --accent: #5890ff;
+  --accent-subtle: rgb(88 144 255 / 0.14);
+  --accent-fg: #0b101a;
+  --good: #3dd68c;
+  --warn: #f5b942;
+  --bad: #f26d6d;
+  --ai: #3ecfb8;
+  --on-ai: #06201c;
+  --ai-back: #1c3936;
+  /* Light from a lamp. It is a surface, and never text, so it can be yellow in both themes. */
+  --lit: #f5b942;
+  --on-lit: #221803;
+  --lit-tile: #2b2619;
+  --track: #262c37;
+  --lit-track: #463c22;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-chrome: #e9edf3;
+  --bg-canvas: #f5f7fa;
+  --bg-sidebar: #eef1f6;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f4f9;
+  --bg-active: #e4e9f2;
+  --border-subtle: rgb(15 23 42 / 0.08);
+  --border-default: rgb(15 23 42 / 0.13);
+  --text: #141923;
+  --dim: #525e72;
+  --accent: #2563eb;
+  --accent-subtle: rgb(37 99 235 / 0.1);
+  --accent-fg: #ffffff;
+  --good: #15803d;
+  --warn: #b45309;
+  --bad: #c62828;
+  --ai: #0f766e;
+  --on-ai: #ffffff;
+  --ai-back: #d3ece8;
+  --lit: #f7bf45;
+  --on-lit: #2a1d02;
+  --lit-tile: #fff6df;
+  --track: #e6eaf1;
+  --lit-track: #f3e3ba;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: #2a2f38;
+  color: var(--text);
+  font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+}
+:root[data-theme="light"] body {
+  background: #c3c9d3;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+h1,
+p {
+  margin: 0;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+svg.i {
+  flex: none;
+  width: var(--icon, 24px);
+  height: var(--icon, 24px);
+  fill: currentColor;
+}
+
+/* --- The bar of the mockup, which is not a part of MiXion --- */
+.mock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  align-items: center;
+  padding: 8px 14px;
+  background: #07080a;
+  color: #c3cad6;
+  font-size: 13px;
+}
+.mock b {
+  color: #fff;
+}
+.mock fieldset {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.mock legend {
+  float: left;
+  padding: 0 6px 0 0;
+  color: #8d97a8;
+}
+.mock label {
+  position: relative;
+  padding: 4px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.mock label:has(:checked) {
+  background: #2b3342;
+  color: #fff;
+}
+.mock label:has(:focus-visible) {
+  outline: 2px solid #5890ff;
+}
+.mock input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.desk {
+  position: relative;
+  min-width: 0;
+  overflow: clip;
+}
+.device {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  overflow: hidden;
+  background: var(--bg-canvas);
+}
+.device:not(.window) {
+  border-radius: 22px;
+  box-shadow: 0 0 0 12px #050608, 0 18px 50px rgb(0 0 0 / 0.5);
+}
+
+/* --- The page around the dashboard, as it is now --- */
+.host {
+  display: grid;
+  grid-template: "rail main" minmax(0, 1fr) "status status" auto / 46px minmax(0, 1fr);
+  height: 100%;
+}
+.rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  padding: 8px 0;
+  background: var(--bg-chrome);
+  color: var(--dim);
+  --icon: 20px;
+}
+.rail span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+}
+.rail .here {
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+.rail .push {
+  margin-top: auto;
+}
+.status {
+  grid-area: status;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  height: 24px;
+  padding: 0 12px;
+  background: var(--bg-chrome);
+  color: var(--dim);
+  font-size: 12px;
+}
+.status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.narrow .host {
+  grid-template: "main" minmax(0, 1fr) "rail" auto / minmax(0, 1fr);
+}
+.narrow .rail {
+  flex-direction: row;
+  justify-content: space-around;
+  padding: 4px 8px;
+}
+.narrow .rail .push {
+  margin: 0;
+}
+.narrow .status {
+  display: none;
+}
+.alone .host {
+  grid-template: "main" minmax(0, 1fr) / minmax(0, 1fr);
+}
+.alone .rail,
+.alone .status {
+  display: none;
+}
+
+/* --- The app --- */
+.app {
+  grid-area: main;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.app.editing {
+  grid-template-columns: 250px minmax(0, 1fr);
+}
+.narrow .app.editing {
+  grid-template-columns: minmax(0, 1fr);
+}
+.narrow .side {
+  display: none;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 10px;
+  background: var(--bg-sidebar);
+  font-size: 15px;
+}
+.side h2 {
+  margin: 14px 10px 2px;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 500;
+}
+.side h2:first-child {
+  margin-top: 0;
+}
+.side button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  text-align: left;
+  --icon: 20px;
+}
+.side button.here {
+  background: var(--accent-subtle);
+}
+.side .add {
+  color: var(--accent);
+}
+.page {
+  min-width: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  container: page / inline-size;
+}
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 64px;
+  padding: 0 20px;
+  background: var(--bg-canvas);
+}
+.names {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  margin-left: -14px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.names button {
+  flex: none;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 14px;
+  color: var(--dim);
+  font-size: 18px;
+  font-weight: 500;
+}
+.names button[aria-current="page"] {
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  color: var(--dim);
+  --icon: 22px;
+}
+.connected {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin: 0 6px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.round:active,
+.names button:active {
+  background: var(--bg-elevated);
+}
+.top .title {
+  flex: 1;
+  min-width: 90px;
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  font-size: 18px;
+  font-weight: 600;
+}
+.wide {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  font-weight: 550;
+  --icon: 20px;
+}
+select.wide {
+  border: 0;
+}
+.wide.main {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+@container page (width < 700px) {
+  .top {
+    padding: 0 16px;
+  }
+  .wide span,
+  .top .layout {
+    display: none;
+  }
+}
+@container page (width < 480px) {
+  [data-alone] {
+    display: none;
+  }
+}
+
+/* --- The grid --- */
+.board {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-auto-rows: 64px;
+  gap: 12px;
+  padding: 0 20px 24px;
+}
+.narrow .board {
+  padding: 0 16px 24px;
+}
+.place {
+  position: relative;
+  min-width: 0;
+  border-radius: 20px;
+}
+.editing .place > .tile,
+.editing .place > .panel > * {
+  pointer-events: none;
+}
+.editing .place {
+  cursor: grab;
+  box-shadow: 0 0 0 1.5px var(--border-default);
+}
+.editing .place.chosen {
+  z-index: 2;
+  box-shadow: 0 0 0 2.5px var(--accent);
+}
+.tools {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  z-index: 1;
+  display: flex;
+  gap: 5px;
+  --icon: 20px;
+}
+.tools button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border-default);
+  border-radius: 50%;
+  background: var(--bg-elevated);
+}
+.narrow .corner {
+  display: none;
+}
+.corner {
+  position: absolute;
+  right: -10px;
+  bottom: -10px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-fg);
+  --icon: 18px;
+  cursor: nwse-resize;
+}
+
+/* --- A tile --- */
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: space-between;
+  height: 100%;
+  padding: 14px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  container: tile / size;
+  transition: background 0.2s;
+}
+.tile.lit {
+  background: var(--lit-tile);
+}
+.head {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 4px;
+  color: var(--dim);
+}
+.head .name {
+  flex: 1;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The name of something that is on or off is its button. */
+.turn {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  height: 48px;
+  border-radius: 14px;
+  text-align: left;
+}
+.badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--track);
+  color: var(--dim);
+  transition: background 0.15s, transform 0.1s;
+  --icon: 26px;
+}
+.turn:active .badge {
+  transform: scale(0.92);
+}
+[aria-checked="true"] > .badge {
+  background: var(--lit);
+  color: var(--on-lit);
+}
+.badge .off,
+[aria-checked="true"] > .badge .on {
+  display: block;
+}
+.badge .on,
+[aria-checked="true"] > .badge .off {
+  display: none;
+}
+.what {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.what b {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.what small {
+  color: var(--dim);
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- A slider is a bar, as high as a finger --- */
+.bar {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  max-height: 48px;
+  --icon: 22px;
+}
+.bar > svg {
+  position: absolute;
+  top: 13px;
+  left: 14px;
+  z-index: 1;
+  color: var(--dim);
+  pointer-events: none;
+}
+/* The grip is where the icon would be. */
+.bar.low > svg {
+  opacity: 0;
+}
+.bar.covered > svg {
+  color: var(--on-lit);
+}
+.bar input {
+  --knob: 26px;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 15px;
+  appearance: none;
+  background: linear-gradient(
+      to right,
+      var(--fill, var(--lit)) calc(var(--knob) + var(--part) * (100% - var(--knob))),
+      transparent 0
+    )
+    var(--track);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.lit .bar input {
+  background-color: var(--lit-track);
+}
+.bar.empty input {
+  background-image: none;
+}
+.bar input::-webkit-slider-thumb {
+  width: var(--knob);
+  height: 48px;
+  appearance: none;
+  background: linear-gradient(var(--grip, var(--on-lit)) 0 0) center / 4px 20px no-repeat;
+  opacity: 0.6;
+}
+.bar input::-moz-range-thumb {
+  width: var(--knob);
+  height: 48px;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--grip, var(--on-lit)) 0 0) center / 4px 20px no-repeat;
+  opacity: 0.6;
+}
+.bar.low input {
+  --grip: var(--on-lit);
+}
+.bar.empty input {
+  --grip: transparent;
+}
+.bar.neutral input {
+  --fill: var(--accent);
+  --grip: var(--accent-fg);
+}
+.bar.neutral.covered > svg {
+  color: var(--accent-fg);
+}
+.lit .bar.warmth input,
+.bar.warmth input {
+  --grip: #221803;
+  background: linear-gradient(to right, #ffb253, #ffe0b5 48%, #f4f3f4 68%, #c9dcff);
+}
+.bar.warmth > svg {
+  color: #3a2a10;
+}
+.bar.warmth input::-webkit-slider-thumb {
+  background-size: 6px 32px;
+  opacity: 0.85;
+}
+.bar.warmth input::-moz-range-thumb {
+  background-size: 6px 32px;
+  opacity: 0.85;
+}
+.bar.unset input {
+  opacity: 0.6;
+}
+
+/* --- Values --- */
+.value {
+  padding: 0 4px;
+  overflow: hidden;
+  /* As large as there is room for, so a larger tile can be read from further away. */
+  font-size: min((100cqh - 38px) / 0.92, (100cqw - 8px) / var(--wide));
+  font-weight: 350;
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.value small {
+  margin-left: 0.16em;
+  color: var(--dim);
+  font-size: 0.45em;
+  letter-spacing: 0;
+}
+.old .value {
+  color: var(--dim);
+}
+.value .note {
+  float: right;
+  margin-top: 14px;
+  letter-spacing: 0;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--warn);
+  font-size: 14px;
+}
+.words {
+  flex: 1;
+  padding: 0 4px;
+  overflow: auto;
+  font-size: 18px;
+}
+
+/* --- Scenes --- */
+.scenes {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 8px;
+}
+.scenes button,
+.press {
+  min-height: 56px;
+  padding: 0 4px;
+  overflow: hidden;
+  border-radius: 15px;
+  background: var(--track);
+  font-size: 16px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+}
+.scenes button:active,
+.press:active {
+  background: var(--bg-active);
+}
+.scenes button[aria-pressed="true"] {
+  background: var(--lit);
+  color: var(--on-lit);
+}
+.two {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.keep {
+  flex: none;
+  height: 44px;
+  margin: -7px 0;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 550;
+}
+.lines {
+  display: grid;
+  flex: none;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.line {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.line .turn {
+  flex: 0 1 46%;
+}
+
+/* --- Talking with an agent --- */
+.talk {
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px;
+  min-height: 0;
+}
+.said {
+  padding: 0 4px;
+  overflow: auto;
+  font-size: 18px;
+  scrollbar-width: none;
+}
+.said .asked {
+  color: var(--dim);
+  font-size: 15px;
+}
+.hold {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  border-radius: 15px;
+  background: var(--ai-back);
+  color: var(--ai);
+  font-weight: 600;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hold.held {
+  background: var(--ai);
+  color: var(--on-ai);
+}
+.quick {
+  display: flex;
+  margin: -9px -8px -9px 0;
+}
+@container tile (width > 440px) {
+  .talk {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) 132px;
+  }
+  .hold {
+    flex-direction: column;
+    gap: 4px;
+    --icon: 96px;
+    font-size: 15px;
+  }
+}
+/* Until there is something to read. */
+.talk.quiet {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.quiet .said {
+  display: none;
+}
+.quiet .hold {
+  flex-direction: column;
+  gap: 4px;
+  --icon: 96px;
+}
+
+/* --- Pictures, graphs, buttons and panels --- */
+.camera {
+  position: relative;
+  padding: 0;
+  background: #000;
+}
+.camera > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.camera .head {
+  position: absolute;
+  inset: auto 0 0;
+  min-height: 60px;
+  padding: 16px 18px 6px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.65));
+  color: #fff;
+}
+.camera .name {
+  color: #fff;
+}
+.graph {
+  flex: 1;
+  min-height: 0;
+}
+.graph svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.graph text {
+  fill: var(--dim);
+  font-size: 13px;
+}
+.whole {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  align-items: center;
+  justify-content: start;
+  width: 100%;
+  padding: 0 14px 0 8px;
+  font-size: 16px;
+  font-weight: 550;
+  text-align: left;
+}
+.whole:active,
+.whole.pressed {
+  background: var(--accent-subtle);
+}
+.whole .badge {
+  color: var(--accent);
+}
+.panel {
+  display: grid;
+  grid-template-rows: 64px auto;
+  height: 100%;
+  border-radius: 20px;
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+.panel > button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  height: 64px;
+  padding: 0 18px 0 8px;
+  border-radius: 20px;
+  text-align: left;
+}
+.panel > button b {
+  flex: 1;
+  font-weight: 550;
+}
+.panel > button > svg {
+  color: var(--dim);
+  transition: rotate 0.15s;
+  --icon: 20px;
+}
+.panel.open {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.panel.open > button > svg {
+  rotate: 180deg;
+}
+.panel .board {
+  padding: 12px;
+  margin: 0;
+}
+.missing {
+  color: var(--dim);
+}
+.missing .name {
+  color: var(--dim);
+}
+
+@container tile (width < 400px) {
+  .line .what b {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 15px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  .line .what small {
+    display: none;
+  }
+}
+
+/* --- A tile with three of 12 columns on a phone --- */
+@container tile (width < 190px) {
+  .turn {
+    gap: 10px;
+  }
+  .turn .badge {
+    width: 42px;
+    height: 42px;
+  }
+  .what b {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 15px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  .what small.more {
+    display: none;
+  }
+  .head {
+    gap: 8px;
+    --icon: 20px;
+  }
+  .head .name {
+    font-size: 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<symbol id="thermometer-simple" viewBox="0 0 256 256"><path d="M136,153V88a8,8,0,0,0-16,0v65a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,128,200Zm40-66V48a40,40,0,0,0-80,0v86a64,64,0,1,0,80,0Zm-40,98a48,48,0,0,1-27.42-87.4A8,8,0,0,0,104,138V48a24,24,0,0,1,48,0v90a8,8,0,0,0,3.42,6.56A48,48,0,0,1,128,232Z"/></symbol>
+<symbol id="drop" viewBox="0 0 256 256"><path d="M174,47.75a254.19,254.19,0,0,0-41.45-38.3,8,8,0,0,0-9.18,0A254.19,254.19,0,0,0,82,47.75C54.51,79.32,40,112.6,40,144a88,88,0,0,0,176,0C216,112.6,201.49,79.32,174,47.75ZM128,216a72.08,72.08,0,0,1-72-72c0-57.23,55.47-105,72-118,16.53,13,72,60.75,72,118A72.08,72.08,0,0,1,128,216Zm55.89-62.66a57.6,57.6,0,0,1-46.56,46.55A8.75,8.75,0,0,1,136,200a8,8,0,0,1-1.32-15.89c16.57-2.79,30.63-16.85,33.44-33.45a8,8,0,0,1,15.78,2.68Z"/></symbol>
+<symbol id="moon" viewBox="0 0 256 256"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></symbol>
+<symbol id="coffee" viewBox="0 0 256 256"><path d="M80,56V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0Zm40,8a8,8,0,0,0,8-8V24a8,8,0,0,0-16,0V56A8,8,0,0,0,120,64Zm32,0a8,8,0,0,0,8-8V24a8,8,0,0,0-16,0V56A8,8,0,0,0,152,64Zm96,56v8a40,40,0,0,1-37.51,39.91,96.59,96.59,0,0,1-27,40.09H208a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16H56.54A96.3,96.3,0,0,1,24,136V88a8,8,0,0,1,8-8H208A40,40,0,0,1,248,120ZM200,96H40v40a80.27,80.27,0,0,0,45.12,72h69.76A80.27,80.27,0,0,0,200,136Zm32,24a24,24,0,0,0-16-22.62V136a95.78,95.78,0,0,1-1.2,15A24,24,0,0,0,232,128Z"/></symbol>
+<symbol id="lightbulb" viewBox="0 0 256 256"><path d="M176,232a8,8,0,0,1-8,8H88a8,8,0,0,1,0-16h80A8,8,0,0,1,176,232Zm40-128a87.55,87.55,0,0,1-33.64,69.21A16.24,16.24,0,0,0,176,186v6a16,16,0,0,1-16,16H96a16,16,0,0,1-16-16v-6a16,16,0,0,0-6.23-12.66A87.59,87.59,0,0,1,40,104.49C39.74,56.83,78.26,17.14,125.88,16A88,88,0,0,1,216,104Zm-16,0a72,72,0,0,0-73.74-72c-39,.92-70.47,33.39-70.26,72.39a71.65,71.65,0,0,0,27.64,56.3A32,32,0,0,1,96,186v6h64v-6a32.15,32.15,0,0,1,12.47-25.35A71.65,71.65,0,0,0,200,104Zm-16.11-9.34a57.6,57.6,0,0,0-46.56-46.55,8,8,0,0,0-2.66,15.78c16.57,2.79,30.63,16.85,33.44,33.45A8,8,0,0,0,176,104a9,9,0,0,0,1.35-.11A8,8,0,0,0,183.89,94.66Z"/></symbol>
+<symbol id="lightbulb-fill" viewBox="0 0 256 256"><path d="M176,232a8,8,0,0,1-8,8H88a8,8,0,0,1,0-16h80A8,8,0,0,1,176,232Zm40-128a87.55,87.55,0,0,1-33.64,69.21A16.24,16.24,0,0,0,176,186v6a16,16,0,0,1-16,16H96a16,16,0,0,1-16-16v-6a16,16,0,0,0-6.23-12.66A87.59,87.59,0,0,1,40,104.49C39.74,56.83,78.26,17.14,125.88,16A88,88,0,0,1,216,104Zm-32.11-9.34a57.6,57.6,0,0,0-46.56-46.55,8,8,0,0,0-2.66,15.78c16.57,2.79,30.63,16.85,33.44,33.45A8,8,0,0,0,176,104a9,9,0,0,0,1.35-.11A8,8,0,0,0,183.89,94.66Z"/></symbol>
+<symbol id="text-t" viewBox="0 0 256 256"><path d="M208,56V88a8,8,0,0,1-16,0V64H136V192h24a8,8,0,0,1,0,16H96a8,8,0,0,1,0-16h24V64H64V88a8,8,0,0,1-16,0V56a8,8,0,0,1,8-8H200A8,8,0,0,1,208,56Z"/></symbol>
+<symbol id="lock" viewBox="0 0 256 256"><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Zm-68-56a12,12,0,1,1-12-12A12,12,0,0,1,140,152Z"/></symbol>
+<symbol id="sun" viewBox="0 0 256 256"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></symbol>
+<symbol id="palette" viewBox="0 0 256 256"><path d="M200.77,53.89A103.27,103.27,0,0,0,128,24h-1.07A104,104,0,0,0,24,128c0,43,26.58,79.06,69.36,94.17A32,32,0,0,0,136,192a16,16,0,0,1,16-16h46.21a31.81,31.81,0,0,0,31.2-24.88,104.43,104.43,0,0,0,2.59-24A103.28,103.28,0,0,0,200.77,53.89Zm13,93.71A15.89,15.89,0,0,1,198.21,160H152a32,32,0,0,0-32,32,16,16,0,0,1-21.31,15.07C62.49,194.3,40,164,40,128a88,88,0,0,1,87.09-88h.9a88.35,88.35,0,0,1,88,87.25A88.86,88.86,0,0,1,213.81,147.6ZM140,76a12,12,0,1,1-12-12A12,12,0,0,1,140,76ZM96,100A12,12,0,1,1,84,88,12,12,0,0,1,96,100Zm0,56a12,12,0,1,1-12-12A12,12,0,0,1,96,156Zm88-56a12,12,0,1,1-12-12A12,12,0,0,1,184,100Z"/></symbol>
+<symbol id="robot" viewBox="0 0 256 256"><path d="M200,48H136V16a8,8,0,0,0-16,0V48H56A32,32,0,0,0,24,80V192a32,32,0,0,0,32,32H200a32,32,0,0,0,32-32V80A32,32,0,0,0,200,48Zm16,144a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V80A16,16,0,0,1,56,64H200a16,16,0,0,1,16,16Zm-52-56H92a28,28,0,0,0,0,56h72a28,28,0,0,0,0-56Zm-24,16v24H116V152ZM80,164a12,12,0,0,1,12-12h8v24H92A12,12,0,0,1,80,164Zm84,12h-8V152h8a12,12,0,0,1,0,24ZM72,108a12,12,0,1,1,12,12A12,12,0,0,1,72,108Zm88,0a12,12,0,1,1,12,12A12,12,0,0,1,160,108Z"/></symbol>
+<symbol id="plus" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></symbol>
+<symbol id="chat-circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z"/></symbol>
+<symbol id="microphone" viewBox="0 0 256 256"><path d="M128,176a48.05,48.05,0,0,0,48-48V64a48,48,0,0,0-96,0v64A48.05,48.05,0,0,0,128,176ZM96,64a32,32,0,0,1,64,0v64a32,32,0,0,1-64,0Zm40,143.6V240a8,8,0,0,1-16,0V207.6A80.11,80.11,0,0,1,48,128a8,8,0,0,1,16,0,64,64,0,0,0,128,0,8,8,0,0,1,16,0A80.11,80.11,0,0,1,136,207.6Z"/></symbol>
+<symbol id="video-camera" viewBox="0 0 256 256"><path d="M251.77,73a8,8,0,0,0-8.21.39L208,97.05V72a16,16,0,0,0-16-16H32A16,16,0,0,0,16,72V184a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V159l35.56,23.71A8,8,0,0,0,248,184a8,8,0,0,0,8-8V80A8,8,0,0,0,251.77,73ZM192,184H32V72H192V184Zm48-22.95-32-21.33V116.28L240,95Z"/></symbol>
+<symbol id="chart-line" viewBox="0 0 256 256"><path d="M232,208a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V48a8,8,0,0,1,16,0v94.37L90.73,98a8,8,0,0,1,10.07-.38l58.81,44.11L218.73,90a8,8,0,1,1,10.54,12l-64,56a8,8,0,0,1-10.07.38L96.39,114.29,40,163.63V200H224A8,8,0,0,1,232,208Z"/></symbol>
+<symbol id="sliders-horizontal" viewBox="0 0 256 256"><path d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/></symbol>
+<symbol id="house" viewBox="0 0 256 256"><path d="M219.31,108.68l-80-80a16,16,0,0,0-22.62,0l-80,80A15.87,15.87,0,0,0,32,120v96a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V160h32v56a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V120A15.87,15.87,0,0,0,219.31,108.68ZM208,208H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48V120l80-80,80,80Z"/></symbol>
+<symbol id="caret-down" viewBox="0 0 256 256"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></symbol>
+<symbol id="x" viewBox="0 0 256 256"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></symbol>
+<symbol id="pencil-simple" viewBox="0 0 256 256"><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"/></symbol>
+<symbol id="trash" viewBox="0 0 256 256"><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z"/></symbol>
+<symbol id="arrows-out-simple" viewBox="0 0 256 256"><path d="M216,48V96a8,8,0,0,1-16,0V67.31l-50.34,50.35a8,8,0,0,1-11.32-11.32L188.69,56H160a8,8,0,0,1,0-16h48A8,8,0,0,1,216,48ZM106.34,138.34,56,188.69V160a8,8,0,0,0-16,0v48a8,8,0,0,0,8,8H96a8,8,0,0,0,0-16H67.31l50.35-50.34a8,8,0,0,0-11.32-11.32Z"/></symbol>
+<symbol id="arrows-in-simple" viewBox="0 0 256 256"><path d="M213.66,53.66,163.31,104H192a8,8,0,0,1,0,16H144a8,8,0,0,1-8-8V64a8,8,0,0,1,16,0V92.69l50.34-50.35a8,8,0,0,1,11.32,11.32ZM112,136H64a8,8,0,0,0,0,16H92.69L42.34,202.34a8,8,0,0,0,11.32,11.32L104,163.31V192a8,8,0,0,0,16,0V144A8,8,0,0,0,112,136Z"/></symbol>
+<symbol id="waveform" viewBox="0 0 256 256"><path d="M56,96v64a8,8,0,0,1-16,0V96a8,8,0,0,1,16,0ZM88,24a8,8,0,0,0-8,8V224a8,8,0,0,0,16,0V32A8,8,0,0,0,88,24Zm40,32a8,8,0,0,0-8,8V192a8,8,0,0,0,16,0V64A8,8,0,0,0,128,56Zm40,32a8,8,0,0,0-8,8v64a8,8,0,0,0,16,0V96A8,8,0,0,0,168,88Zm40-16a8,8,0,0,0-8,8v96a8,8,0,0,0,16,0V80A8,8,0,0,0,208,72Z"/></symbol>
+<symbol id="squares-four-fill" viewBox="0 0 256 256"><path d="M120,56v48a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40h48A16,16,0,0,1,120,56Zm80-16H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm-96,96H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm96,0H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Z"/></symbol>
+<symbol id="magnifying-glass" viewBox="0 0 256 256"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></symbol>
+<symbol id="flow-arrow" viewBox="0 0 256 256"><path d="M245.66,74.34l-32-32a8,8,0,0,0-11.32,11.32L220.69,72H208c-49.33,0-61.05,28.12-71.38,52.92-9.38,22.51-16.92,40.59-49.48,42.84a40,40,0,1,0,.1,16c43.26-2.65,54.34-29.15,64.14-52.69C161.41,107,169.33,88,208,88h12.69l-18.35,18.34a8,8,0,0,0,11.32,11.32l32-32A8,8,0,0,0,245.66,74.34ZM48,200a24,24,0,1,1,24-24A24,24,0,0,1,48,200Z"/></symbol>
+<symbol id="pulse" viewBox="0 0 256 256"><path d="M240,128a8,8,0,0,1-8,8H204.94l-37.78,75.58A8,8,0,0,1,160,216h-.4a8,8,0,0,1-7.08-5.14L95.35,60.76,63.28,131.31A8,8,0,0,1,56,136H24a8,8,0,0,1,0-16H50.85L88.72,36.69a8,8,0,0,1,14.76.46l57.51,151,31.85-63.71A8,8,0,0,1,200,120h32A8,8,0,0,1,240,128Z"/></symbol>
+<symbol id="gear" viewBox="0 0 256 256"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm88-29.84q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.21,107.21,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186,40.54a8,8,0,0,0-3.94-6,107.71,107.71,0,0,0-26.25-10.87,8,8,0,0,0-7.06,1.49L130.16,40Q128,40,125.84,40L107.2,25.11a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,73.89,34.51a8,8,0,0,0-3.93,6L67.32,64.27q-1.56,1.49-3,3L40.54,70a8,8,0,0,0-6,3.94,107.71,107.71,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40,125.84Q40,128,40,130.16L25.11,148.8a8,8,0,0,0-1.48,7.06,107.21,107.21,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.49,1.56,3,3L70,215.46a8,8,0,0,0,3.94,6,107.71,107.71,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49L125.84,216q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.21,107.21,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3L215.46,186a8,8,0,0,0,6-3.94,107.71,107.71,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06Zm-16.1-6.5a73.93,73.93,0,0,1,0,8.68,8,8,0,0,0,1.74,5.48l14.19,17.73a91.57,91.57,0,0,1-6.23,15L187,173.11a8,8,0,0,0-5.1,2.64,74.11,74.11,0,0,1-6.14,6.14,8,8,0,0,0-2.64,5.1l-2.51,22.58a91.32,91.32,0,0,1-15,6.23l-17.74-14.19a8,8,0,0,0-5-1.75h-.48a73.93,73.93,0,0,1-8.68,0,8,8,0,0,0-5.48,1.74L100.45,215.8a91.57,91.57,0,0,1-15-6.23L82.89,187a8,8,0,0,0-2.64-5.1,74.11,74.11,0,0,1-6.14-6.14,8,8,0,0,0-5.1-2.64L46.43,170.6a91.32,91.32,0,0,1-6.23-15l14.19-17.74a8,8,0,0,0,1.74-5.48,73.93,73.93,0,0,1,0-8.68,8,8,0,0,0-1.74-5.48L40.2,100.45a91.57,91.57,0,0,1,6.23-15L69,82.89a8,8,0,0,0,5.1-2.64,74.11,74.11,0,0,1,6.14-6.14A8,8,0,0,0,82.89,69L85.4,46.43a91.32,91.32,0,0,1,15-6.23l17.74,14.19a8,8,0,0,0,5.48,1.74,73.93,73.93,0,0,1,8.68,0,8,8,0,0,0,5.48-1.74L155.55,40.2a91.57,91.57,0,0,1,15,6.23L173.11,69a8,8,0,0,0,2.64,5.1,74.11,74.11,0,0,1,6.14,6.14,8,8,0,0,0,5.1,2.64l22.58,2.51a91.32,91.32,0,0,1,6.23,15l-14.19,17.74A8,8,0,0,0,199.87,123.66Z"/></symbol>
+</defs></svg>
+
+<form class="mock" aria-label="The mockup">
+  <b>Mockup</b>
+  <fieldset><legend>Size</legend>
+    <label><input type="radio" name="size" value="lying" checked />Tablet, lying</label>
+    <label><input type="radio" name="size" value="standing" />Standing</label>
+    <label><input type="radio" name="size" value="phone" />Phone</label>
+    <label><input type="radio" name="size" value="window" />This window</label>
+  </fieldset>
+  <fieldset><legend>Colours</legend>
+    <label><input type="radio" name="theme" value="dark" checked />Dark</label>
+    <label><input type="radio" name="theme" value="light" />Light</label>
+  </fieldset>
+</form>
+
+<main class="desk"><div class="device"><div class="host">
+  <nav class="rail" aria-label="Apps, as they are now"></nav>
+  <div class="app"></div>
+  <div class="status">Connected</div>
+</div></div></main>
+
+<script>
+const $ = (selector, from = document) => from.querySelector(selector);
+const icon = (name) => `<svg class="i" aria-hidden="true"><use href="#${name}"/></svg>`;
+/** Makes one element from text. */
+function make(html) {
+  const holder = document.createElement("template");
+  holder.innerHTML = html.trim();
+  return holder.content.firstElementChild;
+}
+
+// --- The pretended house ---
+
+const lamps = {
+  table: { name: "Kitchen table", on: true, brightness: 60 },
+  counter: { name: "Kitchen counter", on: false, brightness: 80 },
+  window: { name: "Window", on: true, brightness: 25 },
+  hall: { name: "Hall", on: false, brightness: 100 },
+  sofa: { name: "Sofa", on: true, brightness: 35 },
+};
+const SCENES = {
+  Evening: { table: 60, counter: 0 },
+  Dinner: { table: 100, counter: 30 },
+  Cooking: { table: 80, counter: 100 },
+  Night: { table: 5, counter: 0 },
+};
+const group = { scene: "Evening", brightness: 100, warmth: null, isChanged: false };
+let blind = 70;
+let mode = "Home";
+let saidIndex = -1;
+const SAID = [
+  ["How warm is it here?", "It is twenty-one degrees in the kitchen, and the humidity is forty-three percent."],
+  ["Turn on the light over the counter", "The lamp at the kitchen counter is on, at 80 percent."],
+];
+
+// --- The dashboards: kind, column, row, width, height ---
+
+const DASHBOARDS = {
+  Kitchen: [
+    { kind: "scenes", at: [0, 0, 6, 3] },
+    { kind: "value", at: [6, 0, 3, 2], name: "Temperature", icon: "thermometer-simple", value: "21.4", unit: "°C" },
+    { kind: "value", at: [9, 0, 3, 2], name: "Humidity", icon: "drop", value: "43", unit: "%" },
+    { kind: "lamp", at: [6, 2, 3, 2], lamp: "table" },
+    { kind: "lamp", at: [9, 2, 3, 2], lamp: "counter" },
+    { kind: "talk", at: [0, 3, 6, 3] },
+    { kind: "camera", at: [6, 4, 6, 4] },
+    { kind: "button", at: [0, 6, 3, 1], name: "Good night", icon: "moon" },
+    { kind: "button", at: [3, 6, 3, 1], name: "Coffee", icon: "coffee" },
+    { kind: "panel", at: [0, 7, 6, 1], name: "Other lamps", inside: [
+      { kind: "lamp", at: [0, 0, 3, 2], lamp: "window" },
+      { kind: "lamp", at: [3, 0, 3, 2], lamp: "hall" },
+    ] },
+  ],
+  "Living room": [
+    { kind: "value", at: [0, 0, 6, 4], name: "Outside", icon: "thermometer-simple", value: "−2.5", unit: "°C" },
+    { kind: "graph", at: [6, 0, 6, 4], name: "Temperature, 24 hours" },
+    { kind: "lamp", at: [0, 4, 3, 2], lamp: "sofa" },
+    { kind: "blind", at: [3, 4, 3, 2] },
+    { kind: "mode", at: [6, 4, 6, 2] },
+  ],
+  "Other states": [
+    { kind: "scenes", at: [0, 0, 6, 5], hasLines: true },
+    { kind: "value", at: [6, 0, 3, 2], name: "Garden", icon: "thermometer-simple", value: "4.1", unit: "°C", old: true },
+    { kind: "missing", at: [9, 0, 3, 2], name: "Garage", icon: "lightbulb", text: "Offline" },
+    { kind: "text", at: [6, 2, 3, 2], name: "Today", icon: "text-t", text: "Paper is collected. Choir at 19:30." },
+    { kind: "missing", at: [9, 2, 3, 2], name: "lock/front", icon: "lock", text: "It is not there, or you may not see it." },
+    { kind: "lamp", at: [6, 4, 6, 2], lamp: "hall" },
+  ],
+};
+
+// --- Tiles. Each tells what to do when something has changed ---
+
+let updates = [];
+const refresh = () => updates.forEach((update) => update());
+const onChange = (update) => (updates.push(update), update());
+
+function bar({ label, icon: name = "", look = "", min = 0, max = 100, read, write }) {
+  const element = make(`<label class="bar ${look}">${name && icon(name)}<input type="range" min="${min}" max="${max}" aria-label="${label}"></label>`);
+  const input = $("input", element);
+  input.addEventListener("input", () => (write(Number(input.value)), refresh()));
+  onChange(() => {
+    const value = read();
+    const part = (value - min) / (max - min);
+    input.value = value;
+    input.style.setProperty("--part", part);
+    element.classList.toggle("empty", part === 0);
+    element.classList.toggle("low", part > 0 && part < 0.2 && input.offsetWidth * part < 48);
+    element.classList.toggle("covered", part > 0);
+  });
+  return element;
+}
+function turn(lamp) {
+  const button = make(`<button type="button" class="turn" role="switch" aria-label="${lamp.name}">
+    <span class="badge"><span class="off">${icon("lightbulb")}</span><span class="on">${icon("lightbulb-fill")}</span></span>
+    <span class="what"><b>${lamp.name}</b><small class="more"></small></span></button>`);
+  button.addEventListener("click", () => ((lamp.on = !lamp.on), refresh()));
+  onChange(() => {
+    button.setAttribute("aria-checked", lamp.on);
+    $("small", button).textContent = lamp.on ? `${lamp.brightness} %` : "Off";
+  });
+  return button;
+}
+const dim = (lamp) =>
+  bar({
+    label: `Brightness of ${lamp.name}`,
+    icon: "sun",
+    read: () => (lamp.on ? lamp.brightness : 0),
+    write: (value) => {
+      lamp.on = value > 0;
+      if (value > 0) lamp.brightness = value;
+    },
+  });
+const head = (name, pictured, more = "") => `<div class="head">${icon(pictured)}<span class="name">${name}</span>${more}</div>`;
+
+const KINDS = {
+  lamp({ lamp: id }) {
+    const lamp = lamps[id];
+    const tile = make(`<div class="tile"></div>`);
+    tile.append(turn(lamp), dim(lamp));
+    onChange(() => tile.classList.toggle("lit", lamp.on));
+    return tile;
+  },
+  value: ({ name, icon, value, unit, old }) =>
+    make(`<div class="tile ${old ? "old" : ""}">${head(name, icon)}<p class="value" style="--wide: ${[...value].reduce((sum, sign) => sum + (/\d/.test(sign) ? 0.62 : 0.36), 0.1 + 0.45 * unit.length)}">${old ? `<span class="note">Old value</span>` : ""}${value}<small>${unit}</small></p></div>`),
+  missing: ({ name, icon, text }) => make(`<div class="tile missing">${head(name, icon)}<p style="padding: 0 4px">${text}</p></div>`),
+  text: ({ name, icon, text }) => make(`<div class="tile">${head(name, icon)}<p class="words">${text}</p></div>`),
+  scenes({ hasLines }) {
+    const tile = make(`<div class="tile">${head("Light in the kitchen", "palette", `<button type="button" class="keep"></button>`)}<div class="scenes"></div><div class="two"></div></div>`);
+    const apply = () => {
+      for (const [id, level] of Object.entries(SCENES[group.scene])) {
+        const value = Math.round((level * group.brightness) / 100);
+        lamps[id].on = value > 0;
+        if (value > 0) lamps[id].brightness = value;
+      }
+    };
+    for (const name of Object.keys(SCENES)) {
+      const button = make(`<button type="button">${name}</button>`);
+      button.addEventListener("click", () => {
+        Object.assign(group, { scene: name, brightness: 100, warmth: null, isChanged: false });
+        apply();
+        refresh();
+      });
+      onChange(() => button.setAttribute("aria-pressed", group.scene === name));
+      $(".scenes", tile).append(button);
+    }
+    const warmth = bar({ label: "Colour temperature", icon: "thermometer-simple", look: "warmth", min: 2200, max: 6500, read: () => group.warmth ?? 3500, write: (value) => Object.assign(group, { warmth: value, isChanged: true }) });
+    onChange(() => warmth.classList.toggle("unset", group.warmth === null));
+    $(".two", tile).append(
+      bar({ label: "Brightness", icon: "sun", read: () => group.brightness, write: (value) => (Object.assign(group, { brightness: value, isChanged: true }), apply()) }),
+      warmth,
+    );
+    const keep = $(".keep", tile);
+    keep.addEventListener("click", () => ((group.isChanged = false), refresh()));
+    onChange(() => ((keep.hidden = !group.isChanged), (keep.textContent = `Save in ${group.scene}`)));
+    if (hasLines) {
+      const lines = make(`<div class="lines"></div>`);
+      for (const lamp of [lamps.table, lamps.counter]) {
+        const line = make(`<div class="line"></div>`);
+        line.append(turn(lamp), dim(lamp));
+        lines.append(line);
+      }
+      tile.append(lines);
+    }
+    return tile;
+  },
+  talk() {
+    const tile = make(`<div class="tile">${head("House", "robot", `<span class="quick"><button type="button" class="round" aria-label="New conversation" title="New conversation">${icon("plus")}</button><button type="button" class="round" aria-label="Open in Chat" title="Open in Chat">${icon("chat-circle")}</button></span>`)}
+      <div class="talk"><div class="said" aria-live="polite"></div><button type="button" class="hold">${icon("microphone")}<span>Hold to talk</span></button></div></div>`);
+    const hold = $(".hold", tile);
+    const set = (isHeld) => {
+      hold.classList.toggle("held", isHeld);
+      $("span", hold).textContent = isHeld ? "Speak now" : "Hold to talk";
+    };
+    hold.addEventListener("pointerdown", (event) => (hold.setPointerCapture(event.pointerId), set(true)));
+    const release = () => {
+      if (!hold.classList.contains("held")) return;
+      set(false);
+      saidIndex = (saidIndex + 1) % SAID.length;
+      if (saidIndex === 1) lamps.counter.on = true;
+      refresh();
+    };
+    hold.addEventListener("pointerup", release);
+    hold.addEventListener("pointercancel", () => set(false));
+    $("[aria-label='New conversation']", tile).addEventListener("click", () => ((saidIndex = -1), refresh()));
+    onChange(() => {
+      $(".talk", tile).classList.toggle("quiet", saidIndex < 0);
+      const [asked, answer] = SAID[saidIndex] ?? [];
+      $(".said", tile).innerHTML = answer ? `<p class="asked">“${asked}”</p><p>${answer}</p>` : "";
+    });
+    return tile;
+  },
+  camera() {
+    const tile = make(`<div class="tile camera"><svg viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A drawing in the place of a picture from a camera">
+      <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#2d3f59"/><stop offset="1" stop-color="#8a93a0"/></linearGradient></defs>
+      <path fill="url(#sky)" d="M0 0h600v300H0z"/><path fill="#33433b" d="M0 150q70-60 140-18t150-12 150 6 160-14v200H0z"/>
+      <path fill="#59626a" d="M240 300l38-150h44l70 150z"/><path fill="#20272c" d="M0 0h62v300H0zM548 0h52v300h-52z"/>
+      <path fill="#b9774a" d="M415 148h92v92h-92z"/><path fill="#6e3a2c" d="M402 150l59-44 59 44z"/><path fill="#ffdf94" d="M432 172h20v22h-20zM470 172h20v22h-20z"/>
+      <circle cx="304" cy="146" r="11" fill="#1c2226"/><path fill="#1c2226" d="M288 162h32l5 62h-42z"/></svg>${head("Front door", "video-camera")}</div>`);
+    tile.addEventListener("click", () => {
+      const picture = $("svg", tile);
+      picture.setAttribute("preserveAspectRatio", picture.getAttribute("preserveAspectRatio").endsWith("slice") ? "xMidYMid meet" : "xMidYMid slice");
+    });
+    return tile;
+  },
+  graph() {
+    const at = (hour) => 20.5 + 1.6 * Math.sin((hour - 9) / 3.8) + 0.25 * Math.sin(hour * 1.7);
+    const x = (hour) => 34 + (hour / 24) * 500;
+    const y = (value) => 190 - (value - 18) * 36;
+    const points = Array.from({ length: 97 }, (_, i) => `${x(i / 4).toFixed(1)},${y(at(i / 4)).toFixed(1)}`);
+    return make(`<div class="tile">${head("Temperature, 24 hours", "chart-line", `<b style="color: var(--text)">${at(24).toFixed(1)} °C</b>`)}<div class="graph"><svg viewBox="0 0 545 220" role="img" aria-label="The temperature in the last 24 hours">
+      ${[18, 20, 22].map((value) => `<path d="M34 ${y(value)}H534" stroke="var(--border-default)"/><text x="4" y="${y(value) + 5}">${value}</text>`).join("")}
+      ${[0, 6, 12, 18].map((hour) => `<text x="${x(hour)}" y="214">${String((hour + 18) % 24).padStart(2, "0")}:00</text>`).join("")}
+      <polyline points="${points.join(" ")}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/><circle cx="${x(24)}" cy="${y(at(24))}" r="5.5" fill="var(--accent)"/></svg></div></div>`);
+  },
+  blind() {
+    const tile = make(`<div class="tile"><div class="turn"><span class="badge">${icon("sliders-horizontal")}</span><span class="what"><b>Blind</b><small></small></span></div></div>`);
+    tile.append(bar({ label: "Position of Blind", look: "neutral", read: () => blind, write: (value) => (blind = value) }));
+    onChange(() => ($("small", tile).textContent = `${blind} % open`));
+    return tile;
+  },
+  mode() {
+    const tile = make(`<div class="tile">${head("House mode", "house")}<div class="scenes"></div></div>`);
+    for (const name of ["Home", "Away", "Night", "Holiday"]) {
+      const button = make(`<button type="button">${name}</button>`);
+      button.addEventListener("click", () => ((mode = name), refresh()));
+      onChange(() => {
+        button.setAttribute("aria-pressed", mode === name);
+        button.style.cssText = mode === name ? "background: var(--accent); color: var(--accent-fg)" : "";
+      });
+      $(".scenes", tile).append(button);
+    }
+    return tile;
+  },
+  button({ name, icon: pictured }) {
+    const tile = make(`<button type="button" class="tile whole"><span class="badge">${icon(pictured)}</span><span class="name">${name}</span></button>`);
+    tile.addEventListener("click", () => (tile.classList.add("pressed"), setTimeout(() => tile.classList.remove("pressed"), 400)));
+    return tile;
+  },
+  panel(tile) {
+    const isOpen = isEditing || opened.has(tile.name);
+    const panel = make(`<div class="panel ${isOpen ? "open" : ""}"><button type="button" aria-expanded="${isOpen}"><span class="badge">${icon("lightbulb")}</span><b>${tile.name}</b>${icon("caret-down")}</button></div>`);
+    $("button", panel).addEventListener("click", () => (opened.has(tile.name) ? opened.delete(tile.name) : opened.add(tile.name), draw()));
+    if (isOpen) {
+      const inside = make(`<div class="board" style="--columns: ${Math.min(columns, tile.cell.w)}"></div>`);
+      for (const other of tile.inside) inside.append(placed(other, { x: other.at[0], y: other.at[1], w: other.at[2], h: other.at[3] }));
+      panel.append(inside);
+    }
+    return panel;
+  },
+};
+
+// --- Where tiles are, as in apps/dashboard/shared/grid.ts ---
+
+/** A panel that is open has room for what is in it, with a little around. */
+const heightOf = (tile) =>
+  tile.kind === "panel" && (isEditing || opened.has(tile.name)) ? 1 + Math.max(...tile.inside.map(({ at }) => at[1] + at[3])) + 1 : tile.at[3];
+function arranged(tiles) {
+  const cells = tiles.map((tile) => ({ tile, x: tile.at[0], y: tile.at[1], w: tile.at[2], h: heightOf(tile) })).sort((a, b) => a.y - b.y || a.x - b.x);
+  if (columns < 12) {
+    let [x, y, high, last] = [0, 0, 0, null];
+    for (const cell of cells) {
+      cell.w = Math.min(cell.w, columns);
+      if (x + cell.w > columns) {
+        last.w = columns - last.x;
+        [x, y, high] = [0, y + high, 0];
+      }
+      Object.assign(cell, { x, y });
+      [x, high, last] = [x + cell.w, Math.max(high, cell.h), cell];
+    }
+    last.w = columns - last.x;
+    return cells;
+  }
+  const done = [];
+  for (const cell of cells) {
+    const above = done.filter(({ x, w }) => cell.x < x + w && x < cell.x + cell.w);
+    cell.y = Math.max(0, ...above.map(({ y, h }) => y + h));
+    done.push(cell);
+  }
+  return cells;
+}
+function placed(tile, cell) {
+  tile.cell = cell;
+  const place = make(`<div class="place" style="grid-area: ${cell.y + 1} / ${cell.x + 1} / span ${cell.h} / span ${cell.w}"></div>`);
+  place.append(KINDS[tile.kind](tile));
+  if (isEditing) {
+    place.classList.toggle("chosen", chosen === tile);
+    {
+      place.append(
+        make(`<span class="tools"><button type="button" aria-label="Change this tile">${icon("pencil-simple")}</button><button type="button" aria-label="Remove this tile">${icon("x")}</button></span>`),
+        make(`<span class="corner">${icon("arrows-out-simple")}</span>`),
+      );
+    }
+    place.addEventListener("click", (event) => (event.stopPropagation(), (chosen = tile), draw()));
+  }
+  return place;
+}
+
+// --- The page ---
+
+let current = "Kitchen";
+let isEditing = false;
+let isAlone = false;
+let chosen = null;
+let columns = 12;
+const opened = new Set();
+const device = $(".device");
+const SIZES = { lying: [1280, 752], standing: [800, 1232], phone: [390, 780] };
+const optionOf = (name) => $(`.mock input[name="${name}"]:checked`).value;
+
+$(".rail").innerHTML = ["waveform", "chat-circle", "squares-four-fill", "magnifying-glass", "flow-arrow", "pulse", "microphone", "gear"]
+  .map((name, index) => `<span class="${name.startsWith("squares") ? "here" : ""} ${index === 6 ? "push" : ""}">${icon(name)}</span>`)
+  .join("");
+
+function draw() {
+  const desk = $(".desk");
+  const size = optionOf("size");
+  const [width, height] = SIZES[size] ?? [desk.clientWidth, desk.clientHeight];
+  const scale = size === "window" ? 1 : Math.min(1, (desk.clientWidth - 40) / width, (desk.clientHeight - 40) / height);
+  device.style.cssText = `width: ${width}px; height: ${height}px; transform: translate(-50%, -50%) scale(${scale})`;
+  device.className = `device ${size} ${width < 820 ? "narrow" : ""} ${isAlone ? "alone" : ""}`;
+  document.documentElement.dataset.theme = optionOf("theme");
+
+  const scrolled = $(".page")?.scrollTop ?? 0;
+  updates = [];
+  const app = $(".app");
+  app.className = `app ${isEditing ? "editing" : ""}`;
+  app.innerHTML = `${isEditing ? `<aside class="side" aria-label="Dashboards and scenes"><h2>Dashboards</h2>
+      ${Object.keys(DASHBOARDS).map((name) => `<button type="button" class="${name === current ? "here" : ""}" data-open="${name}">${name}</button>`).join("")}
+      <button type="button" class="add">${icon("plus")}New dashboard</button>
+      <h2>Groups with scenes</h2><button type="button">${icon("palette")}Light in the kitchen</button><button type="button" class="add">${icon("plus")}New group</button></aside>` : ""}
+    <div class="page"><header class="top">${
+      isEditing
+        ? `<input class="title" aria-label="Name" value="${current}"><button type="button" class="wide">${icon("plus")}<span>Add a tile</span></button>
+           <select class="wide layout" aria-label="Layout"><option>In a grid</option><option>Placed freely</option></select>
+           <button type="button" class="round" aria-label="Remove this dashboard">${icon("trash")}</button><button type="button" class="wide main" data-edit>Done</button>`
+        : `<nav class="names" aria-label="Dashboards">${Object.keys(DASHBOARDS).map((name) => `<button type="button" data-open="${name}" ${name === current ? 'aria-current="page"' : ""}>${name}</button>`).join("")}</nav>
+           ${isAlone ? `<span class="connected" role="img" aria-label="Connected"></span>` : ""}
+           <button type="button" class="round" data-edit aria-label="Edit" title="Edit">${icon("pencil-simple")}</button>
+           <button type="button" class="round" data-alone aria-label="${isAlone ? "Show the apps" : "Only the dashboard"}" title="${isAlone ? "Show the apps" : "Only the dashboard"}">${icon(isAlone ? "arrows-in-simple" : "arrows-out-simple")}</button>`
+    }</header><div class="board"></div></div>`;
+  for (const button of app.querySelectorAll("[data-open]")) button.addEventListener("click", () => ((current = button.dataset.open), (chosen = null), draw()));
+  $("[data-edit]", app).addEventListener("click", () => ((isEditing = !isEditing), (chosen = isEditing ? DASHBOARDS[current][1] : null), draw()));
+  $("[data-alone]", app)?.addEventListener("click", () => ((isAlone = !isAlone), draw()));
+
+  const board = $(".board", app);
+  columns = $(".page", app).clientWidth < 820 ? 6 : 12;
+  board.style.setProperty("--columns", columns);
+  for (const cell of arranged(DASHBOARDS[current])) board.append(placed(cell.tile, cell));
+  refresh();
+  const tab = $(".names [aria-current]", app);
+  if (tab) tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 60;
+  $(".page", app).scrollTop = scrolled;
+}
+$(".mock").addEventListener("change", draw);
+window.addEventListener("resize", draw);
+draw();
+</script>
+</body>
+</html>

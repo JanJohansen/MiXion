@@ -137,7 +137,9 @@ await stage.play(async () => {
   const save = { name: "Save in Evening" };
   const theirs = page.getByRole("group", { name: "Light in the kitchen", exact: true });
   await theirs.waitFor();
+  await page.getByRole("button", { name: "Edit" }).click();
   check("an administrator can change the groups", (await page.getByRole("button", { name: "New group" }).count()) === 1);
+  await page.getByRole("button", { name: "Done" }).click();
 
   /** A finger on a slider, this far from its left end. */
   async function slide(name, part, place = light) {
@@ -165,6 +167,38 @@ await stage.play(async () => {
   await becomes("the humidity is shown", () => tile("Kitchen humidity").innerText(), (text) => /43\s*%/.test(text));
   await fits("lying");
   await tablet.screenshot({ path: `${here}/tablet-lying.png` });
+  const small = await app.locator(".dashboard").evaluate((page) =>
+    [...page.querySelectorAll("button, input, select, nav a")].filter((one) => one.getClientRects().length > 0 && one.getBoundingClientRect().height < 44).map((one) => one.ariaLabel || one.innerText),
+  );
+  check("everything is large enough for a finger", small.length === 0, small.join(", "));
+  const digits = await tile("Kitchen temperature").locator(".big").evaluate((value) => Number.parseFloat(getComputedStyle(value).fontSize));
+  check("a value fills its tile", digits > 64, `${digits}`);
+
+  // --- Only the dashboard ---
+
+  const icons = tablet.getByRole("navigation", { name: "Apps" });
+  const dot = app.getByRole("img", { name: "Connected" });
+  check("the line at the bottom tells about the connection", (await dot.count()) === 0);
+  await app.getByRole("button", { name: "Only the dashboard" }).tap();
+  await icons.waitFor({ state: "hidden" });
+  await dot.waitFor();
+  check("the apps can be hidden, and a dot tells about the connection", true);
+  await fits("without the apps");
+  const wide = await app.locator(".dashboard").evaluate((page) => page.clientWidth);
+  check("the dashboard then has the whole page", wide === LYING.width, `${wide}`);
+  await tablet.screenshot({ path: `${here}/tablet-alone.png` });
+  await tablet.reload();
+  await light.waitFor();
+  await icons.waitFor({ state: "hidden" });
+  check("the tablet remembers it", true);
+  await tablet.goto(`${HOME}#/home/settings`);
+  await icons.waitFor();
+  check("but other apps have the icons", true);
+  await icons.getByRole("link", { name: "Dashboards" }).tap();
+  await icons.waitFor({ state: "hidden" });
+  await app.getByRole("button", { name: "Show the apps" }).tap();
+  await icons.waitFor();
+  check("and they can be shown again", true);
 
   await tile("Kitchen table").getByRole("switch").tap();
   await becomes("a finger turns a lamp off", lamps, ({ table }) => table?.on === false);
@@ -189,6 +223,7 @@ await stage.play(async () => {
   const line = (key) => light.locator(`[data-member$="/${key}"]`);
   const valueOf = (place) => () => place.getByRole("slider").inputValue().then(Number);
   check("the lamps have no lines from the start", (await light.locator("[data-member]").count()) === 0);
+  await page.getByRole("button", { name: "Edit" }).click();
   await side.getByRole("button", { name: "Light in the kitchen" }).click();
   const choice = dialog.getByLabel("Show each device in the tile");
   check("which is chosen in the group", !(await choice.isChecked()));
@@ -196,6 +231,7 @@ await stage.play(async () => {
   await page.screenshot({ path: `${here}/tablet-group.png` });
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await closed();
+  await page.getByRole("button", { name: "Done" }).click();
   await line("table").waitFor();
   await becomes("a lamp that is off has the brightness 0", valueOf(line("counter")), (value) => value === 0);
   await becomes("and one that is on its own", valueOf(line("table")), (value) => value === 60);

@@ -9,6 +9,7 @@ import { computed, watch } from "vue";
 import { isLamp } from "../shared/scenes";
 import MainInput from "./MainInput.vue";
 import { useMainControls } from "./main-controls";
+import TurnButton from "./TurnButton.vue";
 
 const props = defineProps<{ id: string }>();
 const emit = defineEmits<{ changed: [values: Record<string, Json>] }>();
@@ -19,7 +20,7 @@ const type = computed(() => types.value.get(item.value?.descriptor.type ?? ""));
 const isOffline = computed(() => !item.value?.descriptor.online);
 const kind = computed(() => kindOf(type.value, [...offers.value.values()].find((offer) => offer.type === type.value?.id)?.category));
 const name = computed(() => item.value?.descriptor.name ?? "");
-const { ports, isOn, setToggle, setType, setting, setSetting, press, now, settled, problem } = useMainControls(() => ({
+const { ports, isOn, state, setToggle, setType, setting, setSetting, press, now, settled, problem } = useMainControls(() => ({
   item: item.value,
   type: type.value,
 }));
@@ -53,13 +54,25 @@ function turn() {
   <li :class="[`kind-${kind}`, { lit: isOn }]" :data-member="id">
     <span v-if="!item" class="dim">{{ id }} is not there, or you may not see it.</span>
     <template v-else>
-      <Icon :name="iconOf(type, kind)" :filled="isOn" />
-      <span class="name" :class="{ dim: isOffline }" :title="name">{{ name }}</span>
+      <TurnButton v-if="ports.toggle && !isOffline" class="name" :icon="iconOf(type, kind)" :name :is-on="isOn" :state @turn="turn" />
+      <span v-else class="name still">
+        <span class="badge"><Icon :name="iconOf(type, kind)" /></span>
+        <span class="dim" :title="name">{{ name }}</span>
+      </span>
       <span v-if="isOffline" class="dim">Offline</span>
       <template v-else>
-        <MainInput v-if="setType" :type="setType" :value="setting" :label="`${setType.label ?? ports.set} of ${name}`" :disabled="false" @set="setSetting" @done="tell" />
-        <button v-if="ports.press" type="button" @click="press">Press</button>
-        <button v-if="ports.toggle" type="button" role="switch" class="switch" :aria-checked="isOn" :aria-label="name" @click="turn" />
+        <MainInput
+          v-if="setType"
+          :type="setType"
+          :value="setting"
+          :label="`${setType.label ?? ports.set} of ${name}`"
+          :icon="isLamp(type) ? 'sun' : undefined"
+          :disabled="false"
+          is-small
+          @set="setSetting"
+          @done="tell"
+        />
+        <button v-if="ports.press" type="button" class="touch press" @click="press">Press</button>
       </template>
     </template>
   </li>
@@ -69,26 +82,44 @@ function turn() {
 <style scoped>
 li {
   display: flex;
-  gap: 0.6rem;
+  gap: 0.75rem;
   align-items: center;
-  min-height: 2.4rem;
+  /* Two of them have room in a tile with four rows. */
+  --high: 2.75rem;
+  min-height: var(--high);
 }
-.icon {
-  flex: none;
-  color: var(--dim);
-}
-.lit .icon {
-  color: var(--kind);
-}
+/* The bars of all lines begin at the same place. */
 .name {
+  flex: 0 1 46%;
+}
+.name:last-child {
   flex: 1;
+}
+.still {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
   min-width: 0;
+}
+.still > .dim {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.switch {
-  --accent: var(--kind);
-  flex: none;
+.press {
+  padding: 0 1rem;
+}
+@container tile (width < 400px) {
+  .name :deep(strong) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.94rem;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  .name :deep(small) {
+    display: none;
+  }
 }
 </style>

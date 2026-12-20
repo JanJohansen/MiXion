@@ -1,0 +1,74 @@
+/* What the tiles of a dashboard share (DESIGN 14.18). They are read from across a room, and used with a finger. */
+.dashboard {
+  /* What can be filled, such as a slider. */
+  --track: var(--bg-active);
+  font-size: 1rem;
+  line-height: 1.35;
+}
+/* What is on. A lamp has a colour of its own, and everything else that of its kind. */
+.dashboard [class*="kind-"] {
+  --fill: var(--kind);
+  --on-fill: light-dark(#ffffff, #0b101a);
+}
+.dashboard .kind-device {
+  --fill: var(--lit);
+  --on-fill: var(--on-lit);
+}
+.dashboard .lit {
+  --track: color-mix(in srgb, var(--fill) 24%, var(--panel));
+}
+
+/* After a finger has touched it, a button is as if the mouse were still on it, so that must look the same. */
+.dashboard .plain,
+.dashboard .plain:hover:enabled {
+  border: 0;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.dashboard .touch,
+.dashboard .touch:hover:enabled {
+  min-height: 3.5rem;
+  padding: 0 0.3rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0.95rem;
+  background: var(--track);
+  font-weight: 550;
+  text-overflow: ellipsis;
+  -webkit-tap-highlight-color: transparent;
+}
+.dashboard .touch:active:enabled {
+  background: color-mix(in srgb, var(--text) 16%, var(--track));
+}
+.dashboard .touch[aria-pressed="true"],
+.dashboard .touch[aria-pressed="true"]:hover:enabled {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+/* Such as beside the name of a tile. */
+.dashboard .round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 0.85rem;
+  color: var(--dim);
+  --icon: 1.4rem;
+}
+.dashboard .round:active {
+  background: var(--track);
+}
+/* The icon of something that can be pressed. */
+.dashboard .badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--high, 3rem);
+  height: var(--high, 3rem);
+  border-radius: 50%;
+  background: var(--track);
+  color: var(--dim);
+  --icon: 1.6rem;
+}

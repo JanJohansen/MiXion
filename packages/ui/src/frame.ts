@@ -56,6 +56,9 @@ export const fitWidth = (width: unknown): number =>
 export const sideWidth = shared<number>("mixion-side-width", fitWidth);
 export const isSideHidden = shared<boolean>("mixion-side-hidden", (saved) => saved === true);
 
+/** Whether dashboards are shown without the apps around them, such as on a tablet on a wall (DESIGN 14.16). */
+export const isDashboardAlone = shared<boolean>("mixion-dashboard-alone", (saved) => saved === true);
+
 /** Ctrl+B, as in other programs with a side bar. */
 export const isSideKey = ({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEvent): boolean =>
   key.toLowerCase() === "b" && (ctrlKey || metaKey) && !altKey && !shiftKey;
@@ -71,3 +74,13 @@ export const toggleSideIn = (page: Window | null | undefined): void => void page
 /** An app inside a frame tells the Host page to open its command palette. */
 export const PALETTE_EVENT = "mixion-palette";
 export const openPaletteIn = (page: Window | null | undefined): void => void page?.dispatchEvent(new Event(PALETTE_EVENT));
+
+/** An app asks the page around it to hide everything else, or to show it again (DESIGN 14.16). */
+export const ALONE_EVENT = "mixion-alone";
+export interface Alone {
+  /** The page of the app that asks. */
+  page: Window;
+  isAlone: boolean;
+}
+export const setAloneIn = (around: Window, isAlone: boolean): void =>
+  void around.dispatchEvent(new CustomEvent<Alone>(ALONE_EVENT, { detail: { page: window, isAlone } }));

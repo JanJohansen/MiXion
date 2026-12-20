@@ -20,7 +20,7 @@ A dashboard is a page in MiXion with tiles that show and set things. It is not m
 
 | Kind of tile | What it shows |
 |---|---|
-| `object` | an object: its controls (11.7), or its value. A lamp has a switch and a slider |
+| `object` | an object: its controls (11.7), or its value. A lamp has its name, which turns it on and off, and a slider |
 | `value` | one out, large, such as a temperature, or the picture of a camera |
 | `scenes` | a button for each scene, with brightness and colour temperature (14.17) |
 | `talk` | a button to talk with the agent that was chosen, and its latest answer (14.11) |
@@ -29,13 +29,19 @@ A dashboard is a page in MiXion with tiles that show and set things. It is not m
 | `button`, `text` | what a flow decides, see below |
 | `panel` | other tiles, which it shows and hides |
 
+**The page is for the tiles.** The dashboards are tabs at the top, and there is no side bar. That is only there while a dashboard is being changed, or when there is none, with "New dashboard" and the groups with scenes.
+
+**Only the dashboard.** A button at the top right hides the icons of the apps and the line at the bottom, such as on a tablet on a wall. A green dot then tells that there is a connection, and "No connection" is written if there is none. Each browser remembers the choice. The app asks the page around it for this with the event `mixion-alone`. That page shows everything again when another app is chosen, or when the app goes away, so nobody is left without the icons.
+
+**How a tile looks** is in [look.md](look.md).
+
 **On a narrow page,** the grid has fewer columns, and tiles keep their order from top to bottom. The last one in a row takes the room that is left. A free layout becomes a grid there, in the same order.
 
 **A free layout begins as the grid looks** on the page where it is first chosen. On a page that is not as wide as where it was made, all of it is drawn smaller, so that nothing is outside. When a grid becomes free again, tiles keep the places that they had, and a new one that would cover them goes below all others.
 
 **While a tile is dragged,** the page shows where it will land, and the others make room at once. It is only saved when it is put down. Everything can also be done with the keyboard: an arrow moves the tile, with Shift it changes the size, and Delete removes it. On a narrow page, tiles can be added and removed, but not moved.
 
-**What a tile shows** is chosen from the type when the object is added: a switch for an in that is on or off, a slider or a list for one with a range or with choices, a button for something that happens once, and otherwise its value. A value that was just set is shown for 3 seconds. If the object has not answered by then, the tile shows how it really is.
+**What a tile shows** is chosen from the type when the object is added: a button with its name for an in that is on or off, a slider for one with a range, buttons or a list for one with choices, a button for something that happens once, and otherwise its value. A value that was just set is shown for 3 seconds. If the object has not answered by then, the tile shows how it really is.
 
 **A slider shows the out, and sets the in.** A lamp that is off tells the brightness 0, while its in still has what it will be when it is turned on (14.5). To move the slider of a lamp that is off turns it on, and to move it to 0 turns the lamp off.
 
@@ -47,6 +53,8 @@ A dashboard is a page in MiXion with tiles that show and set things. It is not m
 - **What is saved is how the dashboard is when all panels are closed.** How high an open one is, and what it moves, is worked out by the page.
 - **A panel cannot be in another.** If one is removed, its tiles are put on the page.
 - **What is in a closed panel is not shown at all,** so a camera in it is not asked for pictures.
+
+**A camera fills its tile,** so the edges of the picture are cut off if the tile has another shape. Pressing the picture shows all of it, and pressing again fills the tile. This is not saved.
 
 **A camera is only asked for pictures while somebody can see its tile,** and not while the page is behind another one.
 
@@ -96,7 +104,7 @@ A scene is how a group of things should be, such as "Evening" in the kitchen. Mi
 
 - **What a slider changes counts until a scene is chosen again.** `save` keeps it.
 - **The sliders only change lamps that are on in the scene.** A blind in the same scene stays where it is.
-- **The tile can have a line for each member,** with its name, a switch, and a slider for the brightness. What is not a lamp gets the control that it has in a tile of its own. The lines use the members directly, with the permissions of the one who looks at the page. If there is no room for all of it, the inside of the tile scrolls.
+- **The tile can have a line for each member,** with its name, which turns it on and off, and a slider for the brightness. What is not a lamp gets the control that it has in a tile of its own. The lines use the members directly, with the permissions of the one who looks at the page. If there is no room for all of it, the inside of the tile scrolls.
 - **A member that is changed in its line keeps that.** A lamp follows the slider from its own level, and one that was turned off stays off, until a scene is chosen again. What is changed elsewhere, such as at the switch on the wall, is not noticed by the sliders.
 - **Without a scene,** the sliders begin from how the lamps are when the first one is moved.
 - **A member that is offline is left out,** and is not set when it is back. A lamp that returns in the night must not turn itself on.

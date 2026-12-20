@@ -120,8 +120,9 @@ try {
   await page.mouse.up();
   await expect("it stays where it was put", async () => (await boxOf("Warm")).slice(0, 2), [toX, toY]);
   await expect("another page sees it at once", async () => {
+    // It has no side bar there, since that page only shows the dashboard.
     const { x } = await other.getByRole("group", { name: "Warm", exact: true }).boundingBox();
-    return Math.abs(x - toX) < 3;
+    return Math.abs(x - (await other.locator(".board").boundingBox()).x) < 3;
   }, true);
   await other.close();
 
@@ -177,6 +178,8 @@ try {
   await lamp.click();
   await expect("the lamp is on", () => lamp.getAttribute("aria-checked"), "true");
   await tile("Over the table").getByRole("slider").fill("40");
+  await expect("there is no side bar while it is used", () => side.count(), 0);
+  await page.getByRole("button", { name: "Edit" }).click();
   await side.getByRole("button", { name: "Downstairs" }).click();
   for (const [scene, isLast] of [["Evening"], ["Cosy", true]]) {
     await dialog.getByLabel("Name of the scene").fill(scene);
@@ -188,6 +191,7 @@ try {
   await page.screenshot({ path: `${here}/dashboards-scenes.png` });
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await dialog.waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Done" }).click();
 
   await lamp.click();
   await tile("Hall").getByRole("switch").click();
@@ -205,6 +209,8 @@ try {
   await expect("the temperature is shown", async () => /\d+(\.\d)?\s*°C/.test(await tile("Warm").innerText()), true);
   await page.screenshot({ path: `${here}/dashboards.png` });
   await page.emulateMedia({ colorScheme: "dark" });
+  // The colours of a tile change slowly, so a picture that is taken at once shows half of it.
+  await expect("a tile is dark in the dark", () => tile("Warm").locator(".tile").evaluate((found) => getComputedStyle(found).backgroundColor), "rgb(23, 27, 35)");
   await page.screenshot({ path: `${here}/dashboards-dark.png` });
   await page.emulateMedia({ colorScheme: "light" });
 

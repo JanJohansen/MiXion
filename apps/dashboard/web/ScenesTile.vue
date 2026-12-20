@@ -3,13 +3,14 @@
 import type { Json } from "@mixion/core";
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { useValue } from "@mixion/sdk/vue";
-import Icon from "@mixion/ui/Icon.vue";
 import { computed, ref } from "vue";
 import { useMayEdit } from "./may-edit";
 import MemberLine from "./MemberLine.vue";
 import { useSetting } from "./setting";
+import SlideBar from "./SlideBar.vue";
+import TileHead from "./TileHead.vue";
 
-const props = defineProps<{ object: RemoteObject }>();
+const props = defineProps<{ object: RemoteObject; icon: string; name: string }>();
 const group = computed(() => props.object as unknown as RemoteObject<DefinitionOf<"Scenes@1">>);
 const { value: scenes } = useValue(() => group.value.outs.scenes);
 const { value: scene } = useValue(() => group.value.outs.scene);
@@ -20,7 +21,6 @@ const canSave = useMayEdit(() => props.object.descriptor.lineage);
 const sliderOf = (name: string) => useSetting(() => ({ object: props.object, name, hasOut: false }));
 const { value: brightness, set: setBrightness, problem: brightnessProblem } = sliderOf("brightness");
 const { value: warmth, set: setWarmth, problem: warmthProblem } = sliderOf("colorTemperature");
-const numberIn = (event: Event) => Number((event.target as HTMLInputElement).value);
 
 const problem = ref("");
 const trouble = computed(() => problem.value || brightnessProblem.value || warmthProblem.value);
@@ -33,54 +33,42 @@ const tell = (object: string, values: Record<string, Json>) => attempt(() => gro
 </script>
 
 <template>
+  <TileHead :icon :name>
+    <button v-if="isChanged && scene && canSave" type="button" class="save plain" @click="attempt(() => group.calls.save({ scene: scene! }))">
+      Save in {{ scene }}
+    </button>
+  </TileHead>
   <div class="inside">
     <div class="scenes">
       <button
-        v-for="name in scenes ?? []"
-        :key="name"
+        v-for="other in scenes ?? []"
+        :key="other"
         type="button"
-        :aria-pressed="name === scene"
-        @click="attempt(() => group.calls.choose({ scene: name }))"
+        class="touch"
+        :aria-pressed="other === scene"
+        @click="attempt(() => group.calls.choose({ scene: other }))"
       >
-        {{ name }}
+        {{ other }}
       </button>
       <p v-if="scenes?.length === 0" class="dim">
-        Set the lamps as you like, and save that as a scene under “Groups with scenes”.
+        Set the lamps as you like, and save that as a scene. The group is beside the dashboards while you edit.
       </p>
     </div>
-    <label class="line">
-      <Icon name="sun" />
-      <input
-        type="range"
-        min="0"
-        max="100"
-        aria-label="Brightness"
-        :value="brightness ?? 100"
-        @input="setBrightness(numberIn($event))"
-      />
-    </label>
-    <label class="line">
-      <Icon name="thermometer-simple" />
+    <div class="bars">
+      <SlideBar :value="(brightness as number | null) ?? 100" label="Brightness" icon="sun" @slide="setBrightness" />
       <!-- Most lamps can do this much. Until it is used, each lamp has the colour of the scene. -->
-      <input
-        type="range"
-        min="2200"
-        max="6500"
-        step="50"
-        aria-label="Colour temperature"
-        :value="warmth ?? 3500"
-        :class="{ unset: warmth == null }"
-        @input="setWarmth(numberIn($event))"
+      <SlideBar
+        :value="(warmth as number | null) ?? 3500"
+        :min="2200"
+        :max="6500"
+        :step="50"
+        label="Colour temperature"
+        icon="thermometer-simple"
+        is-warmth
+        :is-unset="warmth == null"
+        @slide="setWarmth"
       />
-    </label>
-    <button
-      v-if="isChanged && scene && canSave"
-      type="button"
-      class="quiet save"
-      @click="attempt(() => group.calls.save({ scene: scene! }))"
-    >
-      Save in {{ scene }}
-    </button>
+    </div>
     <p v-if="trouble" class="problem" role="alert">{{ trouble }}</p>
     <ul v-if="showMembers" aria-label="Each device">
       <MemberLine v-for="id in members ?? []" :id :key="id" @changed="tell(id, $event)" />
@@ -93,51 +81,40 @@ const tell = (object: string, values: Record<string, Json>) => attempt(() => gro
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.6rem;
   justify-content: space-between;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 .inside > * {
   flex: none;
 }
 ul {
+  display: grid;
+  gap: 0.35rem;
   margin: 0;
-  padding: 0.3rem 0 0;
+  padding: 0.5rem 0 0;
   border-top: 1px solid var(--line);
   list-style: none;
 }
 .scenes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
   gap: 0.5rem;
 }
-.scenes button {
-  min-height: 2.6rem;
-  border-color: transparent;
-  background: var(--back);
+.scenes > p {
+  grid-column: 1 / -1;
 }
-.scenes button[aria-pressed="true"] {
-  background: var(--device);
-  color: var(--panel);
-  font-weight: 600;
-}
-.line {
+.bars {
   display: flex;
-  gap: 0.6rem;
-  align-items: center;
-  color: var(--dim);
-}
-input {
-  flex: 1;
-  min-width: 0;
-  accent-color: var(--device);
-}
-.unset {
-  opacity: 0.55;
+  gap: 0.5rem;
 }
 .save {
-  align-self: start;
-  padding: 0.1rem 0.4rem;
+  flex: none;
+  height: 2.75rem;
+  margin: 0 -0.25rem;
+  padding: 0 0.5rem;
+  color: var(--accent);
 }
 </style>

@@ -97,8 +97,7 @@ await stage.play(async () => {
   }
   async function openDashboard() {
     await other.goto(DASHBOARDS);
-    const named = other.getByLabel("Dashboards and scenes").getByRole("link", { name: /Hallway/ });
-    await named.or(other.getByLabel("Dashboards and scenes").getByRole("button", { name: /Hallway/ })).first().click();
+    await other.getByRole("navigation", { name: "Dashboards" }).getByRole("link", { name: /Hallway/ }).click();
     await other.getByRole("group", { name: "Lamp", exact: true }).waitFor();
   }
   /** Each question is in a conversation of its own. */

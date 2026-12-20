@@ -10,10 +10,10 @@ const emit = defineEmits<{ toggle: [] }>();
 
 <template>
   <div class="behind" :class="{ open: isOpen }">
-    <button type="button" :aria-expanded="isOpen" @click="emit('toggle')">
-      <Icon name="caret-right" class="caret" />
-      <Icon v-if="tile.icon" :name="tile.icon" />
+    <button type="button" class="plain" :aria-expanded="isOpen" @click="emit('toggle')">
+      <span v-if="tile.icon" class="badge"><Icon :name="tile.icon" /></span>
       <strong>{{ tile.name || "Panel" }}</strong>
+      <Icon name="caret-down" class="caret" />
     </button>
     <p v-if="isOpen && isEmpty" class="dim">There is nothing in it yet.</p>
   </div>
@@ -22,45 +22,48 @@ const emit = defineEmits<{ toggle: [] }>();
 <style scoped>
 .behind {
   height: 100%;
-  border-radius: 0.95rem;
+  border-radius: 1.25rem;
   background: var(--panel);
-  box-shadow: 0 0 0 1px var(--line);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 /* The tiles in it reach its sides, so it is drawn a little larger than it is. */
 .open {
   height: calc(100% + 12px);
   margin: -6px;
   padding: 6px;
-  background: color-mix(in srgb, var(--text) 5%, transparent);
+  border-radius: 1.6rem;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 button {
-  --icon: 1.2rem;
   display: flex;
-  gap: 0.55rem;
+  gap: 0.75rem;
   align-items: center;
   width: 100%;
   height: 64px;
-  padding: 0 0.9rem;
-  border: 0;
+  padding: 0 1.1rem 0 1.1rem;
   border-radius: inherit;
-  background: none;
-  color: var(--dim);
   text-align: left;
+}
+button:has(> .badge) {
+  padding-left: 0.5rem;
 }
 strong {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  color: var(--text);
-  font-weight: 600;
+  font-weight: 550;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.caret {
+  --icon: 1.25rem;
+  color: var(--dim);
+}
 .open .caret {
-  transform: rotate(90deg);
+  transform: rotate(180deg);
 }
 p {
-  padding: 0.6rem 0.9rem;
+  padding: 0.6rem 1.1rem;
 }
 @media (prefers-reduced-motion: no-preference) {
   .caret {

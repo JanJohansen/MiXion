@@ -3,12 +3,13 @@
 
 import type { Json, Port, ResolvedType } from "@mixion/core";
 import type { ObjectItem } from "@mixion/ui/lists";
+import { formatNumber } from "@mixion/ui/text";
 import { computed, ref } from "vue";
 import { isLamp } from "../shared/scenes";
 import { mainPorts } from "../shared/tiles";
 import { useSetting } from "./setting";
 
-export type Settable = Port & { min?: number; max?: number; step?: number; options?: string[]; label?: string };
+export type Settable = Port & { min?: number; max?: number; step?: number; options?: string[]; label?: string; unit?: string };
 
 export function useMainControls(about: () => { item: ObjectItem | undefined; type: ResolvedType | undefined }) {
   const item = computed(() => about().item);
@@ -25,6 +26,15 @@ export function useMainControls(about: () => { item: ObjectItem | undefined; typ
   const setting = settingOf("set");
   const setType = computed(() => type.value?.ins[ports.value.set ?? ""] as Settable | undefined);
   const isOn = computed(() => toggle.value.value === true);
+  /** For the line below the name, such as "60 %". */
+  const state = computed(() => {
+    if (ports.value.toggle && !isOn.value) return "Off";
+    const { value } = setting.value;
+    if (typeof value !== "number") return ports.value.toggle ? "On" : "";
+    const { min = 0, max = 0, unit = "" } = setType.value ?? {};
+    const parts = max - min >= 100 ? 1 : 10; // Nobody needs tenths of a percent.
+    return `${formatNumber(Math.round(value * parts) / parts)} ${unit}`.trim();
+  });
   /** The slider of a lamp also turns it on and off (DESIGN 14.16). */
   function setSetting(value: Json): void {
     const isDimmer = isLamp(type.value) && ports.value.toggle === "on" && ports.value.set === "brightness";
@@ -48,6 +58,7 @@ export function useMainControls(about: () => { item: ObjectItem | undefined; typ
   return {
     ports,
     isOn,
+    state,
     setToggle: toggle.set,
     setType,
     setting: setting.value,

@@ -32,6 +32,10 @@
   --bad: light-dark(#c62828, #f26d6d);
   --bad-subtle: light-dark(rgb(198 40 40 / 0.1), rgb(242 109 109 / 0.14));
 
+  /* --- A lamp that is on, on dashboards. A surface, and never text, since it cannot be read on white --- */
+  --lit: light-dark(#f7bf45, #f5b942);
+  --on-lit: light-dark(#2a1d02, #221803);
+
   /* --- Legacy aliases for plugins and existing apps --- */
   --bar: var(--bg-chrome);
   --back: var(--bg-canvas);

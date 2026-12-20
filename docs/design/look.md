@@ -2,7 +2,7 @@
 
 A part of the [design](../DESIGN.md), which tells where each section is.
 
-**Visual reference:** [../mockups/workbench-v2.html](../mockups/workbench-v2.html) (single-file offline mockup covering the Host shell, Administration, Settings, and Object Explorer in dark and light mode).
+**Visual reference:** [../mockups/workbench-v2.html](../mockups/workbench-v2.html) (single-file offline mockup covering the Host shell, Administration, Settings, and Object Explorer in dark and light mode), and [../mockups/dashboards.html](../mockups/dashboards.html) for dashboards.
 
 ## 14.18 Workbench design philosophy, tokens and shared UI
 
@@ -19,7 +19,7 @@ Agreed and implemented on 2026-12-20, superseding the first visual pass of step 
 ### Coherence across apps vs. Dashboards
 
 - **All workbench apps share this look and IDE density:** `apps/home` (Host shell, Administration, Settings), `apps/explorer`, `apps/recorder`, `apps/audio`, `apps/chat`, the sidebar/chrome of `apps/flow`, and future plugin workbench apps all inherit `packages/ui/src/style.css`, `Workbench.vue`, and the shared UI primitives (`13px` base font, `24–27px` tree rows, `26–27px` controls, `44px` sticky stage headers, `1px` hairline splitters).
-- **Dashboards (`apps/dashboard`) are decoupled on density:** Dashboards run on room tablets and phones and are reviewed separately. They share the same dark/light palette tokens, semantic node-kind colors, and Phosphor icons so MiXion feels like one product, but keep their own touch-friendly tile spacing and the size of switches and buttons, scoped to `apps/dashboard`.
+- **Dashboards (`apps/dashboard`) are decoupled on density:** Dashboards run on room tablets and phones, and have a look of their own, see below. They share the same dark/light palette tokens, semantic node-kind colors, and Phosphor icons so MiXion feels like one product, but keep their own touch-friendly tile spacing and the size of switches and buttons, scoped to `apps/dashboard`.
 - **Flow editor canvas (`apps/flow`):** The node-graph canvas itself is out of scope for the initial upgrade; only its shared shell/sidebar tokens update automatically through `packages/ui`.
 
 ---
@@ -49,6 +49,8 @@ Keep legacy CSS variable names (`--back`, `--panel`, `--bar`, `--text`, `--dim`,
 | `--good` | `--good` | `#3dd68c` | `#15803d` | Online / connected / active boolean |
 | `--warn` | `--warn` | `#f5b942` | `#b45309` | Offline, stale, waiting approval |
 | `--bad` | `--bad` | `#f26d6d` | `#c62828` | Errors, destructive actions |
+| `--lit` | — | `#f5b942` | `#f7bf45` | A lamp that is on, on dashboards. Only for surfaces |
+| `--on-lit` | — | `#221803` | `#2a1d02` | Text and icons on `--lit` |
 
 #### Node kinds and port badges
 
@@ -98,6 +100,20 @@ Keep legacy CSS variable names (`--back`, `--panel`, `--bar`, `--text`, `--dim`,
 - **Names in the list have one line,** and the whole name is shown when the mouse is on it.
 - **An object with more than 4 ports** can show only its ins, outs, events or calls. An out lights up for a moment when its value changes.
 - **Links** are a table, which the search field filters.
+
+### Dashboards (`apps/dashboard`)
+
+Agreed on 2026-12-20. A dashboard is read from across a room, and used with a finger.
+
+- **What can be pressed is at least 44 pixels high,** and usually 48 or 56. While a dashboard is being changed, the buttons on each tile are 40.
+- **The name of a lamp is its button.** The circle with its icon is filled when it is on, and the line below tells how it is, such as "60 %" or "Off". There is no switch beside it.
+- **A slider is a bar,** which is filled up to its value. The one for the colour temperature goes from warm to cold.
+- **A value fills its tile.** Its size follows the tile and how many signs it has, so a larger tile can be read from further away.
+- **The button to talk fills its tile** until there is something to read, and is then beside it, or below on a narrow tile.
+- **A value that may not be true any more** has "Old value" beside its name, since nobody can hold a mouse over it on a tablet.
+- **A lamp that is on is yellow,** in the light look too. `--lit` is that colour and `--on-lit` is what is written on it, both in `style.css`. The others, such as the tile behind a lamp that is on, are mixed from `--lit`, so it can be changed in one place. It is only used for surfaces and never for text, since it cannot be read on white.
+- **What is on and is not a device** has the colour of its kind.
+- **What the tiles share** is in `web/style.css` of the app: `.touch` for a button with a surface, and `.plain` for one without.
 
 ---
 

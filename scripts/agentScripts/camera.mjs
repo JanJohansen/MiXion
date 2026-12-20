@@ -133,6 +133,12 @@ try {
     const colours = await coloursOf(picture);
     check("the tile shows the camera", colours === "blue,red", colours);
     await page.screenshot({ path: `${here}/camera-dashboard.png` });
+    const fit = () => picture.evaluate((canvas) => getComputedStyle(canvas).objectFit);
+    const filled = await fit();
+    await page.getByRole("button", { name: /Show the whole picture/ }).click();
+    const whole = await fit();
+    await page.getByRole("button", { name: /Show the whole picture/ }).click();
+    check("the picture fills the tile, until somebody presses it", [filled, whole, await fit()].join() === "cover,contain,cover", `${filled}, ${whole}`);
     await page.goto("about:blank");
     await sleep(500);
     check("without the page, the camera rests", (await askedDuring(1000)) === 0);

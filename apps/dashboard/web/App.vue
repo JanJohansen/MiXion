@@ -3,6 +3,7 @@
 import type { Json } from "@mixion/core";
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { ApprovalGate, useHub, useStatus, useValue } from "@mixion/sdk/vue";
+import { isDashboardAlone, setAloneIn } from "@mixion/ui/frame";
 import Icon from "@mixion/ui/Icon.vue";
 import { useLists } from "@mixion/ui/lists";
 import Workbench from "@mixion/ui/Workbench.vue";
@@ -74,6 +75,10 @@ const board = useTemplateRef("board");
 /** For the dialog: the tile that is changed, or a new one. */
 const form = shallowRef<{ tile?: string } | null>(null);
 watch(isEditing, () => (form.value = null));
+/** There is a side bar only where something can be made or changed. */
+const hasSide = computed(
+  () => isEditing.value || (dashboards.value.length === 0 && objects.value.size > 0 && (canCreate.value || (maker.value !== undefined && canEditGroups.value))),
+);
 const create = () =>
   attempt(async () => {
     const { id } = await hub.create("Dashboard@1", { name: name.value.trim() });
@@ -97,15 +102,30 @@ const remove = () =>
     location.hash = "";
   });
 
+// --- Only the dashboard, without the page around it ---
+
+const isFramed = window.parent !== window;
+const isAlone = computed(() => isFramed && isDashboardAlone.value);
+if (isFramed) {
+  watch(isAlone, (isAlone) => setAloneIn(window.parent, isAlone), { immediate: true });
+  // Nobody must be left without the icons if this page goes away.
+  const leave = () => setAloneIn(window.parent, false);
+  window.addEventListener("pagehide", leave);
+  onScopeDispose(() => window.removeEventListener("pagehide", leave));
+}
+/** The chosen one can be outside a narrow page. */
+const tabs = ref<HTMLElement>();
+watch([tabs, currentId, () => dashboards.value.length], async () => {
+  await nextTick();
+  tabs.value?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+});
+
 const opened = shallowRef<{ group?: { object: Group; name: string } } | null>(null);
 </script>
 
 <template>
   <ApprovalGate>
-    <Workbench title="Dashboards" label="Dashboards and scenes">
-      <template #status>
-        <span v-if="status !== 'online'" class="warn">No connection</span>
-      </template>
+    <Workbench title="Dashboards" label="Dashboards and scenes" :has-side="hasSide">
       <template #side>
         <form v-if="isNaming" @submit.prevent="create" @keydown.esc="isNaming = false">
           <input
@@ -128,6 +148,7 @@ const opened = shallowRef<{ group?: { object: Group; name: string } } | null>(nu
             class="item"
             :class="{ selected: descriptor.id === currentId }"
             :aria-current="descriptor.id === currentId ? 'page' : undefined"
+            @click="isEditing && (editing = descriptor.id)"
           >
             {{ descriptor.name }}
           </a>
@@ -148,37 +169,62 @@ const opened = shallowRef<{ group?: { object: Group; name: string } } | null>(nu
       </template>
 
       <div class="dashboard">
+        <header>
+          <template v-if="isEditing && current && content">
+            <input type="text" class="name" :value="current.descriptor.name" aria-label="Name" @change="rename" />
+            <button type="button" aria-label="Add a tile" @click="form = {}"><Icon name="plus" /><span>Add a tile</span></button>
+            <select
+              :value="content.look ?? 'grid'"
+              aria-label="Layout"
+              @change="board!.choose(($event.target as HTMLSelectElement).value)"
+            >
+              <option value="grid">In a grid</option>
+              <option value="free">Placed freely</option>
+            </select>
+            <button type="button" aria-label="Remove this dashboard" title="Remove this dashboard" @click="remove">
+              <Icon name="trash" />
+            </button>
+            <button type="button" class="main" @click="editing = ''">Done</button>
+          </template>
+          <template v-else>
+            <nav ref="tabs" aria-label="Dashboards">
+              <a
+                v-for="{ descriptor } in dashboards"
+                :key="descriptor.id"
+                :href="`#/${descriptor.id}`"
+                :aria-current="descriptor.id === currentId ? 'page' : undefined"
+              >
+                {{ descriptor.name }}
+              </a>
+            </nav>
+            <span v-if="status !== 'online'" class="connection warn" role="status">No connection</span>
+            <span v-else-if="isAlone || !isFramed" class="connection good" role="img" aria-label="Connected" title="Connected" />
+            <button
+              v-if="canEdit && current && content"
+              type="button"
+              class="round plain"
+              aria-label="Edit"
+              title="Edit"
+              :disabled="!current.descriptor.online"
+              @click="editing = currentId!"
+            >
+              <Icon name="pencil-simple" />
+            </button>
+            <button
+              v-if="isFramed"
+              type="button"
+              class="round plain"
+              :class="{ alone: !isAlone }"
+              :aria-label="isAlone ? 'Show the apps' : 'Only the dashboard'"
+              :title="isAlone ? 'Show the apps' : 'Only the dashboard'"
+              @click="isDashboardAlone = !isDashboardAlone"
+            >
+              <Icon :name="isAlone ? 'arrows-in-simple' : 'arrows-out-simple'" />
+            </button>
+          </template>
+        </header>
         <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
         <template v-if="current && content">
-          <header>
-            <input
-              v-if="isEditing"
-              type="text"
-              class="name"
-              :value="current.descriptor.name"
-              aria-label="Name"
-              @change="rename"
-            />
-            <h1 v-else class="name">{{ current.descriptor.name }}</h1>
-            <template v-if="isEditing">
-              <button type="button" @click="form = {}"><Icon name="plus" />Add a tile</button>
-              <select
-                :value="content.look ?? 'grid'"
-                aria-label="Layout"
-                @change="board!.choose(($event.target as HTMLSelectElement).value)"
-              >
-                <option value="grid">In a grid</option>
-                <option value="free">Placed freely</option>
-              </select>
-              <button type="button" aria-label="Remove this dashboard" title="Remove this dashboard" @click="remove">
-                <Icon name="trash" />
-              </button>
-              <button type="button" class="main" @click="editing = ''">Done</button>
-            </template>
-            <button v-else-if="canEdit" type="button" :disabled="!current.descriptor.online" @click="editing = currentId!">
-              <Icon name="pencil-simple" />Edit
-            </button>
-          </header>
           <p v-if="isEmpty" class="dim">
             {{ isEditing ? "Add the first tile." : canEdit ? "There are no tiles yet. Choose Edit to add some." : "There are no tiles yet." }}
           </p>
@@ -225,38 +271,104 @@ h2 {
 .dashboard {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: 0.75rem;
   align-content: start;
-  padding: 1rem 1.2rem 3rem;
-  /* Keep touch-friendly sizing for room tablets independent of workbench IDE density (DESIGN 14.18). */
-  font-size: 0.95rem;
-  line-height: 1.5;
-}
-.dashboard :deep(button.switch) {
-  width: 2.6rem;
-  height: 1.5rem;
-}
-.dashboard :deep(button.switch)::after {
-  left: 0.2rem;
-  width: 1rem;
-  height: 1rem;
-}
-.dashboard :deep(button.switch[aria-checked="true"])::after {
-  transform: translate(1.1rem, -50%);
-}
-header button {
-  min-height: 2.15rem;
+  min-height: 100%;
+  padding: 0 1.25rem 1.5rem;
+  container: dashboard / inline-size;
 }
 header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
   display: flex;
-  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
+  height: 3.75rem;
+  margin: 0 -1.25rem -0.25rem;
+  padding: 0 1.25rem;
+  background: var(--bg-canvas);
+}
+header nav {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  margin-left: -0.9rem;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+header nav a {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 3rem;
+  padding: 0 0.9rem;
+  border-radius: 0.85rem;
+  color: var(--dim);
+  font-size: 1.12rem;
+  font-weight: 500;
+}
+header nav a:hover {
+  text-decoration: none;
+}
+header nav a:active {
+  background: var(--track);
+}
+header nav a:focus-visible {
+  outline-offset: -2px;
+}
+header nav a[aria-current] {
+  color: var(--text);
+  font-size: 1.35rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.connection {
+  flex: none;
+  font-size: 0.95rem;
+}
+.connection.good {
+  width: 0.6rem;
+  height: 0.6rem;
+  margin: 0 0.4rem;
+  border-radius: 50%;
+  background: var(--good);
+}
+.connection.warn {
+  color: var(--warn);
+}
+header > button:not(.round),
+header > select,
+.name {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border-radius: 0.75rem;
+  --icon: 1.25rem;
 }
 .name {
   flex: 1;
-  min-width: 8rem;
-  font-size: 1.3rem;
+  width: 6rem;
+  min-width: 5rem;
+  font-size: 1.12rem;
   font-weight: 600;
+}
+/* Such as a phone. Nobody needs more room there, but it must be possible to come back. */
+@container dashboard (width < 480px) {
+  .alone {
+    display: none !important;
+  }
+}
+@container dashboard (width < 700px) {
+  header > button > span:not(.icon) {
+    display: none;
+  }
+  header > select {
+    width: 6.5rem;
+    padding: 0 0.4rem;
+  }
+  header > button:not(.round, .main) {
+    padding: 0 0.7rem;
+  }
 }
 </style>

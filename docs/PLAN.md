@@ -54,12 +54,6 @@ The steps, with what each should do and how it was tested, are in [archive/STEPS
 
 ## Larger things
 
-### Dashboard UI upgrade (room tablets & touch)
-
-Next visual review after the Workbench v2 upgrade (`DESIGN 14.18`). Dashboards currently inherit the shared dark/light palette and Phosphor icons while keeping their own touch-friendly density (`apps/dashboard/web/App.vue`). Review live dashboards separately, agree on a touch/room-tablet design philosophy and mockup in `docs/design/dashboards.md`, and then upgrade tiles, controls, and edit mode without affecting the IDE-dense workbench.
-
-**Done when** the agreed dashboard look is implemented, `bun run check` passes, and `node run.mjs dashboards tablet` pass without clipping or touch regressions.
-
 ### Behind a reverse proxy
 
 A proxy such as Nginx Proxy Manager or Caddy, on a server at home, gets certificates for all servers there. Devices then need no file for MiXion, and no port in the address. MiXion does not work behind one yet: pages are told to find the hub at port 7421, where the proxy is not.
@@ -133,6 +127,10 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 
 **Dashboards**
 - Panels that an agent makes, and tiles that it moves in and out of them
+- Whether a camera fills its tile or shows the whole picture, saved as a setting of the tile
+
+**The look**
+- A theme editor, where somebody chooses colours, first of all the yellow of lamps that are on (`--lit`)
 
 **Sound, video and phones**
 - Talking through the doorbell
