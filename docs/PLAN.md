@@ -19,7 +19,7 @@ The steps, with what each should do and how it was tested, are in [archive/STEPS
 | 10 | sound and voice | 14.11 to 14.14 | two tasks |
 | 11 | video from cameras | 14.15 | the large stream |
 | 11B | flows and nodes that an agent makes | 11.10 | |
-| 11C | the new look | 11.2, 14.2 | |
+| 11C | the new look | 11.2, 14.2, 14.18 | |
 | 11D | dashboards, scenes, agents that act for a person | 12.3, 14.16, 14.17 | a tablet in the kitchen |
 
 ## Not tried yet
@@ -53,6 +53,12 @@ The steps, with what each should do and how it was tested, are in [archive/STEPS
 - The same controls on dashboards
 
 ## Larger things
+
+### Dashboard UI upgrade (room tablets & touch)
+
+Next visual review after the Workbench v2 upgrade (`DESIGN 14.18`). Dashboards currently inherit the shared dark/light palette and Phosphor icons while keeping their own touch-friendly density (`apps/dashboard/web/App.vue`). Review live dashboards separately, agree on a touch/room-tablet design philosophy and mockup in `docs/design/dashboards.md`, and then upgrade tiles, controls, and edit mode without affecting the IDE-dense workbench.
+
+**Done when** the agreed dashboard look is implemented, `bun run check` passes, and `node run.mjs dashboards tablet` pass without clipping or touch regressions.
 
 ### Behind a reverse proxy
 

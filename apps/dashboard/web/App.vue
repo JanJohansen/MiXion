@@ -217,7 +217,7 @@ h2 {
 .group {
   border-color: transparent;
   background: none;
-  text-align: left;
+  justify-content: start;
 }
 .new {
   color: var(--accent);
@@ -228,6 +228,24 @@ h2 {
   gap: 1rem;
   align-content: start;
   padding: 1rem 1.2rem 3rem;
+  /* Keep touch-friendly sizing for room tablets independent of workbench IDE density (DESIGN 14.18). */
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.dashboard :deep(button.switch) {
+  width: 2.6rem;
+  height: 1.5rem;
+}
+.dashboard :deep(button.switch)::after {
+  left: 0.2rem;
+  width: 1rem;
+  height: 1rem;
+}
+.dashboard :deep(button.switch[aria-checked="true"])::after {
+  transform: translate(1.1rem, -50%);
+}
+header button {
+  min-height: 2.15rem;
 }
 header {
   display: flex;

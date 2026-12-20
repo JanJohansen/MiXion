@@ -126,6 +126,31 @@ try {
   await app("Administration").click();
   await page.getByRole("heading", { name: "Plugins" }).waitFor();
   await picture("admin");
+  const details = page.getByRole("button", { name: "Show or hide the details of Recorder", exact: true });
+  const isOpen = async () => (await details.getAttribute("aria-expanded")) === "true";
+  await check("a plugin shows one line", async () => !(await isOpen()));
+  await details.press("Enter");
+  await check("the keyboard opens it", async () => (await isOpen()) && (await page.locator('[data-plugin="recorder"] dl').isVisible()));
+
+  // --- Ctrl+K ---
+  await app("Flows").click();
+  await flows.getByLabel("Find a node").press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Quick open" });
+  await check("Ctrl+K in an app opens the palette, which has the keyboard", () => palette.getByRole("textbox").evaluate((field) => field === document.activeElement && document.hasFocus()));
+  const rows = await palette.locator(".row").count();
+  for (let i = 1; i < rows; i++) await page.keyboard.press("ArrowDown");
+  await check("the keys never choose something that cannot be seen", () =>
+    palette.locator(".results").evaluate((list) => {
+      const [chosen, around] = [list.querySelector(".active"), list].map((part) => part.getBoundingClientRect());
+      return list.scrollHeight > list.clientHeight && chosen.top >= around.top && chosen.bottom <= around.bottom + 1;
+    }));
+  await page.keyboard.type("hub/devices");
+  await check("another search begins at the top", () => palette.locator(".row").first().evaluate((row) => row.classList.contains("active")));
+  await picture("palette");
+  await page.keyboard.press("Enter");
+  await check("what was chosen is shown in the Explorer", () => page.frameLocator('iframe[title="Explorer"]').locator('[data-port="outs.devices"]').isVisible());
+  await check("and the palette is gone", () => palette.isHidden());
+  await picture("object");
 
   // --- Settings ---
   await app("Settings").click();
@@ -141,6 +166,11 @@ try {
   await picture("settings");
   await page.goto("http://localhost:7498/apps/home/");
   await check("it begins with the chosen app", async () => (await app("Recorder").getAttribute("aria-current")) === "page");
+
+  // --- As on a phone that lies down, where there is no room for all icons ---
+  await page.setViewportSize({ width: 844, height: 300 });
+  await app("Settings").click();
+  await check("Settings can be reached on a low page", () => page.getByLabel("Begin with").isVisible());
 
   // --- As on a phone ---
   await page.setViewportSize({ width: 390, height: 780 });

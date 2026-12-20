@@ -58,6 +58,8 @@ Tools: Bun, `bun test`, TypeScript in strict mode, and Vue 3 with Vite for the w
 - **An element that Vue moves in the page loses the focus,** so the next key goes nowhere. `Board.vue` gives it back when a tile has got another place in the order.
 - **A class in a component can also be one in [style.css](../packages/ui/src/style.css),** which all web apps use. `scoped` does not prevent that, so a tile with the class `panel` got a border that nobody had asked for.
 
+- **Something in a hidden part of a page is not there for a browser test.** Plugins in Administration are closed when the page is loaded again, so a test must open the line before it looks for settings, as `models.mjs` does.
+
 ## Pi and model servers
 
 - **An update of Pi is a change of its version** in [package.json](../connectors/pi/package.json), and its tests use the real Pi.

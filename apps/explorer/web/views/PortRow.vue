@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// One port of an object: its name, its links, and a place for its value or control.
+// One port of an object: its name, its links, and a place for its value or control (DESIGN 14.18).
 import type { PortKind, ResolvedType } from "@mixion/core";
-import { computed, ref } from "vue";
 import HistoryButton from "@mixion/ui/HistoryButton.vue";
+import Icon from "@mixion/ui/Icon.vue";
+import { computed, ref } from "vue";
 import { useStore } from "../store";
 import LinkDialog from "./LinkDialog.vue";
 import LinkLine from "./LinkLine.vue";
@@ -28,23 +29,28 @@ const links = computed(() => linksByPort.value.get(`${props.object}#${port.value
   <div class="row" :class="{ missing: isMissing }" :data-port="port">
     <div class="name">
       <b>{{ info.label ?? name }}</b>
-      <code v-if="info.label" class="dim">{{ name }}</code>
-      <small v-if="typeText" class="dim">{{ typeText }}</small>
+      <small class="mono muted">
+        <template v-if="info.label">{{ name }}<template v-if="typeText"> · </template></template>{{ typeText }}
+      </small>
     </div>
     <div class="content">
-      <p v-if="info.description" class="dim description">{{ info.description }}</p>
-      <p v-if="isMissing" class="dim">This object's program is older and does not have this port.</p>
+      <p v-if="info.description && kind !== 'calls'" class="muted description">{{ info.description }}</p>
+      <p v-if="isMissing" class="muted">This object's program is older and does not have this port.</p>
       <slot v-else />
-      <LinkLine
-        v-for="link in links"
-        :key="link.id"
-        :link
-        :side="kind === 'outs' || kind === 'events' ? 'from' : 'to'"
-      />
+      <div v-if="links.length > 0" class="link-pills">
+        <LinkLine
+          v-for="link in links"
+          :key="link.id"
+          :link
+          :side="kind === 'outs' || kind === 'events' ? 'from' : 'to'"
+        />
+      </div>
     </div>
     <div v-if="!isMissing" class="actions">
-      <HistoryButton v-if="item" :item :type :port />
-      <button type="button" class="quiet" @click="isLinking = true">Link…</button>
+      <HistoryButton v-if="item" :item :type :port compact />
+      <button type="button" class="quiet icon-only" title="Link…" aria-label="Link…" @click="isLinking = true">
+        <Icon name="link" />
+      </button>
     </div>
     <LinkDialog v-if="isLinking" :end="{ object, type, port }" @close="isLinking = false" />
   </div>
@@ -53,35 +59,48 @@ const links = computed(() => linksByPort.value.get(`${props.object}#${port.value
 <style scoped>
 .row {
   display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr) auto;
-  gap: 0.25rem 1.25rem;
+  grid-template-columns: 11.5rem minmax(0, 1fr) auto;
+  gap: 0.25rem 0.9rem;
   align-items: start;
-  padding: 0.7rem 1rem;
+  padding: 0.5rem 0.75rem;
 }
 .row + .row {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border-subtle);
 }
 .name {
   display: grid;
+  gap: 0.1rem;
   overflow-wrap: anywhere;
 }
+.name b {
+  font-weight: 500;
+}
 .name small {
+  font-size: 0.68rem;
   line-height: 1.3;
 }
 .content {
   display: grid;
-  gap: 0.45rem;
-  min-height: 1.5rem;
+  gap: 0.35rem;
+  min-width: 0;
+  min-height: 1.35rem;
 }
 .description {
-  font-size: 0.9rem;
+  font-size: 0.73rem;
+}
+.link-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
 }
 .actions {
   display: flex;
   justify-content: flex-end;
+  gap: 0.15rem;
+  --icon: 0.88rem;
 }
 .missing {
-  opacity: 0.6;
+  opacity: 0.55;
 }
 @media (max-width: 50rem) {
   .row {

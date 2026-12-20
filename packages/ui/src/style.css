@@ -1,30 +1,74 @@
 :root {
   color-scheme: light dark;
-  --back: light-dark(#f6f7f9, #14161a);
-  --panel: light-dark(#ffffff, #1c1f25);
-  /* Around everything: the icons of the apps, and the line at the bottom. */
-  --bar: light-dark(#ebeef3, #101216);
-  --text: light-dark(#1b1f27, #e7e9ee);
-  --dim: light-dark(#667085, #949cab);
-  --line: light-dark(#dfe3ea, #30353f);
-  --accent: light-dark(#2563eb, #5b8def);
-  --accent-back: light-dark(#e8effd, #24304a);
-  --good: light-dark(#15803d, #4ade80);
-  --warn: light-dark(#b45309, #fbbf24);
-  --bad: light-dark(#c62828, #f87171);
-  /* The kinds of nodes, see kinds.ts. */
-  --device: light-dark(#b45309, #fbbf24);
-  --logic: light-dark(#2563eb, #7aa7ff);
-  --time: light-dark(#7c3aed, #b794ff);
-  --ai: light-dark(#0f766e, #4fd1c5);
-  --show: light-dark(#be185d, #f98fc0);
-  --shared: light-dark(#15803d, #5fdc8f);
-  --own: light-dark(#475569, #a9b5c9);
-  font-family: system-ui, "Segoe UI", sans-serif;
-  font-size: 0.95rem;
-  line-height: 1.5;
-  color: var(--text);
-  background: var(--back);
+  /* --- Surface hierarchy (DESIGN 14.18) --- */
+  --bg-chrome: light-dark(#e9edf3, #0c0e12);
+  --bg-canvas: light-dark(#f5f7fa, #101318);
+  --bg-sidebar: light-dark(#eef1f6, #13171e);
+  --bg-surface: light-dark(#ffffff, #171b23);
+  --bg-elevated: light-dark(#f1f4f9, #1d222c);
+  --bg-active: light-dark(#e4e9f2, #252c38);
+
+  /* --- Hairline translucent borders --- */
+  --border-subtle: light-dark(rgb(15 23 42 / 0.08), rgb(255 255 255 / 0.07));
+  --border-default: light-dark(rgb(15 23 42 / 0.13), rgb(255 255 255 / 0.11));
+  --border-strong: light-dark(rgb(15 23 42 / 0.22), rgb(255 255 255 / 0.18));
+
+  /* --- Text --- */
+  --text-primary: light-dark(#141923, #e6eaf2);
+  --text-secondary: light-dark(#525e72, #98a2b3);
+  --text-muted: light-dark(#7c879b, #667085);
+
+  /* --- Accent & semantic status --- */
+  --accent: light-dark(#2563eb, #5890ff);
+  --accent-hover: light-dark(#1d4ed8, #70a0ff);
+  --accent-subtle: light-dark(rgb(37 99 235 / 0.1), rgb(88 144 255 / 0.14));
+  --accent-border: light-dark(rgb(37 99 235 / 0.35), rgb(88 144 255 / 0.42));
+  --accent-fg: light-dark(#ffffff, #0b101a);
+
+  --good: light-dark(#15803d, #3dd68c);
+  --good-subtle: light-dark(rgb(21 128 61 / 0.1), rgb(61 214 140 / 0.13));
+  --warn: light-dark(#b45309, #f5b942);
+  --warn-subtle: light-dark(rgb(180 83 9 / 0.11), rgb(245 185 66 / 0.14));
+  --bad: light-dark(#c62828, #f26d6d);
+  --bad-subtle: light-dark(rgb(198 40 40 / 0.1), rgb(242 109 109 / 0.14));
+
+  /* --- Legacy aliases for plugins and existing apps --- */
+  --bar: var(--bg-chrome);
+  --back: var(--bg-canvas);
+  --panel: var(--bg-surface);
+  --text: var(--text-primary);
+  --dim: var(--text-secondary);
+  --line: var(--border-subtle);
+  --accent-back: var(--accent-subtle);
+
+  /* --- Kinds of nodes (kinds.ts) --- */
+  --device: light-dark(#b45309, #f5b942);
+  --logic: light-dark(#2563eb, #6ca0ff);
+  --time: light-dark(#7c3aed, #b088ff);
+  --ai: light-dark(#0f766e, #3ecfb8);
+  --show: light-dark(#be185d, #f47ab3);
+  --shared: light-dark(#15803d, #4cd98b);
+  --own: light-dark(#475569, #9aa7bc);
+
+  /* --- Port direction badges --- */
+  --port-in: light-dark(#2563eb, #6ca0ff);
+  --port-out: light-dark(#15803d, #3dd68c);
+  --port-event: light-dark(#b45309, #f5b942);
+  --port-call: light-dark(#7c3aed, #b088ff);
+
+  /* --- Geometry & elevation --- */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-pop: light-dark(
+    0 12px 28px rgb(15 23 42 / 0.14),
+    0 12px 32px rgb(0 0 0 / 0.52)
+  );
+
+  font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+  -webkit-font-smoothing: antialiased;
 }
 /* Chosen in Settings. These are rules, since the build replaces light-dark() by variables that rules set. */
 :root[data-theme="light"] {
@@ -59,18 +103,41 @@
 }
 body {
   margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 h1,
 h2,
 h3 {
   margin: 0;
   line-height: 1.3;
+  letter-spacing: -0.015em;
 }
 h1 {
-  font-size: 1.5rem;
+  font-size: 1.15rem;
+  font-weight: 600;
 }
 h2 {
-  font-size: 1.05rem;
+  font-size: 0.92rem;
+  font-weight: 600;
 }
 p {
   margin: 0;
@@ -82,8 +149,9 @@ a {
 a:hover {
   text-decoration: underline;
 }
-code {
-  font-family: ui-monospace, "Cascadia Code", monospace;
+code,
+.mono {
+  font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 0.88em;
   overflow-wrap: anywhere;
 }
@@ -97,82 +165,279 @@ textarea {
 button,
 select,
 textarea,
-input:not([type="range"], [type="color"], [type="checkbox"]) {
-  padding: 0.3rem 0.65rem;
-  border: 1px solid var(--line);
-  border-radius: 0.45rem;
-  background: var(--panel);
+input:not([type="range"], [type="color"], [type="checkbox"], [type="radio"]) {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  transition: background 0.1s, border-color 0.1s, color 0.1s;
 }
 button {
   cursor: pointer;
+  background: var(--bg-elevated);
+  font-weight: 500;
 }
 button:hover:enabled {
-  border-color: var(--accent);
+  background: var(--bg-active);
+  border-color: var(--border-strong);
 }
 button:has(> .icon) {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  min-height: 2.15rem;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 1.65rem;
 }
 button.main {
   background: var(--accent);
   border-color: var(--accent);
-  color: light-dark(white, #10131a);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+button.main:hover:enabled {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 button.quiet {
   border-color: transparent;
   background: transparent;
-  color: var(--accent);
+  color: var(--text-secondary);
+}
+button.quiet:hover:enabled {
+  background: var(--bg-elevated);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+button.danger {
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 32%, transparent);
+  background: var(--bad-subtle);
+}
+button.danger:hover:enabled {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 20%, transparent);
+}
+button.icon-only {
+  width: 1.65rem;
+  height: 1.65rem;
+  min-height: 0;
+  padding: 0;
 }
 :disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 1.5px solid var(--accent);
   outline-offset: 1px;
 }
-input[type="range"],
-input[type="checkbox"] {
+input:not([type="range"], [type="color"], [type="checkbox"], [type="radio"]):focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
+}
+input[type="range"] {
   accent-color: var(--accent);
 }
 .dim {
-  color: var(--dim);
+  color: var(--text-secondary);
+}
+.muted {
+  color: var(--text-muted);
 }
 .problem {
   color: var(--bad);
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+.code-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.08rem 0.4rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.72rem;
+}
 .chip {
-  display: inline-block;
-  padding: 0.05rem 0.5rem;
-  border-radius: 1rem;
-  background: var(--accent-back);
-  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.06rem 0.48rem;
+  border-radius: 99px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+a.chip,
+.chip.accent {
+  background: var(--accent-subtle);
+  border-color: transparent;
+  color: var(--accent);
+}
+a.chip:hover {
+  text-decoration: none;
+  border-color: var(--accent-border);
+}
+.chip.good {
+  background: var(--good-subtle);
+  border-color: transparent;
+  color: var(--good);
 }
 .chip.warn {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--warn);
+  background: var(--warn-subtle);
+  border-color: transparent;
   color: var(--warn);
+}
+.chip.bad {
+  background: var(--bad-subtle);
+  border-color: transparent;
+  color: var(--bad);
 }
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.35rem;
   align-items: center;
 }
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.port-badge {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 16px;
+}
+.port-badge.ins {
+  color: var(--port-in);
+  background: color-mix(in srgb, var(--port-in) 14%, transparent);
+}
+.port-badge.outs {
+  color: var(--port-out);
+  background: color-mix(in srgb, var(--port-out) 14%, transparent);
+}
+.port-badge.events {
+  color: var(--port-event);
+  background: color-mix(in srgb, var(--port-event) 14%, transparent);
+}
+.port-badge.calls {
+  color: var(--port-call);
+  background: color-mix(in srgb, var(--port-call) 14%, transparent);
+}
 .panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 0.7rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
 }
 .view {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem;
+  gap: 1rem;
   align-content: start;
+}
+.sec-heading {
+  font-size: 0.69rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+/* Radio-backed segmented control (preserves native radio accessibility & label matching). */
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  gap: 2px;
+}
+.segmented label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+.segmented input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.segmented label:has(input:checked) {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), inset 0 0 0 1px var(--border-subtle);
+}
+.segmented label:has(input:focus-visible) {
+  outline: 1.5px solid var(--accent);
+}
+/* Search input with leading icon. */
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-box > .icon {
+  position: absolute;
+  left: 0.5rem;
+  color: var(--text-muted);
+  pointer-events: none;
+  --icon: 0.85rem;
+}
+.search-box input {
+  width: 100%;
+  padding-left: 1.65rem;
+  padding-right: 1.5rem;
+}
+.search-box .clear {
+  position: absolute;
+  right: 0.2rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  --icon: 0.8rem;
+}
+.search-box .clear:hover {
+  color: var(--text-primary);
+  background: var(--bg-elevated);
 }
 /* The lists in the side bars (Workbench.vue). */
 .side .list {
@@ -182,53 +447,57 @@ input[type="checkbox"] {
 }
 .side .item {
   display: grid;
-  padding: 0.3rem 0.5rem;
-  border-radius: 0.45rem;
+  padding: 0.28rem 0.5rem;
+  border-radius: var(--radius-sm);
   color: inherit;
+  text-decoration: none;
 }
 .side .item small {
-  color: var(--dim);
-  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-size: 0.72rem;
 }
 .side a.item:hover {
-  background: var(--back);
+  background: var(--bg-elevated);
   text-decoration: none;
 }
 .side a.item.selected {
-  background: var(--accent-back);
+  background: var(--accent-subtle);
+  color: var(--text-primary);
 }
 .side .warn {
   color: var(--warn);
-  font-size: 0.85rem;
+  font-size: 0.78rem;
 }
 
 button.switch {
   position: relative;
-  width: 2.6rem;
-  height: 1.5rem;
+  width: 2.15rem;
+  height: 1.2rem;
+  min-height: 0;
   padding: 0;
-  border-radius: 1rem;
-  border: 1px solid var(--dim);
-  background: transparent;
-  transition: background 0.15s;
+  border-radius: 99px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas);
+  transition: background 0.12s, border-color 0.12s;
+  flex: none;
 }
 button.switch::after {
   content: "";
   position: absolute;
   top: 50%;
-  left: 0.2rem;
-  width: 1rem;
-  height: 1rem;
+  left: 2px;
+  width: 0.82rem;
+  height: 0.82rem;
   border-radius: 50%;
-  background: var(--dim);
+  background: var(--text-secondary);
   transform: translateY(-50%);
-  transition: left 0.15s;
+  transition: transform 0.12s, background 0.12s;
 }
 button.switch[aria-checked="true"] {
   background: var(--accent);
   border-color: var(--accent);
 }
 button.switch[aria-checked="true"]::after {
-  left: 1.3rem;
+  transform: translate(0.95rem, -50%);
   background: white;
 }

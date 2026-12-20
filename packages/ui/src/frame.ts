@@ -60,6 +60,14 @@ export const isSideHidden = shared<boolean>("mixion-side-hidden", (saved) => sav
 export const isSideKey = ({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEvent): boolean =>
   key.toLowerCase() === "b" && (ctrlKey || metaKey) && !altKey && !shiftKey;
 
+/** Ctrl+K opens the quick-open command palette in the Host page (DESIGN 14.18). */
+export const isPaletteKey = ({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEvent): boolean =>
+  key.toLowerCase() === "k" && (ctrlKey || metaKey) && !altKey && !shiftKey;
+
 /** The page around an app sends this to it, when its side bar should be shown or hidden. */
 export const SIDE_EVENT = "mixion-side";
 export const toggleSideIn = (page: Window | null | undefined): void => void page?.dispatchEvent(new Event(SIDE_EVENT));
+
+/** An app inside a frame tells the Host page to open its command palette. */
+export const PALETTE_EVENT = "mixion-palette";
+export const openPaletteIn = (page: Window | null | undefined): void => void page?.dispatchEvent(new Event(PALETTE_EVENT));

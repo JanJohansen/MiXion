@@ -7,7 +7,7 @@ MiXion connects the devices at home, so that you can see and control them in a b
 1. Install [Bun](https://bun.sh), and get MiXion: `git clone https://github.com/JanJohansen/MiXion.git`
 2. In the folder `MiXion`, run `bun install`, and then `bun mixion start`.
 3. Open http://localhost:7400, and enter the **setup code** that the window with MiXion shows. This browser is now the administrator.
-4. Open **Administration**, at the bottom left, and approve the plugins that you want. Some then need settings, such as an address. These are good to begin with:
+4. Open **Administration**, at the bottom left, and approve the plugins that you want. Some then need settings, such as an address. Press a plugin to see its settings and what it contains. These are good to begin with:
 
 | Plugin | What it gives |
 |---|---|
@@ -34,7 +34,7 @@ The icons are to the far left, or at the bottom on a phone.
 | Recorder | what happened earlier |
 | Audio | voices, and the models for speech |
 
-**Settings,** at the bottom left, are only for the browser that you use: light or dark, the first app, the microphone and the speaker. Ctrl+B hides the side bar.
+**Settings,** at the bottom left, are only for the browser that you use: light or dark, the first app, the microphone and the speaker. Ctrl+B hides the side bar. **Ctrl+K** finds an app, a device or a page in Administration by its name.
 
 ## Make a dashboard
 

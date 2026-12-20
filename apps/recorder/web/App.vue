@@ -2,6 +2,7 @@
 // The history of all recorded ports, and the rules that tell what to record.
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
 import HistoryView from "@mixion/ui/HistoryView.vue";
+import Icon from "@mixion/ui/Icon.vue";
 import { useLists } from "@mixion/ui/lists";
 import { useRecorder } from "@mixion/ui/recorder";
 import RecordForm from "@mixion/ui/RecordForm.vue";
@@ -44,7 +45,13 @@ const current = computed(() => all.value.find(({ ref }) => ref === chosen.value)
           {{ ports === 1 ? "1 port is" : `${ports ?? 0} ports are` }} being recorded. The history takes {{ size ?? 0 }} MB.
         </p>
         <a href="#" class="item" :class="{ selected: !chosen }">Rules</a>
-        <input v-model="search" type="search" placeholder="Search" aria-label="Search" />
+        <div class="search-box">
+          <Icon name="magnifying-glass" />
+          <input v-model="search" type="search" placeholder="Search" aria-label="Search" />
+          <button v-if="search" type="button" class="clear" aria-label="Clear search" @click="search = ''">
+            <Icon name="x" />
+          </button>
+        </div>
         <div class="list">
           <a
             v-for="{ ref: id, item, port } in found"
@@ -66,9 +73,9 @@ const current = computed(() => all.value.find(({ ref }) => ref === chosen.value)
       <p v-else-if="!current" class="dim">There is no history for <code>{{ chosen }}</code>.</p>
       <article v-else :key="current.ref" class="view">
         <header>
-          <div>
+          <div class="title-row">
             <h1>{{ current.item.descriptor.name }}</h1>
-            <code class="dim">{{ current.port }}</code>
+            <code class="code-pill">{{ current.port }}</code>
           </div>
           <a :href="urlOf?.(current.item.descriptor.id)">Show in Explorer</a>
         </header>
@@ -85,12 +92,20 @@ const current = computed(() => all.value.find(({ ref }) => ref === chosen.value)
 header {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 .small,
 small {
-  font-size: 0.85rem;
+  font-size: 0.74rem;
 }
 small {
   color: var(--dim);

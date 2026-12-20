@@ -76,16 +76,17 @@ async function link(other: string) {
 dialog {
   width: min(36rem, calc(100vw - 2rem));
   max-height: 80vh;
-  padding: 1.25rem;
+  padding: 1.05rem 1.15rem;
   color: inherit;
+  box-shadow: var(--shadow-pop);
 }
 dialog[open] {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.75rem;
 }
 dialog::backdrop {
-  background: #0007;
+  background: rgb(0 0 0 / 0.55);
 }
 header {
   display: flex;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Conversations with AI models, whichever harness runs them (DESIGN 14.7).
 import { ApprovalGate, useStatus, useValue } from "@mixion/sdk/vue";
+import Icon from "@mixion/ui/Icon.vue";
 import { computed, onScopeDispose, ref } from "vue";
 import type { SessionInfo } from "../shared/select";
 import AgentForm from "./AgentForm.vue";
@@ -44,7 +45,13 @@ const BUSY = ["loading", "working"];
       </template>
       <template #side>
         <a :href="addressOf('new')" class="new">New conversation</a>
-        <input v-model="search" type="search" placeholder="Search" aria-label="Search" />
+        <div class="search-box">
+          <Icon name="magnifying-glass" />
+          <input v-model="search" type="search" placeholder="Search" aria-label="Search" />
+          <button v-if="search" type="button" class="clear" aria-label="Clear search" @click="search = ''">
+            <Icon name="x" />
+          </button>
+        </div>
         <div class="list">
           <component
             :is="isGroup(node, items) ? 'details' : 'div'"
@@ -122,16 +129,24 @@ const BUSY = ["loading", "working"];
 
 <style scoped>
 h2 {
-  padding: 0 0.5rem 0.2rem;
-  font-size: 0.85rem;
-  color: var(--dim);
+  padding: 0.25rem 0.5rem 0.15rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 .new {
-  padding: 0.4rem 0.65rem;
-  border-radius: 0.45rem;
+  padding: 0.32rem 0.6rem;
+  border-radius: var(--radius-sm);
   background: var(--accent);
-  color: light-dark(white, #10131a);
+  color: var(--accent-fg);
+  font-weight: 600;
   text-align: center;
+}
+.new:hover {
+  background: var(--accent-hover);
+  text-decoration: none;
 }
 small b:not(.warn) {
   color: var(--accent);

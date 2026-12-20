@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What only administrators can do, and Settings, which everybody has.
+// What only administrators can do, and Settings, which everybody has (DESIGN 14.2, 14.18).
 import Icon from "@mixion/ui/Icon.vue";
 import Workbench from "@mixion/ui/Workbench.vue";
 import { computed } from "vue";
@@ -23,26 +23,25 @@ const current = computed(() => VIEWS.find(({ path }) => path === props.path) ?? 
 </script>
 
 <template>
-  <Workbench v-if="path === SETTINGS" title="Settings" label="Settings" in-frame is-page>
-    <template #side>
-      <a :href="`#/${HOME}${SETTINGS}`" class="item selected"><Icon name="browser" />This browser</a>
-    </template>
+  <Workbench v-if="path === SETTINGS" title="Settings" label="Settings" in-frame :has-side="false" is-page>
     <SettingsView />
   </Workbench>
   <Workbench v-else title="Administration" label="Administration" in-frame is-page>
     <template v-if="isAdmin" #side>
-      <a
-        v-for="{ path: to, title, icon } in VIEWS"
-        :key="to"
-        :href="`#/${HOME}${to}`"
-        class="item"
-        :class="{ selected: to === current.path }"
-        :aria-current="to === current.path ? 'page' : undefined"
-      >
-        <Icon :name="icon" />
-        {{ title }}
-        <span v-if="to === '/devices' && waitingCount > 0" class="chip warn">{{ waitingCount }} waiting</span>
-      </a>
+      <div class="nav-list">
+        <a
+          v-for="{ path: to, title, icon } in VIEWS"
+          :key="to"
+          :href="`#/${HOME}${to}`"
+          class="item"
+          :class="{ selected: to === current.path }"
+          :aria-current="to === current.path ? 'page' : undefined"
+        >
+          <Icon :name="icon" />
+          <span>{{ title }}</span>
+          <span v-if="to === '/devices' && waitingCount > 0" class="chip warn">{{ waitingCount }}</span>
+        </a>
+      </div>
     </template>
     <p v-if="!isAdmin" class="dim">This browser does not have the permission to administer MiXion.</p>
     <component :is="current.view" v-else />
@@ -50,13 +49,23 @@ const current = computed(() => VIEWS.find(({ path }) => path === props.path) ?? 
 </template>
 
 <style scoped>
+.nav-list {
+  display: grid;
+  gap: 2px;
+  padding-top: 0.2rem;
+}
 .item {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
+  height: 1.85rem;
+  padding: 0 0.55rem;
+  font-weight: 500;
+  color: var(--text-secondary);
 }
 .item .icon {
-  color: var(--dim);
+  color: var(--text-muted);
+  --icon: 0.95rem;
 }
 .item.selected,
 .item.selected .icon {

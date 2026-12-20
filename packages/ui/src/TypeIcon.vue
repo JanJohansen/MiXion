@@ -20,13 +20,13 @@ const kind = computed(() => kindOf(type, category));
 
 <style scoped>
 .type-icon {
-  --icon: 66%;
+  --icon: 64%;
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: var(--type-icon, 1.6rem);
-  height: var(--type-icon, 1.6rem);
-  border-radius: 28%;
+  width: var(--type-icon, 1.3rem);
+  height: var(--type-icon, 1.3rem);
+  border-radius: 26%;
   vertical-align: middle;
   color: var(--kind);
   background: color-mix(in srgb, var(--kind) 14%, transparent);

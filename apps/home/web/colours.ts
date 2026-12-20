@@ -8,8 +8,8 @@ import { watchEffect } from "vue";
  * two of them, and the app gets the one that fits when it is installed. The bar at the top follows the page.
  */
 const LOOKS = {
-  light: { manifest: "manifest.webmanifest", bar: "#ebeef3" },
-  dark: { manifest: "manifest-dark.webmanifest", bar: "#101216" },
+  light: { manifest: "manifest.webmanifest", bar: "#e9edf3" },
+  dark: { manifest: "manifest-dark.webmanifest", bar: "#0c0e12" },
 };
 
 export function followLook(): void {

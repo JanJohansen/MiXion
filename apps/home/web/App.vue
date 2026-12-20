@@ -1,18 +1,19 @@
 <script setup lang="ts">
 // The icons of all web apps, and the chosen one in a frame beside them. An app that has been opened
-// stays open while others are shown, so nothing in it is lost.
+// stays open while others are shown, so nothing in it is lost (DESIGN 14.2, 14.18).
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
-import { firstApp, hasSound, isSideKey, toggleSideIn } from "@mixion/ui/frame";
+import { firstApp, hasSound, isPaletteKey, isSideKey, PALETTE_EVENT, theme, toggleSideIn } from "@mixion/ui/frame";
 import Icon from "@mixion/ui/Icon.vue";
-import { computed, ref, watch, watchEffect } from "vue";
+import { computed, onScopeDispose, ref, watch, watchEffect } from "vue";
 import { type Address, addressIn, hashOf, HOME, isSameAddress, parseAddress, SETTINGS, urlInFrame } from "./address";
+import CommandPalette from "./CommandPalette.vue";
 import { useRestart } from "./restart";
 import { useStore } from "./store";
 import TalkCorner from "./TalkCorner.vue";
 import { isUntrusted } from "./trust";
 import AdminView from "./views/AdminView.vue";
 
-const { apps, isAdmin, needsRestart, sound, waitingCount } = useStore();
+const { apps, isAdmin, lists, needsRestart, sound, waitingCount } = useStore();
 const { problem, isRestarting, restart } = useRestart();
 const status = useStatus();
 const STATUS_TEXT = { online: "", waiting: "", connecting: "Connecting…", offline: "No connection" };
@@ -36,6 +37,21 @@ watchEffect(() => {
 const needsCertificate = ref(false);
 void isUntrusted().then((is) => (needsCertificate.value = is));
 
+// --- Theme quick toggle in status bar ---
+const machineDark = matchMedia("(prefers-color-scheme: dark)");
+const systemDark = ref(machineDark.matches);
+const onMachineChange = () => (systemDark.value = machineDark.matches);
+machineDark.addEventListener("change", onMachineChange);
+onScopeDispose(() => machineDark.removeEventListener("change", onMachineChange));
+const isDark = computed(() => (theme.value === "system" ? systemDark.value : theme.value === "dark"));
+const toggleTheme = () => (theme.value = isDark.value ? "light" : "dark");
+
+// --- Command palette (Ctrl+K) ---
+const isPaletteOpen = ref(false);
+const onPalette = () => (isPaletteOpen.value = !isPaletteOpen.value);
+window.addEventListener(PALETTE_EVENT, onPalette);
+onScopeDispose(() => window.removeEventListener(PALETTE_EVENT, onPalette));
+
 // --- Frames ---
 
 /** The apps that have been opened, with the address that each of them started with. */
@@ -53,12 +69,19 @@ function choose(event: MouseEvent, isShown: boolean): void {
   event.preventDefault();
   toggleSideIn(current.value.app === HOME ? window : frames.get(current.value.app)?.contentWindow);
 }
-// When the keyboard is in this page, and not in the app. Administration hears it by itself.
-window.addEventListener("keydown", (event) => {
+// When the keyboard is in this page, and not in the app. Administration hears Ctrl+B by itself.
+const onKeyDown = (event: KeyboardEvent) => {
+  if (isPaletteKey(event)) {
+    event.preventDefault();
+    isPaletteOpen.value = !isPaletteOpen.value;
+    return;
+  }
   if (!isSideKey(event) || current.value.app === HOME) return;
   event.preventDefault();
   toggleSideIn(frames.get(current.value.app)?.contentWindow);
-});
+};
+window.addEventListener("keydown", onKeyDown);
+onScopeDispose(() => window.removeEventListener("keydown", onKeyDown));
 const titleOf = (title: string, isShown: boolean) => (isShown ? `${title}: show or hide the side bar` : title);
 
 // An app that has been built again since it was opened, for example after an update.
@@ -131,12 +154,13 @@ function onLoad(id: string): void {
         This device does not trust MiXion's certificate, so it cannot tell MiXion from a stranger.
         <a href="/certificate">Install the certificate</a>
       </span>
-      <button type="button" aria-label="Close" @click="needsCertificate = false"><Icon name="x" /></button>
+      <button type="button" class="quiet icon-only" aria-label="Close" @click="needsCertificate = false"><Icon name="x" /></button>
     </p>
     <div class="rest">
       <ApprovalGate>
         <div class="page">
           <nav aria-label="Apps">
+            <span class="brand" aria-hidden="true" title="MiXion">MX</span>
             <a
               v-for="{ id, title, icon } in apps"
               :key="id"
@@ -148,8 +172,10 @@ function onLoad(id: string): void {
             >
               <Icon v-if="icon" :name="icon" :filled="id === current.app" />
               <span v-else class="letter" aria-hidden="true">{{ title.slice(0, 1).toUpperCase() }}</span>
+              <span class="tip" aria-hidden="true">{{ title }}</span>
             </a>
             <span class="space" />
+            <span class="sep" aria-hidden="true" />
             <TalkCorner v-if="hasSound" @click="openLink" />
             <a
               v-if="isAdmin"
@@ -161,6 +187,7 @@ function onLoad(id: string): void {
             >
               <Icon name="shield-check" :filled="isInAdmin" />
               <span v-if="waitingCount > 0" class="badge" :title="`${waitingCount} waiting for approval`">{{ waitingCount }}</span>
+              <span class="tip" aria-hidden="true">Administration</span>
             </a>
             <a
               :href="`#/${HOME}${SETTINGS}`"
@@ -170,6 +197,7 @@ function onLoad(id: string): void {
               @click="choose($event, isInSettings)"
             >
               <Icon name="gear-six" :filled="isInSettings" />
+              <span class="tip" aria-hidden="true">Settings</span>
             </a>
           </nav>
 
@@ -190,10 +218,15 @@ function onLoad(id: string): void {
             </p>
           </div>
 
-          <footer :class="{ quiet: !STATUS_TEXT[status] && !(isAdmin && needsRestart) }">
+          <footer :class="{ quiet: !STATUS_TEXT[status] && !(isAdmin && needsRestart) && waitingCount === 0 }">
             <span v-if="STATUS_TEXT[status]" class="status" role="status">{{ STATUS_TEXT[status] }}</span>
             <span v-else class="online">Connected</span>
-            <a v-if="waitingCount > 0" :href="`#/${HOME}/devices`">{{ waitingCount === 1 ? "1 device waits" : `${waitingCount} devices wait` }} for approval</a>
+            <span v-if="!STATUS_TEXT[status] && lists.objects.value.size > 0" class="counts mono">
+              {{ lists.objects.value.size }} objects · {{ lists.links.value.size }} links
+            </span>
+            <a v-if="waitingCount > 0" :href="`#/${HOME}/devices`" class="waiting">
+              {{ waitingCount === 1 ? "1 device waits" : `${waitingCount} devices wait` }} for approval
+            </a>
             <span class="space" />
             <button
               v-if="isAdmin && needsRestart"
@@ -205,8 +238,16 @@ function onLoad(id: string): void {
             >
               {{ isRestarting ? "Restarting…" : "New version: restart" }}
             </button>
+            <button type="button" class="sb-btn" title="Quick open (Ctrl+K)" @click="isPaletteOpen = true">
+              <kbd>Ctrl+K</kbd> Quick open
+            </button>
+            <button type="button" class="sb-btn" title="Switch light or dark theme" @click="toggleTheme">
+              <Icon :name="isDark ? 'moon' : 'sun'" />
+              <span>{{ isDark ? "Dark" : "Light" }}</span>
+            </button>
           </footer>
         </div>
+        <CommandPalette :open="isPaletteOpen" @close="isPaletteOpen = false" />
       </ApprovalGate>
     </div>
   </div>
@@ -229,15 +270,9 @@ function onLoad(id: string): void {
   justify-content: space-between;
   gap: 1rem;
   margin: 0;
-  padding: 0.4rem 0.8rem;
+  padding: 0.35rem 0.75rem;
   border-bottom: 1px solid var(--warn);
-  background: var(--panel);
-}
-.certificate button {
-  flex: none;
-  border: 0;
-  background: none;
-  color: var(--dim);
+  background: var(--bg-surface);
 }
 .page {
   display: grid;
@@ -248,41 +283,93 @@ function onLoad(id: string): void {
 nav {
   display: flex;
   flex-direction: column;
-  width: 3.2rem;
+  align-items: center;
+  gap: 2px;
+  width: 2.9rem;
   padding: 0.35rem 0;
-  overflow: hidden auto;
-  background: var(--bar);
-  border-right: 1px solid var(--line);
-  scrollbar-width: none;
+  background: var(--bg-chrome);
+  border-right: 1px solid var(--border-subtle);
+  z-index: 10;
+}
+.brand {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  margin-bottom: 0.35rem;
+  border-radius: var(--radius-md);
+  background: var(--accent-subtle);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  user-select: none;
+}
+.sep {
+  width: 1.4rem;
+  height: 1px;
+  margin: 0.25rem 0;
+  background: var(--border-subtle);
 }
 nav a {
   position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  height: 2.9rem;
-  color: var(--dim);
-  --icon: 1.55rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  --icon: 1.2rem;
+  transition: color 0.1s, background 0.1s;
 }
 nav a:hover {
-  color: var(--text);
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  text-decoration: none;
 }
 nav a:focus-visible {
-  outline-offset: -3px;
+  outline-offset: -2px;
 }
 nav a[aria-current] {
-  color: var(--accent);
+  color: var(--text-primary);
+  background: var(--bg-elevated);
 }
 nav a[aria-current]::before {
   content: "";
   position: absolute;
-  inset: 0.55rem auto 0.55rem 0;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
+  left: -5px;
+  top: 0.45rem;
+  bottom: 0.45rem;
+  width: 2.5px;
+  border-radius: 0 2px 2px 0;
   background: var(--accent);
 }
+.tip {
+  position: absolute;
+  left: 2.75rem;
+  padding: 0.22rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-3px);
+  transition: opacity 0.08s ease 0s, transform 0.08s ease 0s;
+  box-shadow: var(--shadow-pop);
+  z-index: 30;
+}
+nav a:hover .tip {
+  opacity: 1;
+  transform: translateX(0);
+  transition-delay: 0.25s;
+}
 .letter {
-  font-size: 1.2rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 .space {
@@ -290,15 +377,17 @@ nav a[aria-current]::before {
 }
 .badge {
   position: absolute;
-  top: 0.25rem;
-  right: 0.4rem;
-  min-width: 1.1rem;
-  padding: 0 0.25rem;
-  border-radius: 1rem;
+  top: 0.15rem;
+  right: 0.15rem;
+  min-width: 0.9rem;
+  height: 0.9rem;
+  padding: 0 0.2rem;
+  border-radius: 99px;
   background: var(--warn);
-  color: var(--panel);
-  font-size: 0.7rem;
-  line-height: 1.1rem;
+  color: #0c0e12;
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 0.9rem;
   text-align: center;
 }
 .content {
@@ -313,37 +402,88 @@ iframe {
   border: 0;
 }
 .empty {
-  padding: 2rem;
+  padding: 1.5rem;
 }
 footer {
   display: flex;
   grid-column: 1 / -1;
   align-items: center;
-  gap: 1.2rem;
-  min-height: 1.6rem;
-  padding: 0 0.8rem;
-  background: var(--bar);
-  border-top: 1px solid var(--line);
-  color: var(--dim);
-  font-size: 0.8rem;
+  gap: 0.85rem;
+  height: 1.5rem;
+  padding: 0 0.65rem;
+  background: var(--bg-chrome);
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  user-select: none;
+}
+.online {
+  color: var(--text-primary);
 }
 .online::before {
   content: "";
   display: inline-block;
-  width: 0.45rem;
-  height: 0.45rem;
-  margin-right: 0.45rem;
+  width: 6px;
+  height: 6px;
+  margin-right: 0.35rem;
   border-radius: 50%;
   background: var(--good);
+}
+.counts {
+  color: var(--text-muted);
+}
+.waiting {
+  color: var(--warn);
 }
 .status {
   color: var(--warn);
 }
+.sb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.25rem;
+  min-height: 0;
+  padding: 0 0.35rem;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 400;
+  --icon: 0.78rem;
+}
+.sb-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+.sb-btn kbd {
+  padding: 0 0.25rem;
+  border-radius: 3px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+  font-size: 0.62rem;
+}
 .update {
-  margin: 0.15rem 0;
-  padding-block: 0;
+  height: 1.2rem;
+  min-height: 0;
+  padding: 0 0.45rem;
   border-color: var(--warn);
+  background: var(--warn-subtle);
   color: var(--warn);
+  font-size: 0.68rem;
+}
+/* Such as a phone that lies down. What scrolls cuts off the names beside the icons. */
+@media (max-height: 30rem) {
+  nav {
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+  .brand,
+  .tip {
+    display: none;
+  }
 }
 @media (max-width: 50rem) {
   .page {
@@ -355,29 +495,41 @@ footer {
   footer {
     grid-row: 2;
   }
-  footer.quiet {
+  footer.quiet,
+  .counts,
+  .sb-btn {
     display: none;
   }
   nav {
     flex-direction: row;
     grid-row: 3;
+    gap: 0;
     width: auto;
-    padding: 0 0 env(safe-area-inset-bottom);
+    padding: 0.2rem 0 calc(0.2rem + env(safe-area-inset-bottom));
     overflow: auto hidden;
     border: 0;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--border-subtle);
   }
-  nav a {
-    flex: 1 0 2.9rem;
-  }
+  .brand,
+  .sep,
+  .tip,
   nav .space {
     display: none;
   }
+  nav a {
+    flex: 1 0 2.75rem;
+    height: 2.5rem;
+    border-radius: 0;
+  }
+  nav a[aria-current] {
+    background: transparent;
+    color: var(--accent);
+  }
   nav a[aria-current]::before {
-    inset: 0 25% auto;
+    inset: -0.2rem 25% auto;
     width: auto;
-    height: 3px;
-    border-radius: 0 0 3px 3px;
+    height: 2.5px;
+    border-radius: 0 0 2px 2px;
   }
 }
 </style>

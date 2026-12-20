@@ -2,6 +2,7 @@
 // Voices, and the models for speech (DESIGN 14.11).
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
 import { SETTINGS_URL } from "@mixion/ui/frame";
+import Icon from "@mixion/ui/Icon.vue";
 import { computed, ref } from "vue";
 import ModelsView from "./ModelsView.vue";
 import NewVoice from "./NewVoice.vue";
@@ -22,9 +23,9 @@ const route = ref(readAddress());
 window.addEventListener("hashchange", () => (route.value = readAddress()));
 
 const pages = [
-  { view: "try", title: "Try it" },
-  { view: "voices", title: "Voices" },
-  { view: "models", title: "Models" },
+  { view: "try", title: "Try it", icon: "speaker-high" },
+  { view: "voices", title: "Voices", icon: "waveform" },
+  { view: "models", title: "Models", icon: "cpu" },
 ];
 const section = computed(() => (["voice", "new-voice"].includes(route.value.view) ? "voices" : route.value.view));
 </script>
@@ -36,16 +37,22 @@ const section = computed(() => (["voice", "new-voice"].includes(route.value.view
         <span v-if="status !== 'online'" class="warn">No connection</span>
       </template>
       <template #side>
-        <a
-          v-for="{ view, title } in pages"
-          :key="view"
-          :href="addressOf(view)"
-          class="item"
-          :class="{ selected: section === view }"
-        >
-          {{ title }}
-        </a>
-        <a :href="SETTINGS_URL" class="item">Microphone and speaker</a>
+        <div class="nav-list">
+          <a
+            v-for="{ view, title, icon } in pages"
+            :key="view"
+            :href="addressOf(view)"
+            class="item nav-item"
+            :class="{ selected: section === view }"
+          >
+            <Icon :name="icon" />
+            <span>{{ title }}</span>
+          </a>
+          <a :href="SETTINGS_URL" class="item nav-item">
+            <Icon name="microphone" />
+            <span>Microphone and speaker</span>
+          </a>
+        </div>
       </template>
       <VoicesView v-if="route.view === 'voices'" />
       <NewVoice v-else-if="route.view === 'new-voice'" />
@@ -90,5 +97,27 @@ const section = computed(() => (["voice", "new-voice"].includes(route.value.view
 }
 .warn {
   color: var(--warn);
+}
+.nav-list {
+  display: grid;
+  gap: 2px;
+  padding-top: 0.2rem;
+}
+.side .item.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 1.85rem;
+  padding: 0 0.55rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.side .item.nav-item .icon {
+  color: var(--text-muted);
+  --icon: 0.95rem;
+}
+.side .item.nav-item.selected,
+.side .item.nav-item.selected .icon {
+  color: var(--accent);
 }
 </style>

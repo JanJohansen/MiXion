@@ -17,3 +17,6 @@ dist/
 
 # Not a workspace, so it has its own
 /scripts/agentScripts/bun.lock
+
+# What Edge and Chrome leave when a test starts them here
+/debug.log

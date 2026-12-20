@@ -19,14 +19,14 @@ const fieldOf = (entry: Entry, name: string) => (entry.value as Record<string, J
 </script>
 
 <template>
-  <p v-if="entries.length === 0" class="dim">Nothing has happened yet.</p>
+  <p v-if="entries.length === 0" class="muted">Nothing has happened yet.</p>
   <ol v-else>
     <li v-for="entry in entries" :key="'gap' in entry ? `gap ${entry.from}` : `${entry.run} ${entry.seq}`">
-      <span v-if="'gap' in entry" class="dim">Events may be missing here</span>
+      <span v-if="'gap' in entry" class="muted">Events may be missing here</span>
       <template v-else>
-        <time class="dim">{{ formatTime(entry.time) }}</time>
+        <time class="muted mono">{{ formatTime(entry.time) }}</time>
         <span v-for="(field, key) in type.data" :key="key" class="field">
-          <span class="dim">{{ field.label ?? key }}</span>
+          <span class="muted">{{ field.label ?? key }}</span>
           <ValueView :type="field" :value="fieldOf(entry, String(key))" />
         </span>
       </template>
@@ -39,15 +39,24 @@ ol {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: grid;
 }
 li {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 1rem;
+  align-items: baseline;
+  gap: 0.15rem 0.9rem;
+  padding: 0.22rem 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.76rem;
+}
+li:last-child {
+  border-bottom: 0;
 }
 .field {
-  display: flex;
-  gap: 0.4rem;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
 }
 time {
   font-variant-numeric: tabular-nums;

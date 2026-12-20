@@ -21,7 +21,7 @@ try {
   await page.goto("http://localhost:7498"); await page.getByLabel("Setup code").fill(/setup code: (\S+)/.exec(out)[1]); await page.getByRole("button", { name: "Continue" }).click(); await sleep(500);
   await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Administration" }).click();
   const card = page.locator('[data-plugin="models"]'); await card.getByRole("button", { name: /Approve/ }).click(); await sleep(6000);
-  const open = async () => { if (!(await card.locator("details").evaluate((e) => e.open))) await card.locator("summary").click(); await sleep(200); };
+  const open = async () => { const row = card.getByRole("button", { name: /^Show or hide the details/ }); if ((await row.getAttribute("aria-expanded")) === "false") await row.click(); if (!(await card.locator("details").evaluate((e) => e.open))) await card.locator("summary").click(); await sleep(200); };
   await open(); await card.scrollIntoViewIfNeeded(); await page.screenshot({ path: here + "/s1.png" });
   const entries = () => card.locator("fieldset").evaluateAll((l) => l.map((e) => e.dataset.entry).join());
   ok("found:", await entries(), "| buttons:", (await card.getByRole("button").allInnerTexts()).join(" / "));

@@ -4,13 +4,14 @@
 import type { ResolvedType } from "@mixion/core";
 import { computed, nextTick, ref } from "vue";
 import HistoryView from "./HistoryView.vue";
+import Icon from "./Icon.vue";
 import type { ObjectItem } from "./lists";
 import { useRecorder } from "./recorder";
 import { isRecordable } from "./recording";
 import RecordForm from "./RecordForm.vue";
 import { portTypeOf } from "./text";
 
-const props = defineProps<{ item: ObjectItem; type: ResolvedType; port: string }>();
+const props = defineProps<{ item: ObjectItem; type: ResolvedType; port: string; compact?: boolean }>();
 
 const { recorder, about } = useRecorder();
 const dialog = ref<HTMLDialogElement>();
@@ -30,11 +31,22 @@ async function open() {
 </script>
 
 <template>
-  <button v-if="isShown" type="button" class="quiet" @click="open">{{ isRecorded ? "History…" : "Record…" }}</button>
+  <button
+    v-if="isShown"
+    type="button"
+    class="quiet"
+    :class="{ 'icon-only': compact, recorded: compact && isRecorded }"
+    :title="isRecorded ? 'History…' : 'Record…'"
+    :aria-label="isRecorded ? 'History…' : 'Record…'"
+    @click="open"
+  >
+    <Icon v-if="compact" name="clock" :filled="isRecorded" />
+    <template v-else>{{ isRecorded ? "History…" : "Record…" }}</template>
+  </button>
   <dialog v-if="isOpen" ref="dialog" class="panel" :aria-label="`History of ${port}`" @close="isOpen = false">
     <header>
       <h2>
-        {{ item.descriptor.name }} <code class="dim">{{ port }}</code>
+        {{ item.descriptor.name }} <code class="code-pill">{{ port }}</code>
       </h2>
       <button type="button" class="quiet" @click="dialog?.close()">Close</button>
     </header>
@@ -44,20 +56,24 @@ async function open() {
 </template>
 
 <style scoped>
+.recorded {
+  color: var(--accent);
+}
 dialog {
   width: min(54rem, calc(100vw - 2rem));
   max-height: 90vh;
-  padding: 1.25rem;
+  padding: 1.15rem;
   color: inherit;
   text-align: left;
+  box-shadow: var(--shadow-pop);
 }
 dialog[open] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.1rem;
+  gap: 1rem;
 }
 dialog::backdrop {
-  background: #0007;
+  background: rgb(0 0 0 / 0.55);
 }
 header {
   display: flex;

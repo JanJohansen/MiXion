@@ -50,3 +50,12 @@ test("Ctrl+B is for the side bar, and nothing else with it", () => {
   expect([press("b", "ctrl"), press("B", "meta")]).toEqual([true, true]);
   expect([press("b"), press("b", "ctrl", "shift"), press("b", "ctrl", "alt"), press("c", "ctrl")]).toEqual([false, false, false, false]);
 });
+
+test("Ctrl+K is for the quick-open palette, and nothing else with it", () => {
+  const press = (key: string, ...held: string[]) => {
+    const isHeld = (name: string) => held.includes(name);
+    return frame.isPaletteKey({ key, ctrlKey: isHeld("ctrl"), metaKey: isHeld("meta"), altKey: isHeld("alt"), shiftKey: isHeld("shift") } as KeyboardEvent);
+  };
+  expect([press("k", "ctrl"), press("K", "meta")]).toEqual([true, true]);
+  expect([press("k"), press("k", "ctrl", "shift"), press("k", "ctrl", "alt"), press("b", "ctrl")]).toEqual([false, false, false, false]);
+});
