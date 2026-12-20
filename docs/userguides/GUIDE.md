@@ -46,7 +46,7 @@ The icons are to the far left, or at the bottom on a phone.
 
 **A lamp** is turned on and off by pressing its name. Its slider also turns it on, and 0 turns it off.
 
-**On a wall:** the arrows at the top right hide the apps, so that only the dashboard is shown. A green dot tells that MiXion is connected. Press the arrows again to bring the apps back.
+**On a wall:** the arrows at the top right hide the apps, so that only the dashboard is shown. A green dot tells that MiXion is connected. Press the arrows again to bring the apps back. If you place the tiles freely, hide the side bar with Ctrl+B while you do it. Otherwise there is empty room at the right when the side bar is gone.
 
 **A camera** fills its tile. Press the picture to see all of it.
 

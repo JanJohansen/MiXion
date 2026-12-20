@@ -15,7 +15,7 @@ Last updated 2026-12-20. [README.md](README.md) tells what is in the other docum
 - **Built and used at home:** devices, flows, the Recorder, agents in Chat, voice, graphs, and the doorbell with video and sound. Since 2026-12-19 also a tablet with Android, with MiXion's own certificate, talking with an agent, and MiXion as an app.
 - **Built in the last days, and hardly used yet:** the new look, shared values, flows and dashboards that an agent makes, dashboards with scenes, permissions that follow the person who asks, and certificates from Let's Encrypt.
 - **Built last:** two looks. The **Workbench v2** is in all apps except the canvas of Flows, with Ctrl+K, an overview in the Explorer, and plugins that are one line each. **Dashboards** have one of their own, for a finger and for reading across a room, with the apps hidden if somebody wants that. See [design/look.md](design/look.md). Both have been tried in browser tests, and not yet used at home. The panels on dashboards, and the slider that turns a lamp on and off, have not been used with real lamps either.
-- **Nothing is half finished.** Everything is committed on `main`, the full check passes with 1044 tests, and no test is running.
+- **Nothing is half finished.** Everything is committed on `main` and pushed, the full check passes with 1044 tests, and no test is running.
 
 ## Next tasks, in this order
 
