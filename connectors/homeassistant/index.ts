@@ -9,6 +9,6 @@ const hub = createHub({
   uid: process.env.MIXION_UID ?? "plugin-homeassistant",
   name: process.env.MIXION_NAME ?? "Home Assistant",
   key: process.env.MIXION_KEY,
-  wants: { share: ["homeassistant.*", "Lamp", "Switchable", "TemperatureSensor"] },
+  wants: { share: ["homeassistant.*", "Lamp", "Switchable", "TemperatureSensor", "VideoSource"] },
 });
 await startConnector(hub, { url, token, include });

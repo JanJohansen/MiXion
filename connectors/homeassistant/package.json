@@ -15,7 +15,7 @@
     "icon": "./icon.svg",
     "server": "./index.ts",
     "permissions": {
-      "share": ["homeassistant.*", "Lamp", "Switchable", "TemperatureSensor"]
+      "share": ["homeassistant.*", "Lamp", "Switchable", "TemperatureSensor", "VideoSource"]
     },
     "settings": {
       "url": {
@@ -45,7 +45,7 @@
         "type": "boolean",
         "default": false,
         "label": "Include cameras",
-        "description": "Everybody who may read homeassistant.Camera can then watch them"
+        "description": "Everybody who may read homeassistant.Camera, or its parent type VideoSource, can then watch them"
       }
     }
   }

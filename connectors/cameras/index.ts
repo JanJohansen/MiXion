@@ -8,6 +8,6 @@ const hub = createHub({
   uid: process.env.MIXION_UID ?? "plugin-cameras",
   name: process.env.MIXION_NAME ?? "Cameras",
   key: process.env.MIXION_KEY,
-  wants: { share: ["cameras.*"] },
+  wants: { share: ["cameras.*", "VideoSource", "AudioSource"] },
 });
 await startConnector(hub, cameras);

@@ -53,14 +53,14 @@ The connector `homeassistant` makes the devices in [Home Assistant](https://www.
 - **Without a connection,** or if a device is unavailable, the values are stale and calls fail. The connector tries again by itself, but not if the token is refused, because Home Assistant can block addresses with many failed attempts.
 - **It answers for the history of its entities** (6.4), with what Home Assistant has, which is 10 days if nothing else is set up there. A time when a device could not be reached is a gap. Events have no history.
 - **Cameras give single JPEG pictures,** which are asked for one at a time, and only while somebody watches. There are at most 5 each second, and fewer if the camera needs longer. If one fails, the out `problem` tells why, and it is tried again after 1 second, then 2, 4 and so on, up to 30. If Home Assistant refuses the token for a picture, it is not tried again until somebody else begins to watch, since it can block the address. Only the picture is shared, and not its address or the token.
-- **A camera needs no new approval,** only the setting. Its type has no standard type above it, since the connector would then need another permission, and the lamps would stop until somebody had given it. Links only need the out `video` to fit.
+- **A camera needs no approval of its own,** only the setting. `homeassistant.Camera@1` extends the standard type `VideoSource@1`, so the connector has permission to share both.
 - `homeassistant.Connection@1` shows whether it works, and why not. It also counts the entities that are left out, by kind.
 
 ### 14.15 Cameras
 
 The connector `cameras` gets video and sound straight from cameras on the network, with RTSP. The doorbell from Reolink was the first. Cameras can also be in Home Assistant (14.5), which gives single pictures but needs no password for each camera.
 
-**Settings:** a list of cameras, as with model servers. Each has a name, an address such as `rtsp://192.168.1.20/h264Preview_01_sub`, a user and a password. Each camera is shared as `cameras.Camera@1`, with the outs `video`, `audio` and `problem`.
+**Settings:** a list of cameras, as with model servers. Each has a name, an address such as `rtsp://192.168.1.20/h264Preview_01_sub`, a user and a password. Each camera is shared as `cameras.Camera@1`, with the outputs `video`, `audio` and `error`. The type extends the standard types `VideoSource@1` and `AudioSource@1`. It tells the format of the video in a description and not with `formats`, since a type cannot change that of an inherited port (4.3). Each frame also tells its own format.
 
 - **Only while somebody watches or listens,** it is connected to the camera. Pictures and sound come over the same TCP connection, which also passes through Wi-Fi without lost packets.
 - **H.264 only,** passed on as the camera sends it, so the hub and the connector do little work. A camera that sends H.265 has a `problem` that tells to choose H.264 in its settings, or another stream. The small stream of a camera comes first. The large one is another address, and becomes a choice of quality when routes and formats can be asked for (10).

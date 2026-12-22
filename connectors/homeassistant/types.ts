@@ -110,11 +110,12 @@ export const TYPES = [
   {
     name: "homeassistant.Camera",
     version: 1,
+    extends: "VideoSource@1",
     description: "A camera. It gives single pictures, and only while somebody watches",
     icon: "video-camera",
     tags: ["camera", "video"],
     outs: {
-      video: { type: "video", formats: ["jpeg"] },
+      video: { type: "video", description: "Single pictures, as JPEG" },
       error: { type: "string", default: "", persist: false, description: "Why there are no pictures" },
     },
   },

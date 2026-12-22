@@ -301,6 +301,14 @@ export const STANDARD_TYPES = [
     },
   },
   {
+    name: "VideoSource",
+    version: 1,
+    description: "Something that produces video, such as a camera",
+    icon: "video-camera",
+    tags: ["video"],
+    outs: { video: "video" },
+  },
+  {
     name: "Collection",
     version: 1,
     description: "A long list that is read in pages",

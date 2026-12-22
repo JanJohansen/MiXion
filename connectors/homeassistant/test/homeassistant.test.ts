@@ -543,6 +543,13 @@ async function withCamera(): Promise<Trial> {
   return await connected({ include: { cameras: true } }, home);
 }
 
+test.concurrent("a camera is found as a VideoSource", async () => {
+  const { user } = await withCamera();
+  const found = user.discover("VideoSource");
+  await until(() => found.objects.length === 1);
+  expect(found.objects[0]!.id).toBe("plugin-homeassistant/camera.door");
+});
+
 test.concurrent("a camera is only asked for pictures while somebody watches", async () => {
   const { home, user, at } = await withCamera();
   await until(() => at("camera.door outs.error") === "");

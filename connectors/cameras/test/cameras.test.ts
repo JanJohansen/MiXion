@@ -211,6 +211,15 @@ async function start(options: FakeOptions = {}, settings: Partial<CameraSettings
 const video = (user: Hub) => user.object("plugin-cameras/door").port("outs.video");
 const audio = (user: Hub) => user.object("plugin-cameras/door").port("outs.audio");
 
+test.concurrent("the camera is found as a VideoSource and as an AudioSource", async () => {
+  const { user } = await start();
+  for (const type of ["VideoSource", "AudioSource"]) {
+    const found = user.discover(type);
+    await until(() => found.objects.length === 1);
+    expect(found.objects[0]!.id).toBe("plugin-cameras/door");
+  }
+});
+
 test.concurrent("the camera is only connected while somebody watches, and sends H.264", async () => {
   const { camera, user, at } = await start();
   await until(() => at("outs.error") === "");

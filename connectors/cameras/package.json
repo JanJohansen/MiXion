@@ -15,7 +15,7 @@
     "icon": "./icon.svg",
     "server": "./index.ts",
     "permissions": {
-      "share": ["cameras.*"]
+      "share": ["cameras.*", "VideoSource", "AudioSource"]
     },
     "settings": {
       "cameras": {
