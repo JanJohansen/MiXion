@@ -111,9 +111,9 @@ export function describePermissions(permissions: Permissions): string[] {
   const lines = ACTIONS.filter((action) => permissions[action].length > 0).map(
     (action) => `${TEXTS[action]}: ${permissions[action].join(", ")}`,
   );
-  if (permissions.record) lines.push("record the history of other devices");
+  if (permissions.record) lines.push("record the history of other clients");
   if (permissions.code) lines.push("WRITE CODE THAT RUNS IN THE FLOW SERVER");
   if (permissions.system) lines.push("LET PROGRAMS CHANGE FILES AND RUN COMMANDS ON THIS MACHINE");
-  if (permissions.admin) lines.push("APPROVE DEVICES AND CHANGE PERMISSIONS");
+  if (permissions.admin) lines.push("APPROVE CLIENTS AND CHANGE PERMISSIONS");
   return lines.length > 0 ? lines : ["nothing"];
 }

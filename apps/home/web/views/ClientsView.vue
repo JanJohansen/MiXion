@@ -1,15 +1,15 @@
 <script setup lang="ts">
-// Approves devices, and changes what they may do (DESIGN 12.1, 14.18).
+// Approves clients, and changes what they may do (DESIGN 12.1, 14.18).
 import { joinPermissions, type Permissions } from "@mixion/core";
 import { formatTime } from "@mixion/ui/text";
 import { computed, nextTick, ref } from "vue";
 import { describePermissions } from "../logic";
-import { type DeviceRequest, useStore } from "../store";
+import { type ClientRequest, useStore } from "../store";
 import PermissionForm from "./PermissionForm.vue";
 
-const { hub, lists, devices, requests, mandates, deviceCalls } = useStore();
+const { hub, lists, clients, requests, mandates, clientCalls } = useStore();
 const problem = ref("");
-/** The uid of the device whose permissions are being changed. */
+/** The uid of the client whose permissions are being changed. */
 const edited = ref("");
 const pendingRemove = ref<{ uid: string; name: string; message: string } | null>(null);
 const confirmDialog = ref<HTMLDialogElement>();
@@ -22,14 +22,14 @@ const REASONS = {
 };
 
 const sortedRequests = computed(() => Object.entries(requests.value).sort(([, a], [, b]) => a.time - b.time));
-const sortedDevices = computed(() =>
-  Object.entries(devices.value).sort(([, a], [, b]) => a.name.localeCompare(b.name)),
+const sortedClients = computed(() =>
+  Object.entries(clients.value).sort(([, a], [, b]) => a.name.localeCompare(b.name)),
 );
 /** What it has already is kept, unless the administrator changes that. */
-const suggestion = ({ uid, wants }: DeviceRequest) => {
-  const device = devices.value[uid];
+const suggestion = ({ uid, wants }: ClientRequest) => {
+  const client = clients.value[uid];
   // A hub from before has fewer kinds, and must not be sent the others.
-  return device && "edit" in wants ? joinPermissions(device.permissions, wants) : wants;
+  return client && "edit" in wants ? joinPermissions(client.permissions, wants) : wants;
 };
 
 async function attempt(action: () => Promise<unknown>) {
@@ -42,13 +42,13 @@ async function attempt(action: () => Promise<unknown>) {
   }
 }
 const approve = (id: string, permissions: Permissions) =>
-  attempt(() => deviceCalls.approve({ id, permissions }));
-const refuse = (id: string) => attempt(() => deviceCalls.refuse({ id }));
+  attempt(() => clientCalls.approve({ id, permissions }));
+const refuse = (id: string) => attempt(() => clientCalls.refuse({ id }));
 const change = (uid: string, permissions: Permissions) =>
-  attempt(() => deviceCalls.change({ uid, permissions }));
+  attempt(() => clientCalls.change({ uid, permissions }));
 async function askRemove(uid: string, name: string) {
   const flows = Object.entries(mandates.value)
-    .filter(([, { device }]) => device === uid)
+    .filter(([, { client }]) => client === uid)
     .map(([id]) => lists.objects.value.get(id)?.descriptor.name ?? id);
   const stops =
     flows.length > 0
@@ -66,16 +66,16 @@ function confirmRemove() {
   const target = pendingRemove.value;
   confirmDialog.value?.close();
   pendingRemove.value = null;
-  if (target) void attempt(() => deviceCalls.remove({ uid: target.uid }));
+  if (target) void attempt(() => clientCalls.remove({ uid: target.uid }));
 }
 </script>
 
 <template>
   <div class="view">
     <header class="top">
-      <h1>Devices</h1>
+      <h1>Clients</h1>
       <span v-if="sortedRequests.length > 0" class="chip warn">{{ sortedRequests.length }} waiting</span>
-      <span class="chip">{{ sortedDevices.length }} approved</span>
+      <span class="chip">{{ sortedClients.length }} approved</span>
     </header>
     <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
 
@@ -93,7 +93,7 @@ function confirmRemove() {
           </div>
           <div v-if="request.code" class="code">
             <span class="mono">{{ request.code }}</span>
-            <small class="muted">The device must show the same code</small>
+            <small class="muted">The client must show the same code</small>
           </div>
           <span v-else class="dim">{{ describePermissions(request.wants) }}</span>
         </div>
@@ -111,28 +111,28 @@ function confirmRemove() {
     <section>
       <h2 class="sec-heading">Approved</h2>
       <div class="panel">
-        <div v-for="[uid, device] in sortedDevices" :key="uid" class="device" :data-device="uid">
+        <div v-for="[uid, client] in sortedClients" :key="uid" class="client" :data-client="uid">
           <div class="head">
             <div class="info">
               <div class="title-line">
-                <span class="dot" :style="{ color: device.online ? 'var(--good)' : 'var(--text-muted)' }" />
-                <b>{{ device.name }}</b>
+                <span class="dot" :style="{ color: client.online ? 'var(--good)' : 'var(--text-muted)' }" />
+                <b>{{ client.name }}</b>
                 <code class="code-pill">{{ uid }}</code>
                 <span v-if="uid === hub.uid" class="chip accent">this browser</span>
               </div>
-              <p class="dim perms">{{ describePermissions(device.permissions) }}</p>
+              <p class="dim perms">{{ describePermissions(client.permissions) }}</p>
               <small class="muted">{{
-                device.online ? "Connected" : `Last seen ${formatTime(device.seen)}`
+                client.online ? "Connected" : `Last seen ${formatTime(client.seen)}`
               }}</small>
             </div>
             <div v-if="edited !== uid" class="chips">
               <button type="button" class="quiet" @click="edited = uid">Change…</button>
-              <button type="button" class="quiet remove-btn" @click="askRemove(uid, device.name)">Remove…</button>
+              <button type="button" class="quiet remove-btn" @click="askRemove(uid, client.name)">Remove…</button>
             </div>
           </div>
           <PermissionForm
             v-if="edited === uid"
-            :permissions="device.permissions"
+            :permissions="client.permissions"
             button="Save"
             @submit="change(uid, $event)"
             @cancel="edited = ''"
@@ -168,10 +168,10 @@ section {
   padding: 0.85rem 1rem;
   border-color: color-mix(in srgb, var(--warn) 45%, transparent);
 }
-.device {
+.client {
   padding: 0.65rem 0.9rem;
 }
-.device + .device {
+.client + .client {
   border-top: 1px solid var(--border-subtle);
 }
 .head {

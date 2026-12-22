@@ -64,7 +64,7 @@ async function offerNotes(hub: TestHub) {
   const removed: string[] = [];
   const type = await hub.defineType(NOTE);
   await hub.offer(type, { persist: true }, (note, { by }) => {
-    made.push({ id: note.id, text: note.ins.text.value, by: by.device });
+    made.push({ id: note.id, text: note.ins.text.value, by: by.client });
     return () => removed.push(note.id);
   });
   return { made, removed };

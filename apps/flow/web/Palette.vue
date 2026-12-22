@@ -2,7 +2,7 @@
 // Everything that can be put into a flow: what others offer to create, and all live objects.
 import { useOpenGroups } from "@mixion/ui/groups";
 import GroupTitle from "@mixion/ui/GroupTitle.vue";
-import { groupByDevice, matchesText } from "@mixion/ui/text";
+import { groupByClient, matchesText } from "@mixion/ui/text";
 import TypeIcon from "@mixion/ui/TypeIcon.vue";
 import { computed, ref } from "vue";
 import { type FlowNode, isShared } from "../shared/flow";
@@ -25,7 +25,7 @@ export interface PaletteItem {
 const emit = defineEmits<{ add: [item: PaletteItem] }>();
 
 /** Flows cannot be nodes yet, and the flow server may not use the others. */
-const HIDDEN = ["Flow@1", "Devices@1", "Plugins@1", "Network@1", "Flows@1", "Functions@1", "SharedValues@1", "ScenesMaker@1", "Dashboard@1"];
+const HIDDEN = ["Flow@1", "Clients@1", "Plugins@1", "Network@1", "Flows@1", "Functions@1", "SharedValues@1", "ScenesMaker@1", "Dashboard@1"];
 
 const { lists, around } = useStore();
 const search = ref("");
@@ -57,8 +57,8 @@ const groups = computed(() => {
       })),
     },
     ...[...operators].sort(([a], [b]) => a.localeCompare(b)).map(([title, items]) => ({ title, items })),
-    ...groupByDevice(devices.filter((item) => !isOurs(item))).map(({ device, items }) => ({
-      title: device,
+    ...groupByClient(devices.filter((item) => !isOurs(item))).map(({ client, items }) => ({
+      title: client,
       items: items.map(({ descriptor: { id, name, type, lineage, labels } }): PaletteItem => ({
         id,
         label: name,

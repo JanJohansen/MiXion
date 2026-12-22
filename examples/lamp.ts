@@ -17,7 +17,7 @@ const lamp = await hub.share("Lamp@1", { key: "lamp", name: `${name} lamp`, labe
 /** A lamp that is off gives no light, but remembers what it was asked for. */
 const showBrightness = () => lamp.outs.brightness.set(lamp.ins.on.value ? lamp.ins.brightness.value : 0);
 lamp.ins.on.onChange((on, { by, source }) => {
-  console.log(`${on ? "On" : "Off"}, by ${source ?? by.device}`);
+  console.log(`${on ? "On" : "Off"}, by ${source ?? by.client}`);
   lamp.outs.on.set(on);
   showBrightness();
 });

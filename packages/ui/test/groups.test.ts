@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { groupObjects, isOpen, isOrder, readChoices } from "../src/groups";
 
-const ids = (count: number, device: string) => Array.from({ length: count }, (_, i) => ({ id: `${device}/${i}` }));
+const ids = (count: number, client: string) => Array.from({ length: count }, (_, i) => ({ id: `${client}/${i}` }));
 
 test("a large group is closed, until somebody opens it or looks for something", () => {
   const few = { title: "chat", items: ids(20, "chat") };

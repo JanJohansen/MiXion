@@ -121,9 +121,9 @@ test("a folder that may not be changed, and a skill without the permission `code
   expect(await a.outs.canEdit.get()).toBe(false);
 
   const gate = {
-    enter: (session: Session) => session.admit({ device: session.uid }),
+    enter: (session: Session) => session.admit({ client: session.uid }),
     leave: () => {},
-    permissionsOf: ({ device }: { device: string }) => (device === "user" ? { ...NOTHING, read: ["*"], control: ["*"] } : EVERYTHING),
+    permissionsOf: ({ client }: { client: string }) => (client === "user" ? { ...NOTHING, read: ["*"], control: ["*"] } : EVERYTHING),
   } as unknown as Gate;
   const broker = new Broker({ onWarning: () => {}, gate });
   const { put, begin, user, folder } = await setUp({}, broker);

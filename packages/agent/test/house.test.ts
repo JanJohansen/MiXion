@@ -189,9 +189,9 @@ async function setUp(act: (question: Question) => Promise<void>, { usesTools = t
   const own: Record<string, Partial<Permissions>> = {};
   const gate = {
     isAgent: (id: string) => Object.hasOwn(own, id),
-    permissionsOf: ({ device, agent }: Identity) => (agent ? { ...NOTHING, ...own[agent] } : may[device] ? { ...NOTHING, ...may[device] } : EVERYTHING),
+    permissionsOf: ({ client, agent }: Identity) => (agent ? { ...NOTHING, ...own[agent] } : may[client] ? { ...NOTHING, ...may[client] } : EVERYTHING),
     ask: () => "denied",
-    enter: (session: Session) => session.admit({ device: session.uid }),
+    enter: (session: Session) => session.admit({ client: session.uid }),
     leave: () => {},
   } as unknown as Gate;
   const { broker } = await furnish(new Broker({ onWarning: () => {}, gate }));

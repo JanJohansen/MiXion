@@ -61,7 +61,7 @@ describe("a permission for a type", () => {
     }
   });
 
-  test("a device that may share its own types cannot use them to pass for something else", () => {
+  test("a client that may share its own types cannot use them to pass for something else", () => {
     expect(may("share", ["evil.*"], "evil.Plain@1")).toBeTrue();
     expect(may("share", ["evil.*"], "evil.Lock@1")).toBeFalse();
     expect(may("share", ["evil.Plain"], "evil.Plain@2")).toBeFalse();
@@ -79,8 +79,8 @@ describe("a permission for a type", () => {
     expect(missing(["Lamp"], "acme.Lamp@1")).toEqual([]);
   });
 
-  test("only administrators can approve devices and plugins", () => {
-    for (const type of ["Devices@1", "Plugins@1", "Network@1"]) {
+  test("only administrators can approve clients and plugins", () => {
+    for (const type of ["Clients@1", "Plugins@1", "Network@1"]) {
       const { lineage } = registry.get(type)!;
       for (const action of ["read", "control", "share", "create"] as const) {
         expect(isPermitted({ ...EVERYTHING, admin: false }, action, lineage, registry)).toBeFalse();
@@ -96,8 +96,8 @@ describe("a permission for a type", () => {
       expect(isPermitted({ ...NOTHING, code: true }, action, lineage, registry)).toBeTrue();
       expect(isPermitted({ ...NOTHING, admin: true }, action, lineage, registry)).toBeTrue();
     }
-    const devices = registry.get("Devices@1")!.lineage;
-    expect(isPermitted({ ...EVERYTHING, admin: false }, "read", devices, registry)).toBeFalse();
+    const clients = registry.get("Clients@1")!.lineage;
+    expect(isPermitted({ ...EVERYTHING, admin: false }, "read", clients, registry)).toBeFalse();
     const wanted = { ...NOTHING, code: true };
     expect(isNothing(permissionsBeyond(wanted, NOTHING))).toBeFalse();
     expect(isNothing(permissionsBeyond(wanted, { ...NOTHING, admin: true }))).toBeTrue();
@@ -151,14 +151,14 @@ type Client = {
 class TestGate implements Gate {
   readonly permissions = new Map<string, Permissions>();
   readonly asked: string[][] = [];
-  identify = (uid: string): Identity => ({ device: uid });
+  identify = (uid: string): Identity => ({ client: uid });
   enter(session: Session): void {
     session.admit(this.identify(session.uid));
   }
   leave(): void {}
   setUp(): void {}
-  permissionsOf({ device, user }: Identity): Permissions {
-    return this.permissions.get(user ? `${device}/${user}` : device) ?? NOTHING;
+  permissionsOf({ client, user }: Identity): Permissions {
+    return this.permissions.get(user ? `${client}/${user}` : client) ?? NOTHING;
   }
   ask(_: Session, types: string[]): "awaiting_approval" {
     this.asked.push(types);
@@ -172,7 +172,7 @@ function setUp(permissions: Record<string, Partial<Permissions>>) {
   const broker = new Broker({
     gate,
     removeAfterMs: 5,
-    onAudit: ({ by, action, target }) => audit.push(`${by.user ?? by.device} ${action} ${target}`),
+    onAudit: ({ by, action, target }) => audit.push(`${by.user ?? by.client} ${action} ${target}`),
   });
   const permit = (who: string, given: Partial<Permissions>) => gate.permissions.set(who, { ...NOTHING, ...given });
   for (const [who, given] of Object.entries(permissions)) permit(who, given);
@@ -215,7 +215,7 @@ function setUp(permissions: Record<string, Partial<Permissions>>) {
 
 const LOCK = { name: "acme.DoorLock", version: 1, extends: ["Switchable@1"], events: { opened: {} } };
 
-describe("a device cannot", () => {
+describe("a client cannot", () => {
   test("do anything beyond its permissions", async () => {
     const { connect, gate, permit, broker } = setUp({
       owner: { share: ["*"] },
@@ -386,14 +386,14 @@ test("a user is another kind of identity, and the checks are the same", async ()
   const owner = connect("owner");
   await owner.ask({ op: "share", key: "lamp", type: "Lamp@1" });
   const as = (user: string) => {
-    gate.identify = (device) => ({ device, user });
+    gate.identify = (client) => ({ client, user });
     return connect("tablet");
   };
   const [anna, bo] = [as("anna"), as("bo")];
   const set = { op: "set", object: "owner/lamp", port: "ins.on", value: true };
   expect(await anna.ask(set)).toBe("ok");
   expect(await bo.ask(set)).toBe("denied");
-  expect(owner.log.find(({ op }) => op === "set").by).toEqual({ device: "tablet", user: "anna" });
+  expect(owner.log.find(({ op }) => op === "set").by).toEqual({ client: "tablet", user: "anna" });
   expect(audit).toEqual(["anna set owner/lamp#ins.on"]);
 });
 
@@ -530,7 +530,7 @@ describe("a program that acts for whoever asks", () => {
     expect(await harness.ask({ ...tiles, ...forUser })).toBe("denied");
     // The limit of the harness itself.
     expect(await harness.ask({ op: "set", object: "owner/switch", port: "ins.on", value: true, ...forUser })).toBe("denied");
-    expect(owner.log.findLast(({ op }) => op === "set")).toMatchObject({ by: { device: "user" }, through: { device: "harness" } });
+    expect(owner.log.findLast(({ op }) => op === "set")).toMatchObject({ by: { client: "user" }, through: { client: "harness" } });
     expect(audit).toContain("user set owner/lamp#ins.on");
 
     await maker.ask(ask);
@@ -596,13 +596,13 @@ describe("a program that acts for whoever asks", () => {
       harness.session.receive({ op: "pass.end", pass });
       expect(await harness.ask({ op: "mandate", object: "harness/session", pass })).toBe("denied");
       expect(await harness.ask({ ...on, ...forIt })).toBe("ok");
-      expect(owner.log.findLast(({ op }) => op === "set")).toMatchObject({ by: { device: "user" }, through: { device: "harness" } });
+      expect(owner.log.findLast(({ op }) => op === "set")).toMatchObject({ by: { client: "user" }, through: { client: "harness" } });
       expect(await harness.ask({ ...tiles, ...forIt })).toBe("denied");
       expect(await guest.ask({ ...on, ...forIt })).toBe("denied"); // Nobody else can use it.
       await user.ask(ask);
       expect(await harness.ask({ op: "mandate", object: "owner/lamp", pass: passOf(harness) })).toBe("denied");
 
-      broker.endMandate({ device: "maker" }, "harness/session");
+      broker.endMandate({ client: "maker" }, "harness/session");
       expect(await harness.ask({ ...on, ...forIt })).toBe("denied");
       await mandate(user);
       harness.session.receive({ op: "remove", object: "harness/session" });
@@ -621,14 +621,14 @@ describe("a program that acts for whoever asks", () => {
       expect(await harness.ask(link)).toBe("denied"); // A guest may only use lamps.
       await mandate(user);
       expect(await harness.ask(link)).toBe("ok");
-      expect(links()).toMatchObject([{ createdBy: { device: "user" }, through: { device: "harness" }, mandate: "harness/session" }]);
+      expect(links()).toMatchObject([{ createdBy: { client: "user" }, through: { client: "harness" }, mandate: "harness/session" }]);
       permit("user", { read: ["*"] });
       expect(problem()).toBe("denied");
       permit("user", { read: ["*"], control: ["*"] });
       expect(problem()).toBeUndefined();
 
       await mandate(guest);
-      expect([problem(), links()[0]!.createdBy.device]).toEqual(["denied", "guest"]);
+      expect([problem(), links()[0]!.createdBy.client]).toEqual(["denied", "guest"]);
       await mandate(user);
       expect(problem()).toBeUndefined();
       permit("harness", { share: ["*"], read: ["*"], act: ["Lamp"] });
@@ -638,7 +638,7 @@ describe("a program that acts for whoever asks", () => {
       // Also after a restart.
       const stored = JSON.parse(JSON.stringify(broker.snapshot()));
       expect(new Broker({ stored, gate: broker.gate! }).snapshot()).toMatchObject({ links: links(), mandates: broker.mandates() });
-      broker.endMandate({ device: "maker" }, "harness/session");
+      broker.endMandate({ client: "maker" }, "harness/session");
       expect(problem()).toBe("denied");
       // What it made for somebody can always be taken back.
       expect(await harness.ask({ op: "unlink", link: links()[0]!.id })).toBe("ok");
@@ -666,12 +666,12 @@ describe("a program that acts for whoever asks", () => {
         return harness.ask({ ...message, pass: passOf(harness), agent: "owner/agent" });
       };
       expect(await asAgent(user, on)).toBe("ok"); // It has none, so the person counts.
-      expect(owner.log.findLast(({ op }) => op === "set").by).toEqual({ device: "user" });
+      expect(owner.log.findLast(({ op }) => op === "set").by).toEqual({ client: "user" });
 
       agents["owner/agent"] = { ...NOTHING, read: ["*"], edit: ["acme.*"] };
       expect(await asAgent(user, on)).toBe("denied");
       expect(await asAgent(guest, tiles)).toBe("ok"); // It may do more than a guest.
-      expect(owner.log.findLast(({ op }) => op === "set").by).toEqual({ device: "guest", agent: "owner/agent" });
+      expect(owner.log.findLast(({ op }) => op === "set").by).toEqual({ client: "guest", agent: "owner/agent" });
       expect(await guest.ask({ ...tiles, agent: "owner/agent" })).toBe("denied"); // Only with somebody's pass.
       permit("harness", { share: ["*"], read: ["*"], act: ["Lamp"] });
       expect(await asAgent(guest, tiles)).toBe("denied");
@@ -679,7 +679,7 @@ describe("a program that acts for whoever asks", () => {
 
       // When that ends, what it has made does not get the permissions of the person instead.
       await mandate(user, "owner/agent");
-      expect(broker.mandates()[0]!.by).toEqual({ device: "user", agent: "owner/agent" });
+      expect(broker.mandates()[0]!.by).toEqual({ client: "user", agent: "owner/agent" });
       delete agents["owner/agent"];
       broker.permissionsChanged("owner/agent");
       expect(await harness.ask({ ...on, mandate: "harness/session" })).toBe("denied");

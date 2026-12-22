@@ -105,7 +105,7 @@ async function begin() {
   await sleep(5000);
   lamp = run("examples/lamp.ts", "Garden");
   await sleep(2500);
-  await page.getByRole("link", { name: /Devices/ }).click();
+  await page.getByRole("link", { name: /Clients/ }).click();
   await sleep(1000);
   await page.getByRole("button", { name: "Approve", exact: true }).first().click();
   await sleep(1500);

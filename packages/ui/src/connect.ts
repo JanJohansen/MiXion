@@ -1,5 +1,5 @@
 // The connection of our web apps. All of them share the key of the browser, so an administrator
-// sees one device, whichever app it was that connected last.
+// sees one client, whichever app it was that connected last.
 
 import { PROFILES } from "@mixion/core";
 import { createHub, findHub, type Hub } from "@mixion/sdk";

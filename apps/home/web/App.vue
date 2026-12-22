@@ -238,8 +238,8 @@ function onLoad(id: string): void {
             <span v-if="!STATUS_TEXT[status] && lists.objects.value.size > 0" class="counts mono">
               {{ lists.objects.value.size }} objects · {{ lists.links.value.size }} links
             </span>
-            <a v-if="waitingCount > 0" :href="`#/${HOME}/devices`" class="waiting">
-              {{ waitingCount === 1 ? "1 device waits" : `${waitingCount} devices wait` }} for approval
+            <a v-if="waitingCount > 0" :href="`#/${HOME}/clients`" class="waiting">
+              {{ waitingCount === 1 ? "1 client waits" : `${waitingCount} clients wait` }} for approval
             </a>
             <span class="space" />
             <button

@@ -78,7 +78,7 @@ await stage.play(async () => {
   await other.goto(HOME);
   await page.goto(HOME);
   await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Administration" }).click();
-  await page.getByRole("link", { name: /Devices/ }).click();
+  await page.getByRole("link", { name: /Clients/ }).click();
   const request = page.locator("[data-request]");
   await request.waitFor();
   const uid = await request.getAttribute("data-request");
@@ -89,11 +89,11 @@ await stage.play(async () => {
   await other.getByRole("navigation", { name: "Apps" }).waitFor();
 
   async function become(profile) {
-    const device = page.locator(`[data-device="${uid}"]`);
-    await device.getByRole("button", { name: "Change…" }).click();
-    await device.getByRole("radio", { name: new RegExp(`^${profile}`) }).check();
-    await device.getByRole("button", { name: "Save" }).click();
-    await device.getByRole("button", { name: "Change…" }).waitFor();
+    const client = page.locator(`[data-client="${uid}"]`);
+    await client.getByRole("button", { name: "Change…" }).click();
+    await client.getByRole("radio", { name: new RegExp(`^${profile}`) }).check();
+    await client.getByRole("button", { name: "Save" }).click();
+    await client.getByRole("button", { name: "Change…" }).waitFor();
   }
   async function openDashboard() {
     await other.goto(DASHBOARDS);

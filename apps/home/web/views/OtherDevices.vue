@@ -84,7 +84,7 @@ const close = () =>
   <section v-if="outside" class="panel" aria-labelledby="others">
     <h2 id="others">Tablets and phones</h2>
     <template v-if="isOpen">
-      <p class="dim">Other devices open MiXion here, and must be approved under Devices:</p>
+      <p class="dim">Other devices open MiXion here, and must be approved under Clients:</p>
       <ul>
         <li v-for="address in outside.addresses" :key="address">
           <code>{{ address }}</code>

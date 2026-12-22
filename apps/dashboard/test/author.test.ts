@@ -23,8 +23,8 @@ const MAY: Record<string, Partial<Permissions>> = {
 type Request = Parameters<Allow>[0];
 
 async function start() {
-  const permissionsOf = ({ device }: Identity) => (MAY[device] ? { ...NOTHING, ...MAY[device] } : EVERYTHING);
-  const gate = { permissionsOf, isAgent: () => false, ask: () => "denied", enter: (session: Session) => session.admit({ device: session.uid }), leave: () => {} };
+  const permissionsOf = ({ client }: Identity) => (MAY[client] ? { ...NOTHING, ...MAY[client] } : EVERYTHING);
+  const gate = { permissionsOf, isAgent: () => false, ask: () => "denied", enter: (session: Session) => session.admit({ client: session.uid }), leave: () => {} };
   const broker = new Broker({ onWarning: () => {}, gate: gate as unknown as Gate });
   closing.push(broker);
   const connect = (uid: string): Hub => {

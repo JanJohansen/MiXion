@@ -43,7 +43,7 @@ try {
   await sleep(2500);
   await page.goto(`${HOME}/`);
   await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Administration" }).click();
-  await page.getByRole("link", { name: /Devices/ }).click();
+  await page.getByRole("link", { name: /Clients/ }).click();
   await page.getByRole("button", { name: "Approve", exact: true }).first().click();
   await sleep(1500);
 

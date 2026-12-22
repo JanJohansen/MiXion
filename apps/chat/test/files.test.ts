@@ -19,8 +19,8 @@ function newFolder() {
 }
 async function setUp(folders = {}) {
   const gate = {
-    permissionsOf: ({ device }: { device: string }) => (device === "child" ? { ...NOTHING, read: ["*"], control: ["*"] } : EVERYTHING),
-    enter: (session: Session) => session.admit({ device: session.uid }),
+    permissionsOf: ({ client }: { client: string }) => (client === "child" ? { ...NOTHING, read: ["*"], control: ["*"] } : EVERYTHING),
+    enter: (session: Session) => session.admit({ client: session.uid }),
     leave: () => {},
     ask: () => "denied",
   } as unknown as Gate;

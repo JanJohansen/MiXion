@@ -88,7 +88,7 @@ const nameOf = (id: string) => objects.value.get(id)?.descriptor.name;
             <p class="dim small">
               {{ name }}: {{ describeLimits(rule, hasMoments(rule.select.type || (objects.get(rule.select.object)?.descriptor.type ?? ""), rule.select.port)) }}<template v-if="status[name]">,
                 {{ status[name]!.ports === 1 ? "1 port" : `${status[name]!.ports} ports` }}, made by
-                {{ status[name]!.createdBy.device }}</template>
+                {{ status[name]!.createdBy.client }}</template>
             </p>
             <p v-if="status[name]?.problem" class="problem small">{{ status[name]!.problem }}</p>
           </div>

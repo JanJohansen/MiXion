@@ -171,8 +171,8 @@ test("pictures tell their format, and bytes arrive as they were", async () => {
 test("only those who may read receive a stream, and only its owner can send it", async () => {
   const may: Record<string, Permissions> = { user: { ...NOTHING, read: ["acme.Device"] } };
   const gate = {
-    permissionsOf: ({ device }: { device: string }) => may[device] ?? EVERYTHING,
-    enter: (session: Session) => session.admit({ device: session.uid }),
+    permissionsOf: ({ client }: { client: string }) => may[client] ?? EVERYTHING,
+    enter: (session: Session) => session.admit({ client: session.uid }),
     leave: () => {},
     ask: () => "denied",
   } as unknown as Gate;

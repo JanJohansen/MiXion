@@ -81,7 +81,7 @@ export async function shareNetwork(hub: Hub, { data, isOpen, isGiven, ports, log
       throw new MixionError("invalid_value", (error as Error).message);
     }
     leaveLetsEncrypt(letsEncryptFolder(data));
-    log(`${by.device} lets other devices use MiXion, at ${names.join(" and ")}`);
+    log(`${by.client} lets other devices use MiXion, at ${names.join(" and ")}`);
     await tell();
     return { outside: [] };
   });
@@ -89,7 +89,7 @@ export async function shareNetwork(hub: Hub, { data, isOpen, isGiven, ports, log
     refuseIfGiven();
     turnOff(ownFolder(data));
     leaveLetsEncrypt(letsEncryptFolder(data));
-    log(`${by.device} closes MiXion to other devices`);
+    log(`${by.client} closes MiXion to other devices`);
     await tell();
   });
 

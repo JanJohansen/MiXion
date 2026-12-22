@@ -126,7 +126,7 @@ try {
 
   const can = await tablet.evaluate(() => [isSecureContext, Boolean(navigator.mediaDevices?.getUserMedia), "VideoDecoder" in window]);
   await check("it has the microphone and H.264", () => can.every(Boolean));
-  await page.goto("http://localhost:7498/apps/home/#/home/devices");
+  await page.goto("http://localhost:7498/apps/home/#/home/clients");
   await check("Administration shows the tablet", () => page.getByText("Browser on Android").first().isVisible());
 
   page.on("dialog", (dialog) => dialog.accept());

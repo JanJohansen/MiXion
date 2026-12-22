@@ -2,7 +2,7 @@
   "name": "@mixion/home",
   "version": "0.1.0",
   "private": true,
-  "description": "The page around all web apps, with administration of plugins and devices",
+  "description": "The page around all web apps, with administration of plugins and clients",
   "type": "module",
   "scripts": {
     "dev": "vite web",

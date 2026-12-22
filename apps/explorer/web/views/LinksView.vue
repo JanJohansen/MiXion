@@ -16,7 +16,7 @@ const sorted = computed(() => {
       if (!q) return true;
       const fromName = objects.value.get(link.from.split("#", 1)[0]!)?.descriptor.name ?? "";
       const toName = objects.value.get(link.to.split("#", 1)[0]!)?.descriptor.name ?? "";
-      return matchesText(q, link.from, link.to, fromName, toName, link.createdBy.device, link.mandate ?? "");
+      return matchesText(q, link.from, link.to, fromName, toName, link.createdBy.client, link.mandate ?? "");
     })
     .sort((a, b) => a.from.localeCompare(b.from));
 });
@@ -80,7 +80,7 @@ async function unlink(id: string) {
                   </div>
                 </td>
                 <td class="dim">
-                  {{ link.createdBy.device }}
+                  {{ link.createdBy.client }}
                   <span v-if="link.mandate" class="muted"> · {{ link.mandate }}</span>
                 </td>
                 <td class="act">

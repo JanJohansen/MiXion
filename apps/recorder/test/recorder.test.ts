@@ -272,7 +272,7 @@ test("rules select ports by type and labels, and tell what has become of them", 
     call: { select: { type: "Switchable", port: "calls.toggle" } },
   });
   await until(async () => Object.keys((await recorder.outs.rules.get()) ?? {}).length === 6);
-  const createdBy = { device: "user", user: "" };
+  const createdBy = { client: "user", user: "" };
   expect(await recorder.outs.rules.get()).toEqual({
     hall: { ports: 1, problem: "", createdBy },
     attic: { ports: 1, problem: "", createdBy },

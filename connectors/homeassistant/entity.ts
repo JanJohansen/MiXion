@@ -133,7 +133,7 @@ export class Entity {
     }
     for (const port of this.#ins.keys()) {
       object.ins[port]!.onChange((value, { by, source }) => {
-        const isOurs = by.device === hub.uid && !source && isEqual(this.#reflecting.get(port), value);
+        const isOurs = by.client === hub.uid && !source && isEqual(this.#reflecting.get(port), value);
         if (!isOurs) this.#want(port, value);
       });
     }

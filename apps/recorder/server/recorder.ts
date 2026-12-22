@@ -41,7 +41,7 @@ export async function startRecorder(hub: Hub, { file }: RecorderOptions = {}) {
     const after = rulesNow();
     for (const name of Object.keys(after)) {
       if (!creators.has(name) || !isEqual(before[name], after[name])) {
-        creators.set(name, { device: by.device, user: by.user ?? "" });
+        creators.set(name, { client: by.client, user: by.user ?? "" });
       }
     }
     for (const name of creators.keys()) if (!after[name]) creators.delete(name);
@@ -97,7 +97,7 @@ export async function startRecorder(hub: Hub, { file }: RecorderOptions = {}) {
           wanted.set(ref, { object, port: select.port, options: rulesFor(rules, object.descriptor, select.port)! });
         }
       });
-      status[name] = { ports, problem, createdBy: creators.get(name) ?? { device: hub.uid, user: "" } };
+      status[name] = { ports, problem, createdBy: creators.get(name) ?? { client: hub.uid, user: "" } };
     }
 
     for (const [ref, track] of tracks) {

@@ -14,7 +14,7 @@ const { problem, isRestarting, restart } = useRestart();
       <div>
         <h2>Restart MiXion</h2>
         <p class="dim">
-          The hub, the Host and all plugins start again. Use it after an update, for example. Devices connect again by
+          The hub, the Host and all plugins start again. Use it after an update, for example. Clients connect again by
           themselves.
         </p>
         <p v-if="needsRestart" class="warn">There is a new version, which is used when MiXion has been restarted.</p>

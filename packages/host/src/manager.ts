@@ -375,10 +375,10 @@ export class PluginManager {
   async #keyFor(plugin: Plugin): Promise<string> {
     const { id, title: name, permissions } = plugin;
     if (!this.#approvals.covers(plugin)) this.#approvals.approve(plugin); // One of our own, perhaps a new version.
-    const { calls, outs } = this.#options.hub.object("hub/devices", "Devices@1");
+    const { calls, outs } = this.#options.hub.object("hub/clients", "Clients@1");
     const uid = uidOf(id);
     // An administrator may have changed the permissions since, so they are only set once.
-    if (!this.#approvals.isNew(id) && (await outs.devices.get())?.[uid]) return (await calls.newKey({ uid })).key;
+    if (!this.#approvals.isNew(id) && (await outs.clients.get())?.[uid]) return (await calls.newKey({ uid })).key;
     const { key } = await calls.add({ uid, name, permissions });
     this.#approvals.markUsed(id);
     return key;

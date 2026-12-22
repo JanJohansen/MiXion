@@ -31,7 +31,7 @@ test("flows and functions are there when both the hub and the flow server have r
   await waitFor(again.outs.status, "running");
   expect(await again.ins.draft.get()).toEqual({ ...CONTENT, layout: { double: [30, 40] } });
   expect(await again.outs.active.get()).toEqual(CONTENT);
-  expect(await again.outs.deployedBy.get()).toEqual({ device: "user" } as any);
+  expect(await again.outs.deployedBy.get()).toEqual({ client: "user" } as any);
   await waitFor(setup.user.object("flow/a.double").port("outs.output"), 8);
   await waitFor(setup.user.object("flow/b", "Flow@1").outs.status, "stopped");
   expect(readdirSync(setup.folder)).toEqual([]);
@@ -144,7 +144,7 @@ test("files from before are taken over once", async () => {
     writeFileSync(join(setup.folder, folder, name), JSON.stringify(content));
   };
   write("functions", "function.Double.json", { version: 1, versions: { 1: DOUBLE } });
-  const deployedBy = { device: "browser-1" };
+  const deployedBy = { client: "browser-1" };
   write("flows", "hall.json", { name: "Hall", draft: CONTENT, active: CONTENT, autostart: true, deployedBy });
   writeFileSync(join(setup.folder, "flows", "broken.json"), "{");
 

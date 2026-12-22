@@ -276,7 +276,7 @@ async function makeBackup(given?: string): Promise<void> {
   console.log(`Copying ${values.data}`);
   for (const note of await backUp({ root: ROOT, data: values.data, folder })) console.log(`Note: ${note}`);
   console.log(`\nThe backup is in ${folder}`);
-  console.log("It contains the keys of devices, and the passwords that plugins have. Keep it where nobody else can read it.");
+  console.log("It contains the keys of clients, and the passwords that plugins have. Keep it where nobody else can read it.");
   if (!given) console.log("It is on the same disk as MiXion. Copy it to another one, or give a folder there.");
   console.log(`To use it: bun mixion restore "${folder}"`);
 }

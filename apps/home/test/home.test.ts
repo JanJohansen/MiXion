@@ -33,11 +33,11 @@ test("permissions are described in words", () => {
     "share Lamp, x.*; read and control everything",
   );
   expect(describePermissions(EVERYTHING)).toBe(
-    "share, read, control, edit and create everything; act for others with everything; record history; approve devices and plugins",
+    "share, read, control, edit and create everything; act for others with everything; record history; approve clients and plugins",
   );
 });
 
-test("a profile is recognised by its permissions, and keeps what a device shares", () => {
+test("a profile is recognised by its permissions, and keeps what a client shares", () => {
   const wants = { ...NOTHING, share: ["AudioStation"], read: ["*"], control: ["*"], create: ["SpeechToText", "TextToSpeech"] };
   expect(profileOf(wants)).toBe("user"); // What a browser asks for.
   for (const name of ["user", "developer"] as const) {

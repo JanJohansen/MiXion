@@ -324,7 +324,7 @@ describe("links", () => {
     const overridden: boolean[] = [];
     link.on("changed", (info) => overridden.push(info.overridden));
     const causes: unknown[] = [];
-    lamp.ins.on.onChange((on, { by, source }) => causes.push([on, by.device, source]));
+    lamp.ins.on.onChange((on, { by, source }) => causes.push([on, by.client, source]));
 
     knob.outs.on.set(true);
     await until(() => lamp.ins.on.value === true);
@@ -388,7 +388,7 @@ describe("links", () => {
     });
     const bell = await owner.share(type, { key: "bell" });
     const rings: unknown[] = [];
-    bell.calls.ring.handle((args, { by, source }) => void rings.push([args, by.device, source]));
+    bell.calls.ring.handle((args, { by, source }) => void rings.push([args, by.client, source]));
     await user.link(knob.events.pressed, bell.calls.ring);
     knob.events.pressed.emit({ times: 3 });
     await until(() => rings.length > 0);
@@ -460,8 +460,8 @@ describe("identity", () => {
     const broker = createBroker();
     const lamp = await connect(broker, "owner").share("Lamp@1", { key: "lamp" });
     const seen: string[] = [];
-    lamp.ins.on.onChange((_, { by }) => seen.push(`set by ${by.device}`));
-    lamp.calls.identify.handle((_, { by }) => void seen.push(`called by ${by.device}`));
+    lamp.ins.on.onChange((_, { by }) => seen.push(`set by ${by.client}`));
+    lamp.calls.identify.handle((_, { by }) => void seen.push(`called by ${by.client}`));
     for (const uid of ["tablet", "agent"]) {
       const remote = connect(broker, uid).object("owner/lamp", "Lamp@1");
       await remote.ins.on.set(uid === "tablet");
@@ -479,8 +479,8 @@ describe("identity", () => {
     const broker = createBroker();
     const lamp = await connect(broker, "owner").share("Lamp@1", { key: "lamp" });
     let by = "";
-    lamp.ins.on.onChange((_, cause) => (by = cause.by.device));
-    const message = { op: "set", object: "owner/lamp", port: "ins.on", value: true, by: { device: "admin" } };
+    lamp.ins.on.onChange((_, cause) => (by = cause.by.client));
+    const message = { op: "set", object: "owner/lamp", port: "ins.on", value: true, by: { client: "admin" } };
     await connect(broker, "thief").request(message as never);
     expect(by).toBe("thief");
   });
@@ -501,7 +501,7 @@ describe("offers", () => {
       const update = () => node.outs.output.set((node.ins.input.value ?? 0) * 2);
       node.ins.input.onChange(update);
       update();
-      return () => removed.push(`${node.id} by ${by.device}`);
+      return () => removed.push(`${node.id} by ${by.client}`);
     });
     const offers: string[] = [];
     user.offers.watch(({ label, category }) => offers.push(`${category}/${label}`));
@@ -625,7 +625,7 @@ test("a value that arrives before there is a listener is not lost", async () => 
   const lamp = await owner.share("Lamp@1", { key: "lamp", ins: { brightness: 50 } });
   await user.object(lamp.id).ins.on!.set(true);
   const heard: unknown[] = [];
-  lamp.ins.on.onChange((on, { by }) => heard.push(`${on} by ${by.device}`));
+  lamp.ins.on.onChange((on, { by }) => heard.push(`${on} by ${by.client}`));
   lamp.ins.on.onChange(() => heard.push("second"));
   lamp.ins.brightness.onChange((value) => heard.push(value));
   await settle();

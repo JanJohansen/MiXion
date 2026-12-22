@@ -108,7 +108,7 @@ function follow(node: any, self: string): void {
   };
 
   ins.value.onChange((next: Json, { by, source, stale }: Cause) => {
-    const isNews = source ? !stale && next !== null && said(source, next) : by.device !== self && next !== null;
+    const isNews = source ? !stale && next !== null && said(source, next) : by.client !== self && next !== null;
     if (isNews) set(next);
     else correct();
   });

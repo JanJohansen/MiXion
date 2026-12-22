@@ -327,7 +327,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
     });
     for (const [name, value] of Object.entries(options.ins ?? {})) {
       const port = `ins.${name}`;
-      const by = { device: client.uid };
+      const by = { client: client.uid };
       this.#value(port).receive({ op: "set", id: 0, object: id, port, value: value as Json, by }, true);
     }
     for (const [name, value] of Object.entries(options.outs ?? {})) this.#value(`outs.${name}`).set(value);

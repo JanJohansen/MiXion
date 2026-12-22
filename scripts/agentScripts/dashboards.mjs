@@ -43,7 +43,7 @@ try {
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("navigation", { name: "Apps" }).waitFor();
   await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Administration" }).click();
-  await page.getByRole("link", { name: /Devices/ }).click();
+  await page.getByRole("link", { name: /Clients/ }).click();
   for (const name of ["Kitchen", "Hall"]) {
     start("examples/lamp.ts", name);
     const row = page.getByText(`${name} (example)`).first();

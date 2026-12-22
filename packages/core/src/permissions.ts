@@ -18,13 +18,13 @@ export type Action = (typeof ACTIONS)[number];
  * somebody who has asked for it, and who may do it.
  */
 export interface Permissions extends Record<Action, string[]> {
-  /** May answer history requests for the ports of other devices. */
+  /** May answer history requests for the ports of other clients. */
   record: boolean;
   /** May see and change the code of function blocks and scripts. */
   code: boolean;
   /** May let programs change files and run commands on the machine. */
   system: boolean;
-  /** May approve devices and plugins, and change permissions. Includes `code` and `system`. */
+  /** May approve clients and plugins, and change permissions. Includes `code` and `system`. */
   admin: boolean;
 }
 
@@ -70,7 +70,7 @@ export const PROFILES = {
 
 /** Objects of these types need this permission, whatever the lists say. */
 const GUARDED_TYPES: ReadonlyMap<string, "admin" | "code"> = new Map([
-  ["Devices", "admin"],
+  ["Clients", "admin"],
   ["Plugins", "admin"],
   ["Network", "admin"],
   ["Functions", "code"],
@@ -123,7 +123,7 @@ export function isPermitted(
  * The types that must also be permitted before objects with this lineage can be shared.
  *
  * Sharing is stricter than the rest, since anybody can define a type. If "acme.*" were enough
- * for an acme.Thing that extends DoorLock, its device would be found as a door lock. Each parent
+ * for an acme.Thing that extends DoorLock, its client would be found as a door lock. Each parent
  * must therefore be permitted too, unless it comes with a standard type that nobody can change.
  */
 export function missingToShare(
@@ -215,10 +215,10 @@ export function isNothing(permissions: Permissions): boolean {
 /** Something that the log should tell about (DESIGN 13.5). */
 export interface AuditEntry {
   by: Identity;
-  /** The device that did it for them, if they asked it to. */
+  /** The client that did it for them, if they asked it to. */
   through?: Identity;
   action: string;
-  /** An object, a port, a link or a device. */
+  /** An object, a port, a link or a client. */
   target: string;
   detail?: string;
 }

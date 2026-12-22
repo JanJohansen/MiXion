@@ -19,7 +19,7 @@ async function setUp() {
   const owner = connect(broker, "owner");
   const lamp = await owner.share("Lamp@1", { key: "lamp" });
   const told: unknown[] = [];
-  lamp.ins.brightness.onChange((value, { source, by }) => told.push([value, source ?? by.device]));
+  lamp.ins.brightness.onChange((value, { source, by }) => told.push([value, source ?? by.client]));
   lamp.ins.on.onChange((on) => lamp.outs.on.set(on));
   const user = connect(broker, "user");
   const links: any[] = [];

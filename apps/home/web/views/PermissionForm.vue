@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Edits what a device may do, or an agent that has permissions of its own.
+// Edits what a client may do, or an agent that has permissions of its own.
 import { ACTIONS, parsePermissions, type Permissions } from "@mixion/core";
 import { computed, ref } from "vue";
 import { type Profile, profileOf, withProfile } from "../logic";
@@ -18,7 +18,7 @@ const TEXTS = {
 const PROFILES: Record<Profile, [string, string]> = {
   user: ["User", "Sees and uses everything, and asks agents"],
   developer: ["Developer", "Also changes and makes dashboards, flows, groups and functions"],
-  administrator: ["Administrator", "Also approves devices and plugins, and decides who may do what"],
+  administrator: ["Administrator", "Also approves clients and plugins, and decides who may do what"],
 };
 /** A hub that has not been restarted since an update does not know all of them. */
 const known = ACTIONS.filter(
@@ -86,7 +86,7 @@ function submit() {
       Types that extend them are included.
     </p>
     <div class="flags">
-      <label v-if="!isAgent"><input v-model="record" type="checkbox" /> Record the history of other devices</label>
+      <label v-if="!isAgent"><input v-model="record" type="checkbox" /> Record the history of other clients</label>
       <label>
         <input v-model="code" type="checkbox" /> See and change the code of functions and scripts, which can do everything
         that the flow server can
@@ -96,7 +96,7 @@ function submit() {
         answer when they ask for it
       </label>
       <label v-if="!isAgent">
-        <input v-model="admin" type="checkbox" /> Approve devices and plugins, and change permissions. This includes the
+        <input v-model="admin" type="checkbox" /> Approve clients and plugins, and change permissions. This includes the
         two above
       </label>
     </div>

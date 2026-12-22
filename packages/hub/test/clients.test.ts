@@ -60,10 +60,10 @@ async function administrator(server: HubServer) {
   await until(() => hub.status === "waiting");
   await hub.setUp(server.setupCode!);
   await until(() => hub.status === "online");
-  const { calls, outs } = hub.object("hub/devices", "Devices@1");
-  const state = { waiting: {} as Record<string, any>, devices: {} as Record<string, any> };
+  const { calls, outs } = hub.object("hub/clients", "Clients@1");
+  const state = { waiting: {} as Record<string, any>, clients: {} as Record<string, any> };
   outs.waiting.subscribe((value) => (state.waiting = value ?? {}));
-  outs.devices.subscribe((value) => (state.devices = value ?? {}));
+  outs.clients.subscribe((value) => (state.clients = value ?? {}));
   const request = (uid: string) => Object.entries(state.waiting).find(([, item]) => item.uid === uid);
   const approve = async (uid: string, permissions: Permissions) => {
     await until(() => request(uid));
@@ -111,7 +111,7 @@ test("the first administrator enters the setup code, and then approves others", 
   (await shared).ins.on.onChange(() => {});
   await hub.object("lamp/lamp", "Lamp@1").ins.on.set(true);
   expect(lamp.keys.get()).toBeString();
-  await until(() => state.devices.lamp?.online);
+  await until(() => state.clients.lamp?.online);
   expect(JSON.stringify(state)).not.toContain(lamp.keys.get()!);
 });
 
@@ -133,7 +133,7 @@ test("a key is needed after a restart, and only its hash is stored", async () =>
   expect(lamp.permissions.share).toEqual(["Lamp"]);
 });
 
-test("a known device without its key must be approved again, and then gets its links back", async () => {
+test("a known client without its key must be approved again, and then gets its links back", async () => {
   const server = start({ removeAfterMs: 10 });
   const admin = await administrator(server);
   const knobs = client(server.url, "knobs");
@@ -174,48 +174,48 @@ test("a known device without its key must be approved again, and then gets its l
   await until(() => lamp.ins.on.value === true);
 });
 
-test("permissions can be changed, asked for and withdrawn while a device is connected", async () => {
+test("permissions can be changed, asked for and withdrawn while a client is connected", async () => {
   const server = start();
   const admin = await administrator(server);
-  const device = client(server.url, "device", { wants: { read: ["Lamp"] } });
-  await admin.approve("device", NOTHING);
-  await until(() => device.status === "online");
+  const program = client(server.url, "program", { wants: { read: ["Lamp"] } });
+  await admin.approve("program", NOTHING);
+  await until(() => program.status === "online");
 
   // It may not share lamps, which an administrator is asked about.
-  const shared = device.share("Lamp@1", { key: "lamp" });
-  await until(() => admin.request("device")?.[1].reason === "more");
-  expect(admin.request("device")![1]).toMatchObject({
+  const shared = program.share("Lamp@1", { key: "lamp" });
+  await until(() => admin.request("program")?.[1].reason === "more");
+  expect(admin.request("program")![1]).toMatchObject({
     code: "",
     wants: { ...NOTHING, share: ["Lamp"] },
   });
-  await admin.approve("device", { ...NOTHING, share: ["Lamp"] });
+  await admin.approve("program", { ...NOTHING, share: ["Lamp"] });
   const lamp = await shared;
-  await until(() => !admin.request("device"));
-  await admin.hub.object("device/lamp", "Lamp@1").ins.on.set(true);
+  await until(() => !admin.request("program"));
+  await admin.hub.object("program/lamp", "Lamp@1").ins.on.set(true);
   expect(lamp.ins.on.value).toBeTrue();
 
   // Withdrawn, and given back.
   const found = admin.hub.discover("Lamp@1");
   await found.ready;
   expect(found.objects[0]!.online).toBeTrue();
-  await admin.calls.change({ uid: "device", permissions: NOTHING });
+  await admin.calls.change({ uid: "program", permissions: NOTHING });
   await until(() => !found.objects[0]!.online);
-  expect(device.status).toBe("online");
+  expect(program.status).toBe("online");
   await Bun.sleep(20);
-  expect(admin.request("device")).toBeUndefined(); // It does not nag about what was taken away.
-  await admin.calls.change({ uid: "device", permissions: { ...NOTHING, share: ["Lamp"] } });
+  expect(admin.request("program")).toBeUndefined(); // It does not nag about what was taken away.
+  await admin.calls.change({ uid: "program", permissions: { ...NOTHING, share: ["Lamp"] } });
   await until(() => found.objects[0]!.online);
 
   // The setup code is only for the first one, and the last administrator must stay.
   expect(await codeOf(admin.calls.change({ uid: "admin", permissions: ALL }))).not.toBe("ok");
   expect(await codeOf(admin.calls.remove({ uid: "admin" }))).not.toBe("ok");
 
-  await admin.calls.remove({ uid: "device" });
-  await until(() => device.status === "waiting");
-  expect(admin.state.devices.device).toBeUndefined();
+  await admin.calls.remove({ uid: "program" });
+  await until(() => program.status === "waiting");
+  expect(admin.state.clients.program).toBeUndefined();
 });
 
-test("only an administrator can see or use the list of devices", async () => {
+test("only an administrator can see or use the list of clients", async () => {
   const server = start();
   const admin = await administrator(server);
   const other = client(server.url, "other");
@@ -224,11 +224,11 @@ test("only an administrator can see or use the list of devices", async () => {
   const found = other.discover("*", { internal: true });
   await found.ready;
   expect(found.objects.map(({ id }) => id)).toEqual(["hub/hub"]);
-  const { calls, outs } = other.object("hub/devices", "Devices@1");
+  const { calls, outs } = other.object("hub/clients", "Clients@1");
   expect(await codeOf(calls.change({ uid: "other", permissions: { ...ALL, admin: true } }))).toBe("denied");
   expect(await codeOf(calls.newKey({ uid: "admin" }))).toBe("denied");
-  expect(await codeOf(outs.devices.history())).toBe("denied");
-  expect(await codeOf(other.share("Devices@1", { key: "fake" }))).toBe("denied");
+  expect(await codeOf(outs.clients.history())).toBe("denied");
+  expect(await codeOf(other.share("Clients@1", { key: "fake" }))).toBe("denied");
 });
 
 test("the hub's audit event tells who did what", async () => {
@@ -260,7 +260,7 @@ test("a program that was started with the hub has its key from there", async () 
   expect(fake.status).toBe("connecting");
   expect(fake.warnings[0]).toContain("reserved");
 
-  const { key } = await host.object("hub/devices", "Devices@1").calls.add({
+  const { key } = await host.object("hub/clients", "Clients@1").calls.add({
     uid: "plugin-x",
     name: "X",
     permissions: { ...NOTHING, share: ["Lamp"] },
@@ -351,7 +351,7 @@ test("an administrator sees the mandates and gives an agent permissions of its o
 
   const lists = { mandates: {} as Record<string, any>, agents: {} as Record<string, any> };
   const watch = (from: Hub) => {
-    const { outs } = from.object("hub/devices", "Devices@1");
+    const { outs } = from.object("hub/clients", "Clients@1");
     outs.mandates.subscribe((value) => (lists.mandates = value ?? {}));
     outs.agents.subscribe((value) => (lists.agents = value ?? {}));
   };
@@ -362,7 +362,7 @@ test("an administrator sees the mandates and gives an agent permissions of its o
   const own = { ...ALL, share: [], act: [], record: false }; // What makes no sense for an agent is left out.
   expect(lists.agents["harness/agent"].permissions).toEqual(own);
   await hub.object("harness/session", "Session@1").calls.send({ text: "x" });
-  const mandate = { device: "admin", user: "", agent: "harness/agent", time: expect.any(Number) };
+  const mandate = { client: "admin", user: "", agent: "harness/agent", time: expect.any(Number) };
   await until(() => lists.mandates["harness/session"]);
   expect(lists.mandates).toEqual({ "harness/session": mandate });
 
@@ -377,7 +377,7 @@ test("an administrator sees the mandates and gives an agent permissions of its o
   await until(() => lists.mandates["harness/session"] && lists.agents["harness/agent"]);
   expect(lists.agents["harness/agent"].permissions).toEqual(own);
 
-  ({ calls } = hub.object("hub/devices", "Devices@1"));
+  ({ calls } = hub.object("hub/clients", "Clients@1"));
   await calls.endMandate({ object: "harness/session" });
   await calls.resetAgent({ agent: "harness/agent" });
   await until(() => Object.keys({ ...lists.mandates, ...lists.agents }).length === 0);

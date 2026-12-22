@@ -15,7 +15,7 @@ export interface Manager {
   /** Makes a conversation, without a question. `maySystem` is about whoever wants it. */
   open(
     agent: string,
-    about: { startedBy: { device: string; node: string }; maySystem: boolean; ins?: { thinking?: string; readAloud?: "always" | "never" } },
+    about: { startedBy: { client: string; node: string }; maySystem: boolean; ins?: { thinking?: string; readAloud?: "always" | "never" } },
   ): Promise<Session>;
   stop(): void;
 }
@@ -143,7 +143,7 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
   };
   calls.start.handle(async ({ agent, text, pictures = [], thinking = "", readAloud = "agent" }, { by, may, source, asker }) => {
     if (!text.trim() && pictures.length === 0) throw new MixionError("invalid_value", "The question is empty");
-    const startedBy = { device: by.device, node: source?.split("#")[0] ?? "" };
+    const startedBy = { client: by.client, node: source?.split("#")[0] ?? "" };
     const ins = { ...(thinking && { thinking }), ...(readAloud !== "agent" && { readAloud }) };
     const session = await open(agent, { startedBy, maySystem: may.includes("system"), ins });
     try {

@@ -37,9 +37,9 @@ class Guarded extends Setup {
 
   replace(stored?: StoredState): void {
     const gate = {
-      permissionsOf: ({ device }: Identity) => (this.may[device] ? { ...NOTHING, ...this.may[device] } : EVERYTHING),
+      permissionsOf: ({ client }: Identity) => (this.may[client] ? { ...NOTHING, ...this.may[client] } : EVERYTHING),
       ask: () => "denied",
-      enter: (session: Session) => session.admit({ device: session.uid }),
+      enter: (session: Session) => session.admit({ client: session.uid }),
       leave: () => {},
     } as unknown as Gate;
     this.broker.close();
@@ -82,7 +82,7 @@ test("deploying needs the permission for everything that the flow does", async (
   await flow.calls.deploy();
   await statusIs(flow, "running");
   await until(() => lamp.told.at(-1) === false);
-  expect(setup.broker.mandates()).toMatchObject([{ object: "flow/a", by: { device: "guest" } }]);
+  expect(setup.broker.mandates()).toMatchObject([{ object: "flow/a", by: { client: "guest" } }]);
 
   // The flow that runs goes on as before.
   await flow.ins.draft.set(FLOW(lamp.id, lock.id));
@@ -96,9 +96,9 @@ test("deploying needs the permission for everything that the flow does", async (
   // Somebody who may do it takes over, and then the guest can start and stop it.
   await setup.user.object(flow.id, "Flow@1").calls.deploy();
   await until(() => lock.told.at(-1) === true);
-  expect(setup.broker.mandates()).toMatchObject([{ by: { device: "user" } }]);
+  expect(setup.broker.mandates()).toMatchObject([{ by: { client: "user" } }]);
   const links = setup.broker.snapshot().links;
-  expect(links.map(({ createdBy, through, mandate }) => [createdBy.device, through?.device, mandate])).toEqual(
+  expect(links.map(({ createdBy, through, mandate }) => [createdBy.client, through?.client, mandate])).toEqual(
     Array(3).fill(["user", "flow", "flow/a"]),
   );
   await flow.calls.stop();
@@ -134,9 +134,9 @@ test("a flow loses what its deployer loses, also after a restart, and an ended m
   await setup.restart(() => {});
   ({ sensor, lamp } = await begin());
   await until(() => lamp.told.at(-1) === true);
-  expect(setup.broker.snapshot().links.every(({ createdBy, mandate }) => createdBy.device === "user" && mandate === "flow/a")).toBeTrue();
+  expect(setup.broker.snapshot().links.every(({ createdBy, mandate }) => createdBy.client === "user" && mandate === "flow/a")).toBeTrue();
 
-  setup.broker.endMandate({ device: "admin" }, "flow/a");
+  setup.broker.endMandate({ client: "admin" }, "flow/a");
   await statusIs(await flow(), "problem");
   // Not even after a restart does it get the permissions of the flow server instead.
   await setup.restart(() => {});
@@ -161,7 +161,7 @@ test("a flow from before there were mandates goes on until it is deployed again"
     stored.mandates = [];
     delete (stored.values!["flow/a"] as Record<string, unknown>)["outs.hasMandate"];
     for (const link of stored.links) {
-      Object.assign(link, { createdBy: { device: "flow" } });
+      Object.assign(link, { createdBy: { client: "flow" } });
       delete link.through;
       delete link.mandate;
     }
@@ -189,7 +189,7 @@ test("a link that two flows want has the permissions of one that still wants it"
   const second = await setup.newFlow("b", direct);
   await first.calls.deploy();
   await setup.connect("guest").object("flow/b", "Flow@1").calls.deploy();
-  const behind = () => setup.broker.snapshot().links.map(({ createdBy, mandate }) => [createdBy.device, mandate]);
+  const behind = () => setup.broker.snapshot().links.map(({ createdBy, mandate }) => [createdBy.client, mandate]);
   expect(behind()).toEqual([["user", "flow/a"]]);
   // The other one may still do it.
   setup.permit("user", { ...DEVELOPER, control: ["Flow"] });

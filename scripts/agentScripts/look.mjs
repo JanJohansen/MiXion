@@ -144,11 +144,11 @@ try {
       const [chosen, around] = [list.querySelector(".active"), list].map((part) => part.getBoundingClientRect());
       return list.scrollHeight > list.clientHeight && chosen.top >= around.top && chosen.bottom <= around.bottom + 1;
     }));
-  await page.keyboard.type("hub/devices");
+  await page.keyboard.type("hub/clients");
   await check("another search begins at the top", () => palette.locator(".row").first().evaluate((row) => row.classList.contains("active")));
   await picture("palette");
   await page.keyboard.press("Enter");
-  await check("what was chosen is shown in the Explorer", () => page.frameLocator('iframe[title="Explorer"]').locator('[data-port="outs.devices"]').isVisible());
+  await check("what was chosen is shown in the Explorer", () => page.frameLocator('iframe[title="Explorer"]').locator('[data-port="outs.clients"]').isVisible());
   await check("and the palette is gone", () => palette.isHidden());
   await picture("object");
 

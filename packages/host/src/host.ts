@@ -154,8 +154,8 @@ export async function startHost(options: HostOptions): Promise<Host> {
     const self = await hub.share(await hub.defineType(HOST_TYPE), { key: "host", name: "Host" });
     const { calls, outs } = await hub.share("Plugins@1", { key: "plugins", name: "Plugins" });
     const told = <A extends { plugin: string }>(what: string, action: (args: A) => Promise<void>) => {
-      return (args: A, { by }: { by: { device: string } }) => {
-        log(`${by.device} ${what} the plugin ${args.plugin}`);
+      return (args: A, { by }: { by: { client: string } }) => {
+        log(`${by.client} ${what} the plugin ${args.plugin}`);
         return action(args);
       };
     };
@@ -169,7 +169,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
     calls.refresh.handle(() => manager.refresh());
     calls.restartAll.handle((_, { by }) => {
       if (!onRestart) throw new MixionError("denied", "MiXion was not started in a way that can restart it");
-      log(`${by.device} restarts MiXion`);
+      log(`${by.client} restarts MiXion`);
       // After the answer has been sent.
       setTimeout(onRestart, 200);
     });

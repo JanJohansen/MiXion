@@ -197,7 +197,7 @@ const READ_ALOUD = {
 const STARTED_BY = {
   type: "struct",
   fields: {
-    device: { type: "string", default: "" },
+    client: { type: "string", default: "" },
     user: { type: "string", default: "" },
     node: { type: "string", default: "", description: "The node of the flow that started it" },
   },
@@ -358,13 +358,13 @@ export const STANDARD_TYPES = [
     },
   },
   {
-    name: "Devices",
+    name: "Clients",
     version: 1,
-    description: "The devices that may use the hub. Only administrators can see it",
+    description: "The clients that may use the hub. Only administrators can see it",
     icon: "devices",
     tags: ["system"],
     outs: {
-      devices: {
+      clients: {
         type: "map",
         items: {
           type: "struct",
@@ -386,7 +386,7 @@ export const STANDARD_TYPES = [
             name: "string",
             code: "string",
             wants: PERMISSIONS,
-            /** "more": an approved device that wants more than it has. */
+            /** "more": an approved client that wants more than it has. */
             reason: { type: "enum", options: ["new", "no key", "more"] },
             address: "string",
             time: "time",
@@ -399,7 +399,7 @@ export const STANDARD_TYPES = [
         description: "Objects that go on doing things for somebody, such as flows for whoever deployed them",
         items: {
           type: "struct",
-          fields: { device: "string", user: "string", agent: { type: "string", description: "The agent that did it for them" }, time: "time" },
+          fields: { client: "string", user: "string", agent: { type: "string", description: "The agent that did it for them" }, time: "time" },
         },
       },
       agents: {
@@ -418,7 +418,7 @@ export const STANDARD_TYPES = [
       change: { args: { uid: "string", permissions: PERMISSIONS } },
       remove: { args: { uid: "string" } },
       add: {
-        description: "Approve a device in advance. The key must be given to the device",
+        description: "Approve a client in advance. The key must be given to the client",
         args: { uid: "string", name: "string", permissions: PERMISSIONS },
         result: { key: "string" },
       },
@@ -538,7 +538,7 @@ export const STANDARD_TYPES = [
     },
     outs: {
       active: FLOW,
-      deployedBy: { type: "struct", fields: { device: "string", user: { type: "string", default: "" }, agent: { type: "string", default: "" } } },
+      deployedBy: { type: "struct", fields: { client: "string", user: { type: "string", default: "" }, agent: { type: "string", default: "" } } },
       hasMandate: {
         type: "boolean",
         default: false,
@@ -620,7 +620,7 @@ export const STANDARD_TYPES = [
           fields: {
             ports: { type: "integer", description: "How many ports it selects" },
             problem: { type: "string", default: "" },
-            createdBy: { type: "struct", fields: { device: "string", user: { type: "string", default: "" } } },
+            createdBy: { type: "struct", fields: { client: "string", user: { type: "string", default: "" } } },
           },
         },
       },
@@ -1385,7 +1385,7 @@ export const STANDARD_TYPES = [
           fields: {
             text: "string",
             session: { type: "string", default: "", description: "Its conversation, if that has begun" },
-            device: { type: "string", default: "", description: "Who asked" },
+            client: { type: "string", default: "", description: "Who asked" },
             maySystem: { type: "boolean", default: false, description: "Whoever asked has the permission `system`" },
           },
         },

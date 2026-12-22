@@ -5,7 +5,7 @@ import {
   parsePortType,
   TypeRegistry,
 } from "@mixion/core";
-import { describeType, groupByDevice, initialValue, matchesText } from "@mixion/ui/text";
+import { describeType, groupByClient, initialValue, matchesText } from "@mixion/ui/text";
 import { candidates } from "../web/logic";
 import { parseRoute, routeTo } from "../web/route";
 
@@ -79,10 +79,10 @@ test("an address leads back to the same object", () => {
   expect(parseRoute("#/type/%").id).toBe("");
 });
 
-test("objects are grouped by device, and can be searched", () => {
+test("objects are grouped by client, and can be searched", () => {
   const item = (id: string, name: string) => ({ descriptor: { id, name } });
-  const groups = groupByDevice([item("b/1", "Z"), item("a/1", "B"), item("b/2", "A")]);
-  expect(groups.map(({ device, items }) => [device, items.map((i) => i.descriptor.name)])).toEqual([
+  const groups = groupByClient([item("b/1", "Z"), item("a/1", "B"), item("b/2", "A")]);
+  expect(groups.map(({ client, items }) => [client, items.map((i) => i.descriptor.name)])).toEqual([
     ["a", ["B"]],
     ["b", ["A", "Z"]],
   ]);

@@ -8,7 +8,7 @@ import { describePermissions } from "../logic";
 import { useStore } from "../store";
 import PermissionForm from "./PermissionForm.vue";
 
-const { hub, lists, devices, mandates, agents, deviceCalls } = useStore();
+const { hub, lists, clients, mandates, agents, clientCalls } = useStore();
 const problem = ref("");
 /** The id of the agent whose permissions are being changed. */
 const edited = ref("");
@@ -18,8 +18,8 @@ const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(
 const running = computed(() =>
   Object.entries(mandates.value)
     .map(([id, mandate]) => {
-      const device = devices.value[mandate.device];
-      return { id, ...mandate, name: nameOf(id), person: device?.name ?? mandate.device, isKnown: device !== undefined };
+      const client = clients.value[mandate.client];
+      return { id, ...mandate, name: nameOf(id), person: client?.name ?? mandate.client, isKnown: client !== undefined };
     })
     .sort(byName),
 );
@@ -41,10 +41,10 @@ async function attempt(action: () => Promise<unknown>) {
 }
 function end(object: string, name: string) {
   const question = `End what ${name} may do? It stops working until somebody deploys it again.`;
-  if (confirm(question)) void attempt(() => deviceCalls.endMandate({ object }));
+  if (confirm(question)) void attempt(() => clientCalls.endMandate({ object }));
 }
-const change = (agent: string, permissions: Permissions) => attempt(() => deviceCalls.setAgent({ agent, permissions }));
-const reset = (agent: string) => attempt(() => deviceCalls.resetAgent({ agent }));
+const change = (agent: string, permissions: Permissions) => attempt(() => clientCalls.setAgent({ agent, permissions }));
+const reset = (agent: string) => attempt(() => clientCalls.resetAgent({ agent }));
 </script>
 
 <template>
@@ -59,12 +59,12 @@ const reset = (agent: string) => attempt(() => deviceCalls.resetAgent({ agent })
       </p>
       <p v-if="running.length === 0" class="dim">No flow has been deployed yet, or only by an older version of MiXion.</p>
       <div v-else class="panel">
-        <div v-for="{ id, name, person, device, agent, time, isKnown } in running" :key="id" class="row" :data-mandate="id">
+        <div v-for="{ id, name, person, client, agent, time, isKnown } in running" :key="id" class="row" :data-mandate="id">
           <div>
             <b>{{ name }}</b> <code class="dim">{{ id }}</code>
             <p v-if="agent">With the permissions of the agent {{ nameOf(agent) }}, for {{ person }}</p>
-            <p v-else>With the permissions of {{ person }}<span v-if="device === hub.uid" class="chip own">this browser</span></p>
-            <p v-if="!isKnown" class="problem">This device is not approved any more, so the flow may do nothing. Deploy it again.</p>
+            <p v-else>With the permissions of {{ person }}<span v-if="client === hub.uid" class="chip own">this browser</span></p>
+            <p v-if="!isKnown" class="problem">This client is not approved any more, so the flow may do nothing. Deploy it again.</p>
             <small class="dim">Since {{ formatTime(time) }}</small>
           </div>
           <button type="button" class="quiet" @click="end(id, name)">End…</button>

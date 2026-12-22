@@ -20,7 +20,7 @@ const { value: active } = useValue<FlowContent>(props.flow.outs.active);
 const { value: status } = useValue(props.flow.outs.status);
 const { value: problems } = useValue<Record<string, string>>(props.flow.outs.problems);
 const { value: hasMandate } = useValue<boolean>(props.flow.outs.hasMandate);
-const { value: deployedBy } = useValue<{ device: string; agent?: string }>(props.flow.outs.deployedBy);
+const { value: deployedBy } = useValue<{ client: string; agent?: string }>(props.flow.outs.deployedBy);
 const { value: autostart } = useValue<boolean>(props.flow.ins.autostart);
 
 const isRunning = computed(() => status.value !== null && status.value !== "stopped");
@@ -262,7 +262,7 @@ function show(place: string) {
       </label>
       <p v-if="active && hasMandate && deployedBy" class="dim">
         It was deployed by
-        {{ deployedBy.agent ? `the agent ${deployedBy.agent}` : deployedBy.device === hub.uid ? "this browser" : deployedBy.device }},
+        {{ deployedBy.agent ? `the agent ${deployedBy.agent}` : deployedBy.client === hub.uid ? "this browser" : deployedBy.client }},
         and may do the same as that.
       </p>
       <section v-if="problems && Object.keys(problems).length > 0">

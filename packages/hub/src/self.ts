@@ -3,7 +3,7 @@
 import { type AuditEntry, type Broker, parsePermissions } from "@mixion/core";
 import { createHub, type Hub } from "@mixion/sdk";
 import { version } from "../package.json";
-import { type Devices, HUB_UID } from "./devices";
+import { type Clients, HUB_UID } from "./clients";
 
 const UPDATE_MS = 1000;
 const MAX_WARNINGS = 50;
@@ -25,11 +25,11 @@ export class Self {
   readonly #recent = new Map<string, number>();
   #timer: ReturnType<typeof setInterval> | undefined;
 
-  constructor(broker: Broker, traffic: Traffic, devices: Devices | null) {
+  constructor(broker: Broker, traffic: Traffic, clients: Clients | null) {
     this.#traffic = traffic;
     this.#hub = createHub({ broker, uid: HUB_UID, name: "Hub", onWarning: console.warn });
     void this.#share(broker);
-    if (devices) void this.#shareDevices(broker, devices);
+    if (clients) void this.#shareClients(broker, clients);
   }
 
   warn(text: string): void {
@@ -40,10 +40,10 @@ export class Self {
 
   audit(entry: AuditEntry): void {
     const { by, action, target } = entry;
-    // The devices tell about this in more detail themselves.
-    if (target.startsWith(`${HUB_UID}/devices#`)) return;
+    // The clients tell about this in more detail themselves.
+    if (target.startsWith(`${HUB_UID}/clients#`)) return;
     const now = Date.now();
-    const key = `${by.device} ${by.user ?? ""} ${by.agent ?? ""} ${action} ${target}`;
+    const key = `${by.client} ${by.user ?? ""} ${by.agent ?? ""} ${action} ${target}`;
     const isRepeated = now - (this.#recent.get(key) ?? 0) < SAME_ACTION_MS;
     if (action === "set") this.#recent.set(key, now);
     if (this.#recent.size > 1000) {
@@ -65,7 +65,7 @@ export class Self {
     });
     const { outs, events } = self;
     this.#emitAudit = ({ by, through, action, target, detail = "" }) =>
-      events.audit.emit({ by: by.user ?? by.device, through: through?.device ?? "", agent: by.agent ?? "", action, target, detail });
+      events.audit.emit({ by: by.user ?? by.client, through: through?.client ?? "", agent: by.agent ?? "", action, target, detail });
     outs.version.set(version);
     outs.started.set(Date.now());
     this.#publishWarnings = () => outs.warnings.set(this.#warnings);
@@ -102,13 +102,13 @@ export class Self {
     }
   }
 
-  async #shareDevices(broker: Broker, devices: Devices): Promise<void> {
-    const { outs, calls } = await this.#hub.share("Devices@1", { key: "devices", name: "Devices" });
+  async #shareClients(broker: Broker, clients: Clients): Promise<void> {
+    const { outs, calls } = await this.#hub.share("Clients@1", { key: "clients", name: "Clients" });
     const publish = () => {
       const online = new Set(broker.clients().map(({ uid }) => uid));
-      outs.devices.set(
+      outs.clients.set(
         Object.fromEntries(
-          devices.list().map(({ uid, name, permissions, approved, seen }) => [
+          clients.list().map(({ uid, name, permissions, approved, seen }) => [
             uid,
             { name, permissions, approved, seen, online: online.has(uid) },
           ]),
@@ -116,7 +116,7 @@ export class Self {
       );
       outs.waiting.set(
         Object.fromEntries(
-          devices.requests().map(({ id, session: { uid, name, connection }, reason, code, wants, time }) => [
+          clients.requests().map(({ id, session: { uid, name, connection }, reason, code, wants, time }) => [
             id,
             { uid, name, code, wants, reason, time, address: connection.address ?? "" },
           ]),
@@ -124,14 +124,14 @@ export class Self {
       );
       outs.mandates.set(
         Object.fromEntries(
-          broker.mandates().map(({ object, by: { device, user = "", agent = "" }, time }) => [object, { device, user, agent, time }]),
+          broker.mandates().map(({ object, by: { client, user = "", agent = "" }, time }) => [object, { client, user, agent, time }]),
         ),
       );
-      outs.agents.set(Object.fromEntries(devices.agents().map(({ id, permissions, time }) => [id, { permissions, time }])));
+      outs.agents.set(Object.fromEntries(clients.agents().map(({ id, permissions, time }) => [id, { permissions, time }])));
     };
     // Several changes often come together.
     let isWaiting = false;
-    devices.onChange = () => {
+    clients.onChange = () => {
       if (isWaiting) return;
       isWaiting = true;
       queueMicrotask(() => {
@@ -142,18 +142,18 @@ export class Self {
     publish();
 
     // Only those with the permission `admin` can get here.
-    calls.approve.handle(({ id, permissions }, { by }) => devices.approve(by, id, parsePermissions(permissions)));
-    calls.refuse.handle(({ id }, { by }) => devices.refuse(by, id));
+    calls.approve.handle(({ id, permissions }, { by }) => clients.approve(by, id, parsePermissions(permissions)));
+    calls.refuse.handle(({ id }, { by }) => clients.refuse(by, id));
     calls.change.handle(({ uid, permissions }, { by }) =>
-      devices.change(by, uid, parsePermissions(permissions)),
+      clients.change(by, uid, parsePermissions(permissions)),
     );
-    calls.remove.handle(({ uid }, { by }) => devices.remove(by, uid));
+    calls.remove.handle(({ uid }, { by }) => clients.remove(by, uid));
     calls.add.handle(({ uid, name, permissions }, { by }) => ({
-      key: devices.add(by, uid, name, parsePermissions(permissions)),
+      key: clients.add(by, uid, name, parsePermissions(permissions)),
     }));
     calls.endMandate.handle(({ object }, { by }) => broker.endMandate(by, object));
-    calls.setAgent.handle(({ agent, permissions }, { by }) => devices.setAgent(by, agent, parsePermissions(permissions)));
-    calls.resetAgent.handle(({ agent }, { by }) => devices.resetAgent(by, agent));
-    calls.newKey.handle(({ uid }, { by }) => ({ key: devices.newKey(by, uid) }));
+    calls.setAgent.handle(({ agent, permissions }, { by }) => clients.setAgent(by, agent, parsePermissions(permissions)));
+    calls.resetAgent.handle(({ agent }, { by }) => clients.resetAgent(by, agent));
+    calls.newKey.handle(({ uid }, { by }) => ({ key: clients.newKey(by, uid) }));
   }
 }

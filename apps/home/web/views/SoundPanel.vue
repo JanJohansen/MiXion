@@ -69,7 +69,7 @@ async function playTones() {
         </select>
       </label>
       <p v-if="partner && !canTalk" class="warn">
-        This browser may not talk with agents yet. An administrator can allow it under Devices, with the profile User.
+        This browser may not talk with agents yet. An administrator can allow it under Clients, with the profile User.
       </p>
       <div class="field">
         <label class="field">

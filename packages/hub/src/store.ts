@@ -1,11 +1,11 @@
 // What the hub remembers across restarts: links, persistent objects, objects with recorded
-// history, the objects and types that they involve, and the devices that have been approved.
+// history, the objects and types that they involve, and the clients that have been approved.
 
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { completePermissions, type StoredState, type StoredValues } from "@mixion/core";
-import type { StoredAgent, StoredDevice } from "./devices";
+import type { StoredAgent, StoredClient } from "./clients";
 
 const TABLES = ["types", "objects", "links", "recorded", "mandates"] as const;
 const SCHEMA_VERSION = 6;
@@ -33,7 +33,7 @@ export class Store {
     for (const table of TABLES) {
       this.#db.run(`CREATE TABLE IF NOT EXISTS ${table} (position INTEGER PRIMARY KEY, data TEXT NOT NULL)`);
     }
-    this.#db.run("CREATE TABLE IF NOT EXISTS devices (uid TEXT PRIMARY KEY, data TEXT NOT NULL)");
+    this.#db.run("CREATE TABLE IF NOT EXISTS clients (uid TEXT PRIMARY KEY, data TEXT NOT NULL)");
     this.#db.run("CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, data TEXT NOT NULL)");
     this.#db.run("CREATE TABLE IF NOT EXISTS object_values (object TEXT PRIMARY KEY, data TEXT NOT NULL)");
     this.#db.run(`PRAGMA user_version = ${SCHEMA_VERSION}`);
@@ -72,22 +72,22 @@ export class Store {
     })();
   }
 
-  loadDevices(): StoredDevice[] {
-    const rows = this.#db.query("SELECT data FROM devices").all() as { data: string }[];
+  loadClients(): StoredClient[] {
+    const rows = this.#db.query("SELECT data FROM clients").all() as { data: string }[];
     // What was saved by an earlier version may lack a permission that is new.
     return rows.map(({ data }) => {
-      const device = JSON.parse(data) as StoredDevice;
-      const { permissions, answered } = device;
-      return { ...device, permissions: completePermissions(permissions), answered: completePermissions(answered) };
+      const client = JSON.parse(data) as StoredClient;
+      const { permissions, answered } = client;
+      return { ...client, permissions: completePermissions(permissions), answered: completePermissions(answered) };
     });
   }
 
-  saveDevice(device: StoredDevice): void {
-    this.#db.run("INSERT OR REPLACE INTO devices (uid, data) VALUES (?, ?)", [device.uid, JSON.stringify(device)]);
+  saveClient(client: StoredClient): void {
+    this.#db.run("INSERT OR REPLACE INTO clients (uid, data) VALUES (?, ?)", [client.uid, JSON.stringify(client)]);
   }
 
-  deleteDevice(uid: string): void {
-    this.#db.run("DELETE FROM devices WHERE uid = ?", [uid]);
+  deleteClient(uid: string): void {
+    this.#db.run("DELETE FROM clients WHERE uid = ?", [uid]);
   }
 
   loadAgents(): StoredAgent[] {

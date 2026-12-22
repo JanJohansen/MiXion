@@ -73,7 +73,7 @@ const groups = computed(() =>
     order.value,
   ),
 );
-const { shown: shownGroups, isAnyOpen, toggle, toggleAll } = useOpenGroups("mixion-explorer-devices", groups, () => ({
+const { shown: shownGroups, isAnyOpen, toggle, toggleAll } = useOpenGroups("mixion-explorer-clients", groups, () => ({
   isSearching: search.value.trim() !== "",
   selected: route.value.section === "object" ? route.value.id : "",
 }));

@@ -123,13 +123,13 @@ test(
     approve("lamp");
     await start();
     await until(() => isOnline("lamp"));
-    const devices = user.object("hub/devices", "Devices@1");
-    const permissionsOf = async (uid: string) => (await devices.outs.devices.get())![uid]!.permissions;
+    const clients = user.object("hub/clients", "Clients@1");
+    const permissionsOf = async (uid: string) => (await clients.outs.clients.get())![uid]!.permissions;
     expect(await permissionsOf("plugin-lamp")).toEqual({ ...NOTHING, share: ["Lamp"] });
 
     // What an administrator changes is kept when it starts again.
     const changed = { ...NOTHING, share: ["Lamp"], read: ["Switchable"] };
-    await devices.calls.change({ uid: "plugin-lamp", permissions: changed });
+    await clients.calls.change({ uid: "plugin-lamp", permissions: changed });
     await host!.stop();
     await until(() => !isOnline("lamp"));
     await start();
@@ -272,7 +272,7 @@ test("plugins are found while everything runs, and only administrators can do so
   await calls.refresh();
   await until(() => ids.join() === "second");
 
-  const { key } = await user.object("hub/devices", "Devices@1").calls.add({
+  const { key } = await user.object("hub/clients", "Clients@1").calls.add({
     uid: "guest",
     name: "Guest",
     permissions: { ...NOTHING, read: ["*"], control: ["*"], create: ["*"], code: true },

@@ -6,7 +6,7 @@ import { computed } from "vue";
 import { HOME, SETTINGS } from "../address";
 import { useStore } from "../store";
 import ActingView from "./ActingView.vue";
-import DevicesView from "./DevicesView.vue";
+import ClientsView from "./ClientsView.vue";
 import PluginsView from "./PluginsView.vue";
 import SettingsView from "./SettingsView.vue";
 import SystemView from "./SystemView.vue";
@@ -15,7 +15,7 @@ const props = defineProps<{ path: string }>();
 const { isAdmin, waitingCount } = useStore();
 const VIEWS = [
   { path: "/plugins", title: "Plugins", icon: "puzzle-piece", view: PluginsView },
-  { path: "/devices", title: "Devices", icon: "devices", view: DevicesView },
+  { path: "/clients", title: "Clients", icon: "devices", view: ClientsView },
   { path: "/acting", title: "Flows and agents", icon: "robot", view: ActingView },
   { path: "/system", title: "System", icon: "hard-drives", view: SystemView },
 ];
@@ -39,7 +39,7 @@ const current = computed(() => VIEWS.find(({ path }) => path === props.path) ?? 
         >
           <Icon :name="icon" />
           <span>{{ title }}</span>
-          <span v-if="to === '/devices' && waitingCount > 0" class="chip warn">{{ waitingCount }}</span>
+          <span v-if="to === '/clients' && waitingCount > 0" class="chip warn">{{ waitingCount }}</span>
         </a>
       </div>
     </template>

@@ -337,7 +337,7 @@ export class Engine {
 
   #ownLinks(): LinkInfo[] {
     return [...this.world.links.values()].filter(
-      ({ createdBy, through }) => (through ?? createdBy).device === this.hub.uid,
+      ({ createdBy, through }) => (through ?? createdBy).client === this.hub.uid,
     );
   }
 

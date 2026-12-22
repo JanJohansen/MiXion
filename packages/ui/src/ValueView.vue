@@ -31,7 +31,7 @@ const entries = computed(() => {
   return Object.entries(value).map(([key, item]) => ({ key, type: type.items as PortType, value: item }));
 });
 const MANY = 12;
-/** Maps/lists of structs (such as hub/devices) render as scannable expandable rows. */
+/** Maps/lists of structs (such as hub/clients) render as scannable expandable rows. */
 const isStructCollection = computed(
   () => (kind.value === "map" || kind.value === "list") && "items" in props.type && props.type.items.type === "struct",
 );

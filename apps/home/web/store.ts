@@ -18,15 +18,15 @@ export interface WebApp {
   version: number;
 }
 
-/** An approved device, and one that asks for something, as the hub describes them. */
-export interface Device {
+/** An approved client, and one that asks for something, as the hub describes them. */
+export interface Client {
   name: string;
   permissions: Permissions;
   approved: number;
   seen: number;
   online: boolean;
 }
-export interface DeviceRequest {
+export interface ClientRequest {
   uid: string;
   name: string;
   code: string;
@@ -38,7 +38,7 @@ export interface DeviceRequest {
 
 /** Whose permissions an object, such as a flow, has for good. And an agent with permissions of its own. */
 export interface Mandate {
-  device: string;
+  client: string;
   user: string;
   /** The agent that did it for them, if it has permissions of its own. */
   agent: string;
@@ -98,12 +98,12 @@ export function createStore(hub: Hub) {
 
   // Only administrators can see these.
   const isAdmin = ref(false);
-  const devices = shallowRef<Record<string, Device>>({});
-  const requests = shallowRef<Record<string, DeviceRequest>>({});
+  const clients = shallowRef<Record<string, Client>>({});
+  const requests = shallowRef<Record<string, ClientRequest>>({});
   const mandates = shallowRef<Record<string, Mandate>>({});
   const agents = shallowRef<Record<string, OwnPermissions>>({});
   const settings = shallowRef<Record<string, PluginSettings>>({});
-  const deviceList = hub.object("hub/devices", "Devices@1");
+  const clientList = hub.object("hub/clients", "Clients@1");
   const pluginList = hub.object("host/plugins", "Plugins@1");
   const networkObject = hub.object("host/network", "Network@1");
   /** Null until it is known. */
@@ -118,7 +118,7 @@ export function createStore(hub: Hub) {
     if (may === isAdmin.value) return;
     isAdmin.value = may;
     for (const stop of stops.splice(0)) stop();
-    devices.value = {};
+    clients.value = {};
     requests.value = {};
     mandates.value = {};
     agents.value = {};
@@ -126,10 +126,10 @@ export function createStore(hub: Hub) {
     network.value = null;
     if (!may) return;
     stops = [
-      deviceList.outs.devices.subscribe((value) => (devices.value = (value ?? {}) as typeof devices.value)),
-      deviceList.outs.waiting.subscribe((value) => (requests.value = (value ?? {}) as typeof requests.value)),
-      deviceList.outs.mandates.subscribe((value) => (mandates.value = (value ?? {}) as typeof mandates.value)),
-      deviceList.outs.agents.subscribe((value) => (agents.value = (value ?? {}) as typeof agents.value)),
+      clientList.outs.clients.subscribe((value) => (clients.value = (value ?? {}) as typeof clients.value)),
+      clientList.outs.waiting.subscribe((value) => (requests.value = (value ?? {}) as typeof requests.value)),
+      clientList.outs.mandates.subscribe((value) => (mandates.value = (value ?? {}) as typeof mandates.value)),
+      clientList.outs.agents.subscribe((value) => (agents.value = (value ?? {}) as typeof agents.value)),
       pluginList.outs.settings.subscribe((value) => (settings.value = (value ?? {}) as unknown as typeof settings.value)),
       ...((["certificate", "names", "suggested", "lost", "needsRestart"] as const).map((name) =>
         networkObject.port(`outs.${name}`).subscribe((value) => value !== null && value !== undefined && tellNetwork({ [name]: value })),
@@ -159,13 +159,13 @@ export function createStore(hub: Hub) {
     needsRestart,
     apps,
     isAdmin,
-    devices,
+    clients,
     requests,
     mandates,
     agents,
     settings,
     waitingCount: computed(() => Object.keys(requests.value).length),
-    deviceCalls: deviceList.calls,
+    clientCalls: clientList.calls,
     pluginCalls: pluginList.calls,
     network,
     networkCalls: networkObject.calls,

@@ -86,7 +86,7 @@ export interface Gate {
   forget?(object: string): void;
 }
 
-/** Lets an object of a device do things for somebody when they do not ask any more (DESIGN 12.3). */
+/** Lets an object of a client do things for somebody when they do not ask any more (DESIGN 12.3). */
 export interface StoredMandate {
   object: string;
   by: Identity;
@@ -165,7 +165,7 @@ interface PortSubscription {
   feed: Feed | null;
 }
 
-/** Who is behind something, and the device that does it for them, if it is not their own. */
+/** Who is behind something, and the client that does it for them, if it is not their own. */
 interface Actor {
   by: Identity;
   through?: Identity;
@@ -173,7 +173,7 @@ interface Actor {
   mandate?: string;
 }
 
-const nameOf = ({ device, user, agent }: Identity) => (agent ? `${agent}, for ${user ?? device},` : (user ?? device));
+const nameOf = ({ client, user, agent }: Identity) => (agent ? `${agent}, for ${user ?? client},` : (user ?? client));
 
 const UID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const KEY = /^[^\s#]{1,200}$/;
@@ -298,7 +298,7 @@ export class Broker {
 
   /** Everybody may use their own objects. */
   #may(by: Identity, action: Action, { id, lineage }: Pick<Descriptor, "id" | "lineage">): boolean {
-    const isOwn = !by.agent && id.startsWith(`${by.device}/`);
+    const isOwn = !by.agent && id.startsWith(`${by.client}/`);
     return isOwn || isPermitted(this.permissionsOf(by), action, lineage, this.types);
   }
 
@@ -311,7 +311,7 @@ export class Broker {
   #actor(session: Session, { pass, mandate, agent }: PlainObject): Actor {
     if (mandate !== undefined) {
       const given = this.#mandates.get(mandate as string);
-      const isTheirs = given?.object.startsWith(`${session.identity.device}/`);
+      const isTheirs = given?.object.startsWith(`${session.identity.client}/`);
       if (isTheirs) return { by: given!.by, through: session.identity, mandate: given!.object };
       throw new MixionError("denied", `${mandate} has no permissions now`);
     }
@@ -339,7 +339,7 @@ export class Broker {
   #refusal({ by, through, mandate }: Actor, action: Action, object: Pick<Descriptor, "id" | "lineage">): string | null {
     if (mandate && this.#isInside(object.id, mandate)) return null;
     if (through && !isPermitted(this.permissionsOf(through), "act", object.lineage, this.types)) {
-      return `${through.device} may not act for others with ${object.id}`;
+      return `${through.client} may not act for others with ${object.id}`;
     }
     return this.#may(by, action, object) ? null : `${nameOf(by)} may not ${action} ${object.id}`;
   }
@@ -444,9 +444,9 @@ export class Broker {
     throw new MixionError(code, `${session.uid} ${reason} share ${missing.join(" and ") || type.id}`);
   }
 
-  /** Must be called when the permissions of a device or an agent have changed. They apply at once. */
+  /** Must be called when the permissions of a client or an agent have changed. They apply at once. */
   permissionsChanged(who: string): void {
-    const isConcerned = ({ device, agent }: Identity) => device === who || agent === who;
+    const isConcerned = ({ client, agent }: Identity) => client === who || agent === who;
     const mayShare = (identity: Identity, type: TypeId) =>
       isPermitted(this.permissionsOf(identity), "share", this.types.get(type)!.lineage, this.types);
 
@@ -475,9 +475,9 @@ export class Broker {
     }
   }
 
-  /** Ends all connections of a device, for example because its key no longer works. */
-  disconnect(device: string): void {
-    for (const session of [...this.#sessions]) if (session.identity.device === device) session.close();
+  /** Ends all connections of a client, for example because its key no longer works. */
+  disconnect(client: string): void {
+    for (const session of [...this.#sessions]) if (session.identity.client === client) session.close();
   }
 
   audit(by: Identity, action: string, target: string, detail?: string, through?: Identity): void {
@@ -1303,8 +1303,8 @@ export class Broker {
     if (!link) throw new MixionError("not_found", `There is no link ${id}`);
     const { object, port } = link.target;
     const { lineage, type } = this.#objects.get(object)?.descriptor ?? { lineage: [], type: "" };
-    // A device can always take back what it has made for somebody.
-    const isTheirs = link.stored.through?.device === session.identity.device;
+    // A client can always take back what it has made for somebody.
+    const isTheirs = link.stored.through?.client === session.identity.client;
     if (!isTheirs) this.#require(session.identity, actionFor(this.types.get(type), port), { id: object, lineage });
     this.audit(session.identity, "unlink", link.to, `from ${link.from}`);
     this.#removeLink(link);
@@ -1555,7 +1555,7 @@ export class Session implements Outlet, Target {
   }
 
   get identity(): Identity {
-    return this.#identity ?? { device: this.uid };
+    return this.#identity ?? { client: this.uid };
   }
 
   /** Lets the client in. A new key is sent to it first. */
@@ -1819,7 +1819,7 @@ export class Session implements Outlet, Target {
     const wants = parsePermissions(message.wants ?? {});
     this.uid = uid;
     const { gate } = this.broker;
-    if (!gate || this.connection.isTrusted) return this.admit({ device: uid });
+    if (!gate || this.connection.isTrusted) return this.admit({ client: uid });
     try {
       gate.enter(this, { key, wants });
     } catch (error) {

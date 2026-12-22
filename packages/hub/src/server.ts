@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { Broker, MAX_FRAME_BYTES, MixionError, type Session } from "@mixion/core";
 import type { ServerWebSocket } from "bun";
 import { announce } from "./announce";
-import { Devices, HUB_UID, type TrustedDevice } from "./devices";
+import { Clients, HUB_UID, type TrustedClient } from "./clients";
 import { type CertificateFiles, serveWithCertificate } from "./renewed";
 import { Self } from "./self";
 import { Store } from "./store";
@@ -40,9 +40,9 @@ export interface HubServerOptions {
   /** For programs on this machine. 0 picks a free port. */
   port?: number;
   network?: NetworkOptions;
-  /** The SQLite file. Without it, links and devices are forgotten when the hub stops. */
+  /** The SQLite file. Without it, links and clients are forgotten when the hub stops. */
   file?: string;
-  trusted?: TrustedDevice[];
+  trusted?: TrustedClient[];
   /** Give a setup code, even if there is an administrator already. */
   setup?: boolean;
   onSetupCode?: (code: string) => void;
@@ -109,11 +109,11 @@ export function startHub(options: HubServerOptions = {}): HubServer {
     changed.clear();
     if (changes.size > 0) store.saveValues(changes);
   };
-  const devices = isOpen ? null : new Devices({ ...options, store });
+  const clients = isOpen ? null : new Clients({ ...options, store });
   const broker = new Broker({
     stored: store.load(),
     maxHz: 100,
-    ...(devices && { gate: devices }),
+    ...(clients && { gate: clients }),
     ...(options.removeAfterMs !== undefined && { removeAfterMs: options.removeAfterMs }),
     onAudit: (entry) => self?.audit(entry),
     onWarning: (text) => (self ? self.warn(text) : earlyWarnings.push(text)),
@@ -128,8 +128,8 @@ export function startHub(options: HubServerOptions = {}): HubServer {
       valuesTimer ??= setTimeout(saveValues, SAVE_VALUES_MS);
     },
   });
-  if (devices) devices.broker = broker;
-  self = new Self(broker, traffic, devices);
+  if (clients) clients.broker = broker;
+  self = new Self(broker, traffic, clients);
   for (const text of earlyWarnings) self.warn(text);
 
   /** Proves that the second connection is from the same program as the first. */
@@ -278,7 +278,7 @@ export function startHub(options: HubServerOptions = {}): HubServer {
     port: local.port!,
     networkUrl: outside && `wss://${network!.hostnames[0]}:${outside.port}`,
     get setupCode() {
-      return devices?.setupCode ?? null;
+      return clients?.setupCode ?? null;
     },
     stop,
   };

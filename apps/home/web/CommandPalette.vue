@@ -44,7 +44,7 @@ const entries = computed<Entry[]>(() => {
   if (isAdmin.value) {
     for (const [path, title, icon] of [
       ["/plugins", "Administration: Plugins", "puzzle-piece"],
-      ["/devices", "Administration: Devices", "devices"],
+      ["/clients", "Administration: Clients", "devices"],
       ["/acting", "Administration: Flows and agents", "robot"],
       ["/system", "Administration: System", "hard-drives"],
     ] as const) {

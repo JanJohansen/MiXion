@@ -2,7 +2,7 @@
 // Home Assistant has hundreds of objects, and they must not hide the others.
 
 import { computed, type Ref, ref } from "vue";
-import { groupByDevice } from "./text";
+import { groupByClient } from "./text";
 
 /** A group with more than this is closed until somebody opens it. */
 const MANY = 20;
@@ -61,14 +61,14 @@ export const ORDERS = {
 export type Order = keyof typeof ORDERS;
 export const isOrder = (text: unknown): text is Order => typeof text === "string" && Object.hasOwn(ORDERS, text);
 
-/** Objects by the device that owns them, or by their type. */
+/** Objects by the client that owns them, or by their type. */
 export function groupObjects<T extends { descriptor: { id: string; name: string; type: string } }>(
   objects: T[],
   order: Order,
 ): { title: string; items: (T & { id: string })[] }[] {
   const items = objects.map((object) => ({ ...object, id: object.descriptor.id }));
   if (order !== "byType") {
-    const groups = groupByDevice(items).map(({ device, items }) => ({ title: device, items }));
+    const groups = groupByClient(items).map(({ client, items }) => ({ title: client, items }));
     // They are sorted by name, and that is kept within a type.
     const byType = (a: T, b: T) => a.descriptor.type.localeCompare(b.descriptor.type);
     if (order === "type") for (const group of groups) group.items.sort(byType);

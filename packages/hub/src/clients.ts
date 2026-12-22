@@ -1,4 +1,4 @@
-// Decides who may use the hub (DESIGN 12). A device proves its uid with a key. Without one it
+// Decides who may use the hub (DESIGN 12). A client proves its uid with a key. Without one it
 // waits, until somebody with the permission `admin` has compared its code and approved it.
 
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
@@ -29,7 +29,7 @@ const MAX_SETUP_ATTEMPTS = 10;
 /** Without letters and digits that look alike. */
 const SETUP_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
-export interface StoredDevice {
+export interface StoredClient {
   uid: string;
   name: string;
   /** SHA-256. That is enough for a random key of 256 bits, unlike for a password. */
@@ -49,7 +49,7 @@ export interface StoredAgent {
   time: number;
 }
 
-export interface TrustedDevice {
+export interface TrustedClient {
   uid: string;
   key: string;
   permissions: Permissions;
@@ -58,7 +58,7 @@ export interface TrustedDevice {
 export interface Request {
   id: string;
   session: Session;
-  /** "more": an approved device that wants more than it has. */
+  /** "more": an approved client that wants more than it has. */
   reason: "new" | "no key" | "more";
   code: string;
   wants: Permissions;
@@ -67,21 +67,21 @@ export interface Request {
   isHidden: boolean;
 }
 
-export interface DevicesOptions {
+export interface ClientsOptions {
   store: Store;
   /** Programs that were started together with the hub, and have their key from there. */
-  trusted?: TrustedDevice[];
+  trusted?: TrustedClient[];
   /** Give a setup code, even if there is an administrator already. */
   setup?: boolean;
   onSetupCode?: (code: string) => void;
 }
 
-export class Devices implements Gate {
+export class Clients implements Gate {
   broker!: Broker;
   onChange = (): void => {};
   readonly #store: Store;
-  readonly #devices: Map<string, StoredDevice>;
-  readonly #trusted: Map<string, TrustedDevice>;
+  readonly #clients: Map<string, StoredClient>;
+  readonly #trusted: Map<string, TrustedClient>;
   readonly #agents: Map<string, StoredAgent>;
   readonly #requests = new Map<string, Request>();
   readonly #refused = new Map<string, number>();
@@ -89,10 +89,10 @@ export class Devices implements Gate {
   #setupCode: string | null = null;
   #failedSetups = 0;
 
-  constructor({ store, trusted = [], setup = false, onSetupCode = () => {} }: DevicesOptions) {
+  constructor({ store, trusted = [], setup = false, onSetupCode = () => {} }: ClientsOptions) {
     this.#store = store;
-    this.#devices = new Map(store.loadDevices().map((device) => [device.uid, device]));
-    this.#trusted = new Map(trusted.map((device) => [device.uid, device]));
+    this.#clients = new Map(store.loadClients().map((client) => [client.uid, client]));
+    this.#trusted = new Map(trusted.map((client) => [client.uid, client]));
     this.#agents = new Map(store.loadAgents().map((agent) => [agent.id, agent]));
     this.#onSetupCode = onSetupCode;
     if (setup || !this.#hasAdmin()) this.#newSetupCode();
@@ -104,15 +104,15 @@ export class Devices implements Gate {
     const { uid } = session;
     const trusted = this.#trusted.get(uid);
     if (uid === HUB_UID || trusted) {
-      if (trusted && key && isSame(hash(key), hash(trusted.key))) return session.admit({ device: uid });
+      if (trusted && key && isSame(hash(key), hash(trusted.key))) return session.admit({ client: uid });
       throw new MixionError("denied", `The uid "${uid}" is reserved`);
     }
 
-    const device = this.#devices.get(uid);
-    if (device && key && isSame(hash(key), device.keyHash)) {
-      this.#update(device, { name: session.name, seen: Date.now() });
-      session.admit({ device: uid });
-      const more = permissionsBeyond(wants, joinPermissions(device.permissions, device.answered));
+    const client = this.#clients.get(uid);
+    if (client && key && isSame(hash(key), client.keyHash)) {
+      this.#update(client, { name: session.name, seen: Date.now() });
+      session.admit({ client: uid });
+      const more = permissionsBeyond(wants, joinPermissions(client.permissions, client.answered));
       if (!isNothing(more)) this.#request(session, "more", "", more);
       return this.onChange();
     }
@@ -121,10 +121,10 @@ export class Devices implements Gate {
     const waiting = [...this.#requests.values()].filter(({ reason }) => reason !== "more");
     const isFromThere = (request: Request) => request.session.connection.address === address;
     if (waiting.length >= MAX_WAITING || waiting.filter(isFromThere).length >= MAX_WAITING_PER_ADDRESS) {
-      throw new MixionError("denied", "Too many devices are waiting for approval");
+      throw new MixionError("denied", "Too many clients are waiting for approval");
     }
     const code = String(randomInt(1_000_000)).padStart(6, "0").replace(/^.../, "$& ");
-    const request = this.#request(session, device ? "no key" : "new", code, wants);
+    const request = this.#request(session, client ? "no key" : "new", code, wants);
     request.isHidden = Date.now() - (this.#refused.get(uid) ?? -Infinity) < REFUSED_MS;
     session.wait(code, this.#setupCode !== null);
     this.onChange();
@@ -132,8 +132,8 @@ export class Devices implements Gate {
 
   leave(session: Session): void {
     for (const [id, request] of this.#requests) if (request.session === session) this.#requests.delete(id);
-    const device = this.#devices.get(session.uid);
-    if (device && session.isAdmitted) this.#update(device, { seen: Date.now() });
+    const client = this.#clients.get(session.uid);
+    if (client && session.isAdmitted) this.#update(client, { seen: Date.now() });
     this.onChange();
   }
 
@@ -146,21 +146,21 @@ export class Devices implements Gate {
     }
     this.#setupCode = null;
     const key = this.#enrol(session.uid, session.name, PROFILES.administrator);
-    this.broker.audit({ device: session.uid }, "set up", session.uid, session.name);
+    this.broker.audit({ client: session.uid }, "set up", session.uid, session.name);
     this.#letIn(session, key);
   }
 
-  permissionsOf({ device, agent }: Identity): Permissions {
+  permissionsOf({ client, agent }: Identity): Permissions {
     // One that has none of its own any more must not get those of the person instead.
     if (agent) return this.#agents.get(agent)?.permissions ?? NOTHING;
-    if (device === HUB_UID) return EVERYTHING;
-    return (this.#trusted.get(device) ?? this.#devices.get(device))?.permissions ?? NOTHING;
+    if (client === HUB_UID) return EVERYTHING;
+    return (this.#trusted.get(client) ?? this.#clients.get(client))?.permissions ?? NOTHING;
   }
 
   ask(session: Session, types: string[]): "awaiting_approval" | "denied" {
-    const device = this.#devices.get(session.uid);
-    if (!device) return "denied";
-    const wants = permissionsBeyond({ ...NOTHING, share: types }, device.answered);
+    const client = this.#clients.get(session.uid);
+    if (!client) return "denied";
+    const wants = permissionsBeyond({ ...NOTHING, share: types }, client.answered);
     if (wants.share.length === 0) return "denied";
     this.#request(session, "more", "", wants);
     this.onChange();
@@ -213,8 +213,8 @@ export class Devices implements Gate {
     return this.#setupCode;
   }
 
-  list(): StoredDevice[] {
-    return [...this.#devices.values()];
+  list(): StoredClient[] {
+    return [...this.#clients.values()];
   }
 
   requests(): Request[] {
@@ -240,9 +240,9 @@ export class Devices implements Gate {
     if (!request) throw new MixionError("not_found", "It is not waiting any more");
     const { session, reason, wants } = request;
     if (reason === "more") {
-      const device = this.#device(session.uid);
+      const client = this.#client(session.uid);
       this.#requests.delete(id);
-      this.#update(device, { answered: joinPermissions(device.answered, wants) });
+      this.#update(client, { answered: joinPermissions(client.answered, wants) });
     } else {
       // It stays connected, or it would only come back at once.
       request.isHidden = true;
@@ -253,34 +253,34 @@ export class Devices implements Gate {
   }
 
   change(by: Identity, uid: string, permissions: Permissions, asked = NOTHING): void {
-    const device = this.#device(uid);
+    const client = this.#client(uid);
     this.#requireAnotherAdmin(uid, permissions);
-    const answered = [device.permissions, permissions, asked].reduce(joinPermissions, device.answered);
-    this.#update(device, { permissions, answered });
-    this.broker.audit(by, "change permissions", uid, device.name);
+    const answered = [client.permissions, permissions, asked].reduce(joinPermissions, client.answered);
+    this.#update(client, { permissions, answered });
+    this.broker.audit(by, "change permissions", uid, client.name);
     this.broker.permissionsChanged(uid);
     this.onChange();
   }
 
   remove(by: Identity, uid: string): void {
-    const { name } = this.#device(uid);
+    const { name } = this.#client(uid);
     this.#requireAnotherAdmin(uid, NOTHING);
-    this.#devices.delete(uid);
-    this.#store.deleteDevice(uid);
-    this.broker.audit(by, "remove device", uid, name);
+    this.#clients.delete(uid);
+    this.#store.deleteClient(uid);
+    this.broker.audit(by, "remove client", uid, name);
     this.broker.permissionsChanged(uid);
     this.broker.disconnect(uid);
     this.onChange();
   }
 
-  /** Approves a device before it has connected, and returns its key. */
+  /** Approves a client before it has connected, and returns its key. */
   add(by: Identity, uid: string, name: string, permissions: Permissions): string {
     if (uid === HUB_UID || this.#trusted.has(uid)) {
       throw new MixionError("denied", `The uid "${uid}" is reserved`);
     }
     this.#requireAnotherAdmin(uid, permissions);
     const key = this.#enrol(uid, name, permissions);
-    this.broker.audit(by, "add device", uid, name);
+    this.broker.audit(by, "add client", uid, name);
     this.broker.disconnect(uid);
     this.broker.permissionsChanged(uid);
     this.onChange();
@@ -288,10 +288,10 @@ export class Devices implements Gate {
   }
 
   newKey(by: Identity, uid: string): string {
-    const device = this.#device(uid);
+    const client = this.#client(uid);
     const key = randomBytes(32).toString("base64url");
-    this.#update(device, { keyHash: hash(key) });
-    this.broker.audit(by, "new key", uid, device.name);
+    this.#update(client, { keyHash: hash(key) });
+    this.broker.audit(by, "new key", uid, client.name);
     this.broker.disconnect(uid);
     this.onChange();
     return key;
@@ -304,32 +304,32 @@ export class Devices implements Gate {
     this.#refused.delete(session.uid);
     // A connection with the old key may be somebody else.
     this.broker.disconnect(session.uid);
-    session.admit({ device: session.uid }, key);
+    session.admit({ client: session.uid }, key);
     this.broker.permissionsChanged(session.uid);
     this.onChange();
   }
 
-  /** Keeps a device with a new key, which is returned and not kept. */
+  /** Keeps a client with a new key, which is returned and not kept. */
   #enrol(uid: string, name: string, permissions: Permissions, asked = NOTHING): string {
     const key = randomBytes(32).toString("base64url");
-    const before = this.#devices.get(uid);
+    const before = this.#clients.get(uid);
     const answered = [permissions, asked].reduce(joinPermissions, before?.answered ?? NOTHING);
     const now = Date.now();
-    const device = { uid, name, keyHash: hash(key), permissions, answered, approved: now, seen: now };
-    this.#devices.set(uid, device);
-    this.#store.saveDevice(device);
+    const client = { uid, name, keyHash: hash(key), permissions, answered, approved: now, seen: now };
+    this.#clients.set(uid, client);
+    this.#store.saveClient(client);
     return key;
   }
 
-  #update(device: StoredDevice, changes: Partial<StoredDevice>): void {
-    Object.assign(device, changes);
-    this.#store.saveDevice(device);
+  #update(client: StoredClient, changes: Partial<StoredClient>): void {
+    Object.assign(client, changes);
+    this.#store.saveClient(client);
   }
 
-  #device(uid: string): StoredDevice {
-    const device = this.#devices.get(uid);
-    if (!device) throw new MixionError("not_found", `There is no approved device ${uid}`);
-    return device;
+  #client(uid: string): StoredClient {
+    const client = this.#clients.get(uid);
+    if (!client) throw new MixionError("not_found", `There is no approved client ${uid}`);
+    return client;
   }
 
   /** One request for each session, so a program that asks often fills only one line. */
@@ -350,9 +350,9 @@ export class Devices implements Gate {
 
   /** Otherwise nobody could approve anything any more. */
   #requireAnotherAdmin(uid: string, permissions: Permissions): void {
-    if (permissions.admin || !this.#devices.get(uid)?.permissions.admin) return;
-    if (this.list().some((device) => device.uid !== uid && device.permissions.admin)) return;
-    throw new MixionError("denied", `${uid} is the only device that can approve others`);
+    if (permissions.admin || !this.#clients.get(uid)?.permissions.admin) return;
+    if (this.list().some((client) => client.uid !== uid && client.permissions.admin)) return;
+    throw new MixionError("denied", `${uid} is the only client that can approve others`);
   }
 
   #newSetupCode(): void {

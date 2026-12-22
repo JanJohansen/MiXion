@@ -49,7 +49,7 @@ class Asker {
       const queued = outs.queued.value ?? [];
       if (queued.length >= MOST_QUEUED) throw new MixionError("denied", `${MOST_QUEUED} questions wait already`);
       this.#people = [...queued.map((_, index) => this.#people[index]), asker?.keep()];
-      outs.queued.set([...queued, { text, session: "", device: by.device, maySystem: may.includes("system") }]);
+      outs.queued.set([...queued, { text, session: "", client: by.client, maySystem: may.includes("system") }]);
       void this.#work();
     });
     void this.#work();
@@ -93,7 +93,7 @@ class Asker {
   /** Answers the first question. If it has a conversation already, this program was restarted meanwhile. */
   async #answer(): Promise<{ session: string; text: string }> {
     const { outs, id } = this.node;
-    const { text, session: earlier = "", device = "", maySystem = false } = outs.queued.value![0]!;
+    const { text, session: earlier = "", client = "", maySystem = false } = outs.queued.value![0]!;
     if (earlier) {
       const session = this.hub.object(earlier, "Session@1") as unknown as Session;
       const hasBegun = Object.keys((await session.outs.messages.get()) ?? {}).length > 0 || (await session.outs.queued.get())?.length;
@@ -103,7 +103,7 @@ class Asker {
     if (!this.#people[0] && (await this.#usesThings(agent))) {
       throw new MixionError("denied", "MiXion was restarted before this was answered, and the agent only acts for somebody who asks. Ask again");
     }
-    const session = await this.manager.open(agent, { startedBy: { device, node: id }, maySystem });
+    const session = await this.manager.open(agent, { startedBy: { client, node: id }, maySystem });
     const [first, ...others] = outs.queued.value!;
     outs.queued.set([{ ...first!, session: session.id }, ...others]);
     return { session: session.id, text: await this.#follow(session, text) };

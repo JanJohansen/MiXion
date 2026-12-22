@@ -64,7 +64,7 @@ await stage.play(async () => {
 
   const speech = stage.run("scripts/agentScripts/speech.ts", folder);
   const kitchen = stage.run("scripts/agentScripts/kitchen.ts");
-  await page.goto(`${HOME}#/home/devices`);
+  await page.goto(`${HOME}#/home/clients`);
   for (const [program, name, done] of [[speech, "Pretended speech", "Both are shared"], [kitchen, "Pretended kitchen", "The kitchen is shared"]]) {
     await page.locator("[data-request]").filter({ hasText: name }).getByRole("button", { name: "Approve", exact: true }).click();
     for (const end = Date.now() + 20_000; !program.text.includes(done); await stage.sleep(50)) {
@@ -108,7 +108,7 @@ await stage.play(async () => {
 
   // --- The tablet asks for approval, and is a user ---
 
-  await page.goto(`${HOME}#/home/devices`);
+  await page.goto(`${HOME}#/home/clients`);
   const context = await page.context().browser().newContext({
     viewport: LYING, screen: LYING, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true, colorScheme: "dark",
     userAgent: "Mozilla/5.0 (Linux; Android 16; SM-X210) AppleWebKit/537.36 Chrome/159.0.0.0 Safari/537.36",

@@ -105,17 +105,17 @@ export function toLocalInput(time: number | null): string {
   return new Date(time - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
 }
 
-/** Groups objects by the device that owns them, which is the first part of their id. */
-export function groupByDevice<T extends { descriptor: { id: string; name: string } }>(items: T[]) {
+/** Groups objects by the client that owns them, which is the first part of their id. */
+export function groupByClient<T extends { descriptor: { id: string; name: string } }>(items: T[]) {
   const groups = new Map<string, T[]>();
   for (const item of items) {
-    const device = item.descriptor.id.split("/", 1)[0]!;
-    groups.set(device, [...(groups.get(device) ?? []), item]);
+    const client = item.descriptor.id.split("/", 1)[0]!;
+    groups.set(client, [...(groups.get(client) ?? []), item]);
   }
   const byName = (a: T, b: T) => a.descriptor.name.localeCompare(b.descriptor.name);
   return [...groups]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([device, members]) => ({ device, items: members.sort(byName) }));
+    .map(([client, members]) => ({ client, items: members.sort(byName) }));
 }
 
 export function matchesText(search: string, ...texts: (string | undefined)[]): boolean {

@@ -112,7 +112,7 @@ export interface Cause {
 export interface Caller extends Omit<Cause, "stale"> {
   /** Their permissions that are not about types, such as "system". */
   may: Flag[];
-  /** The device that makes the call for them. */
+  /** The client that makes the call for them. */
   through?: Identity;
   /** To do something for them, which needs the permission `act`. It ends with the call, unless it is kept. */
   asker?: Asker;

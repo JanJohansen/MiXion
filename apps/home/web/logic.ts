@@ -11,7 +11,7 @@ export function profileOf(permissions: Permissions): Profile | "" {
   return (Object.keys(PROFILES) as Profile[]).find((name) => isSame(PROFILES[name])) ?? "";
 }
 
-/** The permissions of a profile, and what the device shares already or wants to. */
+/** The permissions of a profile, and what the client shares already or wants to. */
 export function withProfile(name: Profile, { share }: Permissions): Permissions {
   return { ...PROFILES[name], share: PROFILES[name].share.length > 0 ? PROFILES[name].share : share };
 }
@@ -32,7 +32,7 @@ export function describePermissions(permissions: Permissions): string {
   if (permissions.record) parts.push("record history");
   if (permissions.code && !permissions.admin) parts.push("write code for flows");
   if (permissions.system && !permissions.admin) parts.push("let programs use files and commands");
-  if (permissions.admin) parts.push("approve devices and plugins");
+  if (permissions.admin) parts.push("approve clients and plugins");
   return parts.join("; ") || "nothing";
 }
 

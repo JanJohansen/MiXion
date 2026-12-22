@@ -85,7 +85,7 @@ await stage.play(async () => {
   await page.getByLabel("Message").waitFor();
 
   const speech = stage.run("scripts/agentScripts/speech.ts", folder);
-  await page.goto(`${HOME}#/home/devices`);
+  await page.goto(`${HOME}#/home/clients`);
   await page.locator("[data-request]").getByRole("button", { name: "Approve", exact: true }).click();
   for (const end = Date.now() + 20_000; !speech.text.includes("Both are shared"); await stage.sleep(50)) {
     if (Date.now() > end) throw new Error(`No speech: ${speech.text}`);
@@ -245,7 +245,7 @@ await stage.play(async () => {
 
   // --- Somebody with the profile User, on a page as narrow as a phone ---
 
-  await page.goto(`${HOME}#/home/devices`);
+  await page.goto(`${HOME}#/home/clients`);
   const phone = await (await context.browser().newContext({ viewport: { width: 390, height: 780 } })).newPage();
   phone.setDefaultTimeout(20_000);
   phone.on("pageerror", (error) => check("the phone has no errors", false, error.stack));

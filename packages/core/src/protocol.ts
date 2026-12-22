@@ -10,9 +10,9 @@ import type { Definition, Json, ResolvedType, TypeDef, TypeId } from "./types";
 
 export const PROTOCOL_VERSION = 2;
 
-/** Who is behind an action. Version 1 has only devices (DESIGN 12.4). */
+/** Who is behind an action. Version 1 has only clients (DESIGN 12.4). */
 export interface Identity {
-  device: string;
+  client: string;
   user?: string;
   /** The agent that does it for them, if it has permissions of its own (DESIGN 12.3). */
   agent?: string;
@@ -58,7 +58,7 @@ export interface LinkInfo {
   to: string;
   exclusive: boolean;
   createdBy: Identity;
-  /** The device that made it for them, and the object of that device whose mandate it used. */
+  /** The client that made it for them, and the object of that client whose mandate it used. */
   through?: Identity;
   mandate?: string;
   /** True if somebody has set the in by hand since the link last did. */
@@ -163,7 +163,7 @@ export type ClientMessage =
       uid: string;
       name?: string;
       instance?: string;
-      /** Proves the uid. A device gets it when it is approved. */
+      /** Proves the uid. A client gets it when it is approved. */
       key?: string;
       /** What the administrator is asked to permit. */
       wants?: Wants;
@@ -228,7 +228,7 @@ export type HubMessage =
       object: string;
       port: string;
       by: Identity;
-      /** The device that does it for them. */
+      /** The client that does it for them. */
       through?: Identity;
       /** The port that the value comes from, if a link set it. */
       source?: string;
