@@ -15,7 +15,7 @@ const inExplorer = (section: string, id: string) => `#/explorer/${section}/${id}
 const PARTS = {
   server: "a program",
   web: "a web app",
-  operators: "nodes for flows",
+  nodeTypes: "node types for flows",
   controls: "a look for its nodes",
 };
 const PROGRAM = {
@@ -31,7 +31,7 @@ const PROGRAM = {
 const WARNINGS = {
   server: "Its program can also use the files and the network of the machine that MiXion runs on.",
   web: "Its web app can do everything that the browser showing it may do.",
-  operators: "Its nodes can do everything that the flow server can.",
+  nodeTypes: "Its nodes can do everything that the flow server can.",
   controls: "The look of its nodes can do everything that the browser showing it may do.",
 };
 

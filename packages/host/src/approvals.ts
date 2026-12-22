@@ -8,8 +8,8 @@ import type { Plugin } from "./plugins";
 
 interface Approval {
   permissions: Permissions;
-  /** Its operators may run in the flow server. */
-  operators?: boolean;
+  /** Its node types may run in the flow server. */
+  nodeTypes?: boolean;
   /** Its controls may run in browsers. */
   controls?: boolean;
   /** An administrator has turned it off. */
@@ -26,9 +26,9 @@ export class Approvals {
   }
 
   /** True if the plugin may be used, with everything that it asks for now. */
-  covers({ id, permissions, operators, controls }: Plugin): boolean {
+  covers({ id, permissions, nodeTypes, controls }: Plugin): boolean {
     const approval = this.#read()[id];
-    if (!approval || (operators && !approval.operators) || (controls && !approval.controls)) return false;
+    if (!approval || (nodeTypes && !approval.nodeTypes) || (controls && !approval.controls)) return false;
     return isNothing(permissionsBeyond(permissions, completePermissions(approval.permissions)));
   }
 
@@ -36,11 +36,11 @@ export class Approvals {
     return this.#read()[id]?.isNew ?? true;
   }
 
-  approve({ id, permissions, operators, controls }: Plugin): void {
+  approve({ id, permissions, nodeTypes, controls }: Plugin): void {
     const approval = {
       permissions,
       isNew: true,
-      ...(operators && { operators: true }),
+      ...(nodeTypes && { nodeTypes: true }),
       ...(controls && { controls: true }),
     };
     this.#write({ ...this.#read(), [id]: approval });
@@ -87,7 +87,7 @@ const TEXTS = {
 } as const;
 
 /** What somebody should know before they approve a plugin. */
-export function describePlugin({ title, about, permissions, server, web, operators, controls }: Plugin): string[] {
+export function describePlugin({ title, about, permissions, server, web, nodeTypes, controls }: Plugin): string[] {
   const { description, version, author, license, homepage, repository } = about;
   const facts = [
     description,
@@ -101,9 +101,9 @@ export function describePlugin({ title, about, permissions, server, web, operato
     "It contains:",
     ...(server ? ["  a program, which can also use the files and the network of this machine"] : []),
     ...(web ? ["  a web app, which can do everything that the browser showing it may do"] : []),
-    ...(operators ? ["  operators for flows, which can do everything that the flow server can"] : []),
+    ...(nodeTypes ? ["  node types for flows, which can do everything that the flow server can"] : []),
     ...(controls ? ["  a look for its nodes, which can do everything that the browser showing it may do"] : []),
-    ...(server || web || operators || controls ? [] : ["  nothing that runs"]),
+    ...(server || web || nodeTypes || controls ? [] : ["  nothing that runs"]),
   ];
 }
 

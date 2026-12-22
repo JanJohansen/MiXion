@@ -85,7 +85,7 @@ export function matchTypes(from: PortType, to: PortType, isA: IsA, path = ""): P
   }
   return problem(
     from.type === "any"
-      ? `any cannot be used as ${to.type}; use a Convert operator`
+      ? `any cannot be used as ${to.type}; use a Convert node`
       : `${from.type} cannot be used as ${to.type}`,
   );
 }

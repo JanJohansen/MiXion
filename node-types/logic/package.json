@@ -1,0 +1,17 @@
+{
+  "name": "@mixion/node-types-logic",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Logic node types for flows",
+  "type": "module",
+  "exports": "./index.ts",
+  "dependencies": {
+    "@mixion/sdk": "workspace:*"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Logic",
+    "icon": "./icon.svg",
+    "nodeTypes": "./index.ts"
+  }
+}

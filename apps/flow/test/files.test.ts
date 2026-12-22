@@ -7,10 +7,10 @@ import { CAMERA } from "@mixion/connector-cameras/types";
 import { POWER_SYSTEM, PRICE_AREA } from "@mixion/connector-energinet/types";
 import { TYPES as HOME } from "@mixion/connector-homeassistant/types";
 import { TypeRegistry } from "@mixion/core";
-import graph from "@mixion/operators-graph";
-import logic from "@mixion/operators-logic";
-import time from "@mixion/operators-time";
-import video from "@mixion/operators-video";
+import graph from "@mixion/node-types-graph";
+import logic from "@mixion/node-types-logic";
+import time from "@mixion/node-types-time";
+import video from "@mixion/node-types-video";
 import { checkFlow, type FlowContent, type Surroundings } from "../shared/flow";
 import {
   codeTypesIn,
@@ -94,7 +94,7 @@ test("a file that is something else, or that has been changed, is refused", () =
 });
 
 test("the file tells which plugins the flow needs", () => {
-  const plugin = { title: "Radio", repository: "https://example.com/radio", isOwn: false, parts: ["operators"] };
+  const plugin = { title: "Radio", repository: "https://example.com/radio", isOwn: false, parts: ["nodeTypes"] };
   const others = {
     logic: { ...plugin, isOwn: true },
     unused: plugin,

@@ -6,13 +6,13 @@ import { type House, NEVER, typeText } from "./house";
 
 /** How many are told with their ports, and how many only by their names. */
 const MOST_DEVICES = 5;
-const MOST_KINDS = 6;
+const MOST_NODE_TYPES = 6;
 const MOST_NAMES = 25;
 
 type Maker = RemoteObject<DefinitionOf<"Flows@1">>;
-type Kind = ValueOf<DefinitionOf<"Flows@1">["outs"]["kinds"]>[number];
+type Offered = ValueOf<DefinitionOf<"Flows@1">["outs"]["nodeTypes"]>[number];
 
-/** The kinds of nodes that can be created now. The app Flows tells them, since a harness may not see all offers. */
+/** The node types that can be created now. The app Flows tells them, since a harness may not see all offers. */
 export class Catalog {
   constructor(readonly house: House) {}
 
@@ -24,13 +24,13 @@ export class Catalog {
   }
 
   /** Only the newest version of each. */
-  async list(): Promise<Kind[]> {
+  async list(): Promise<Offered[]> {
     const { outs } = await this.maker();
-    const newest = new Map<string, Kind>();
-    for (const kind of (await outs.kinds.get()) ?? []) {
-      const { name, version } = splitType(kind.type);
+    const newest = new Map<string, Offered>();
+    for (const offered of (await outs.nodeTypes.get()) ?? []) {
+      const { name, version } = splitType(offered.type);
       const other = newest.get(name);
-      if (!other || splitType(other.type).version < version) newest.set(name, kind);
+      if (!other || splitType(other.type).version < version) newest.set(name, offered);
     }
     return [...newest.values()];
   }
@@ -56,13 +56,13 @@ interface Around {
 }
 
 export async function findNodes(words: string, { house, catalog, seen }: Around): Promise<string> {
-  const described = (await catalog.list()).map(async (kind) => ({ kind, type: await house.describe(kind.type) }));
-  const kinds = (await Promise.all(described)).filter(({ type }) => canBeNode(type));
+  const described = (await catalog.list()).map(async (offered) => ({ offered, type: await house.describe(offered.type) }));
+  const nodeTypes = (await Promise.all(described)).filter(({ type }) => canBeNode(type));
   const wanted = wordsOf(words);
   if (wanted.length === 0) {
     const byCategory: Record<string, string[]> = {};
-    for (const { kind, type } of kinds) (byCategory[kind.category || "Other"] ??= []).push(`${type.id}: ${type.description}`);
-    return JSON.stringify({ kinds: byCategory, devices: "Give words to find devices, such as the name of a room" });
+    for (const { offered, type } of nodeTypes) (byCategory[offered.category || "Other"] ??= []).push(`${type.id}: ${type.description}`);
+    return JSON.stringify({ nodeTypes: byCategory, devices: "Give words to find devices, such as the name of a room" });
   }
   const devices = await Promise.all(seen.map(async (item) => ({ ...item, type: await house.describe(item.object.type) })));
   const foundDevices = best(devices, wanted, ({ object: { descriptor }, type }) => [
@@ -70,15 +70,15 @@ export async function findNodes(words: string, { house, catalog, seen }: Around)
     [descriptor.id, ...type.lineage, type.description].join(" "),
     portWords(type),
   ]);
-  const foundKinds = best(kinds, wanted, ({ kind, type }) => [
-    `${kind.label} ${type.name}`,
-    `${type.description} ${kind.category}`,
+  const foundNodeTypes = best(nodeTypes, wanted, ({ offered, type }) => [
+    `${offered.label} ${type.name}`,
+    `${type.description} ${offered.category}`,
     portWords(type),
   ]);
-  if (foundDevices.length + foundKinds.length === 0) return "Nothing was found. Try other words, or none to see all kinds of nodes.";
+  if (foundDevices.length + foundNodeTypes.length === 0) return "Nothing was found. Try other words, or none to see all node types.";
   const more = [
     ...foundDevices.slice(MOST_DEVICES, MOST_DEVICES + MOST_NAMES).map(({ object }) => `${object.descriptor.name} (${object.id})`),
-    ...foundKinds.slice(MOST_KINDS, MOST_KINDS + MOST_NAMES).map(({ type }) => type.id),
+    ...foundNodeTypes.slice(MOST_NODE_TYPES, MOST_NODE_TYPES + MOST_NAMES).map(({ type }) => type.id),
   ];
   return JSON.stringify({
     devices: foundDevices.slice(0, MOST_DEVICES).map(({ object: { descriptor }, canChange, type }) => ({
@@ -89,9 +89,9 @@ export async function findNodes(words: string, { house, catalog, seen }: Around)
       ...portsText(type, canChange),
       ...(!canChange && { note: "You may only read it, so nothing can be linked to it" }),
     })),
-    kinds: foundKinds.slice(0, MOST_KINDS).map(({ kind, type }) => ({
+    nodeTypes: foundNodeTypes.slice(0, MOST_NODE_TYPES).map(({ offered, type }) => ({
       create: type.id,
-      name: kind.label,
+      name: offered.label,
       about: type.description,
       ...portsText(type, true),
     })),

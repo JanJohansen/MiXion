@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@mixion/core": "workspace:*",
-    "@mixion/operators-graph": "workspace:*",
+    "@mixion/node-types-graph": "workspace:*",
     "@mixion/sdk": "workspace:*",
     "@mixion/ui": "workspace:*",
     "vue": "^3.5.47"

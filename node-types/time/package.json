@@ -1,0 +1,17 @@
+{
+  "name": "@mixion/node-types-time",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Node types that wait, for flows",
+  "type": "module",
+  "exports": "./index.ts",
+  "dependencies": {
+    "@mixion/sdk": "workspace:*"
+  },
+  "mixion": {
+    "api": 1,
+    "title": "Time",
+    "icon": "./icon.svg",
+    "nodeTypes": "./index.ts"
+  }
+}

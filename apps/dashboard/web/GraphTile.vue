@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // A graph without a flow. It is the same program as in the node Graph (DESIGN 11.8), but it runs in
 // the page, and follows the ports that the tile has.
-import { drawLines } from "@mixion/operators-graph/draw";
-import { followSources, type GraphPorts, type SentLine } from "@mixion/operators-graph/follow";
-import { linesOf } from "@mixion/operators-graph/lines";
+import { drawLines } from "@mixion/node-types-graph/draw";
+import { followSources, type GraphPorts, type SentLine } from "@mixion/node-types-graph/follow";
+import { linesOf } from "@mixion/node-types-graph/lines";
 import { whileSeen } from "@mixion/sdk/controls";
 import { useHub } from "@mixion/sdk/vue";
 import { ref, watch } from "vue";

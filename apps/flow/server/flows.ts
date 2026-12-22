@@ -65,19 +65,19 @@ export class Flows {
       if (!this.#flows.has(key)) await this.hub.create("Flow@1", { key, name, ins: { draft, autostart } });
     }
     old.finish();
-    await this.#shareKinds();
+    await this.#shareNodeTypes();
   }
 
   /** For agents, who may not see what others offer, and may not make objects themselves. */
-  async #shareKinds(): Promise<void> {
+  async #shareNodeTypes(): Promise<void> {
     const { outs, calls } = await this.hub.share("Flows@1", { key: "Flows", name: "What flows can be made of" });
     const publish = () => {
       // A shared value is made once, and is then an object.
-      const kinds = this.world.offers
+      const nodeTypes = this.world.offers
         .filter(({ type }) => type !== "Flow@1" && !isShared(type))
         .map(({ type, label = "", category = "" }) => ({ type, label, category }))
         .sort((a, b) => (a.type < b.type ? -1 : 1));
-      if (!isEqual(kinds, outs.kinds.value ?? null)) outs.kinds.set(kinds);
+      if (!isEqual(nodeTypes, outs.nodeTypes.value ?? null)) outs.nodeTypes.set(nodeTypes);
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
     this.world.onChange(() => {

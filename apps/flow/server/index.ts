@@ -1,11 +1,11 @@
-// The Host gives the address of the hub, the identity, a folder and the packages of operators.
+// The Host gives the address of the hub, the identity, a folder and the packages of node types.
 
 import { createHub } from "@mixion/sdk";
-import { loadOperators, startFlowServer } from "./server";
+import { loadNodeTypes, startFlowServer } from "./server";
 
-// A mistake in one operator must not stop the others.
-process.on("uncaughtException", (error) => console.error(`An operator failed: ${error.stack}`));
-process.on("unhandledRejection", (error) => console.error(`An operator failed: ${(error as Error)?.stack ?? error}`));
+// A mistake in one node type must not stop the others.
+process.on("uncaughtException", (error) => console.error(`A node type failed: ${error.stack}`));
+process.on("unhandledRejection", (error) => console.error(`A node type failed: ${(error as Error)?.stack ?? error}`));
 
 const hub = createHub({
   url: process.env.MIXION_URL ?? "ws://127.0.0.1:7420",
@@ -14,7 +14,7 @@ const hub = createHub({
   key: process.env.MIXION_KEY,
   wants: { share: ["*", "Functions"], read: ["*"], use: ["*"], edit: ["*"], create: ["*"] },
 });
-const operators = await loadOperators(JSON.parse(process.env.MIXION_OPERATORS ?? "[]"), console.error);
-const server = await startFlowServer(hub, { folder: process.env.MIXION_DATA ?? "data", operators });
+const nodeTypes = await loadNodeTypes(JSON.parse(process.env.MIXION_NODE_TYPES ?? "[]"), console.error);
+const server = await startFlowServer(hub, { folder: process.env.MIXION_DATA ?? "data", nodeTypes });
 process.on("exit", () => server.close());
-console.log(`Ready, with ${operators.length} operators`);
+console.log(`Ready, with ${nodeTypes.length} node types`);

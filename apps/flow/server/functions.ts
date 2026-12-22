@@ -1,4 +1,4 @@
-// Function blocks and scripts: operators whose code is written by the user (DESIGN 11.4).
+// Function blocks and scripts: node types whose code is written by the user (DESIGN 11.4).
 //
 // The code of a function block is the body of a function that gets the ins and returns the outs,
 // such as `return { output: ins.a + ins.b }`, and script.ts tells what the code of a script is
@@ -7,7 +7,7 @@
 
 import { checkValue, isEqual, isPlainObject, type Json, MixionError, parseDefinition, type ResolvedType, type TypeDef } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject, ValueOf } from "@mixion/sdk";
-import { computeOuts, NOT_SET } from "@mixion/sdk/operator";
+import { computeOuts, NOT_SET } from "@mixion/sdk/node-type";
 import { compile, failureText } from "./compile";
 import type { Engine } from "./engine";
 import type { Flows } from "./flows";

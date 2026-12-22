@@ -24,7 +24,7 @@ interface RunningFlow {
   content: FlowContent;
   /** From whoever deployed it. Null if that was before there were mandates: it then has our permissions. */
   mandate: Mandate | null;
-  /** The operators with START_TAG have been told that the flow has started. */
+  /** The nodes whose type has START_TAG have been told that the flow has started. */
   isStarted: boolean;
   /** By place: { "links.l1": "…" }. Null until everything has been tried once. */
   problems: Problems | null;
@@ -39,14 +39,14 @@ interface Created {
 }
 const LINKED = "linked";
 const UNKNOWN = "unknown";
-/** Operators with this tag have a call `start`, which is made when everything is linked. */
+/** Node types with this tag have a call `start`, which is made when everything is linked. */
 const START_TAG = "start";
 
 interface WantedLink {
   from: string;
   to: string;
   exclusive: boolean;
-  /** 0 if the values come from a device, and more for each operator on the way. */
+  /** 0 if the values come from a device, and more for each created node on the way. */
   level: number;
   /** Where it is in the flows. Two flows can want the same link. */
   places: { flow: string; place: string }[];
@@ -196,7 +196,7 @@ export class Engine {
     }
   }
 
-  /** What an earlier run of this program left behind. Its operators have forgotten everything. */
+  /** What an earlier run of this program left behind. Its nodes have forgotten everything. */
   async #cleanUp(): Promise<void> {
     for (const { id } of this.#ownLinks()) await this.hub.unlink(id);
     for (const { id, parent, created, online, persist } of [...this.world.objects.values()]) {
@@ -414,7 +414,7 @@ export class Engine {
   }
 
   /**
-   * Starts at the sensors, and ends at the devices that are controlled. Each operator has its
+   * Starts at the sensors, and ends at the devices that are controlled. Each created node has its
    * first values before something is linked to it. Otherwise, a lamp could flash when a flow
    * starts, because an And has heard from only one of its links.
    */
@@ -458,7 +458,7 @@ export class Engine {
 
 const objectIn = (ref: string) => ref.slice(0, ref.lastIndexOf("#"));
 
-/** 0 for a device, and for an operator one more than the furthest node that is linked to it. */
+/** 0 for a device, and for a created node one more than the furthest node that is linked to it. */
 function levels({ nodes = {}, links = {} }: FlowContent): (node: string) => number {
   const known = new Map<string, number>();
   const levelOf = (node: string): number => {

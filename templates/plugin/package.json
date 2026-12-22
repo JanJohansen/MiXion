@@ -31,7 +31,7 @@
     "icon": "./icon.svg",
     "server": "./server/index.ts",
     "web": "./web/dist",
-    "operators": "./operators/index.ts",
+    "nodeTypes": "./node-types/index.ts",
     "controls": "./controls/index.ts",
     "permissions": {
       "share": ["example.*"],

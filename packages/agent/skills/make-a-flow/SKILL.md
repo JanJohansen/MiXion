@@ -5,7 +5,7 @@ description: How to make or change a flow in MiXion, with complete examples. Rea
 
 # Make a flow
 
-A flow has **nodes** and **links**. A node is a device that exists, or a kind of node that the flow creates. A link goes from an out or an event of one node to an in or a call of another.
+A flow has **nodes** and **links**. A node is a device that exists, or is created by the flow from a node type. A link goes from an out or an event of one node to an in or a call of another.
 
 ## Rules
 
@@ -125,7 +125,7 @@ Read it with `flow_read` first, and use the ids of its nodes. Only give what is 
 
 ## A node of your own
 
-Only when no kind of node fits. A person reads the code and saves it, so keep it short and plain, and say what each port is for. Then use its type in `flow_draft`.
+Only when no node type fits. A person reads the code and saves it, so keep it short and plain, and say what each port is for. Then use its type in `flow_draft`.
 
 A **function** computes its outs each time an in changes. It runs only when all ins that it reads have a value:
 

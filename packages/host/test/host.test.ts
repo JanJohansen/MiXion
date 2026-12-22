@@ -92,8 +92,8 @@ test(
     expect(await (await fetch(`${url}/mixion.json`)).json()).toMatchObject({ hub: server.url });
     expect(await (await fetch(url)).text()).toContain('href="/apps/my-plugin/"');
 
-    const { operators } = findPlugins(root, () => {})[0]!;
-    const { default: nodes } = await import(operators!);
+    const { nodeTypes } = findPlugins(root, () => {})[0]!;
+    const { default: nodes } = await import(nodeTypes!);
     expect(nodes.map(({ type }: { type: { name: string } }) => type.name)).toEqual(["my-plugin.Average"]);
   },
   60_000,
@@ -145,26 +145,26 @@ test(
 );
 
 test("nothing in a plugin is used before it is approved", async () => {
-  const manifest = { scripts: { build: "bun build.ts" }, mixion: { api: 1, web: "./web", operators: "./ops.ts" } };
+  const manifest = { scripts: { build: "bun build.ts" }, mixion: { api: 1, web: "./web", nodeTypes: "./ops.ts" } };
   write("plugins/radio/package.json", manifest);
   write("plugins/radio/build.ts", `require("fs").writeFileSync("ran", "")`);
   write("plugins/radio/web/index.html", "radio");
-  write("operators/own/package.json", { mixion: { api: 1, operators: "./index.ts" } });
+  write("node-types/own/package.json", { mixion: { api: 1, nodeTypes: "./index.ts" } });
   write("apps/show/package.json", { mixion: { api: 1, server: "./index.ts", permissions: { share: ["*"] } } });
   write(
     "apps/show/index.ts",
     `import { createHub } from "@mixion/sdk";
      const hub = createHub({ url: process.env.MIXION_URL, uid: process.env.MIXION_UID, key: process.env.MIXION_KEY });
-     const type = await hub.defineType({ name: "x.Show", version: 1, outs: { operators: "any", data: "string" } });
+     const type = await hub.defineType({ name: "x.Show", version: 1, outs: { nodeTypes: "any", data: "string" } });
      const show = await hub.share(type, { key: "show" });
-     show.outs.operators.set(JSON.parse(process.env.MIXION_OPERATORS));
+     show.outs.nodeTypes.set(JSON.parse(process.env.MIXION_NODE_TYPES));
      show.outs.data.set(process.env.MIXION_DATA);`,
   );
   const shown = async () => {
     const shows = user.discover("x.Show");
     await until(() => shows.objects[0]?.online);
-    const { operators, data } = shows.objects[0]!.outs;
-    const files = ((await operators!.get()) as { plugin: string; file: string }[]).map(({ plugin }) => plugin);
+    const { nodeTypes, data } = shows.objects[0]!.outs;
+    const files = ((await nodeTypes!.get()) as { plugin: string; file: string }[]).map(({ plugin }) => plugin);
     expect(await data!.get()).toBe(join(root, "data", "plugins", "show"));
     shows.stop();
     return files;
@@ -182,17 +182,17 @@ test("nothing in a plugin is used before it is approved", async () => {
   expect(await shown()).toEqual(["own", "radio"]);
   await host!.stop();
 
-  // Operators that come with a later version must be approved too.
+  // Node types that come with a later version must be approved too.
   const [radio] = findPlugins(root, () => {}).filter(({ id }) => id === "radio");
   const approvals = new Approvals(join(root, "other"));
-  approvals.approve({ ...radio!, operators: undefined } as never);
+  approvals.approve({ ...radio!, nodeTypes: undefined } as never);
   expect(approvals.covers(radio!)).toBeFalse();
   approvals.approve(radio!);
   expect(approvals.covers({ ...radio!, controls: "x.ts" })).toBeFalse();
 
   // An approval from before `edit` and `act` existed.
   const { edit, act, ...old } = radio!.permissions;
-  writeFileSync(join(root, "other/plugins.json"), JSON.stringify({ radio: { permissions: old, operators: true, isNew: false } }));
+  writeFileSync(join(root, "other/plugins.json"), JSON.stringify({ radio: { permissions: old, nodeTypes: true, isNew: false } }));
   expect(approvals.covers(radio!)).toBeTrue();
   expect(approvals.covers({ ...radio!, permissions: { ...radio!.permissions, act: ["*"] } })).toBeFalse();
 }, 40_000);
@@ -204,7 +204,7 @@ test("an administrator approves plugins, and turns them off and on, while everyt
       title: "Radio",
       web: "./web",
       server: "./index.ts",
-      operators: "./ops.ts",
+      nodeTypes: "./ops.ts",
       permissions: { share: ["Lamp"] },
     },
   };
@@ -213,8 +213,8 @@ test("an administrator approves plugins, and turns them off and on, while everyt
   write("plugins/radio/web/index.html", "radio");
   write("apps/home/package.json", { mixion: { api: 1, web: "./web" } });
   write("apps/home/web/index.html", "home");
-  write("apps/nodes/package.json", { mixion: { api: 1, server: "./index.ts", usesOperators: true } });
-  write("apps/nodes/index.ts", `console.log("operators " + process.env.MIXION_OPERATORS); setInterval(() => {}, 1000)`);
+  write("apps/nodes/package.json", { mixion: { api: 1, server: "./index.ts", usesNodeTypes: true } });
+  write("apps/nodes/index.ts", `console.log("nodeTypes " + process.env.MIXION_NODE_TYPES); setInterval(() => {}, 1000)`);
   let { url } = await start();
   const { calls } = user.object("host/plugins", "Plugins@1");
   let states: Record<string, { program: string; app: string }> = {};
@@ -222,13 +222,13 @@ test("an administrator approves plugins, and turns them off and on, while everyt
   const lamps = user.discover("Lamp@1");
   const status = async () => (await fetch(`${url}/apps/radio/`)).status;
   const apps = async () => (await (await fetch(`${url}/apps.json`)).json()).apps.map(({ id }: { id: string }) => id);
-  const operators = () => log.filter((line) => line.startsWith("[nodes] operators")).at(-1);
-  await until(() => states.radio?.program === "unapproved" && operators());
+  const nodeTypes = () => log.filter((line) => line.startsWith("[nodes] nodeTypes")).at(-1);
+  await until(() => states.radio?.program === "unapproved" && nodeTypes());
   expect(await status()).toBe(404);
   expect(await apps()).toEqual([]);
-  expect(operators()).toEndWith("[]");
+  expect(nodeTypes()).toEndWith("[]");
 
-  const seen = { asksFor: ["share or offer: Lamp"], parts: ["server", "web", "operators"] };
+  const seen = { asksFor: ["share or offer: Lamp"], parts: ["server", "web", "nodeTypes"] };
   await expect(calls.turnOn({ plugin: "radio" })).rejects.toThrow("must be approved");
   await expect(calls.approve({ plugin: "radio", ...seen, parts: ["web"] })).rejects.toThrow("has changed");
   // It asks for more than what the administrator has seen.
@@ -241,12 +241,12 @@ test("an administrator approves plugins, and turns them off and on, while everyt
   await until(() => lamps.objects[0]?.online && states.radio?.program === "running");
   expect(await (await fetch(`${url}/apps/radio/`)).text()).toBe("radio");
   expect(await apps()).toEqual(["radio"]);
-  await until(() => operators()!.includes("ops.ts"));
+  await until(() => nodeTypes()!.includes("ops.ts"));
   expect(log).toContain("user approves the plugin radio");
 
   await calls.turnOff({ plugin: "radio" });
   expect(await status()).toBe(404);
-  await until(() => !lamps.objects[0]?.online && states.radio?.program === "off" && operators()!.endsWith("[]"));
+  await until(() => !lamps.objects[0]?.online && states.radio?.program === "off" && nodeTypes()!.endsWith("[]"));
   await expect(calls.turnOff({ plugin: "nodes" })).rejects.toThrow("part of MiXion");
   await host!.stop();
 
@@ -307,7 +307,7 @@ test("the address of the Host leads to the page around the apps, which others ca
 }, 20_000);
 
 test("the look of a plugin's nodes is made for browsers when it has been approved", async () => {
-  const mixion = { api: 1, title: "Radio", operators: "./ops.ts", controls: "./controls/index.ts" };
+  const mixion = { api: 1, title: "Radio", nodeTypes: "./ops.ts", controls: "./controls/index.ts" };
   write("plugins/radio/package.json", { mixion });
   write("plugins/radio/ops.ts", "export default [];");
   write("plugins/radio/controls/size.ts", "export const height: number = 120;");
@@ -323,9 +323,9 @@ test("the look of a plugin's nodes is made for browsers when it has been approve
   const list = async () => (await (await fetch(`${url}/controls.json`)).json()) as { id: string; title: string; address: string }[];
   expect(await list()).toEqual([]);
   expect((await fetch(`${url}/plugins/radio/controls.js`)).status).toBe(404);
-  // Whoever has only seen the operators has not approved this.
-  await expect(calls.approve({ plugin: "radio", asksFor: [], parts: ["operators"] })).rejects.toThrow("has changed");
-  await calls.approve({ plugin: "radio", asksFor: [], parts: ["operators", "controls"] });
+  // Whoever has only seen the node types has not approved this.
+  await expect(calls.approve({ plugin: "radio", asksFor: [], parts: ["nodeTypes"] })).rejects.toThrow("has changed");
+  await calls.approve({ plugin: "radio", asksFor: [], parts: ["nodeTypes", "controls"] });
 
   const [first] = await list();
   expect(first).toMatchObject({ id: "radio", title: "Radio" });
@@ -403,7 +403,7 @@ test("a plugin tells what it is, and its icon is shown when it has been approved
   };
   write("plugins/radio/package.json", manifest);
   write("plugins/radio/icon.svg", "<svg/>");
-  write("operators/own/package.json", { mixion: { api: 1, operators: "./index.ts", icon: "./missing.png" } });
+  write("node-types/own/package.json", { mixion: { api: 1, nodeTypes: "./index.ts", icon: "./missing.png" } });
   const about = async () => {
     await until(() => user.status === "online");
     const found = user.discover("mixion.Host");
@@ -431,7 +431,7 @@ test("a plugin tells what it is, and its icon is shown when it has been approved
   };
   let { url } = await start();
   expect((await about()).radio).toEqual(radio);
-  expect((await about()).own).toMatchObject({ title: "own", icon: "", isOwn: true, parts: ["operators"], asksFor: [] });
+  expect((await about()).own).toMatchObject({ title: "own", icon: "", isOwn: true, parts: ["nodeTypes"], asksFor: [] });
   expect((await fetch(`${url}/plugins/radio/icon`)).status).toBe(404);
   await host!.stop();
 

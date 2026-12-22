@@ -14,7 +14,7 @@ export const EMPTY_FLOW: FlowContent = { nodes: {}, links: {}, layout: {} };
 /** A node's id is a part of the text "motion.active" and of the id "flow/evening.motion". */
 const NODE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** A loop is allowed if it passes through an operator with this tag, such as Delay. */
+/** A loop is allowed if it passes through a node type with this tag, such as Delay. */
 const DELAY_TAG = "delay";
 
 /** The types of shared values, such as "shared.SomebodyIsHome@1", and their tag (DESIGN 11.9). */

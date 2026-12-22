@@ -904,7 +904,7 @@ export const STANDARD_TYPES = [
     icon: "flow-arrow",
     tags: ["system"],
     outs: {
-      kinds: {
+      nodeTypes: {
         type: "list",
         default: [],
         persist: false,

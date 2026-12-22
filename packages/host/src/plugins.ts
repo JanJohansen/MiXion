@@ -10,8 +10,8 @@ import { parseSettings, type Setting } from "./settings";
 /** The plugin format that this Host understands. */
 const API_VERSION = 1;
 
-/** Our own apps and operators. They need no approval. */
-const OWN_FOLDERS = ["apps", "operators"];
+/** Our own apps and node types. They need no approval. */
+const OWN_FOLDERS = ["apps", "node-types"];
 /** They contact other systems, so somebody must want them first, also those that come with MiXion. */
 const OTHER_FOLDERS = ["connectors", "plugins"];
 export const FOLDERS = [...OWN_FOLDERS, ...OTHER_FOLDERS];
@@ -21,7 +21,7 @@ export interface Plugin {
   id: string;
   title: string;
   folder: string;
-  /** True for our own apps and operators, which need no approval. */
+  /** True for our own apps and node types, which need no approval. */
   isOwn: boolean;
   about: About;
   /** A picture in the plugin, or the name of one that MiXion has, such as "flow-arrow". */
@@ -36,12 +36,12 @@ export interface Plugin {
   server?: string;
   /** The folder with the finished web app. */
   web?: string;
-  /** A file with operators, which run in the flow server. */
-  operators?: string;
+  /** A file with node types, which run in the flow server. */
+  nodeTypes?: string;
   /** A file with the looks of its nodes, which run in the pages that show them. */
   controls?: string;
-  /** Its program runs the operators of all plugins, so it restarts when they change. */
-  usesOperators: boolean;
+  /** Its program runs the node types of all plugins, so it restarts when they change. */
+  usesNodeTypes: boolean;
   /** Set if the web app can be built with `bun run build`. */
   canBuild: boolean;
 }
@@ -80,7 +80,7 @@ export function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | 
   if (mixion.api !== API_VERSION) {
     throw new Error(`it needs plugin format ${mixion.api}, and this Host has ${API_VERSION}`);
   }
-  const path = (key: "server" | "detect" | "web" | "operators" | "controls" | "icon") => {
+  const path = (key: "server" | "detect" | "web" | "nodeTypes" | "controls" | "icon") => {
     if (mixion[key] === undefined) return {};
     const full = resolve(folder, String(mixion[key]));
     if (!full.startsWith(folder + sep)) throw new Error(`"${key}" is outside the plugin`);
@@ -100,12 +100,12 @@ export function readPlugin(id: string, folder: string): Omit<Plugin, "isOwn"> | 
     about: aboutOf(manifest),
     permissions: parsePermissions(mixion.permissions ?? {}),
     settings,
-    usesOperators: mixion.usesOperators === true,
+    usesNodeTypes: mixion.usesNodeTypes === true,
     canBuild: manifest.scripts?.build !== undefined,
     ...path("server"),
     ...path("detect"),
     ...path("web"),
-    ...path("operators"),
+    ...path("nodeTypes"),
     ...path("controls"),
     ...(isIconName(mixion.icon) ? { icon: mixion.icon } : path("icon")),
   };

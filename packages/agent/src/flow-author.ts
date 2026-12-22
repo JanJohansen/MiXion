@@ -13,10 +13,10 @@ export type FlowMode = NonNullable<ValueOf<DefinitionOf<"Agent@1">["ins"]["flows
 
 /** What a model must know to make flows. The skill has examples. */
 export const ABOUT_FLOWS = `You can make flows, which run in MiXion by themselves: nodes, and links between them. Make one when somebody wants something to happen later or every time, such as "turn on the lamp when somebody walks by".
-1. Look for the devices and the kinds of nodes with flow_nodes. Use only ids and ports that it has told you.
+1. Look for the devices and the node types with flow_nodes. Use only ids and ports that it has told you.
 2. Make a draft with flow_draft, and correct it until there are no problems. A draft does nothing.
 3. Tell shortly what the flow will do, and use flow_deploy. A person sees what is new and decides.
-To change a flow, read it with flow_read first. Only if no kind of node fits, write a small one with flow_code.`;
+To change a flow, read it with flow_read first. Only if no node type fits, write a small one with flow_code.`;
 
 const NODE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const CODE_TYPE = /^(function|script)\.[A-Za-z0-9]+@\d+$/;
@@ -59,9 +59,9 @@ export class FlowAuthor {
     const nodes: AgentTool = {
       name: "flow_nodes",
       description:
-        "Find what a flow can consist of: devices in this home, and kinds of nodes, such as delays and conditions. It tells their ports. " +
+        "Find what a flow can consist of: devices in this home, and node types, such as delays and conditions. It tells their ports. " +
         "What fits most of the words comes first.",
-      parameters: schema({ words: text('Such as "motion sensor hall" or "wait some time". Leave it out to see all kinds of nodes') }),
+      parameters: schema({ words: text('Such as "motion sensor hall" or "wait some time". Leave it out to see all node types') }),
       describe: ({ words }) => `Look for nodes${words ? `: ${words}` : ""}`,
       run: async ({ words }) => findNodes(String(words ?? ""), { house: this.house, catalog: this.catalog, seen: await this.house.seen(right) }),
     };
@@ -85,7 +85,7 @@ export class FlowAuthor {
         nodes: {
           type: "object",
           description:
-            'By a short id. { "object": "<id of a device>" }, or { "create": "time.OffDelay@1", "ins": { "seconds": 120 } } for a kind of node with its settings. null removes a node',
+            'By a short id. { "object": "<id of a device>" }, or { "create": "time.OffDelay@1", "ins": { "seconds": 120 } } for a node type with its settings. null removes a node',
         },
         links: { ...LINKS, description: "New links" },
         removeLinks: { ...LINKS, description: "Links to remove" },
@@ -105,7 +105,7 @@ export class FlowAuthor {
       name: "flow_code",
       isChange: true,
       description:
-        "Write a new kind of node in TypeScript, when no other fits. A person reads it and saves it. " +
+        "Write a new node type in TypeScript, when no other fits. A person reads it and saves it. " +
         "A function computes its outs each time an in changes: `return { output: ins.a + ins.b };`. " +
         "A script runs once when the node starts, and can wait and remember: `ins.input.onChange((value) => outs.output.set(value));`.",
       parameters: schema(
@@ -262,7 +262,7 @@ export class FlowAuthor {
     }
     const kind = create ?? before?.create;
     if (!kind) throw new Error(`The node "${id}" needs "object" or "create"`);
-    const type = await this.#kind(String(kind), before?.create);
+    const type = await this.#typeOf(String(kind), before?.create);
     const settings: Record<string, Json> = type.id === before?.create ? { ...(before.ins as Record<string, Json>) } : {};
     for (const [port, setting] of Object.entries(isPlainObject(ins) ? ins : {})) {
       const wanted = own(type.ins, port);
@@ -291,14 +291,14 @@ export class FlowAuthor {
   }
 
   /** "time.OffDelay@1", but models also leave out the version or the package. */
-  async #kind(wanted: string, before: string | undefined): Promise<ResolvedType> {
+  async #typeOf(wanted: string, before: string | undefined): Promise<ResolvedType> {
     if (wanted === before) return this.house.describe(wanted);
     const name = splitType(wanted).name.toLowerCase();
     const offers = (await this.catalog.list()).map(({ type }) => ({ type, name: splitType(type).name.toLowerCase() }));
     const ends = offers.filter((other) => other.name.endsWith(`.${name}`));
     const found = offers.find((other) => other.name === name) ?? (ends.length === 1 ? ends[0] : undefined);
     const type = found && (await this.house.describe(found.type));
-    if (!type || !canBeNode(type)) throw new Error(`There is no kind of node "${wanted}". Use flow_nodes to find one`);
+    if (!type || !canBeNode(type)) throw new Error(`There is no node type "${wanted}". Use flow_nodes to find one`);
     return type;
   }
 
@@ -397,8 +397,8 @@ export class FlowAuthor {
     const type = await allow({ title, text, kind: `code ${name}`, needsSystem: false, isOnce: true, code: written });
     if (!type || !CODE_TYPE.test(type)) throw new Error("It was not saved");
     const known = await this.house.describe(type);
-    // The app Flows tells about new kinds after a moment.
-    await soonTrue(async () => (await this.catalog.list()).some((kind) => kind.type === type));
+    // The app Flows tells about new node types after a moment.
+    await soonTrue(async () => (await this.catalog.list()).some((offered) => offered.type === type));
     return `Done. A person saved it. Use it in flow_draft with "create": "${type}". Its ports: ${JSON.stringify(portsText(known, true))}`;
   }
 }

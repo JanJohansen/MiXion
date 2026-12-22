@@ -1,8 +1,8 @@
-// For tests of operators, without a hub: const { node } = await tryOperator(Not, { input: true })
+// For tests of node types, without a hub: const { node } = await tryNodeType(Not, { input: true })
 
 import { Broker } from "@mixion/core";
 import { createHub, type Hub } from "./hub";
-import { offerOperators, type Operator } from "./operator";
+import { offerNodeTypes, type NodeType } from "./node-type";
 import type { RemoteObject } from "./typed";
 
 export interface Trial {
@@ -15,11 +15,11 @@ export interface Trial {
 }
 
 /**
- * The operators and ports that do not say what they are for, such as "time.Delay ins.seconds". People
+ * The node types and ports that do not say what they are for, such as "time.Delay ins.seconds". People
  * read this in the flow editor, and it is all that an AI agent has to choose by.
  */
-export function withoutDescription(operators: readonly Operator[]): string[] {
-  return operators.flatMap(({ type }) => {
+export function withoutDescription(nodeTypes: readonly NodeType[]): string[] {
+  return nodeTypes.flatMap(({ type }) => {
     const ports = (["ins", "outs", "events", "calls"] as const).flatMap((kind) =>
       Object.entries(type[kind] ?? {}).map(([name, port]) => ({ name: `${type.name} ${kind}.${name}`, port })),
     );
@@ -29,15 +29,15 @@ export function withoutDescription(operators: readonly Operator[]): string[] {
   });
 }
 
-export async function tryOperator(operator: Operator, ins: Record<string, unknown> = {}): Promise<Trial> {
+export async function tryNodeType(nodeType: NodeType, ins: Record<string, unknown> = {}): Promise<Trial> {
   const onWarning = (text: string) => {
     throw new Error(text);
   };
   const broker = new Broker({ onWarning });
   const hub = createHub({ broker, uid: "flow", onWarning });
   const source = createHub({ broker, uid: "source", onWarning });
-  await offerOperators(hub, [operator]);
-  const node = (await source.create(`${operator.type.name}@${operator.type.version}`, { ins })) as RemoteObject;
+  await offerNodeTypes(hub, [nodeType]);
+  const node = (await source.create(`${nodeType.type.name}@${nodeType.type.version}`, { ins })) as RemoteObject;
   return {
     node,
     hub,

@@ -63,15 +63,15 @@ test("only what the agent has been given is there", async () => {
   expect(names("draft")).toEqual(["flow_nodes", "flow_read", "flow_draft", "flow_deploy", "flow_code"]);
 });
 
-test("finds devices and kinds of nodes, with their ports", async () => {
+test("finds devices and node types, with their ports", async () => {
   const { use } = await start();
   const found = await use("nodes", { words: "motion sensor in the hall" });
   expect(found.devices[0]).toMatchObject({ object: "home/hall-motion", outs: { motion: "boolean" } });
-  const { kinds } = await use("nodes", { words: "time of day" });
-  expect(kinds[0]).toMatchObject({ create: "time.TimeOfDay@1", name: "Time of day" });
-  expect(kinds[0].ins.from).toContain('"22:00" if not set');
+  const { nodeTypes } = await use("nodes", { words: "time of day" });
+  expect(nodeTypes[0]).toMatchObject({ create: "time.TimeOfDay@1", name: "Time of day" });
+  expect(nodeTypes[0].ins.from).toContain('"22:00" if not set');
   const all = await use("nodes");
-  expect(all.kinds.Logic.join("\n")).toContain("logic.And@1");
+  expect(all.nodeTypes.Logic.join("\n")).toContain("logic.And@1");
   // Nothing that could give it more than it has, and not the lock.
   expect(JSON.stringify(all)).not.toMatch(/Flow@1|Agent@1/);
   expect(JSON.stringify(await use("nodes", { words: "front door lock" }))).not.toContain("home/door");
@@ -172,9 +172,9 @@ describe("what the agent may not do", () => {
   test.each([
     ["a device that it may not see", { nodes: { door: { object: "home/door" } } }, "There is no object"],
     ["a device that is not there", { nodes: { door: { object: "home/nothing" } } }, "There is no object"],
-    ["a kind that is not there", { nodes: { a: { create: "logic.Magic" } } }, "no kind of node"],
-    ["an agent, which could have more rights", { nodes: { a: { create: "Agent@1" } } }, "no kind of node"],
-    ["a flow", { nodes: { a: { create: "Flow@1" } } }, "no kind of node"],
+    ["a node type that is not there", { nodes: { a: { create: "logic.Magic" } } }, "no node type"],
+    ["an agent, which could have more rights", { nodes: { a: { create: "Agent@1" } } }, "no node type"],
+    ["a flow", { nodes: { a: { create: "Flow@1" } } }, "no node type"],
     ["a setting that is not there", { nodes: { a: { create: "time.Delay", ins: { minutes: 2 } } } }, "It has: input, seconds"],
     ["a setting of the wrong type", { nodes: { a: { create: "time.Delay", ins: { seconds: "soon" } } } }, "a.seconds: "],
     ["settings on a device", { nodes: { a: { object: "home/fan", ins: { on: true } } } }, "has no settings"],

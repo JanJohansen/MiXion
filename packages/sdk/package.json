@@ -8,7 +8,7 @@
     ".": "./src/index.ts",
     "./controls": "./src/controls.ts",
     "./find": "./src/find.ts",
-    "./operator": "./src/operator.ts",
+    "./node-type": "./src/node-type.ts",
     "./testing": "./src/testing.ts",
     "./vue": "./src/vue.ts"
   },

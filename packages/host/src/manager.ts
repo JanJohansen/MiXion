@@ -47,8 +47,8 @@ export class PluginManager {
   readonly #approvals: Approvals;
   readonly #settings: SettingsStore;
   readonly #entries = new Map<string, Entry>();
-  /** The operators that the running programs know about. */
-  #knownOperators: unknown = null;
+  /** The node types that the running programs know about. */
+  #knownNodeTypes: unknown = null;
   /** One thing at a time, since several administrators can press buttons at once. */
   #queue: Promise<unknown> = Promise.resolve();
   #isStopping = false;
@@ -92,7 +92,7 @@ export class PluginManager {
   /** Needs the hub, so it can take a while. */
   startPrograms(): Promise<void> {
     return this.#inOrder(async () => {
-      this.#knownOperators = this.#operators();
+      this.#knownNodeTypes = this.#nodeTypes();
       for (const entry of this.#entries.values()) if (entry.isActive) await this.#startProgram(entry);
     });
   }
@@ -118,7 +118,7 @@ export class PluginManager {
       if (entry.isActive) return;
       this.#approvals.approve(entry.plugin);
       await this.#activate(entry);
-      await this.#renewOperators();
+      await this.#renewNodeTypes();
     });
   }
 
@@ -131,7 +131,7 @@ export class PluginManager {
       }
       this.#approvals.setOff(id, false);
       await this.#activate(entry);
-      await this.#renewOperators();
+      await this.#renewNodeTypes();
     });
   }
 
@@ -142,7 +142,7 @@ export class PluginManager {
       if (!entry.isActive) return;
       this.#approvals.setOff(id, true);
       await this.#deactivate(entry);
-      await this.#renewOperators();
+      await this.#renewNodeTypes();
     });
   }
 
@@ -196,7 +196,7 @@ export class PluginManager {
   refresh(): Promise<void> {
     return this.#inOrder(async () => {
       await this.#refresh();
-      await this.#renewOperators();
+      await this.#renewNodeTypes();
     });
   }
 
@@ -206,7 +206,7 @@ export class PluginManager {
       const before = new Map([...this.#entries].map(([id, { supervisor }]) => [id, supervisor]));
       if (needsRefresh) {
         await this.#refresh();
-        await this.#renewOperators();
+        await this.#renewNodeTypes();
       }
       for (const id of programs) {
         const supervisor = this.#entries.get(id)?.supervisor;
@@ -303,7 +303,7 @@ export class PluginManager {
         MIXION_DATA: join(resolve(data), "plugins", id),
         MIXION_SETTINGS: JSON.stringify(this.#settings.valuesFor(plugin)),
         /** For the flow server. */
-        MIXION_OPERATORS: JSON.stringify(this.#operators()),
+        MIXION_NODE_TYPES: JSON.stringify(this.#nodeTypes()),
       }),
       ...(firstDelayMs !== undefined && { firstDelayMs }),
       onOutput: (line) => log(`[${id}] ${line}`),
@@ -358,17 +358,17 @@ export class PluginManager {
     this.onChange();
   }
 
-  #operators(): { plugin: string; file: string }[] {
-    return this.active().flatMap(({ id, operators }) => (operators ? [{ plugin: id, file: operators }] : []));
+  #nodeTypes(): { plugin: string; file: string }[] {
+    return this.active().flatMap(({ id, nodeTypes }) => (nodeTypes ? [{ plugin: id, file: nodeTypes }] : []));
   }
 
-  /** Programs that use operators get them when they start. */
-  async #renewOperators(): Promise<void> {
-    const operators = this.#operators();
-    if (isDeepStrictEqual(operators, this.#knownOperators)) return;
-    this.#knownOperators = operators;
+  /** Programs that use node types get them when they start. */
+  async #renewNodeTypes(): Promise<void> {
+    const nodeTypes = this.#nodeTypes();
+    if (isDeepStrictEqual(nodeTypes, this.#knownNodeTypes)) return;
+    this.#knownNodeTypes = nodeTypes;
     for (const { plugin, supervisor } of this.#entries.values()) {
-      if (plugin.usesOperators) await supervisor?.restart();
+      if (plugin.usesNodeTypes) await supervisor?.restart();
     }
   }
 
@@ -411,7 +411,7 @@ const uidOf = (plugin: string) => `plugin-${plugin}`;
 /** For the list of plugins, and to see whether one has changed. */
 export function describe(plugin: Plugin) {
   const { title, about, isOwn, permissions } = plugin;
-  const parts = (["server", "web", "operators", "controls"] as const).filter((part) => plugin[part]);
+  const parts = (["server", "web", "nodeTypes", "controls"] as const).filter((part) => plugin[part]);
   const asksFor = isNothing(permissions) ? [] : describePermissions(permissions);
   return { title, ...about, icon: iconAddress(plugin), isOwn, parts, asksFor };
 }

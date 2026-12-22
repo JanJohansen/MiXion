@@ -47,7 +47,7 @@ export interface PluginAbout {
   repository: string;
   icon: string;
   isOwn: boolean;
-  parts: ("server" | "web" | "operators" | "controls")[];
+  parts: ("server" | "web" | "nodeTypes" | "controls")[];
   asksFor: string[];
 }
 export interface PluginState {
@@ -146,7 +146,7 @@ export function contentsOf(
 ): { nodes: Offer[]; offers: Offer[]; objects: Descriptor[] } {
   const isFromIt = (ref: string) => ref.startsWith(`plugin-${id}/`);
   const isNodeOf = (plugin: string, { type }: Offer) =>
-    plugins[plugin]!.parts.includes("operators") && type.startsWith(`${plugin}.`);
+    plugins[plugin]!.parts.includes("nodeTypes") && type.startsWith(`${plugin}.`);
   const isNode = (offer: Offer) => Object.keys(plugins).some((plugin) => isNodeOf(plugin, offer));
   return {
     nodes: all.offers.filter((offer) => isNodeOf(id, offer)),

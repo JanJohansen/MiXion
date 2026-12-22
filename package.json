@@ -5,7 +5,7 @@
   "workspaces": [
     "packages/*",
     "apps/*",
-    "operators/*",
+    "node-types/*",
     "connectors/*",
     "templates/*",
     "examples",

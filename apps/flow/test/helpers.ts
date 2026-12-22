@@ -2,12 +2,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Broker, type StoredState } from "@mixion/core";
-import logic from "@mixion/operators-logic";
-import math from "@mixion/operators-math";
-import time from "@mixion/operators-time";
+import logic from "@mixion/node-types-logic";
+import math from "@mixion/node-types-math";
+import time from "@mixion/node-types-time";
 import { createHub, type Hub, type RemoteObject } from "@mixion/sdk";
 import type { DefinitionOf } from "@mixion/sdk";
-import type { Operator } from "@mixion/sdk/operator";
+import type { NodeType } from "@mixion/sdk/node-type";
 import { type FlowServer, startFlowServer } from "../server/server";
 import type { FlowContent } from "../shared/flow";
 
@@ -21,13 +21,13 @@ export function cleanUp(): void {
 export class Setup {
   readonly folder = mkdtempSync(join(tmpdir(), "mixion-flow-"));
   readonly warnings: string[] = [];
-  readonly extra: Operator[];
+  readonly extra: NodeType[];
   broker = this.#broker();
   user = this.connect("user");
   flowHub!: Hub;
   server: FlowServer | null = null;
 
-  constructor(extra: Operator[] = []) {
+  constructor(extra: NodeType[] = []) {
     this.extra = extra;
     cleanUps.push(() => {
       this.server?.close();
@@ -36,7 +36,7 @@ export class Setup {
     });
   }
 
-  static async start(extra: Operator[] = []): Promise<Setup> {
+  static async start(extra: NodeType[] = []): Promise<Setup> {
     const setup = new Setup(extra);
     await setup.startServer();
     return setup;
@@ -55,8 +55,8 @@ export class Setup {
 
   async startServer(): Promise<void> {
     this.flowHub = this.connect("flow");
-    const operators = [...logic, ...math, ...time, ...this.extra];
-    this.server = await startFlowServer(this.flowHub, { folder: this.folder, operators });
+    const nodeTypes = [...logic, ...math, ...time, ...this.extra];
+    this.server = await startFlowServer(this.flowHub, { folder: this.folder, nodeTypes });
   }
 
   /** The hub and the flow server end, and start with what the hub has saved. */

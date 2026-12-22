@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { applyPatch, type Json, TypeRegistry } from "@mixion/core";
-import logic from "@mixion/operators-logic";
-import time from "@mixion/operators-time";
+import logic from "@mixion/node-types-logic";
+import time from "@mixion/node-types-time";
 import { newId } from "@mixion/ui/text";
 import type { FlowContent, Surroundings } from "../shared/flow";
 import {

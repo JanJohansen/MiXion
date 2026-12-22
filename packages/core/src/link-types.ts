@@ -217,7 +217,7 @@ function widen(type: PortType): ValueType | undefined {
 
 /**
  * The part of a port's type that a variable takes over. Ranges and texts belong to the port:
- * if a Select operator took the range of its first link, it would refuse values from the next.
+ * if a Select node took the range of its first link, it would refuse values from the next.
  */
 function withoutRanges(type: ValueType): ValueType {
   switch (type.type) {

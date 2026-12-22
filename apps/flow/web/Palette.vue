@@ -31,13 +31,13 @@ const { lists, around } = useStore();
 const search = ref("");
 
 const groups = computed(() => {
-  const operators = new Map<string, PaletteItem[]>();
+  const nodeTypes = new Map<string, PaletteItem[]>();
   for (const { id, type, label, category } of newestOnly([...lists.offers.value.values()])) {
     // A shared value is made once, and is then an object.
     if (HIDDEN.includes(type) || isShared(type)) continue;
     const { description: hint = type } = around.type(type) ?? {};
     const item = { id, label, hint, type, category, node: { create: type } };
-    operators.set(category || "Other", [...(operators.get(category || "Other") ?? []), item]);
+    nodeTypes.set(category || "Other", [...(nodeTypes.get(category || "Other") ?? []), item]);
   }
   const devices = [...lists.objects.value.values()].filter(
     ({ descriptor }) => !descriptor.internal && !HIDDEN.some((type) => descriptor.lineage.includes(type)),
@@ -56,7 +56,7 @@ const groups = computed(() => {
         node: { object: id },
       })),
     },
-    ...[...operators].sort(([a], [b]) => a.localeCompare(b)).map(([title, items]) => ({ title, items })),
+    ...[...nodeTypes].sort(([a], [b]) => a.localeCompare(b)).map(([title, items]) => ({ title, items })),
     ...groupByClient(devices.filter((item) => !isOurs(item))).map(({ client, items }) => ({
       title: client,
       items: items.map(({ descriptor: { id, name, type, lineage, labels } }): PaletteItem => ({

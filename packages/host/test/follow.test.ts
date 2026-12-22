@@ -47,10 +47,10 @@ test("only what is affected is built or restarted", () => {
   expect(effect("packages/ui/src/ValueView.vue")).toBe("refresh");
   // The chat app also has a web app, which could use it.
   expect(effect("packages/agent/src/runner.ts")).toBe("refresh basic chat mcp pi");
-  expect(effect("operators/time/index.ts")).toBe("refresh flow");
+  expect(effect("node-types/time/index.ts")).toBe("refresh flow");
   // Pages see by themselves that the look of a node has changed.
-  expect(effect("operators/graph/controls/draw.ts")).toBe("");
-  expect(effect("operators/graph/index.ts")).toBe("refresh flow");
+  expect(effect("node-types/graph/controls/draw.ts")).toBe("");
+  expect(effect("node-types/graph/index.ts")).toBe("refresh flow");
   expect(effect("plugins/new-one/package.json")).toBe("refresh");
   for (const file of ["packages/core/src/standard.ts", "packages/sdk/src/hub.ts", "packages/host/src/cli.ts", "bun.lock"]) {
     expect(effect(file)).toBe("restart");

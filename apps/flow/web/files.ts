@@ -66,7 +66,7 @@ export function pluginsFor(
   return Object.entries(plugins).flatMap(([id, { title, repository, isOwn, parts }]) => {
     // The types of a plugin's nodes are named after it.
     const types = typesIn(flow).filter((type) => type.startsWith(`${id}.`));
-    return isOwn || !parts.includes("operators") || types.length === 0 ? [] : [{ title, repository, types }];
+    return isOwn || !parts.includes("nodeTypes") || types.length === 0 ? [] : [{ title, repository, types }];
   });
 }
 

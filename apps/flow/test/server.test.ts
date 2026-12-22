@@ -1,7 +1,7 @@
 // Step 6 of docs/archive/STEPS.md: flows that run without an editor.
 
 import { afterEach, expect, test } from "bun:test";
-import { defineOperator } from "@mixion/sdk/operator";
+import { defineNodeType } from "@mixion/sdk/node-type";
 import { waitFor } from "@mixion/sdk/testing";
 import type { FlowContent } from "../shared/flow";
 import { cleanUp, type Flow, Setup, until } from "./helpers";
@@ -174,7 +174,7 @@ test("a device that comes back as something else gives a problem with its link",
   expect((await flow.outs.problems.get())?.["draft.links.l2"]).toContain("has no in or call");
 });
 
-test("stopping a flow removes its operators and links, and nothing else", async () => {
+test("stopping a flow removes its nodes and links, and nothing else", async () => {
   const setup = await Setup.start();
   const { sensor } = await setup.sensor("hall", true);
   const lamp = await setup.lamp("ceiling");
@@ -326,8 +326,8 @@ test("objects that another program creates for a flow are made again when it com
   expect(second.titles).toEqual(["Alien", "Alien"]);
 });
 
-test("a mistake in one operator does not affect the others", async () => {
-  const broken = defineOperator(
+test("a mistake in one node type does not affect the others", async () => {
+  const broken = defineNodeType(
     { name: "acme.Broken", version: 1, ins: { input: "boolean" }, outs: { output: "boolean" } },
     {
       label: "Broken",
@@ -338,7 +338,7 @@ test("a mistake in one operator does not affect the others", async () => {
     },
   );
   const setup = await Setup.start([broken, { ...broken, type: { name: "no good", version: 1 } }]);
-  expect(setup.warnings.splice(0).join()).toContain("The operator no good is not used");
+  expect(setup.warnings.splice(0).join()).toContain("The node type no good is not used");
   const flow = await setup.newFlow("f", {
     nodes: { bad: { create: "acme.Broken@1" }, good: { create: "logic.Not@1", ins: { input: true } } },
   });

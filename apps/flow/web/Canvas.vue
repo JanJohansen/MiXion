@@ -434,7 +434,7 @@ function drop(event: DragEvent) {
       />
     </div>
     <p v-if="nodes.length === 0" class="hint dim">
-      Choose a sensor, an operator or a lamp to the left, and then draw a line from one port to another.
+      Choose a sensor, a node type or a lamp to the left, and then draw a line from one port to another.
     </p>
     <p v-if="drawing && !drawing.at" class="hint low">Choose the other end of the link, or press Esc.</p>
     <div class="zoom">

@@ -101,7 +101,7 @@ const HOST_TYPE = {
           /** Its address at the Host. Empty without one, or before it has been approved. */
           icon: "string",
           isOwn: { type: "boolean", description: "It belongs to MiXion, and needs no approval" },
-          parts: { type: "list", items: { type: "enum", options: ["server", "web", "operators", "controls"] } },
+          parts: { type: "list", items: { type: "enum", options: ["server", "web", "nodeTypes", "controls"] } },
           asksFor: { type: "list", items: "string", description: "The permissions that it wants" },
         },
       },

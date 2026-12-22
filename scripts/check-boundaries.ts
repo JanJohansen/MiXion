@@ -1,4 +1,4 @@
-// Stops packages/ from depending on apps/, operators/, connectors/ or anything
+// Stops packages/ from depending on apps/, node-types/, connectors/ or anything
 // else outside packages/. See "Folders" in docs/DEVELOPMENT.md.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";

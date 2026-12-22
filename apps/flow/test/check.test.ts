@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { TypeRegistry } from "@mixion/core";
-import logic from "@mixion/operators-logic";
-import math from "@mixion/operators-math";
-import time from "@mixion/operators-time";
+import logic from "@mixion/node-types-logic";
+import math from "@mixion/node-types-math";
+import time from "@mixion/node-types-time";
 import { checkFlow, type FlowContent, type Surroundings } from "../shared/flow";
 
 const types = new TypeRegistry();

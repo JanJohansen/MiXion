@@ -62,7 +62,7 @@ export function effectOf(files: string[], root: string, plugins: Plugin[]): Effe
     }
     const part = partOf(file, root, plugin);
     if (part === "controls") continue; // Pages look for them by themselves.
-    if (plugin.operators) for (const other of plugins) if (other.usesOperators) add(other);
+    if (plugin.nodeTypes) for (const other of plugins) if (other.usesNodeTypes) add(other);
     if (part !== "server") effect.needsRefresh = true;
     if (part !== "web") add(plugin);
   }

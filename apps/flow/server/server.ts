@@ -1,8 +1,8 @@
-// Runs flows and their operators, also when no editor is open (DESIGN 11.1).
+// Runs flows and their nodes, also when no editor is open (DESIGN 11.1).
 
 import { join } from "node:path";
 import type { Hub } from "@mixion/sdk";
-import { offerOperators, type Operator } from "@mixion/sdk/operator";
+import { offerNodeTypes, type NodeType } from "@mixion/sdk/node-type";
 import { Engine } from "./engine";
 import { Flows, type OldFlow } from "./flows";
 import { Functions, type Versions } from "./functions";
@@ -17,12 +17,12 @@ export interface FlowServer {
 export async function startFlowServer(
   hub: Hub,
   /** `folder` is where an earlier version kept its files. */
-  { folder, operators }: { folder: string; operators: readonly Operator[] },
+  { folder, nodeTypes }: { folder: string; nodeTypes: readonly NodeType[] },
 ): Promise<FlowServer> {
   const world = new World(hub);
   const engine = new Engine(hub, world);
   // Offered before the flows start, since they need them.
-  await offerOperators(hub, operators);
+  await offerNodeTypes(hub, nodeTypes);
   await new SharedValues(hub).start();
   const flows = new Flows(hub, world, engine);
   const functions = new Functions(hub, world, engine, flows);
@@ -32,19 +32,19 @@ export async function startFlowServer(
   return { close: () => engine.close() };
 }
 
-/** A package of operators is a file whose default export is a list of them. */
-export async function loadOperators(
+/** A package of node types is a file whose default export is a list of them. */
+export async function loadNodeTypes(
   files: readonly { plugin: string; file: string }[],
   onProblem: (text: string) => void,
-): Promise<Operator[]> {
-  const found: Operator[] = [];
+): Promise<NodeType[]> {
+  const found: NodeType[] = [];
   for (const { plugin, file } of files) {
     try {
-      const { default: operators } = await import(Bun.pathToFileURL(file).href);
-      if (!Array.isArray(operators)) throw new Error("its default export must be a list of operators");
-      found.push(...operators);
+      const { default: nodeTypes } = await import(Bun.pathToFileURL(file).href);
+      if (!Array.isArray(nodeTypes)) throw new Error("its default export must be a list of node types");
+      found.push(...nodeTypes);
     } catch (error) {
-      onProblem(`The operators of ${plugin} are not used: ${(error as Error).message}`);
+      onProblem(`The node types of ${plugin} are not used: ${(error as Error).message}`);
     }
   }
   return found;

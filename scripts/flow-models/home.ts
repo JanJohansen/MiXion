@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startFlowServer, type FlowServer } from "../../apps/flow/server/server";
 import type { FlowContent } from "../../apps/flow/shared/flow";
-import logic from "../../operators/logic";
-import math from "../../operators/math";
-import time from "../../operators/time";
+import logic from "../../node-types/logic";
+import math from "../../node-types/math";
+import time from "../../node-types/time";
 import { type AgentTool, type Allow, House, type Rules } from "../../packages/agent/src";
 import type { WrittenCode } from "../../packages/agent/src/program";
 import { Broker, type Json } from "../../packages/core/src";
@@ -111,7 +111,7 @@ export class Home {
     for (const type of [...TYPES, ...(this.more?.types ?? [])]) await devices.defineType({ version: 1, ...type } as never);
     for (const [key, about] of Object.entries({ ...DEVICES, ...this.more?.devices })) await this.#share(devices, key, ...about);
     this.user = this.#connect("user");
-    this.#server = await startFlowServer(this.#connect("flow"), { folder: this.#folder, operators: [...logic, ...math, ...time] });
+    this.#server = await startFlowServer(this.#connect("flow"), { folder: this.#folder, nodeTypes: [...logic, ...math, ...time] });
     await this.more?.start((uid) => this.#connect(uid));
   }
 

@@ -32,7 +32,7 @@ const ALSO_READ: Record<string, string[]> = {
   "apps/flow": ["examples/flows/"],
   "packages/host": ["templates/"],
   // scripts/flow-models and scripts/dashboard-models, which have no package.json.
-  scripts: ["apps/dashboard/server/", "apps/dashboard/shared/", "apps/flow/server/", "apps/flow/shared/", "operators/logic/", "operators/math/", "operators/time/", "packages/agent/src/"],
+  scripts: ["apps/dashboard/server/", "apps/dashboard/shared/", "apps/flow/server/", "apps/flow/shared/", "node-types/logic/", "node-types/math/", "node-types/time/", "packages/agent/src/"],
 };
 /** This folder is not a workspace, but has tests. */
 const SCRIPTS = "scripts";

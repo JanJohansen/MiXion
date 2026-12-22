@@ -88,7 +88,7 @@ test("what was found is only shown if there is something to choose", () => {
 });
 
 test("the contents of a plugin are found by its name", () => {
-  const plugins = { time: { parts: ["operators"] }, flow: { parts: ["server", "web"] }, radio: { parts: ["server"] } };
+  const plugins = { time: { parts: ["nodeTypes"] }, flow: { parts: ["server", "web"] }, radio: { parts: ["server"] } };
   const types = ["time.Delay@1", "timer.Other@1", "Flow@1", "function.Sum@1"];
   const all = {
     offers: types.map((type) => ({ id: `plugin-flow/${type}`, type }) as Offer),

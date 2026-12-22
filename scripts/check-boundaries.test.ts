@@ -12,7 +12,7 @@ const write = (path: string, content: string | object) =>
 beforeEach(async () => {
   root = mkdtempSync(join(tmpdir(), "mixion-"));
   await write("apps/flow/package.json", { name: "@mixion/flow" });
-  await write("operators/math/package.json", { name: "@mixion/operators-math" });
+  await write("node-types/math/package.json", { name: "@mixion/node-types-math" });
   await write("packages/core/package.json", { name: "@mixion/core" });
   await write("packages/hub/package.json", {
     name: "@mixion/hub",
@@ -51,7 +51,7 @@ test.each(["file:../../apps/flow", "workspace:@mixion/flow@*"])(
 test.each([
   [`import { a } from "@mixion/flow";`, "@mixion/flow"],
   [`import type { A } from "@mixion/flow/types";`, "@mixion/flow/types"],
-  [`import {\n  a,\n} from "@mixion/operators-math";`, "@mixion/operators-math"],
+  [`import {\n  a,\n} from "@mixion/node-types-math";`, "@mixion/node-types-math"],
   [`export * from "../../../apps/flow/src";`, "../../../apps/flow/src"],
   [`const a = await import("@mixion/flow");`, "@mixion/flow"],
   [`const a = require("@mixion/flow");`, "@mixion/flow"],

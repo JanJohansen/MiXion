@@ -21,7 +21,7 @@ function makeRepository(): { address: string; git: (...args: string[]) => void }
     write("elsewhere/mixion-plugin-radio.git/package.json", {
       name: "radio",
       scripts: { postinstall: "bun ran.ts" },
-      mixion: { api: 1, title, operators: "./index.ts" },
+      mixion: { api: 1, title, nodeTypes: "./index.ts" },
     });
     git("add", ".");
     git("commit", "--quiet", "-m", title);

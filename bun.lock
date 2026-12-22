@@ -60,7 +60,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@mixion/core": "workspace:*",
-        "@mixion/operators-graph": "workspace:*",
+        "@mixion/node-types-graph": "workspace:*",
         "@mixion/sdk": "workspace:*",
         "@mixion/ui": "workspace:*",
         "vue": "^3.5.47",
@@ -99,11 +99,11 @@
         "@mixion/connector-cameras": "workspace:*",
         "@mixion/connector-energinet": "workspace:*",
         "@mixion/connector-homeassistant": "workspace:*",
-        "@mixion/operators-graph": "workspace:*",
-        "@mixion/operators-logic": "workspace:*",
-        "@mixion/operators-math": "workspace:*",
-        "@mixion/operators-time": "workspace:*",
-        "@mixion/operators-video": "workspace:*",
+        "@mixion/node-types-graph": "workspace:*",
+        "@mixion/node-types-logic": "workspace:*",
+        "@mixion/node-types-math": "workspace:*",
+        "@mixion/node-types-time": "workspace:*",
+        "@mixion/node-types-video": "workspace:*",
         "@vitejs/plugin-vue": "^6.1.1",
         "vite": "^8.4.2",
       },
@@ -235,15 +235,15 @@
         "vite": "^8.4.2",
       },
     },
-    "operators/ai": {
-      "name": "@mixion/operators-ai",
+    "node-types/ai": {
+      "name": "@mixion/node-types-ai",
       "version": "0.1.0",
       "dependencies": {
         "@mixion/sdk": "workspace:*",
       },
     },
-    "operators/graph": {
-      "name": "@mixion/operators-graph",
+    "node-types/graph": {
+      "name": "@mixion/node-types-graph",
       "version": "0.1.0",
       "dependencies": {
         "@mixion/sdk": "workspace:*",
@@ -261,29 +261,29 @@
         "@types/d3-shape": "^3.1.7",
       },
     },
-    "operators/logic": {
-      "name": "@mixion/operators-logic",
+    "node-types/logic": {
+      "name": "@mixion/node-types-logic",
       "version": "0.1.0",
       "dependencies": {
         "@mixion/sdk": "workspace:*",
       },
     },
-    "operators/math": {
-      "name": "@mixion/operators-math",
+    "node-types/math": {
+      "name": "@mixion/node-types-math",
       "version": "0.1.0",
       "dependencies": {
         "@mixion/sdk": "workspace:*",
       },
     },
-    "operators/time": {
-      "name": "@mixion/operators-time",
+    "node-types/time": {
+      "name": "@mixion/node-types-time",
       "version": "0.1.0",
       "dependencies": {
         "@mixion/sdk": "workspace:*",
       },
     },
-    "operators/video": {
-      "name": "@mixion/operators-video",
+    "node-types/video": {
+      "name": "@mixion/node-types-video",
       "version": "0.1.0",
       "dependencies": {
         "@mixion/sdk": "workspace:*",
@@ -509,17 +509,17 @@
 
     "@mixion/hub": ["@mixion/hub@workspace:packages/hub"],
 
-    "@mixion/operators-ai": ["@mixion/operators-ai@workspace:operators/ai"],
+    "@mixion/node-types-ai": ["@mixion/node-types-ai@workspace:node-types/ai"],
 
-    "@mixion/operators-graph": ["@mixion/operators-graph@workspace:operators/graph"],
+    "@mixion/node-types-graph": ["@mixion/node-types-graph@workspace:node-types/graph"],
 
-    "@mixion/operators-logic": ["@mixion/operators-logic@workspace:operators/logic"],
+    "@mixion/node-types-logic": ["@mixion/node-types-logic@workspace:node-types/logic"],
 
-    "@mixion/operators-math": ["@mixion/operators-math@workspace:operators/math"],
+    "@mixion/node-types-math": ["@mixion/node-types-math@workspace:node-types/math"],
 
-    "@mixion/operators-time": ["@mixion/operators-time@workspace:operators/time"],
+    "@mixion/node-types-time": ["@mixion/node-types-time@workspace:node-types/time"],
 
-    "@mixion/operators-video": ["@mixion/operators-video@workspace:operators/video"],
+    "@mixion/node-types-video": ["@mixion/node-types-video@workspace:node-types/video"],
 
     "@mixion/protocol-tests": ["@mixion/protocol-tests@workspace:packages/protocol-tests"],
 
