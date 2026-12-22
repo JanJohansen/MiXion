@@ -39,6 +39,16 @@ The skill now tells about both, and the node Delay about the first. After that, 
 - **The model often makes a dashboard although the home has no camera.** It says that there is no camera, and then makes a dashboard with other things near the door. Three tries of each sentence are too few to see this, since all three can be right by chance.
 - **A model may send only the missing part after a refused draft.** In `difference`, `flow_draft` refused a link to a node that was not there. The model then sent a draft with only that node and one link, which replaced the rest. That draft had no errors, and was deployed.
 
+**The descriptions did not make the model better or worse.** Both were measured again on 2026-12-22, after step 4, with the same model and context. Again, 61 of 63 flows and 16 of 18 dashboards were right. The three sentences that went wrong were then tried ten times more each:
+
+| Sentence | Wrong after step 4, of 13 | Wrong after step 2, of 13 |
+|---|---|---|
+| flow `difference` | 1 | 1 |
+| flow `heater` | 1 | not tried more than 3 times |
+| dashboard `no-camera` | 5 | 4 |
+
+- **Both wrong flows lacked links, and the model was not told.** In `heater`, `flow_draft` refused a link, and the model then sent a draft with only the corrected link. In `difference`, the model left out all links, and believed that it had sent them. Each time, the answer was that the draft has no errors, and the flow was deployed. What could be done is in [PLAN.md](PLAN.md), under Agents.
+
 ## Models on the graphics card
 
 - **The model must fit the card.** With a context of 256,000 tokens, `Qwen4-35B-A3B-UD-IQ4_XS` (32 GB) gave about 300 tokens per second, and one of 38.5 GB gave 1, since the card became full. Chat shows the speed, and warns when this happens.

@@ -84,7 +84,7 @@ The renames are done in this order, one or more commits for each. The number of 
 - **In the protocol, each value of any stream is sent in a frame** (DESIGN 13.3). Elsewhere, a frame is one value of audio or video.
 - **These names stay, with a reason:** the ports `state`, `problem` and `uses`, and the event `piece`, of `Session@1`, the `state` in the lists of the session manager and in `uses` of `McpClient@1` (step 5), the class `Session` in `packages/core`, the output `clients` of `Hub@1`, `problem` of a link in the protocol, the keys `mixion-sound` and `mixion-sound-name` that browsers have stored, the folder `conversations` of Pi on the disk, and `devices` in the file of a flow, which has the objects that a person must replace.
 
-`scripts/flow-models` and `scripts/dashboard-models` were run with a real model after step 2, on 2026-12-22. The new terms did not make the model worse, see [MEASUREMENTS.md](MEASUREMENTS.md).
+`scripts/flow-models` and `scripts/dashboard-models` were run with a real model after step 2 and after step 4, on 2026-12-22. Neither the new terms nor the descriptions made the model worse, see [MEASUREMENTS.md](MEASUREMENTS.md).
 
 ## Stored data
 
@@ -142,7 +142,7 @@ The renames are done in this order, one or more commits for each. The number of 
 
 ## Step 5: agents, sessions and harnesses
 
-**The design comes first,** and is agreed on before anything is built. It replaces DESIGN 14.7, 14.9 and a part of 14.10, and answers the seven points at the end of "AI agents" in [terms.html](mockups/terms.html). Two of them decide most of the work:
+**The design is proposed in [design/sessions-proposal.md](design/sessions-proposal.md),** with six questions, and must be agreed on before anything is built. It replaces DESIGN 14.7, 14.9 and a part of 14.10, and answers the seven points at the end of "AI agents" in [terms.html](mockups/terms.html). Two of them decide most of the work:
 
 - Pi saves its own copy of each session. The design decides how the harness wrapper makes that copy from the session.
 - `Harness@1` represents a program today, and will represent the work with one session.
@@ -166,6 +166,8 @@ The design covers the type definition, the rules for links, the protocol, the SD
 ## Step 7: functions, scripts and property editors
 
 The design covers the interface for plugins that add other languages, property editors, the shared code editor, and "New function" and "New script" in the palette. See Flows in [PLAN.md](PLAN.md).
+
+**Proposed on 2026-12-22, and not yet designed:** when a person saves a function or a script, the editor offers to update all nodes with that type at once. Today, saving makes a new version that only the node it was opened from gets, and the person then updates the others with "everywhere" ([DESIGN 11](design/flows.md), "Versions").
 
 ## The tests
 

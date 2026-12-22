@@ -151,6 +151,7 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 - Rules that several agents share, and a way to choose them by type or room in Chat. Today there is one choice for everything, and others are written in the Explorer
 - A limit on how many sessions work at the same time, for each model provider, and on how many requests one question may lead to
 - Skills that are linked in a flow, other names for instructions and skills, and skills for a harness on another machine
+- **`flow_draft` tells which nodes have no links** (proposed on 2026-12-22). A draft that lacks links has no errors, so a model deploys a flow that does nothing. Three of the four wrong flows from that day were made like that, see [MEASUREMENTS.md](MEASUREMENTS.md). The same tool also shows a wrong name when a link has a node without a port: `bedroom-window` becomes `bedroom-windo`, since `splitEnd` in `packages/agent/src/flow-content.ts` expects a dot
 - An agent that makes whole plugins
 
 **Dashboards**
