@@ -109,7 +109,7 @@ export interface Cause {
 }
 
 /** Who makes a call. */
-export interface Caller extends Omit<Cause, "stale"> {
+export interface CallCause extends Omit<Cause, "stale"> {
   /** Their permissions that are not about types, such as "system". */
   may: Flag[];
   /** The client that makes the call for them. */
@@ -252,7 +252,7 @@ export interface OwnedEvent<T> extends RemoteEvent<T>, Demand {
 export interface OwnedCall<A, R> extends RemoteCall<A, R> {
   /** Arguments that the caller leaves out have their defaults. */
   handle(
-    handler: (args: Required<A>, caller: Caller) => HandlerResult<R> | Promise<HandlerResult<R>>,
+    handler: (args: Required<A>, caller: CallCause) => HandlerResult<R> | Promise<HandlerResult<R>>,
   ): void;
 }
 

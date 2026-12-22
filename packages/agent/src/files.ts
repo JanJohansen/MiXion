@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { MixionError } from "@mixion/core";
-import type { Caller, DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
+import type { CallCause, DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 
 type Kind = "instructions" | "skill";
 type FileObject = OwnedObject<DefinitionOf<"Instructions@1">>;
@@ -165,7 +165,7 @@ export class SharedFiles {
     object.calls.remove.handle((_, caller) => this.#remove(added, caller));
   }
 
-  async #save({ kind, file }: Shared, { text, version = "" }: { text: string; version?: string }, caller: Caller) {
+  async #save({ kind, file }: Shared, { text, version = "" }: { text: string; version?: string }, caller: CallCause) {
     this.#requireRight(kind, caller);
     requireSize(text);
     const now = existsSync(file) ? versionOf(readFileSync(file, "utf8").replace(/^﻿/, "")) : "";
@@ -176,7 +176,7 @@ export class SharedFiles {
     await this.look();
   }
 
-  async #remove(shared: Shared, caller: Caller): Promise<void> {
+  async #remove(shared: Shared, caller: CallCause): Promise<void> {
     const { kind, file } = shared;
     this.#requireRight(kind, caller);
     const from = kind === "skill" ? dirname(file) : file;
@@ -195,7 +195,7 @@ export class SharedFiles {
   }
 
   /** A skill can have programs, and an agent does what it says. */
-  #requireRight(kind: Kind, { may }: Caller): void {
+  #requireRight(kind: Kind, { may }: CallCause): void {
     if (!this.options.canEdit) throw new MixionError("denied", "The files in this folder can only be read");
     if (kind === "skill") requireCode(may);
   }

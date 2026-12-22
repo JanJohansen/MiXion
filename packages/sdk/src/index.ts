@@ -30,7 +30,7 @@ export { createHub, Discovery, findHub, Hub, type HubOptions, LinkHandle } from 
 export { type KeyStore, memoryKey } from "./keys";
 export type { ShareOptions } from "./owned";
 export type {
-  Caller,
+  CallCause,
   Cause,
   DefinitionOf,
   OwnedCall,

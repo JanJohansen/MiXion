@@ -27,7 +27,7 @@ import type { Client } from "./client";
 import { type Moment, type PastReader, readEntries, readMoments } from "./history";
 import { callHandle, RemoteObjectHandle, RemotePort } from "./remote";
 import { StreamSource } from "./streams";
-import type { Caller, Cause } from "./typed";
+import type { CallCause, Cause } from "./typed";
 
 export interface ShareOptions extends Partial<Omit<ShareMessage, "created">> {
   /** Starting values for inputs. */
@@ -289,7 +289,7 @@ class OwnedStreamPort extends RemotePort {
   }
 }
 
-type CallHandler = (args: any, caller: Caller) => unknown;
+type CallHandler = (args: any, caller: CallCause) => unknown;
 
 export class OwnedObjectHandle extends RemoteObjectHandle {
   readonly #sourcePorts = new Map<string, SourcePort>();

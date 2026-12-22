@@ -1,7 +1,7 @@
 // Asks people, for a session or an MCP client, and waits for their answers.
 
 import { MixionError } from "@mixion/core";
-import type { Caller } from "@mixion/sdk";
+import type { CallCause } from "@mixion/sdk";
 import type { By } from "./entries";
 import { unlessStopped } from "./model";
 import type { Allow, PersonRequest } from "./program";
@@ -48,7 +48,7 @@ export class People {
   }
 
   /** The call `reply`. */
-  reply({ request: id, answer = "" }: { request: string; answer?: string }, { may }: Pick<Caller, "may">, by: By = {}): void {
+  reply({ request: id, answer = "" }: { request: string; answer?: string }, { may }: Pick<CallCause, "may">, by: By = {}): void {
     const request = this.#waiting.get(id);
     if (!request) throw new MixionError("not_found", "It is not waiting for this any more");
     if (request.needsSystem && !may.includes("system")) {

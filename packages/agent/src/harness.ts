@@ -2,7 +2,7 @@
 
 import { fileURLToPath } from "node:url";
 import { MixionError } from "@mixion/core";
-import type { Asker, Caller, DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
+import type { Asker, CallCause, DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import { type Agents, isSame } from "./agents";
 import type { DashboardAuthor } from "./dashboard-author";
 import { afterRetries, type By, contextOf, latestMessage } from "./entries";
@@ -113,7 +113,7 @@ export class HarnessRunner {
   }
 
   /** The agent acts for them until the turn is complete. Without tools, it needs nobody. */
-  #keep({ asker }: Caller): Asker | undefined {
+  #keep({ asker }: CallCause): Asker | undefined {
     return this.house ? asker?.keep() : undefined;
   }
 
@@ -229,7 +229,7 @@ export class HarnessRunner {
   }
 
   /** An agent that does not ask can do everything on the machine, for whoever talks to it. */
-  async #requireRight({ may }: Caller): Promise<void> {
+  async #requireRight({ may }: CallCause): Promise<void> {
     if (!this.house || may.includes("system")) return;
     const agent = await this.#agent();
     const { ownTools } = await this.agents.readAccess(agent);
@@ -494,4 +494,4 @@ class Writer {
   }
 }
 
-const byOf = ({ by, source }: Caller): By => ({ ...by, ...(source && { node: source.split("#")[0]! }) });
+const byOf = ({ by, source }: CallCause): By => ({ ...by, ...(source && { node: source.split("#")[0]! }) });
