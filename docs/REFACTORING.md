@@ -130,7 +130,7 @@ The renames are done in this order, one or more commits for each. The number of 
 
 ## Step 4: descriptions
 
-**Finished on 2026-12-22: every type and port of our own has a description,** and so has each argument and result of a call and each value of an event. 207 were missing in the standard types, and 48 in the connectors, the node types, the Host and the plugin template. `scripts/descriptions.test.ts` fails if one is missing. The tool `mixion_read` sends the descriptions of the ports to the model, so the model reads more text than before. The effect has not been measured yet.
+**Finished on 2026-12-22: every type and port of our own has a description,** and so has each argument and result of a call and each value of an event. 207 were missing in the standard types, and 48 in the connectors, the node types, the Host and the plugin template. `scripts/descriptions.test.ts` fails if one is missing. The tool `mixion_read` sends the descriptions of the ports to the model, so the model reads more text than before. It works as well as before, see [MEASUREMENTS.md](MEASUREMENTS.md).
 
 **The rest was agreed on 2026-12-22, and is built:**
 
@@ -147,17 +147,20 @@ The renames are done in this order, one or more commits for each. The number of 
 - Pi saves its own copy of each session. The design decides how the harness wrapper makes that copy from the session.
 - `Harness@1` represents a program today, and will represent the work with one session.
 
-**Then it is built in this order:**
+**When it is agreed,** its text goes into [design/agents.md](design/agents.md) and OVERVIEW.md, and the proposal is removed. Then it is built in this order:
 
-1. `Session@1` as data, and the calls of the session manager that create, extend and remove sessions.
+1. The types, and the session manager with the calls that create, extend, read and remove sessions.
 2. The harness object in `packages/agent`, where the shared runner is today, and then Basic.
 3. Pi, with its harness wrapper.
 4. Chat, the button on every page and the tile on dashboards. They use the harness for calls, and the session for what is shown.
-5. The node type Harness, AskAgent and the example flows.
+5. The harness as a node, AskAgent and the example flows.
 6. Approval requests, questions, messages and turns, in names and texts.
-7. The conversion of sessions, and of flows that have a session as a node.
+7. The conversion of sessions, and of flows that have a session as a node, tried on a backup.
+8. The guide, and the measurements with a real model.
 
-**New tests** cover what did not exist before: only the harness of a session can add entries, a session has at most one harness, a forged approval is refused, a restart in the middle of a turn, a session that continues with another harness type, and a change of an agent that applies from the next turn.
+**MiXion cannot be used at home between the first and the last of these,** although each commit passes the full check. `bun run dev` uses each commit at once, so it must not run with the real data folder meanwhile.
+
+**New tests** cover what did not exist before: only the harness of a session can add entries, a session has at most one harness, also when two clients ask for one at the same time, a forged approval is refused, a restart in the middle of a turn, a session that goes from Pi to Basic and back, a session that is longer than 1 MB, and a change of an agent that applies from the next turn.
 
 ## Step 6: call outputs
 

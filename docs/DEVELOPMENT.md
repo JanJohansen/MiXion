@@ -68,6 +68,7 @@ Tools: Bun, `bun test`, TypeScript in strict mode, and Vue 3 with Vite for the w
 - **Pi reads `AGENTS.md` and `CLAUDE.md` in all folders above the one it works in.** The connector leaves out those above an agent's own folder, or it would get the instructions for this repository.
 - **Seppia only runs some kinds of models.** Another one is added to `KNOWN` in [detect.ts](../connectors/seppia/detect.ts) when it has been tried.
 - **`timeout` in Git Bash does not stop Seppia.** Stop it by its process id after a test, or it keeps the graphics card full.
+- **Copy the sessions of a measurement before the next one.** `flow-models` and `dashboard-models` write each try to a file in the temporary folder, and the next run writes over it. A try that was wrong can only be explained from its file.
 - **LM Studio** answers on port 1234, also when no model is loaded. `/api/v0/models` has more details than `/v1/models`.
 
 ## Looking into a tablet

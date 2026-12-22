@@ -184,23 +184,13 @@ As in step 2, the types stay at version 1, since everything is converted at once
 
 ## The order of the work
 
-Each step passes the full check, but MiXion cannot be used at home between the first and the last. `bun run dev` must therefore not run with the real data folder meanwhile.
-
-1. The types, and the session manager with its files, `claim`, `append` and `read`.
-2. The harness in `packages/agent`, from today's `runner.ts`, and Basic.
-3. Pi.
-4. Chat, the button on every page, and the tile on dashboards.
-5. Flows, AskAgent and the examples.
-6. The conversion, tried on a backup.
-7. The guide, and the measurements with a real model.
-
-**New tests:** an entry from a client that does not own the harness is refused, two calls of `open` at once give one harness, a restart in the middle of a turn, a session that goes from Pi to Basic and back, a change of the agent between two turns, and a session that is longer than 1 MB.
+The order, and the new tests, are under step 5 in [REFACTORING.md](../REFACTORING.md). MiXion cannot be used at home while step 5 is built.
 
 ## Questions
 
 1. **Should the entries of a session be stored in files of the session manager, and not in the hub?** Suggested: yes, for the three reasons under "What is stored, and where".
 2. **Should a harness that the session manager has created be removed after 30 minutes without use?** The next message creates a new one, and only "Always in this session" is forgotten. Suggested: yes.
-3. **Should a session stay when its node is removed from a flow?** It is then removed as other old sessions, after 30 days from the start. Suggested: yes, since a log is what somebody may want to read afterwards.
+3. **Should a session stay when its node is removed from a flow?** It is then removed like other old sessions, 30 days after it was last used, unless another number of days is set. Suggested: yes, since a log is what somebody may want to read afterwards.
 4. **Should all existing sessions be converted?** Pi's sessions need the most work, since two stores become one. The other choice is to begin without old sessions, and convert only flows, agents and approvals. Suggested: convert them, unless you have none that you want to keep.
 5. **Should the tag `tools` on a harness type tell that it can use tools?** It would be the fifth reserved tag, after `ai`, `system`, `delay` and `start`. Suggested: yes.
 6. **Should a message show who sent it, and a reply who gave it?** It is stored with the session, and everybody who may read the session can see it. Suggested: yes.

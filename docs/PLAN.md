@@ -145,7 +145,7 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 - Loop detection: stop code that never ends, and find links that go in a circle through devices or several flows. Today, only a loop in one flow is found
 
 **Agents**
-- **A session is only data, and a harness is an object** (agreed on 2026-12-22), and needs a design first. A harness is instantiated for one session, and has the calls, the streams, the events and the status that a session has today. The session manager owns the sessions. The model, and the points that the design must answer, are under "AI agents" in [terms.html](mockups/terms.html)
+- **A session is only data, and a harness is an object** (agreed on 2026-12-22). This is step 5 of [REFACTORING.md](REFACTORING.md), and its design is proposed in [design/sessions-proposal.md](design/sessions-proposal.md)
 - **Access rules for single ports,** left out on 2026-12-22, since rules for whole objects are enough for most. An access rule could then also have a list of ports, and a call that a rule names could become a tool of its own, which always has the id of the object as an argument. To be decided first is which rule decides when one has the object and another has the port
 - **A property editor for access rules,** where several objects can be selected at once, and one rule is written for each
 - Rules that several agents share, and a way to choose them by type or room in Chat. Today there is one choice for everything, and others are written in the Explorer
