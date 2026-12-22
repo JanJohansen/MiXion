@@ -6,8 +6,8 @@ All on one machine, with an i9-10900K and Windows, if nothing else is said. Meas
 |---|---|---|
 | a call through the hub | 0.3 ms, and 99% under 2 ms, also while 5,000 values a second are recorded | |
 | 300 clients, 30 streams, 200 views | no frames lost, see [DESIGN 10](design/streams.md) | `bun scripts/load-test.ts` |
-| flows that a model makes | 61 of 63 right, and 62 and 63 before | `bun scripts/flow-models` |
-| dashboards that a model makes | 16 of 18 right, and 17 before | `bun scripts/dashboard-models` |
+| flows that a model makes | 62 of 63 right, and 61 to 63 before | `bun scripts/flow-models` |
+| dashboards that a model makes | 18 of 18 right, and 16 and 17 before | `bun scripts/dashboard-models` |
 | from releasing the button until the first audio | 0.8 s with Pocket by Kyutai, 1.8 s with the older Pocket | `voice.mjs` |
 
 ## Models that make flows and dashboards
@@ -49,9 +49,21 @@ The skill now tells about both, and the node Delay about the first. After that, 
 
 - **Both wrong flows lacked links, and the model was not told.** In `heater`, `flow_draft` refused a link, and the model then sent a draft with only the corrected link. In `difference`, the model left out all links, and believed that it had sent them. Each time, the answer was that the draft has no errors, and the flow was deployed. What could be done is in [PLAN.md](PLAN.md), under Agents.
 
+**Sessions and harnesses did not make the model worse.** Both were measured again on 2026-12-22, after step 5, with the same model and context. Of the flows, 62 of 63 were right, and of the dashboards 18 of 18. Only the flow `washing-machine` went wrong. It was then tried more times, also with the code from just before step 5 (`72d5a0f`):
+
+| Sentence | Wrong after step 5, of 13 | Wrong before step 5, of 20 |
+|---|---|---|
+| flow `washing-machine` | 3 | 4 |
+
+- **A script that forgets `.value` does nothing, and no error is reported.** Two of the three wrong flows after step 5 had a script that compared an input itself with a number, such as `ins.power < 5` instead of `ins.power.value < 5`. The comparison is always false. What could be done is in [PLAN.md](PLAN.md), under Flows.
+- **The third wrong flow used a Delay,** which also passes on a drop in power that only lasts a minute. The power had to stay low for two minutes.
+
+**The browser tests `real-pi` and `skills` were read after step 5,** since they only fail if they cannot go on. All answers in `skills` were right. `real-pi` was run twice with a context of 32,768 tokens. All ten messages were answered in the second run. In the first run, the session became larger than the context while Pi made a tool for itself. That turn ended with "Done.", and the three messages after it failed. The code that causes this is older than step 5. What could be done is in [PLAN.md](PLAN.md), under Agents.
+
 ## Models on the graphics card
 
 - **The model must fit the card.** With a context of 256,000 tokens, `Qwen4-35B-A3B-UD-IQ4_XS` (32 GB) gave about 300 tokens per second, and one of 38.5 GB gave 1, since the card became full. Chat shows the speed, and warns when this happens.
+- **The same model was much slower in LM Studio** on 2026-12-22: about 10 tokens per second, against about 300 in Seppia. It was loaded with a context of 98,304 tokens for three requests at a time, and did not fit the card.
 - **OmniVoice and Qwen 35B on the same card** work together, but very slowly (2026-12-17).
 - **The first answer** came after 10 to 20 seconds with Seppia, and 14 with LM Studio, while the model was loaded.
 

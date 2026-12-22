@@ -2,7 +2,7 @@
 
 This document tells how the terms and the model that were agreed on 2026-12-22 are carried out in the code, the stored data, the tests and the documents. [terms.html](mockups/terms.html) has the terms, and [DECISIONS.md](DECISIONS.md) has what was chosen. When a step is finished, it is marked here. When all steps are finished, this file moves to `archive/`.
 
-**Status:** agreed on 2026-12-22. Steps 0 to 5 are finished, except the measurements with a real model after step 5. The stored data of the user was converted after step 2, and again after step 5.
+**Status:** agreed on 2026-12-22. Steps 0 to 5 are finished. The stored data of the user was converted after step 2, and again after step 5.
 
 ## Rules for every step
 
@@ -84,7 +84,7 @@ The renames are done in this order, one or more commits for each. The number of 
 - **In the protocol, each value of any stream is sent in a frame** (DESIGN 13.3). Elsewhere, a frame is one value of audio or video.
 - **These names stay, with a reason:** the class `Session` in `packages/core`, the output `clients` of `Hub@1`, `problem` of a link in the protocol, the keys `mixion-sound` and `mixion-sound-name` that browsers have stored, and `devices` in the file of a flow, which has the objects that a person must replace.
 
-`scripts/flow-models` and `scripts/dashboard-models` were run with a real model after step 2 and after step 4, on 2026-12-22. Neither the new terms nor the descriptions made the model worse, see [MEASUREMENTS.md](MEASUREMENTS.md).
+`scripts/flow-models` and `scripts/dashboard-models` were run with a real model after steps 2, 4 and 5, on 2026-12-22. None of the three steps made the model worse, see [MEASUREMENTS.md](MEASUREMENTS.md).
 
 ## Stored data
 
@@ -142,7 +142,7 @@ The renames are done in this order, one or more commits for each. The number of 
 
 ## Step 5: agents, sessions and harnesses
 
-**Finished on 2026-12-22, except the measurements with a real model.** The design is in [DESIGN 14.7 and 14.9](design/agents.md). It answers the seven points at the end of "AI agents" in [terms.html](mockups/terms.html). It was built in this order:
+**Finished on 2026-12-22.** The measurements with a real model show that it did not make the model worse, see [MEASUREMENTS.md](MEASUREMENTS.md). The design is in [DESIGN 14.7 and 14.9](design/agents.md). It answers the seven points at the end of "AI agents" in [terms.html](mockups/terms.html). It was built in this order:
 
 1. The types, and the session manager with the calls that create, extend, read and remove sessions.
 2. The harness object in `packages/agent`, where the shared runner is today, and then Basic.

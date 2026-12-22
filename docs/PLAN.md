@@ -137,6 +137,7 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
   - A shared code editor with IntelliSense, based on Monaco and served once by the Host. Python also needs a language server, which the plugin runs
   - Scripts can mark their outputs as stale. Today a script can see that an input is stale, but its outputs look as if they were new. A function does this by itself
 - **Call outputs** (agreed on 2026-12-22): a port that calls another object and receives the result. It is linked to exactly one call. Today the result of a linked call is discarded. `ai.Tool` is the first user, and can then handle several uses at once. It changes the types, the link rules, the protocol, the SDK and the flow editor, so it needs a design first
+- **A script that uses an input without `.value` should fail with an error that says so** (proposed on 2026-12-22). Today `ins.power < 5` is always false, and nobody is told. An error when a port is used as a number or a text would be shown on the node, see [MEASUREMENTS.md](MEASUREMENTS.md)
 - Finding where an object is used: the Explorer shows the flows in which the object is represented by a node, and jumps to that node in the flow editor
 - Drawing flows on a phone. A computer needs a proper place to work first, and maybe a tablet
 - Flows as nodes in other flows, and several flows open as tabs
@@ -150,7 +151,10 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 - Rules that several agents share, and a way to choose them by type or room in Chat. Today there is one choice for everything, and others are written in the Explorer
 - A limit on how many sessions work at the same time, for each model provider, and on how many model requests one message may lead to
 - Skills that are linked in a flow, other names for instructions and skills, and skills for a harness on another machine
-- **`flow_draft` tells which nodes have no links** (proposed on 2026-12-22). A draft that lacks links has no errors, so a model deploys a flow that does nothing. Three of the four wrong flows from that day were made like that, see [MEASUREMENTS.md](MEASUREMENTS.md). The same tool also shows a wrong name when a link has a node without a port: `bedroom-window` becomes `bedroom-windo`, since `splitEnd` in `packages/agent/src/flow-content.ts` expects a dot
+- **`flow_draft` tells which nodes have no links** (proposed on 2026-12-22). A draft that lacks links has no errors, so a model deploys a flow that does nothing. Three of the four wrong flows after steps 2 and 4 of the refactoring were made like that, see [MEASUREMENTS.md](MEASUREMENTS.md). The same tool also shows a wrong name when a link has a node without a port: `bedroom-window` becomes `bedroom-windo`, since `splitEnd` in `packages/agent/src/flow-content.ts` expects a dot
+- **A session with Pi that becomes larger than the context** (found on 2026-12-22, and older than step 5). Both problems are in `connectors/pi/pi.ts`:
+  - If Pi compacts the session during a turn, and the model then gives no answer, the turn ends with "Done." instead of an error. `run` looks for the last answer by its position in the list of messages, and compaction makes that list shorter
+  - Pi compacts the session and tries again when the model provider answers that the context is full. It recognises this by the text of the error, and does not know the text from Seppia: "prompt has 32936 tokens; the model context is 32768". Each later message in the session then fails too
 - An agent that makes whole plugins
 
 **Dashboards**
