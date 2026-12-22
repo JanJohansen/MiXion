@@ -2,7 +2,7 @@
 
 This document tells how the terms and the model that were agreed on 2026-12-22 are carried out in the code, the stored data, the tests and the documents. [terms.html](mockups/terms.html) has the terms, and [DECISIONS.md](DECISIONS.md) has what was chosen. When a step is finished, it is marked here. When all steps are finished, this file moves to `archive/`.
 
-**Status:** agreed on 2026-12-22. Step 0 has begun.
+**Status:** agreed on 2026-12-22. Step 0 has begun: the documents are committed, and the full check passed on the old code (commit `7b7407f`, 1044 tests). The browser tests have not been run on it yet, and the old data folder has not been made. No code has been changed.
 
 ## Rules for every step
 
@@ -32,11 +32,11 @@ MiXion cannot be used from when step 2 begins until it is finished. Each later s
 
 - The documents that have been changed since 2026-12-20 are committed.
 - The full check and all browser tests are run on the old code, and the result is saved. A test that fails later can then be compared with it.
-- **A data folder from the old version is made for tests.** It has at least one of everything that is stored: approved clients, plugins, links, flows with earlier versions, a function, a script, shared values, agents with rules, sessions, an outside agent, a voice, a dashboard, a group with scenes, Recorder rules and history. `upgrade.mjs` makes a small one already.
+- **A data folder from the old version is made for tests.** It has at least one of everything that is stored: approved clients, plugins, links, flows with earlier versions, a function, a script, shared values, agents with rules, sessions, an outside agent, a voice, a dashboard, a group with scenes, Recorder rules and history. `upgrade.mjs` makes a small one already, from another version of the repository: `node copy.mjs 7b7407f old`.
 
 ## Step 1: the overview and the vocabulary
 
-- [terms.html](mockups/terms.html) becomes `docs/OVERVIEW.md`, "How MiXion fits together". The drawings become SVG files. GitHub shows Markdown as a page, but shows an HTML file as source code.
+- [terms.html](mockups/terms.html) becomes `docs/OVERVIEW.md`, "How MiXion fits together". The drawings become SVG files. They use colours from the style of `terms.html`, so each file needs its own, for light and dark. GitHub shows Markdown as a page, but shows an HTML file as source code.
 - The comparisons between "today" and "agreed" are left out. `terms.html` moves to `archive/` when step 7 is finished, since the later steps use it.
 - DESIGN 3 refers to the vocabulary in the overview, so that each term is defined once. DESIGN and the guide begin with a link to the overview.
 
@@ -80,6 +80,16 @@ The renames are done in this order, one or more commits for each. The number of 
 | `plugins.json` | the approvals of plugins |
 | the database of the Recorder | the object and the port of each history |
 | files of flows that somebody has exported | types and ports |
+
+**Where these are in the code:**
+
+- `packages/hub/src/store.ts` has the version of `hub.sqlite`, which is 5, and refuses only data that is newer. `apps/recorder/server/store.ts` and `packages/host/src/backup.ts` have versions of their own.
+- An identity is stored as `{ device, user, agent }` in mandates and in who created an object. `deployedBy` of a flow and `startedBy` of a session have a `device` too.
+- The object `hub/devices` becomes `hub/clients`, so links and other references to its id change.
+- An approval in `plugins.json` has the permissions, and also `operators` and `controls`. If it does not cover what the `package.json` of the plugin asks for, the plugin stops until somebody approves it again (`packages/host/src/approvals.ts`).
+- `packages/` must not depend on `apps/`, so the conversion works on stored JSON and does not import the flow server.
+
+**How it is converted:**
 
 - **One program converts everything:** `bun mixion convert`. MiXion must be stopped. The program makes a backup first, converts a copy, and replaces the data folder only if everything succeeded.
 - **The hub refuses to start with data from before,** and tells which command to run. It does the same after an old backup has been restored.

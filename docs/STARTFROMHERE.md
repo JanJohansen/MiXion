@@ -16,7 +16,7 @@ Last updated 2026-12-22. [README.md](README.md) tells what is in the other docum
 - **Built in the last days, and hardly used yet:** the new look, shared values, flows and dashboards that an agent makes, dashboards with scenes, permissions that follow the person who asks, and certificates from Let's Encrypt.
 - **Built last:** two looks. The **Workbench v2** is in all apps except the canvas of Flows, with Ctrl+K, an overview in the Explorer, and plugins that are one line each. **Dashboards** have one of their own, for a finger and for reading across a room, with the apps hidden if somebody wants that. See [design/look.md](design/look.md). Both have been tried in browser tests, and not yet used at home. The panels on dashboards, and the slider that turns a lamp on and off, have not been used with real lamps either.
 - **Half finished: the terms.** The user finds MiXion hard to understand, mainly because the UI, the documents and the code use different words for the same thing. All terms were agreed on 2026-12-22 and are in [terms.html](mockups/terms.html). [REFACTORING.md](REFACTORING.md) is the plan for the code, the stored data, the tests and the documents, which the user agreed to on 2026-12-22. Its status line tells how far it has come. **The user has stopped MiXion meanwhile. It must not be started with the real data before step 2 is finished.**
-- **The code** is committed on `main`. The full check passed with 1044 tests on 2026-12-20, and no code has changed since.
+- **The code** is committed on `main`. The full check passed with 1044 tests on 2026-12-22.
 
 ## Next tasks, in this order
 
