@@ -275,7 +275,7 @@ export const STANDARD_TYPES = [
   {
     name: "AudioSource",
     version: 1,
-    description: "Something that produces sound, such as a microphone",
+    description: "Something that produces audio, such as a microphone",
     icon: "microphone",
     tags: ["audio"],
     outs: { audio: "audio" },
@@ -283,7 +283,7 @@ export const STANDARD_TYPES = [
   {
     name: "AudioSink",
     version: 1,
-    description: "Something that plays sound, such as a speaker",
+    description: "Something that plays audio, such as a speaker",
     icon: "speaker-high",
     tags: ["audio"],
     ins: { audio: "audio" },
@@ -292,12 +292,12 @@ export const STANDARD_TYPES = [
     name: "AudioStation",
     version: 1,
     extends: ["AudioSource@1", "AudioSink@1"],
-    description: "A microphone and a speaker, such as those of a browser. Sound comes only while somebody holds its button",
+    description: "A microphone and a speaker, such as those of a browser. Audio comes only while somebody holds its button",
     icon: "headset",
     ins: { volume: { type: "number", min: 0, max: 100, unit: "%", default: 100, setting: true } },
     outs: {
       isTalking: { type: "boolean", default: false, persist: false, description: "Somebody holds the button, and the microphone is on" },
-      isPlaying: { type: "boolean", default: false, persist: false, description: "Sound can be heard" },
+      isPlaying: { type: "boolean", default: false, persist: false, description: "Audio can be heard" },
     },
   },
   {
@@ -772,7 +772,7 @@ export const STANDARD_TYPES = [
     outs: {
       text: { type: "string", default: "", description: "What is said in the sample" },
       seconds: { type: "number", unit: "s", default: 0, description: "How long the sample is" },
-      sample: { type: "string", default: "", detail: true, description: "Is another one when the sound or the text is" },
+      sample: { type: "string", default: "", detail: true, description: "Is another one when the audio or the text is" },
       settings: {
         type: "map",
         items: { type: "map", items: "any" },
@@ -826,7 +826,7 @@ export const STANDARD_TYPES = [
   {
     name: "SpeechToText",
     version: 1,
-    description: "Writes what somebody says. The sound must tell where the speech starts and ends, as a button that is held does",
+    description: "Writes what somebody says. The audio must tell where the speech starts and ends, as a button that is held does",
     icon: "ear",
     tags: ["ai", "audio"],
     ins: {
@@ -868,7 +868,7 @@ export const STANDARD_TYPES = [
       status: { type: "enum", options: ["idle", "working", "speaking"], default: "idle", persist: false },
       error: { type: "string", default: "", persist: false, detail: true },
       usedModel: { type: "string", default: "", detail: true, description: "The name of the model that spoke last" },
-      delay: { type: "number", default: 0, unit: "s", detail: true, description: "From the first text until the first sound" },
+      delay: { type: "number", default: 0, unit: "s", detail: true, description: "From the first text until the first audio" },
     },
     events: { finished: { description: "It has said everything, or was stopped" } },
     calls: {

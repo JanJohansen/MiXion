@@ -331,7 +331,7 @@ test("records of a stream are recorded, and other streams are not", async () => 
     version: 1,
     outs: {
       power: { type: "records", items: { type: "struct", fields: { watts: "number" } } },
-      sound: { type: "audio" },
+      audio: { type: "audio" },
     },
   });
   const plug = await sensors.share(type, { key: "plug" });
@@ -339,11 +339,11 @@ test("records of a stream are recorded, and other streams are not", async () => 
   const user = connect("user");
   await rules(user).set({
     power: { select: { type: "test.Plug", port: "outs.power" } },
-    sound: { select: { type: "test.Plug", port: "outs.sound" } },
+    audio: { select: { type: "test.Plug", port: "outs.audio" } },
   });
   const status = user.object("recorder/main", "Recorder@1").outs.rules;
-  await until(async () => (await status.get())?.sound?.error);
-  expect((await status.get())!.sound!.error).toBe("outs.sound is a stream of audio, which cannot be recorded");
+  await until(async () => (await status.get())?.audio?.error);
+  expect((await status.get())!.audio!.error).toBe("outs.audio is a stream of audio, which cannot be recorded");
   expect((await status.get())!.power).toMatchObject({ ports: 1, error: "" });
 
   // The Recorder is enough to make it run.

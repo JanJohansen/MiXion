@@ -1,10 +1,10 @@
-// The binary format of a piece of a stream (DESIGN 13.3). Numbers are little-endian.
+// The binary format of a frame, which carries one value of a stream (DESIGN 13.3). Numbers are little-endian.
 
 import { MixionError } from "./errors";
 
 const VERSION = 1;
 const HEADER_BYTES = 20;
-/** A picture from a camera fits, and a film comes in many pieces. */
+/** A picture from a camera fits, and a film comes in many frames. */
 export const MAX_FRAME_BYTES = 4 * 1024 * 1024;
 const START = 1;
 const END = 2;

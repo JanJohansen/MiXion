@@ -1,6 +1,6 @@
 // A camera from a pretended Home Assistant: in the Explorer, and in the flow from examples/flows.
 // Its pictures are red and blue in turn, and somebody rings at the door every 20 seconds. Then a
-// pretended camera with RTSP, H.264 and sound, in the plugin Cameras.
+// pretended camera with RTSP, H.264 and audio, in the plugin Cameras.
 import { execSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -16,7 +16,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const errors = [];
 const started = [];
 let page;
-/** A page with its sound turned on, which the flows speak in. */
+/** A page with its audio turned on, which the flows speak in. */
 let station;
 const openStation = async () => {
   if (station) return;
@@ -31,7 +31,7 @@ const part = divide(["explorer", "dashboard", "flow", "h264"], (name) => page?.s
 const run = (...args) => {
   const child = spawn("bun", args, { cwd: root, env });
   child.text = "";
-  for (const stream of [child.stdout, child.stderr]) stream.on("data", (piece) => (child.text += piece));
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (child.text += chunk));
   started.push(child);
   return child;
 };
@@ -59,7 +59,7 @@ const coloursOf = async (canvas) => {
 const openPage = async (context) => {
   const opened = await context.newPage();
   opened.setDefaultTimeout(15_000);
-  // Counts the pieces of sound that are played, if they are not silent.
+  // Counts the audio frames that are played, if they are not silent.
   await opened.addInitScript(() => {
     window.played = 0;
     const { start } = AudioBufferSourceNode.prototype;
@@ -164,7 +164,7 @@ try {
     await openStation();
     await page.goto(`${HOST}/apps/flow/`);
     await page.locator('input[type="file"]').setInputFiles(join(root, "examples/flows/somebody-at-the-door.json"));
-    await page.getByLabel("Instead of A browser with its sound turned on").selectOption({ index: 1 });
+    await page.getByLabel("Instead of A browser with its audio turned on").selectOption({ index: 1 });
     await page.screenshot({ path: `${here}/camera-import.png` });
     await page.getByRole("button", { name: "Import", exact: true }).last().click();
     await page.locator("section.node").first().waitFor();
@@ -250,12 +250,12 @@ try {
     }
     check("the picture moves", looks.size >= 3, `${looks.size} different pictures`);
     await page.screenshot({ path: `${here}/camera-h264-explorer.png` });
-    const sound = page.locator('[data-port="outs.audio"]');
-    await sound.getByRole("button", { name: "Receive" }).click();
+    const audio = page.locator('[data-port="outs.audio"]');
+    await audio.getByRole("button", { name: "Receive" }).click();
     await sleep(1500);
-    const heard = (await sound.innerText()).replace(/\s+/g, " ");
-    check("its sound comes too", /16 kHz, one channel/.test(heard), heard);
-    await sound.getByRole("button", { name: "Stop" }).click();
+    const heard = (await audio.innerText()).replace(/\s+/g, " ");
+    check("its audio comes too", /16 kHz, one channel/.test(heard), heard);
+    await audio.getByRole("button", { name: "Stop" }).click();
     await row.getByRole("button", { name: "Stop" }).click();
     await sleep(1000);
     check("the camera rests again", stopped() === 1 && sending() === 1, `${sending()} sent, ${stopped()} stopped`);
@@ -263,7 +263,7 @@ try {
     await openStation();
     await page.goto(`${HOST}/apps/flow/`);
     await page.locator('input[type="file"]').setInputFiles(join(root, "examples/flows/somebody-at-the-door-video.json"));
-    await page.getByLabel("Instead of A browser with its sound turned on").selectOption({ index: 1 });
+    await page.getByLabel("Instead of A browser with its audio turned on").selectOption({ index: 1 });
     await page.getByRole("button", { name: "Import", exact: true }).last().click();
     await page.locator("section.node").first().waitFor();
     await page.getByRole("button", { name: "Show all" }).click();
@@ -280,12 +280,12 @@ try {
     await picture.waitFor();
     await sleep(500);
     check("the node shows H.264", await picture.isVisible());
-    // The sound of the camera, without the speaker that the voice uses.
+    // The audio of the camera, without the speaker that the voice uses.
     const played = () => page.evaluate(() => window.played);
-    check("no sound before somebody turns it on", (await played()) === 0);
-    await screen.getByRole("button", { name: "Sound off" }).click();
+    check("no audio before somebody turns it on", (await played()) === 0);
+    await screen.getByRole("button", { name: "Audio off" }).click();
     await page.waitForFunction(() => window.played > 10);
-    check("then the sound of the camera is heard", (await screen.getByRole("button", { name: "Sound on" }).count()) === 1);
+    check("then the audio of the camera is heard", (await screen.getByRole("button", { name: "Audio on" }).count()) === 1);
     await page.screenshot({ path: `${here}/camera-h264-flow.png` });
     await screen.getByRole("switch").or(screen.getByRole("checkbox")).first().click();
     await screen.getByText("Off", { exact: true }).waitFor();

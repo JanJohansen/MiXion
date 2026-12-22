@@ -32,16 +32,16 @@ function serve(replies: Reply[]) {
       tokens.push(request.headers.get("authorization"));
       const { text, thinking, tool, args, error } = replies.shift() ?? { text: "Nothing more" };
       if (error) return Response.json({ error: { message: error } }, { status: 400 });
-      const piece = (delta: object, finish_reason: string | null = null) =>
+      const chunk = (delta: object, finish_reason: string | null = null) =>
         `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 1, model: "small", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
       const call = { index: 0, id: `call_${requests.length}`, type: "function", function: { name: tool, arguments: JSON.stringify(args ?? {}) } };
       return new Response(
         [
-          piece({ role: "assistant", content: "" }),
-          ...(thinking ? [piece({ reasoning_content: thinking })] : []),
-          ...(text ? [piece({ content: text.slice(0, 3) }), piece({ content: text.slice(3) })] : []),
-          ...(tool ? [piece({ tool_calls: [call] })] : []),
-          piece({}, tool ? "tool_calls" : "stop"),
+          chunk({ role: "assistant", content: "" }),
+          ...(thinking ? [chunk({ reasoning_content: thinking })] : []),
+          ...(text ? [chunk({ content: text.slice(0, 3) }), chunk({ content: text.slice(3) })] : []),
+          ...(tool ? [chunk({ tool_calls: [call] })] : []),
+          chunk({}, tool ? "tool_calls" : "stop"),
           `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 1, model: "small", choices: [], usage: { prompt_tokens: 10, completion_tokens: 5 } })}\n\n`,
           "data: [DONE]\n\n",
         ].join(""),
@@ -88,8 +88,8 @@ function setUp(replies: Reply[], { folder = newFolder(), instructions = "Be kind
       isRetry: false,
       access: { ownTools: "off", folder: "", tools: [], skills: [], ...access },
       answer: {
-        text: (piece) => void (answer += piece),
-        thinking: (piece) => void told.push(`thinking ${piece}`),
+        text: (chunk) => void (answer += chunk),
+        thinking: (chunk) => void told.push(`thinking ${chunk}`),
         usage: ({ input, output }) => void told.push(`usage ${input} ${output}`),
         tool: (name) => ({ done: (text) => void told.push(`${name}: ${text}`), failed: (text) => void told.push(`${name} failed: ${text}`) }),
       },

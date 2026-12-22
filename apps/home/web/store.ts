@@ -7,7 +7,7 @@ import { createLists } from "@mixion/ui/lists";
 import { partnerOf } from "@mixion/ui/talk-logic";
 import { computed, inject, type InjectionKey, ref, shallowRef, watch } from "vue";
 import type { PluginAbout, PluginSettings, PluginState } from "./logic";
-import { createSound } from "./sound";
+import { createAudio } from "./audio";
 
 /** A web app, as the Host lists them at /apps.json. */
 export interface WebApp {
@@ -150,7 +150,7 @@ export function createStore(hub: Hub) {
   return {
     hub,
     lists,
-    sound: createSound(hub),
+    audio: createAudio(hub),
     /** The agents that somebody can talk with, and the one that the button talks with. */
     partners,
     partner: computed(() => partnerOf(talksWith.value, partners.value.map(({ id }) => id))),

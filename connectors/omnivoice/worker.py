@@ -67,8 +67,8 @@ class OmniVoice:
 
     def make_own_voice(self):
         self.torch.manual_seed(7)
-        sound = self.model.generate(text=OWN_VOICE, num_step=32, language="en")[0]
-        sample = self.torch.from_numpy(sound).reshape(1, -1).float()
+        audio = self.model.generate(text=OWN_VOICE, num_step=32, language="en")[0]
+        sample = self.torch.from_numpy(audio).reshape(1, -1).float()
         return self.model.create_voice_clone_prompt((sample, self.rate), ref_text=OWN_VOICE)
 
     def remember(self, name, path, make):
@@ -105,8 +105,8 @@ class OmniVoice:
             )[0]
 
     def speak(self, text, voice):
-        sound = self.generate(text, self.prompt_of(voice), (voice or {}).get("settings", {}))
-        return (sound.clip(-1, 1) * 32767).astype("<i2").tobytes()
+        audio = self.generate(text, self.prompt_of(voice), (voice or {}).get("settings", {}))
+        return (audio.clip(-1, 1) * 32767).astype("<i2").tobytes()
 
     def learn(self, voice):
         self.prompt_of(voice)
@@ -154,9 +154,9 @@ def main():
         try:
             voice = message.get("voice")
             if message["op"] == "speak":
-                sound = model.speak(message["text"], voice)
+                audio = model.speak(message["text"], voice)
                 if name not in stopped:
-                    send({"op": "sound", "id": name, "sampleRate": model.rate}, sound)
+                    send({"op": "audio", "id": name, "sampleRate": model.rate}, audio)
             elif message["op"] == "learn" and voice:
                 model.learn(voice)
             send({"op": "done", "id": name})

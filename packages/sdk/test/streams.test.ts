@@ -1,7 +1,7 @@
 // Streams (DESIGN 10), in one process.
 
 import { afterEach, expect, test } from "bun:test";
-import { type Broker, EVERYTHING, type Gate, NOTHING, type Permissions, type Session, type Sound } from "@mixion/core";
+import { type Broker, EVERYTHING, type Gate, NOTHING, type Permissions, type Session, type AudioFrame } from "@mixion/core";
 import { cleanUp, connect, createBroker, errorCode, settle, until, warnings } from "./helpers";
 
 afterEach(cleanUp);
@@ -10,17 +10,17 @@ const DEVICE = {
   name: "acme.Device",
   version: 1,
   ins: { heard: "audio", read: "text", on: "boolean" },
-  outs: { sound: "audio", text: "text", log: { type: "records", items: { type: "struct", fields: { line: "string" } } }, level: "number" },
+  outs: { audio: "audio", text: "text", log: { type: "records", items: { type: "struct", fields: { line: "string" } } }, level: "number" },
 } as const;
 
-const soundOf = (...samples: number[]): Sound => ({ sampleRate: 24_000, channels: 1, samples: Int16Array.from(samples) });
+const audioOf = (...samples: number[]): AudioFrame => ({ sampleRate: 24_000, channels: 1, samples: Int16Array.from(samples) });
 
 async function setUp(broker: Broker = createBroker({ removeAfterMs: 5 })) {
   const source = connect(broker, "source");
   const type = await source.defineType(DEVICE);
   const device = await source.share(type, { key: "a" });
   const demand: string[] = [];
-  for (const name of ["sound", "text", "log"] as const) {
+  for (const name of ["audio", "text", "log"] as const) {
     device.outs[name].onDemand(({ active }) => demand.push(`${name} ${active ? "on" : "off"}`));
   }
   const user = connect(broker, "user");
@@ -60,23 +60,23 @@ test("a source can send at once when the first receiver comes", async () => {
   await until(() => !device.outs.text.isActive);
 });
 
-test("records are checked, and sound arrives as it was", async () => {
+test("records are checked, and audio arrives as it was", async () => {
   const { device, remote, user, source } = await setUp();
   const lines: unknown[] = [];
   remote.outs.log.listen((record, { seq }) => lines.push([record.line, seq]));
-  const sound: number[] = [];
+  const audio: number[] = [];
   // The same stream in two places of one program.
-  remote.outs.sound.listen(({ sampleRate, samples }) => sound.push(sampleRate, ...samples));
-  user.object("source/a").port("outs.sound").listen(({ samples }: Sound) => sound.push(...samples));
-  await until(() => device.outs.log.isActive && device.outs.sound.isActive);
+  remote.outs.audio.listen(({ sampleRate, samples }) => audio.push(sampleRate, ...samples));
+  user.object("source/a").port("outs.audio").listen(({ samples }: AudioFrame) => audio.push(...samples));
+  await until(() => device.outs.log.isActive && device.outs.audio.isActive);
   await settle();
   device.outs.log.write({ line: "a" });
   device.outs.log.write({ line: 5 as never });
   device.outs.log.write({ line: "b" });
-  device.outs.sound.write(soundOf(1, -2));
-  await until(() => lines.length === 2 && sound.length === 5);
+  device.outs.audio.write(audioOf(1, -2));
+  await until(() => lines.length === 2 && audio.length === 5);
   expect(lines).toEqual([["a", 1], ["b", 3]]);
-  expect(sound.sort((a, b) => a - b)).toEqual([-2, -2, 1, 1, 24_000]);
+  expect(audio.sort((a, b) => a - b)).toEqual([-2, -2, 1, 1, 24_000]);
   expect(warnings.splice(0).join()).toContain("source/a#outs.log sent a record that does not fit");
   expect(() => device.outs.text.write(5 as never)).not.toThrow(); // Nobody receives it.
   expect(source.status).toBe("online");
@@ -86,7 +86,7 @@ test("an in gives what it is linked to, and the source runs only while it is rec
   const { broker, type, device, demand, user } = await setUp();
   const speaker = await connect(broker, "speaker").share(type, { key: "b" });
   const second = await connect(broker, "second").share(type, { key: "c" });
-  const link = await user.link(device.outs.sound, speaker.ins.heard);
+  const link = await user.link(device.outs.audio, speaker.ins.heard);
   await settle();
   expect(demand).toEqual([]); // A link is not enough.
 
@@ -96,20 +96,20 @@ test("an in gives what it is linked to, and the source runs only while it is rec
     onClose: (code) => heard.push(code),
   });
   await until(() => heard.length === 1);
-  device.outs.sound.write(soundOf(7));
+  device.outs.audio.write(audioOf(7));
   await until(() => heard.length === 2);
   await link.remove();
   await until(() => demand.length === 2);
-  await user.link(second.outs.sound, speaker.ins.heard);
-  await until(() => second.outs.sound.isActive);
+  await user.link(second.outs.audio, speaker.ins.heard);
+  await until(() => second.outs.audio.isActive);
   await settle();
-  second.outs.sound.write(soundOf(8));
+  second.outs.audio.write(audioOf(8));
   await until(() => heard.length === 5);
   expect(heard).toEqual(["open", "7", "offline", "open", "8"]);
   stop();
-  await until(() => !second.outs.sound.isActive);
+  await until(() => !second.outs.audio.isActive);
   expect(await errorCode(user.link(device.outs.text, second.ins.heard))).toBe("link_mismatch");
-  expect(await errorCode(user.link(device.outs.sound, speaker.ins.heard))).toBe("port_linked");
+  expect(await errorCode(user.link(device.outs.audio, speaker.ins.heard))).toBe("port_linked");
 });
 
 test("a stream goes on when the source or the receiver has been away", async () => {
@@ -144,9 +144,9 @@ test("streams have no value, and values are no streams", async () => {
   expect(await errorCode(unknown.port("outs.level").open().next())).toBe("invalid_value");
   expect(await errorCode(unknown.port("outs.nothing").open().next())).toBe("not_found");
   expect(await errorCode(remote.outs.text.history())).toBe("no_history");
-  unknown.outs.sound!.subscribe(() => {});
+  unknown.outs.audio!.subscribe(() => {});
   await until(() => warnings.length > 0);
-  expect(warnings.splice(0).join()).toContain("outs.sound is a stream, which has no value");
+  expect(warnings.splice(0).join()).toContain("outs.audio is a stream, which has no value");
 });
 
 test("pictures tell their format, and bytes arrive as they were", async () => {

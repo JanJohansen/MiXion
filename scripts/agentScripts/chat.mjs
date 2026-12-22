@@ -17,7 +17,7 @@ createServer(async (request, response) => {
   }
   if (request.url !== "/v1/chat/completions") return response.writeHead(404).end();
   let body = "";
-  for await (const piece of request) body += piece;
+  for await (const chunk of request) body += chunk;
   const { messages, model, reasoning_effort: effort = "none was told" } = JSON.parse(body);
   const parts = messages.filter(({ role }) => role === "user").flatMap(({ content }) => (typeof content === "string" ? [{ text: content }] : content));
   const pictures = parts.filter(({ type }) => type === "image_url").map(({ image_url: { url } }) => url);

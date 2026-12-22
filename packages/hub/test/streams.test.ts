@@ -28,7 +28,7 @@ async function until(condition: () => unknown, ms = 8000): Promise<void> {
     await Bun.sleep(2);
   }
 }
-const DEVICE = { name: "acme.Device", version: 1, outs: { sound: "audio", text: "text", on: "boolean" }, ins: { heard: "audio" } } as const;
+const DEVICE = { name: "acme.Device", version: 1, outs: { audio: "audio", text: "text", on: "boolean" }, ins: { heard: "audio" } } as const;
 
 /** A client that does only what a test tells it to, such as not reading. */
 async function raw(url: string) {
@@ -71,7 +71,7 @@ test.concurrent("streams arrive, with their moment and in order, also after the 
   expect(heard[3]).toBe("d 1 true");
 });
 
-test.concurrent("a receiver that is too slow loses sound, and keeps its connection", async () => {
+test.concurrent("a receiver that is too slow loses audio, and keeps its connection", async () => {
   const { url } = start();
   const source = client(url, "source");
   const type = await source.defineType(DEVICE);
@@ -81,7 +81,7 @@ test.concurrent("a receiver that is too slow loses sound, and keeps its connecti
     import { createHub } from "@mixion/sdk";
     const hub = createHub({ url: "${url}", uid: "slow" });
     let count = 0, last = 0, holes = 0;
-    hub.object("source/a").outs.sound.listen((_, { seq }) => {
+    hub.object("source/a").outs.audio.listen((_, { seq }) => {
       if (last && seq !== last + 1) holes++;
       last = seq;
       if (++count === 5) Bun.sleepSync(1500);
@@ -91,17 +91,17 @@ test.concurrent("a receiver that is too slow loses sound, and keeps its connecti
   const slow = Bun.spawn(["bun", "-e", code], { cwd: import.meta.dir, stdout: "pipe", stderr: "inherit" });
   cleanUps.push(() => slow.kill());
   let fast = 0;
-  client(url, "fast").object("source/a", type).outs.sound.listen(() => fast++);
-  await until(() => device.outs.sound.isActive);
+  client(url, "fast").object("source/a", type).outs.audio.listen(() => fast++);
+  await until(() => device.outs.audio.isActive);
   await Bun.sleep(700);
-  const piece = { sampleRate: 48_000, channels: 2, samples: new Int16Array(100_000) };
+  const frame = { sampleRate: 48_000, channels: 2, samples: new Int16Array(100_000) };
   let sent = 0;
   for (const end = Date.now() + 2500; Date.now() < end; sent++) {
-    device.outs.sound.write(piece);
+    device.outs.audio.write(frame);
     await Bun.sleep(5);
   }
   await Bun.sleep(300);
-  device.outs.sound.write(piece);
+  device.outs.audio.write(frame);
   await Bun.sleep(300);
   device.outs.on.set(true);
   const { value } = await slow.stdout.getReader().read();

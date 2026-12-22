@@ -11,19 +11,19 @@ const speech = (loudness: number, pause = 0.5, seconds = 1) =>
 const loudestOf = (samples: Int16Array) => samples.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0);
 
 test("speech gets the same level, also with a long pause, and the loudest part is not cut", () => {
-  const sound = (samples: Int16Array) => evenOut({ sampleRate: RATE, channels: 1, samples });
-  const quiet = sound(speech(300));
-  const loud = sound(speech(20_000, 3));
+  const even = (samples: Int16Array) => evenOut({ sampleRate: RATE, channels: 1, samples });
+  const quiet = even(speech(300));
+  const loud = even(speech(20_000, 3));
   // A tone at -20 dBFS has a peak that is 1.41 times higher.
   expect(Math.max(...levelsOf(quiet))).toBeCloseTo(3277, -1);
   expect(Math.max(...levelsOf(loud))).toBeCloseTo(3277, -1);
   // A click in it would be cut, so the rest becomes quieter instead.
   const clicked = speech(1000);
   clicked[20_000] = 30_000;
-  expect(loudestOf(sound(clicked).samples)).toBeLessThanOrEqual(0.89 * 32_767 + 1);
+  expect(loudestOf(even(clicked).samples)).toBeLessThanOrEqual(0.89 * 32_767 + 1);
   // Not more than 20 times, which would only make noise louder.
-  expect(loudestOf(sound(speech(10)).samples)).toBe(200);
-  expect(sound(new Int16Array(100)).samples).toEqual(new Int16Array(100));
+  expect(loudestOf(even(speech(10)).samples)).toBe(200);
+  expect(even(new Int16Array(100)).samples).toEqual(new Int16Array(100));
 });
 
 test("noise is removed", async () => {
@@ -59,7 +59,7 @@ test("what is cleaned comes at the same time as the original, also at the end", 
 test("it is mixed with the original, and pauses become quieter without a step", () => {
   const size = 4;
   const original = new Float32Array(40).fill(1);
-  // Somebody speaks in the first two pieces, and then not.
+  // Somebody speaks in the first two frames, and then not.
   const denoised = { cleaned: new Float32Array(40).fill(0.5), speech: Float32Array.of(1, 1, ...new Array(8).fill(0)), size };
   const at = (samples: Float32Array, index: number) => Math.round(samples[index]! * 1000) / 1000;
   const none = mix(original, denoised, { strength: 0, pauses: 0 });
@@ -73,13 +73,13 @@ test("it is mixed with the original, and pauses become quieter without a step", 
 
 test("a long pause becomes silent, and speech stays", () => {
   const size = 480;
-  const pieces = 60;
-  const original = new Float32Array(pieces * size).fill(1);
-  const speech = Float32Array.from({ length: pieces }, (_, piece) => (piece < 10 ? 1 : 0));
+  const frames = 60;
+  const original = new Float32Array(frames * size).fill(1);
+  const speech = Float32Array.from({ length: frames }, (_, frame) => (frame < 10 ? 1 : 0));
   const mixed = mix(original, { cleaned: original, speech, size }, { strength: 1, pauses: 1 });
   expect(mixed[5 * size]).toBe(1);
-  expect(mixed[(pieces - 1) * size]).toBe(0);
-  // From one to the other, without a step larger than one piece allows.
+  expect(mixed[(frames - 1) * size]).toBe(0);
+  // From one to the other, without a step larger than one frame allows.
   let step = 0;
   for (let index = 1; index < mixed.length; index++) step = Math.max(step, Math.abs(mixed[index]! - mixed[index - 1]!));
   expect(step).toBeLessThanOrEqual(1 / size + 1e-6);
@@ -89,7 +89,7 @@ test("a short gap between words becomes quiet, and the words beside it stay", ()
   const size = 480;
   const ones = new Float32Array(45 * size).fill(1);
   // 150 ms between two words.
-  const speech = Float32Array.from({ length: 45 }, (_, piece) => (piece >= 15 && piece < 30 ? 0 : 1));
+  const speech = Float32Array.from({ length: 45 }, (_, frame) => (frame >= 15 && frame < 30 ? 0 : 1));
   const mixed = mix(ones, { cleaned: ones, speech, size }, { strength: 1, pauses: 1 });
   expect(mixed[22 * size]).toBe(0);
   expect(mixed.subarray(0, 17 * size).every((sample) => sample === 1)).toBe(true);

@@ -4,7 +4,7 @@
 import { randomId } from "@mixion/core";
 import type { DefinitionOf, Hub, LinkHandle, RemoteObject } from "@mixion/sdk";
 import { reactive, watch } from "vue";
-import { soundVolume } from "./frame";
+import { audioVolume } from "./frame";
 import { shareStation, type Station } from "./station";
 
 type Ear = RemoteObject<DefinitionOf<"SpeechToText@1">>;
@@ -15,7 +15,7 @@ export interface LineState {
   ear: "idle" | "listening" | "working";
   mouth: "idle" | "working" | "speaking";
   problem: string;
-  /** In seconds: until the text was written, and from the first text until the first sound. */
+  /** In seconds: until the text was written, and from the first text until the first audio. */
   heardAfter: number;
   spokeAfter: number;
   heardBy: string;
@@ -50,7 +50,7 @@ export class VoiceLine {
       state.problem = problems.ear || problems.mouth;
     };
     this.#stops.push(
-      watch(soundVolume, (volume) => void station.object.ins.volume.set(volume)),
+      watch(audioVolume, (volume) => void station.object.ins.volume.set(volume)),
       ear.events.transcribed.subscribe(({ text }) => onHeard(text)),
       ear.outs.status.subscribe((value) => (state.ear = value ?? "idle")),
       ear.outs.error.subscribe((problem) => tell("ear", problem)),
@@ -66,7 +66,7 @@ export class VoiceLine {
   }
 
   static async open(hub: Hub, name: string, onHeard: (text: string) => void): Promise<VoiceLine> {
-    const station = await shareStation(hub, { key: `line-${randomId()}`, name, internal: true, ins: { volume: soundVolume.value } });
+    const station = await shareStation(hub, { key: `line-${randomId()}`, name, internal: true, ins: { volume: audioVolume.value } });
     const parent = station.object.id;
     const made: RemoteObject<any>[] = [];
     try {

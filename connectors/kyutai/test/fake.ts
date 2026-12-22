@@ -1,4 +1,4 @@
-// Pretends to be Kyutai's program. Its sound tells what it was asked for, one sample for each letter.
+// Pretends to be Kyutai's program. Its audio tells what it was asked for, one sample for each letter.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { writeWav } from "@mixion/speech";
@@ -45,7 +45,7 @@ const server = Bun.serve({
     return new Response(
       new ReadableStream({
         async start(output) {
-          // In pieces that fit nothing.
+          // In chunks that fit nothing.
           for (let at = 0; at < wav.length; at += 31) {
             output.enqueue(wav.subarray(at, at + 31));
             await Bun.sleep(1);

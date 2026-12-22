@@ -5,10 +5,10 @@ import type { WorkerVoice } from "./worker";
 
 export interface Work {
   hear?(speech: { sampleRate: number; samples: Float32Array }): Promise<string>;
-  /** Removes noise. Its answer is as long as the sound, and not later than it. */
-  clean?(sound: { sampleRate: number; samples: Float32Array }): Promise<{ sampleRate: number; samples: Float32Array }>;
-  /** Gives the sound in pieces. `isStopped` tells that nobody needs the rest. */
-  speak?(text: string, voice: WorkerVoice | null, onSound: (samples: Float32Array, sampleRate: number) => void, isStopped: () => boolean): Promise<void>;
+  /** Removes noise. Its answer is as long as the audio, and not later than it. */
+  clean?(audio: { sampleRate: number; samples: Float32Array }): Promise<{ sampleRate: number; samples: Float32Array }>;
+  /** Gives the audio in frames. `isStopped` tells that nobody needs the rest. */
+  speak?(text: string, voice: WorkerVoice | null, onAudio: (samples: Float32Array, sampleRate: number) => void, isStopped: () => boolean): Promise<void>;
   /** Works out what a voice needs, so that the first sentence does not wait for it. */
   learn?(voice: WorkerVoice): Promise<void>;
 }
@@ -16,9 +16,9 @@ export interface Work {
 /** One thing at a time, in the order that they came. It never returns. */
 export function serveWork(work: Work): void {
   const send = (message: Message, bytes?: Uint8Array) => void process.stdout.write(packMessage(message, bytes));
-  const sendSound = (id: number, samples: Float32Array, sampleRate: number) => {
+  const sendAudio = (id: number, samples: Float32Array, sampleRate: number) => {
     const whole = Int16Array.from(samples, (sample) => Math.round(Math.max(-1, Math.min(1, sample)) * 32_767));
-    send({ op: "sound", id, sampleRate }, new Uint8Array(whole.buffer));
+    send({ op: "audio", id, sampleRate }, new Uint8Array(whole.buffer));
   };
   const samplesIn = (bytes: Uint8Array) => Float32Array.from(new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length >> 1), (sample) => sample / 32_768);
   const stopped = new Set<number>();
@@ -31,14 +31,14 @@ export function serveWork(work: Work): void {
     }
     if (op === "clean" && work.clean) {
       const cleaned = await work.clean({ sampleRate: sampleRate as number, samples: samplesIn(bytes) });
-      sendSound(id!, cleaned.samples, cleaned.sampleRate);
+      sendAudio(id!, cleaned.samples, cleaned.sampleRate);
       return { op: "done" };
     }
     if (op === "speak" && work.speak) {
-      const onSound = (samples: Float32Array, rate: number) => {
-        if (!stopped.has(id!)) sendSound(id!, samples, rate);
+      const onAudio = (samples: Float32Array, rate: number) => {
+        if (!stopped.has(id!)) sendAudio(id!, samples, rate);
       };
-      await work.speak(text as string, known, onSound, () => stopped.has(id!));
+      await work.speak(text as string, known, onAudio, () => stopped.has(id!));
       return { op: "done" };
     }
     if (op === "learn" && work.learn && known) await work.learn(known);
@@ -59,7 +59,7 @@ export function serveWork(work: Work): void {
       stopped.delete(id);
     });
   });
-  process.stdin.on("data", (piece: Buffer) => read(new Uint8Array(piece)));
+  process.stdin.on("data", (chunk: Buffer) => read(new Uint8Array(chunk)));
   process.stdin.on("end", () => process.exit());
   send({ op: "ready" });
 }

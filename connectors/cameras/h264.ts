@@ -1,4 +1,4 @@
-// Puts the pictures of H.264 together from RTP packets (RFC 6184), as one piece each with start codes
+// Puts the pictures of H.264 together from RTP packets (RFC 6184), as one frame each with start codes
 // (DESIGN 13.3). A picture that misses a part is left out, until one comes that does not need the ones
 // before.
 

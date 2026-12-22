@@ -10,9 +10,9 @@ export interface ModelFile {
   context: number;
 }
 
-const PIECE = 1 << 20;
+const CHUNK = 1 << 20;
 /** More than any real file has before what is needed here. */
-const MOST = 64 * PIECE;
+const MOST = 64 * CHUNK;
 const STRING = 8;
 const LIST = 9;
 /** How many bytes each type of number has. */
@@ -29,10 +29,10 @@ export function readModelFile(path: string): ModelFile | null {
     const end = at + length;
     if (end > MOST) throw new Error("too much before the model");
     while (buffer.length < end) {
-      const piece = Buffer.alloc(PIECE);
-      const count = readSync(file, piece, 0, PIECE, buffer.length);
+      const chunk = Buffer.alloc(CHUNK);
+      const count = readSync(file, chunk, 0, CHUNK, buffer.length);
       if (count === 0) throw new Error("the file ends too early");
-      buffer = Buffer.concat([buffer, piece.subarray(0, count)]);
+      buffer = Buffer.concat([buffer, chunk.subarray(0, count)]);
     }
     const start = at;
     at = end;

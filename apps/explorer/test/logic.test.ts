@@ -14,7 +14,7 @@ test("only ports that fit are candidates for a link, and taken ones cannot be ch
   const { type: knob } = registry.define({
     name: "x.Knob",
     version: 1,
-    outs: { value: "number", on: "boolean", sound: "audio" },
+    outs: { value: "number", on: "boolean", audio: "audio" },
     events: { pressed: {} },
   });
   const lamp = registry.get("Lamp@1")!;

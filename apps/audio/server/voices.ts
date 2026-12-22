@@ -76,10 +76,10 @@ export class Voices {
   }
 
   async #clean(base64: string): Promise<{ wav: string; by: string }> {
-    const sound = readBase64(base64);
-    if (secondsOf(sound) > LONGEST_TO_CLEAN) throw invalid(`The recording is longer than ${LONGEST_TO_CLEAN} seconds`);
+    const audio = readBase64(base64);
+    if (secondsOf(audio) > LONGEST_TO_CLEAN) throw invalid(`The recording is longer than ${LONGEST_TO_CLEAN} seconds`);
     const model = await this.noiseSuppressors.use(null);
-    return { wav: Buffer.from(writeWav(await model.clean(sound))).toString("base64"), by: model.name };
+    return { wav: Buffer.from(writeWav(await model.clean(audio))).toString("base64"), by: model.name };
   }
 
   async #create(name: string, text: string, base64: string): Promise<{ object: string }> {

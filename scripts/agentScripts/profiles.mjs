@@ -20,7 +20,7 @@ createServer(async (request, response) => {
   }
   if (request.url !== "/v1/chat/completions") return response.writeHead(404).end();
   let body = "";
-  for await (const piece of request) body += piece;
+  for await (const chunk of request) body += chunk;
   const { messages } = JSON.parse(body);
   const at = messages.findLastIndex(({ role }) => role === "user");
   const question = textOf(messages[at].content);

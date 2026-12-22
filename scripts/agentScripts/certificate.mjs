@@ -21,7 +21,7 @@ let browser, trusting, page, mixion;
 function start() {
   out = "";
   mixion = spawn("bun", ["mixion", "start", ...ports], { cwd: root, env });
-  for (const stream of [mixion.stdout, mixion.stderr]) stream.on("data", (piece) => (out += piece));
+  for (const stream of [mixion.stdout, mixion.stderr]) stream.on("data", (chunk) => (out += chunk));
 }
 async function stop() {
   if (!mixion || mixion.exitCode !== null) return;

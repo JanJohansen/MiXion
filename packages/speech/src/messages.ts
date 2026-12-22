@@ -15,22 +15,22 @@ export function packMessage(message: Message, bytes: Uint8Array = new Uint8Array
   return packed;
 }
 
-/** Puts the pieces that come together again, and gives each message when all of it is there. */
-export function messageReader(onMessage: (message: Message, bytes: Uint8Array) => void): (piece: Uint8Array) => void {
-  let pieces: Uint8Array[] = [];
+/** Puts the chunks that come together again, and gives each message when all of it is there. */
+export function messageReader(onMessage: (message: Message, bytes: Uint8Array) => void): (chunk: Uint8Array) => void {
+  let chunks: Uint8Array[] = [];
   let length = 0;
-  return (piece) => {
-    pieces.push(piece);
-    length += piece.length;
+  return (chunk) => {
+    chunks.push(chunk);
+    length += chunk.length;
     while (length >= 8) {
-      // Only when there is enough, since a long recording comes in many pieces.
-      if (pieces[0]!.length < 8) pieces = [join(pieces, length)];
-      const view = new DataView(pieces[0]!.buffer, pieces[0]!.byteOffset, 8);
+      // Only when there is enough, since a long recording comes in many chunks.
+      if (chunks[0]!.length < 8) chunks = [join(chunks, length)];
+      const view = new DataView(chunks[0]!.buffer, chunks[0]!.byteOffset, 8);
       const [text, bytes] = [view.getUint32(0, true), view.getUint32(4, true)];
       const size = 8 + text + bytes;
       if (length < size) return;
-      const all = pieces.length === 1 ? pieces[0]! : join(pieces, length);
-      pieces = length > size ? [all.subarray(size)] : [];
+      const all = chunks.length === 1 ? chunks[0]! : join(chunks, length);
+      chunks = length > size ? [all.subarray(size)] : [];
       length -= size;
       const message = JSON.parse(new TextDecoder().decode(all.subarray(8, 8 + text)));
       // A copy, since the numbers in it may have to begin at an even place.
@@ -39,12 +39,12 @@ export function messageReader(onMessage: (message: Message, bytes: Uint8Array) =
   };
 }
 
-function join(pieces: Uint8Array[], length: number): Uint8Array {
+function join(chunks: Uint8Array[], length: number): Uint8Array {
   const all = new Uint8Array(length);
   let at = 0;
-  for (const piece of pieces) {
-    all.set(piece, at);
-    at += piece.length;
+  for (const chunk of chunks) {
+    all.set(chunk, at);
+    at += chunk.length;
   }
   return all;
 }

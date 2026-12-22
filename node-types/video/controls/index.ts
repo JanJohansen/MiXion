@@ -1,4 +1,4 @@
-import { defineControls, type Picture, type Sound, Speaker, showVideo, whileSeen } from "@mixion/sdk/controls";
+import { defineControls, type Picture, type AudioFrame, Speaker, showVideo, whileSeen } from "@mixion/sdk/controls";
 
 /** In seconds. A camera that was slow for a moment sends much at once, and would be late from then on. */
 const MOST_BEHIND = 0.5;
@@ -8,9 +8,9 @@ const STYLE = `
     text-align: center; color: var(--dim); }
   .mx-player-time { position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; font-size: 12px; border-radius: 5px;
     font-variant-numeric: tabular-nums; color: #fff; background: rgb(0 0 0 / 60%); }
-  .mx-player-sound { position: absolute; left: 6px; bottom: 6px; padding: 1px 8px; font: inherit; font-size: 12px; cursor: pointer;
+  .mx-player-audio { position: absolute; left: 6px; bottom: 6px; padding: 1px 8px; font: inherit; font-size: 12px; cursor: pointer;
     border: 0; border-radius: 5px; color: #fff; background: rgb(0 0 0 / 60%); }
-  .mx-player-sound[aria-pressed="true"] { background: var(--accent); color: var(--back); }
+  .mx-player-audio[aria-pressed="true"] { background: var(--accent); color: var(--back); }
 `;
 
 export default defineControls({
@@ -40,7 +40,7 @@ export default defineControls({
           (why) => (text.textContent = why),
         );
         area.append(time);
-        const button = add("button", "mx-player-sound") as HTMLButtonElement;
+        const button = add("button", "mx-player-audio") as HTMLButtonElement;
         button.type = "button";
 
         let [isOn, isSeen] = [false, false];
@@ -52,7 +52,7 @@ export default defineControls({
           text.textContent = why;
         };
         const update = () => {
-          updateSound();
+          updateAudio();
           if ((isOn && isSeen) === (stop !== null)) return;
           stop?.();
           stop = null;
@@ -69,30 +69,30 @@ export default defineControls({
           );
         };
 
-        // Sound only comes with the picture, and only in a page where somebody has asked for it.
+        // Audio only comes with the picture, and only in a page where somebody has asked for it.
         const speaker = new Speaker(() => {}, () => {});
-        let hasSound = false;
-        let stopSound: (() => void) | null = null;
-        function updateSound() {
-          button.textContent = hasSound ? "Sound on" : "Sound off";
-          button.setAttribute("aria-pressed", String(hasSound));
-          if ((isOn && isSeen && hasSound) === (stopSound !== null)) return;
-          if (stopSound) {
-            stopSound();
-            stopSound = null;
+        let hasAudio = false;
+        let stopAudio: (() => void) | null = null;
+        function updateAudio() {
+          button.textContent = hasAudio ? "Audio on" : "Audio off";
+          button.setAttribute("aria-pressed", String(hasAudio));
+          if ((isOn && isSeen && hasAudio) === (stopAudio !== null)) return;
+          if (stopAudio) {
+            stopAudio();
+            stopAudio = null;
             return speaker.silence();
           }
-          stopSound = node.listen<Sound>("ins.audio", (sound) => {
-            if (speaker.ahead < MOST_BEHIND) speaker.play(sound);
+          stopAudio = node.listen<AudioFrame>("ins.audio", (frame) => {
+            if (speaker.ahead < MOST_BEHIND) speaker.play(frame);
           });
         }
         button.addEventListener("click", () => {
-          hasSound = !hasSound;
+          hasAudio = !hasAudio;
           // Browsers allow it only while somebody presses something.
-          if (hasSound) void speaker.allow();
-          updateSound();
+          if (hasAudio) void speaker.allow();
+          updateAudio();
         });
-        updateSound();
+        updateAudio();
 
         clear("Off");
         const stopSeeing = whileSeen(area, (seen) => ((isSeen = seen), update()));

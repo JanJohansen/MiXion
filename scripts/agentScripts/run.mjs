@@ -30,7 +30,7 @@ for (const { name, parts, file } of tests) {
   const code = await new Promise((done) => {
     const output = createWriteStream(log);
     const test = spawn(process.execPath, [file, ...parts], { stdio: ["ignore", "pipe", "pipe"] });
-    for (const stream of [test.stdout, test.stderr]) stream.on("data", (piece) => output.write(piece));
+    for (const stream of [test.stdout, test.stderr]) stream.on("data", (chunk) => output.write(chunk));
     test.on("close", (code) => output.end(() => done(code)));
   });
   if (code !== 0) process.exitCode = 1;

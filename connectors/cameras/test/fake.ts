@@ -51,19 +51,19 @@ const trimZeros = (part: Uint8Array) => {
   return part.subarray(0, end);
 };
 
-/** The pieces of AAC without their headers of 7 bytes. */
-export function aacPieces(stream: Uint8Array): Uint8Array[] {
-  const pieces: Uint8Array[] = [];
+/** The frames of AAC without their headers of 7 bytes. */
+export function aacFrames(stream: Uint8Array): Uint8Array[] {
+  const frames: Uint8Array[] = [];
   for (let at = 0; at + 7 <= stream.length; ) {
     const length = ((stream[at + 3]! & 3) << 11) | (stream[at + 4]! << 3) | (stream[at + 5]! >> 5);
-    pieces.push(stream.subarray(at + 7, at + length));
+    frames.push(stream.subarray(at + 7, at + length));
     at += length;
   }
-  return pieces;
+  return frames;
 }
 
 export const PICTURES = picturesIn(readFileSync(new URL("./camera.h264", import.meta.url)));
-export const SOUND = aacPieces(readFileSync(new URL("./camera.aac", import.meta.url)));
+export const AUDIO = aacFrames(readFileSync(new URL("./camera.aac", import.meta.url)));
 /** AAC LC, 16 kHz, one channel. */
 const AAC_CONFIG = "1408";
 
@@ -229,12 +229,12 @@ export class FakeCamera {
     if (audioChannel !== undefined && this.#options.audio === "aac") {
       let sequence = 0;
       let count = 0;
-      // 1024 samples in each piece, so 64 ms.
+      // 1024 samples in each frame, so 64 ms.
       timers.push(
         setInterval(() => {
-          const piece = SOUND[count % SOUND.length]!;
-          const header = Uint8Array.of(0, 16, piece.length >> 5, (piece.length & 0x1f) << 3);
-          write(audioChannel, rtp(97, sequence++, count++ * 1024, true, Buffer.concat([header, piece])));
+          const frame = AUDIO[count % AUDIO.length]!;
+          const header = Uint8Array.of(0, 16, frame.length >> 5, (frame.length & 0x1f) << 3);
+          write(audioChannel, rtp(97, sequence++, count++ * 1024, true, Buffer.concat([header, frame])));
         }, 64),
       );
     }
@@ -247,16 +247,16 @@ export class FakeCamera {
   }
 }
 
-/** One part in one packet if it fits, else in pieces (FU-A). */
+/** One part in one packet if it fits, else in fragments (FU-A). */
 function packetsOf(part: Uint8Array, most = 1200): Uint8Array[] {
   if (part.length <= most) return [part];
   const packets: Uint8Array[] = [];
   const type = part[0]! & 0x1f;
   const indicator = (part[0]! & 0xe0) | 28;
   for (let at = 1; at < part.length; at += most) {
-    const piece = part.subarray(at, Math.min(part.length, at + most));
+    const fragment = part.subarray(at, Math.min(part.length, at + most));
     const header = (at === 1 ? 0x80 : 0) | (at + most >= part.length ? 0x40 : 0) | type;
-    packets.push(Buffer.concat([Uint8Array.of(indicator, header), piece]));
+    packets.push(Buffer.concat([Uint8Array.of(indicator, header), fragment]));
   }
   return packets;
 }

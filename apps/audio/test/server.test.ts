@@ -5,7 +5,7 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Broker, type Sound } from "@mixion/core";
+import { Broker, type AudioFrame } from "@mixion/core";
 import { createHub } from "@mixion/sdk";
 import { waitFor } from "@mixion/sdk/testing";
 import { type ModelOptions, serveModel, writeWav } from "@mixion/speech";
@@ -61,11 +61,11 @@ async function setUp(models: (keyof typeof NAMES)[], options: Partial<ModelOptio
   return { data, user, audio, station, connect, warnings, broker };
 }
 
-const pieceOf = (...samples: number[]): Sound => ({ sampleRate: 8000, channels: 1, samples: Int16Array.from(samples) });
+const frameOf = (...samples: number[]): AudioFrame => ({ sampleRate: 8000, channels: 1, samples: Int16Array.from(samples) });
 const SECOND = Array.from({ length: 8000 }, () => 100);
 
 /** Receives what is said as a list of texts, each from a start to its end. */
-function listenTo(port: { listen(listener: (sound: Sound, info: { start: boolean; end: boolean }) => void): () => void }) {
+function listenTo(port: { listen(listener: (frame: AudioFrame, info: { start: boolean; end: boolean }) => void): () => void }) {
   const said: string[] = [];
   const times: number[] = [];
   let isOpen = false;
@@ -94,10 +94,10 @@ test("what is said while the button is held becomes a text", async () => {
   const { audio } = station.outs;
   await Bun.sleep(20);
 
-  audio.write(pieceOf(1, 2), {}); // Before the button, it is not a part of anything.
-  audio.write(pieceOf(...SECOND.slice(0, 4000)), { start: true });
+  audio.write(frameOf(1, 2), {}); // Before the button, it is not a part of anything.
+  audio.write(frameOf(...SECOND.slice(0, 4000)), { start: true });
   await waitFor(node.outs.status, "listening");
-  audio.write(pieceOf(...SECOND.slice(0, 100)), { end: true });
+  audio.write(frameOf(...SECOND.slice(0, 100)), { end: true });
   await until(() => events.length === 2);
   expect(events).toEqual(["speechStarted", `transcribed ${"8000".length + 4100 * " 100".length}`]);
   await waitFor(node.outs.status, "idle");
@@ -105,10 +105,10 @@ test("what is said while the button is held becomes a text", async () => {
   expect(await node.outs.delay.get()).toBeGreaterThan(0);
 
   // A short touch only interrupts.
-  audio.write(pieceOf(100), { start: true, end: true });
+  audio.write(frameOf(100), { start: true, end: true });
   await until(() => events.length === 3);
-  audio.write(pieceOf(...SECOND.map(() => 3)), { start: true, end: true });
-  await waitFor(node.outs.error, "The microphone gives no sound. It may be turned off");
+  audio.write(frameOf(...SECOND.map(() => 3)), { start: true, end: true });
+  await waitFor(node.outs.error, "The microphone gives no audio. It may be turned off");
   expect(events.slice(2)).toEqual(["speechStarted", "speechStarted"]);
 
   await node.remove();
@@ -120,7 +120,7 @@ test("speech ends by itself when the microphone disappears", async () => {
   const node = await user.create("SpeechToText@1");
   const link = await user.link(station.outs.audio, node.ins.audio);
   await until(() => station.outs.audio.isActive);
-  station.outs.audio.write(pieceOf(...SECOND), { start: true });
+  station.outs.audio.write(frameOf(...SECOND), { start: true });
   await waitFor(node.outs.status, "listening");
   await link.remove();
   await waitFor(node.outs.status, "idle", { withinMs: 5000 });
@@ -135,7 +135,7 @@ test("text is read aloud while it is written, only if somebody listens", async (
   );
   const node = await user.create("TextToSpeech@1");
   await user.link(writer.outs.text, node.ins.text);
-  await expect(node.calls.say({ text: "Hello" })).rejects.toThrow("Nobody receives the sound");
+  await expect(node.calls.say({ text: "Hello" })).rejects.toThrow("Nobody receives the audio");
   expect(writer.outs.text.isActive).toBe(false);
 
   const { said, isOver } = listenTo(node.outs.audio);
@@ -327,7 +327,7 @@ test("without a model, the nodes say what to do", async () => {
   const ear = await user.create("SpeechToText@1");
   await user.link(station.outs.audio, ear.ins.audio);
   await until(() => station.outs.audio.isActive);
-  station.outs.audio.write(pieceOf(...SECOND), { start: true, end: true });
+  station.outs.audio.write(frameOf(...SECOND), { start: true, end: true });
   await waitFor(ear.outs.error, "No model can turn speech into text. A plugin for it must be approved in Administration");
   const mouth = await user.create("TextToSpeech@1");
   listenTo(mouth.outs.audio);
@@ -368,7 +368,7 @@ test("the nodes of a page are removed at once when its station is", async () => 
 
 test("what is said in a recording can be written", async () => {
   const { user } = await setUp(["SpeechToTextModel@1"]);
-  // It is sent in several pieces.
+  // It is sent in several frames.
   const samples = new Int16Array(8000 * 2).fill(1000);
   const text = await transcribe(user, { sampleRate: 8000, channels: 1, samples });
   expect(text.split(" ").length).toBe(1 + samples.length);
@@ -385,12 +385,12 @@ test("a node is removed if its page was closed while this program was away", asy
 });
 
 test("a recording is cleaned by a model, and it is told why if there is none", async () => {
-  const seconds = (count: number) => Buffer.from(writeWav(pieceOf(...Array.from({ length: count }, () => SECOND).flat()))).toString("base64");
+  const seconds = (count: number) => Buffer.from(writeWav(frameOf(...Array.from({ length: count }, () => SECOND).flat()))).toString("base64");
   const { user } = await setUp(["NoiseSuppressionModel@1"]);
   const { clean } = user.object("plugin-audio/voices", "Voices@1").calls;
   const { wav, by } = await clean({ wav: seconds(1) });
   expect(by).toBe("Broom");
-  expect(Buffer.from(wav, "base64")).toEqual(Buffer.from(writeWav(pieceOf(...SECOND.map(() => 50)))));
+  expect(Buffer.from(wav, "base64")).toEqual(Buffer.from(writeWav(frameOf(...SECOND.map(() => 50)))));
   await expect(clean({ wav: seconds(11) })).rejects.toThrow("longer than 10 seconds");
 
   const other = await setUp([]);

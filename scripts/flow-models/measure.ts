@@ -75,10 +75,10 @@ export async function measureAll<T extends { key: string }>(kept: string, all: r
       result.hadToGoOn ||= text === GO_ON;
       log.push(`# ${text}`);
       let part = "";
-      const write = (kind: string) => (piece: string) => {
+      const write = (kind: string) => (chunk: string) => {
         if (part !== kind) log.push(`\n[${kind}] `);
         part = kind;
-        log.push(piece);
+        log.push(chunk);
       };
       const question: Question = {
         text,

@@ -20,7 +20,7 @@ test("lists the ports with history", () => {
   expect(find("hall lamp on")).toEqual(["a/lamp#outs.on"]);
 });
 
-test("sound and calls cannot be recorded", () => {
+test("audio and calls cannot be recorded", () => {
   expect(recordablePorts(types.get("AudioSource@1")!)).toEqual([]);
   expect(recordablePorts(types.get("Lamp@1")!)).toEqual([
     "outs.on",

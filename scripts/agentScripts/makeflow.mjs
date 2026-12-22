@@ -38,7 +38,7 @@ createServer(async (request, response) => {
   }
   if (request.url !== "/v1/chat/completions") return response.writeHead(404).end();
   let body = "";
-  for await (const piece of request) body += piece;
+  for await (const chunk of request) body += chunk;
   const { messages, tools = [] } = JSON.parse(body);
   asked.push({ messages, tools: tools.map(({ function: { name } }) => name) });
   const at = messages.findLastIndex(({ role }) => role === "user");

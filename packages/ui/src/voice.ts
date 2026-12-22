@@ -65,14 +65,14 @@ export function createVoice(hub: Hub, { objects, offers }: Pick<Lists, "objects"
     }
     return line.value ?? (await open());
   }
-  /** Somebody has pressed something, which browsers want before they make a sound. */
+  /** Somebody has pressed something, which browsers want before they play audio. */
   async function attempt(action: (line: VoiceLine) => Promise<unknown>): Promise<void> {
     if (!isThere.value) return;
     problem.value = "";
     others.leave();
     try {
       const opened = await ready();
-      void opened.station.allowSound();
+      void opened.station.allowAudio();
       opened.hush();
       await action(opened);
     } catch (error) {

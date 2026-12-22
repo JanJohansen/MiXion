@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Json, MixionError, type PortType, type Sound } from "@mixion/core";
+import { type Json, MixionError, type PortType, type AudioFrame } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import { mono, readWav, writeWav } from "./wav";
 import { ModelWorker, type WorkerVoice } from "./worker";
@@ -227,9 +227,9 @@ export async function serveModel(hub: Hub, options: ModelOptions): Promise<Audio
           const { sampleRate, samples } = mono(readWav(await request.bytes()));
           await start();
           const bytes = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);
-          let cleaned: Sound | null = null;
-          await worker!.ask({ op: "clean", sampleRate }, { bytes, signal: request.signal, onSound: (sound) => (cleaned = sound) });
-          if (!cleaned) return fail(500, "It gave no sound");
+          let cleaned: AudioFrame | null = null;
+          await worker!.ask({ op: "clean", sampleRate }, { bytes, signal: request.signal, onAudio: (audio) => (cleaned = audio) });
+          if (!cleaned) return fail(500, "It gave no audio");
           return new Response(writeWav(cleaned), { headers: { "content-type": "audio/wav" } });
         }
         if (["/speak", "/learn"].includes(pathname) && type === "TextToSpeechModel@1") {
@@ -249,12 +249,12 @@ export async function serveModel(hub: Hub, options: ModelOptions): Promise<Audio
       } catch (error) {
         return fail(500, (error as Error).message);
       } finally {
-        if (!isSpeaking) leave(); // Sound goes on after this.
+        if (!isSpeaking) leave(); // Audio goes on after this.
       }
     },
   });
 
-  /** Answers when the first sound is there, so that a problem before it has a status of its own. */
+  /** Answers when the first audio is there, so that a problem before it has a status of its own. */
   function speak(worker: ModelWorker, text: string, voice: WorkerVoice | null, signal: AbortSignal, leave: () => void): Promise<Response> {
     const control = new AbortController();
     const stop = () => control.abort();
@@ -273,7 +273,7 @@ export async function serveModel(hub: Hub, options: ModelOptions): Promise<Audio
         { op: "speak", text, voice },
         {
           signal: control.signal,
-          onSound({ sampleRate, samples }) {
+          onAudio({ sampleRate, samples }) {
             answer(sampleRate);
             output.enqueue(new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength));
           },
@@ -281,7 +281,7 @@ export async function serveModel(hub: Hub, options: ModelOptions): Promise<Audio
       )
       .then(
         () => {
-          answer(24_000); // A text can be without any sound, such as "…".
+          answer(24_000); // A text can be without any audio, such as "…".
           output.close();
         },
         (error: Error) => {
@@ -333,5 +333,5 @@ function removeOld(folder: string): void {
   }
 }
 
-/** The name of a sample: another one when the sound or the text is. */
+/** The name of a sample: another one when the audio or the text is. */
 export const sampleId = (wav: Uint8Array, text: string) => createHash("sha256").update(wav).update("\0").update(text).digest("hex");

@@ -1,4 +1,4 @@
-// What all pages of MiXion in one browser have in common: light or dark, the side bar, and its sound (DESIGN 14.2).
+// What all pages of MiXion in one browser have in common: light or dark, the side bar, and its audio (DESIGN 14.2).
 // The apps are pages of their own in frames, so each of them hears about a change from the storage.
 
 import { ref, type Ref, watch } from "vue";
@@ -35,11 +35,11 @@ export const firstApp = shared<string>("mixion-first-app", (saved) => (typeof sa
 // --- The microphone and the speaker, which the page around the apps shares (DESIGN 14.11) ---
 
 const textOr = <T>(other: T) => (saved: unknown) => (typeof saved === "string" ? saved : other);
-export const hasSound = shared<boolean>("mixion-sound", (saved) => saved === true);
+export const hasAudio = shared<boolean>("mixion-sound", (saved) => saved === true);
 /** Empty until somebody has given it one. */
-export const soundName = shared<string>("mixion-sound-name", textOr(""));
+export const stationName = shared<string>("mixion-sound-name", textOr(""));
 /** In percent. */
-export const soundVolume = shared<number>("mixion-audio-volume", (saved) => (typeof saved === "number" ? Math.min(100, Math.max(0, saved)) : 100));
+export const audioVolume = shared<number>("mixion-audio-volume", (saved) => (typeof saved === "number" ? Math.min(100, Math.max(0, saved)) : 100));
 /** The id of an agent, empty for the flows that listen, or null if nobody has chosen. */
 export const talksWith = shared<string | null>("mixion-talks-with", textOr(null));
 /** Where all of it is chosen, for a link in an app. */

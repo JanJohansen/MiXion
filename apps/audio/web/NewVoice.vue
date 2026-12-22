@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Makes a voice: somebody speaks or a file is chosen, then the text is written and checked.
-import type { Sound } from "@mixion/core";
+import type { AudioFrame } from "@mixion/core";
 import { useHub } from "@mixion/sdk/vue";
 import { secondsOf, writeWav } from "@mixion/speech/wav";
 import { transcribe } from "@mixion/ui/transcribe";
@@ -24,14 +24,14 @@ const better = shallowRef<Better | null>(null);
 const isSimple = ref(false);
 /** Why there is no model for it. */
 const whyNot = ref("");
-const sound = shallowRef<Sound | null>(null);
+const audio = shallowRef<AudioFrame | null>(null);
 /** The newest wish wins, if somebody moves a slider while it works. */
 let cleaning = 0;
 async function cleanAgain(): Promise<void> {
   if (!sample.value) return;
   const mine = ++cleaning;
   const made = await clean(sample.value, isSimple.value ? null : better.value, { strength: strength.value / 100, pauses: pauses.value / 100 });
-  if (mine === cleaning) sound.value = made;
+  if (mine === cleaning) audio.value = made;
 }
 watch([strength, pauses, isSimple], () => void cleanAgain().catch((error) => (problem.value = error.message)));
 const from = ref(0);
@@ -42,10 +42,10 @@ const doing = ref<"" | "opening" | "recording" | "writing" | "saving">("");
 const recorded = ref(0);
 let recording: Recording | null = null;
 
-const total = computed(() => (sound.value ? secondsOf(sound.value) : 0));
-const part = computed(() => (sound.value ? cut(sound.value, from.value, to.value) : null));
+const total = computed(() => (audio.value ? secondsOf(audio.value) : 0));
+const part = computed(() => (audio.value ? cut(audio.value, from.value, to.value) : null));
 const seconds = computed(() => Math.max(0, to.value - from.value));
-const advice = computed(() => (sound.value ? adviceOn(text.value, seconds.value) : ""));
+const advice = computed(() => (audio.value ? adviceOn(text.value, seconds.value) : ""));
 const isBusy = computed(() => doing.value !== "");
 const canSave = computed(
   () =>
@@ -97,7 +97,7 @@ async function use(made: Sample) {
   }
   sample.value = made;
   await cleanAgain();
-  ({ from: from.value, to: to.value } = trim(sound.value!));
+  ({ from: from.value, to: to.value } = trim(audio.value!));
   text.value = "";
   if (seconds.value <= LONGEST_TO_WRITE) await write();
 }
@@ -125,7 +125,7 @@ onScopeDispose(() => void recording?.stop().catch(() => {}));
       <h2>1. A sample</h2>
       <p>
         5 to 10 seconds of one person who speaks whole sentences, in a quiet room and in the way that the voice should
-        sound. You can read this aloud:
+        audio. You can read this aloud:
       </p>
       <blockquote>
         Good morning. The sun is up, and the coffee is ready in the kitchen. Shall I open the curtains, or would you
@@ -141,7 +141,7 @@ onScopeDispose(() => void recording?.stop().catch(() => {}));
           <input type="file" accept="audio/*,video/*" :disabled="isBusy" @change="choose" />
         </label>
       </div>
-      <div v-if="sound" class="row">
+      <div v-if="audio" class="row">
         <label v-if="better" class="row">
           With
           <select v-model="isSimple">
@@ -154,18 +154,18 @@ onScopeDispose(() => void recording?.stop().catch(() => {}));
           <input v-model.number="strength" type="range" min="0" max="100" step="5" />
           <output>{{ strength }} %</output>
         </label>
-        <label class="row" title="Where nobody speaks, such as between words. A sound there can come into everything that the voice says">
+        <label class="row" title="Where nobody speaks, such as between words. Noise there can come into everything that the voice says">
           Quieter pauses
           <input v-model.number="pauses" type="range" min="0" max="100" step="5" />
           <output>{{ pauses }} %</output>
         </label>
       </div>
-      <p v-if="sound && whyNot" class="warn">Noise is removed by RNNoise, which can leave soft sounds. {{ whyNot }}.</p>
-      <p v-if="sound" class="dim">
-        Listen to hear what changes. A sound between words comes into everything that the voice says, and quieter pauses
+      <p v-if="audio && whyNot" class="warn">Noise is removed by RNNoise, which can leave some noise. {{ whyNot }}.</p>
+      <p v-if="audio" class="dim">
+        Listen to hear what changes. Noise between words comes into everything that the voice says, and quieter pauses
         can take it away. The level of speech is evened out, so that all voices are equally loud.
       </p>
-      <div v-if="sound" class="row">
+      <div v-if="audio" class="row">
         <label class="row">From <input v-model.number="from" type="number" min="0" :max="to" step="0.1" /></label>
         <label class="row">
           to <input v-model.number="to" type="number" :min="from" :max="total.toFixed(1)" step="0.1" /> seconds
@@ -183,7 +183,7 @@ onScopeDispose(() => void recording?.stop().catch(() => {}));
         Only OmniVoice uses it. It must be exactly what is said, so correct it if that is needed. Leave it empty if
         it cannot be written, such as in a language that is not known here. OmniVoice then works without it.
       </p>
-      <textarea v-model="text" rows="3" aria-label="What is said in the sample" :disabled="!sound" />
+      <textarea v-model="text" rows="3" aria-label="What is said in the sample" :disabled="!audio" />
       <p v-if="advice" class="warn">{{ advice }}</p>
     </section>
     <section class="panel">

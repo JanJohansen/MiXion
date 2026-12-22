@@ -94,7 +94,7 @@ onScopeDispose(() => {
 const say = () =>
   attempt(async () => {
     line.value!.hush();
-    void line.value!.station.allowSound();
+    void line.value!.station.allowAudio();
     await line.value!.mouth.ins.model.set(model.value || null);
     await line.value!.say(words.value);
   });

@@ -13,7 +13,7 @@ let browser, page;
 function start(...args) {
   const program = spawn("bun", args, { cwd: root, env });
   const run = { program, out: "" };
-  for (const stream of [program.stdout, program.stderr]) stream.on("data", (piece) => (run.out += piece));
+  for (const stream of [program.stdout, program.stderr]) stream.on("data", (chunk) => (run.out += chunk));
   programs.push(run);
   return run;
 }

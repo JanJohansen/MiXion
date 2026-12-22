@@ -13,9 +13,9 @@ const RATE = 24_000;
 if (isWorker) {
   serveWork({
     hear: async () => readFileSync(join(folder, "heard.txt"), "utf8").trim(),
-    async speak(text, _, onSound) {
+    async speak(text, _, onAudio) {
       const samples = Float32Array.from({ length: RATE * Math.min(3, text.length / 15) }, (_, at) => Math.sin((2 * Math.PI * 330 * at) / RATE) / 8);
-      onSound(samples, RATE);
+      onAudio(samples, RATE);
     },
   });
 } else {

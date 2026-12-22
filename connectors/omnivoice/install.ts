@@ -54,8 +54,8 @@ async function run(command: string[], what: string, tell: (progress: string) => 
   let problem = "";
   const reading = (async () => {
     const decoder = new TextDecoder();
-    for await (const piece of child.stderr) {
-      const line = Bun.stripANSI(decoder.decode(piece, { stream: true })).split(/[\r\n]+/).map((text) => text.trim()).filter(Boolean).at(-1);
+    for await (const chunk of child.stderr) {
+      const line = Bun.stripANSI(decoder.decode(chunk, { stream: true })).split(/[\r\n]+/).map((text) => text.trim()).filter(Boolean).at(-1);
       if (!line) continue;
       problem = line.slice(0, 300);
       tell(`${what}: ${problem}`);

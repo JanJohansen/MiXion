@@ -1,6 +1,6 @@
-// Divides a text that is still being written into pieces that can be read aloud.
+// Divides a text that is still being written into parts that can be read aloud.
 
-/** The first piece may end at a comma after so many letters, so that the first sound comes early. */
+/** The first part may end at a comma after so many letters, so that the first audio comes early. */
 const FIRST = 25;
 /** A model becomes slower and less good with very long sentences. */
 const LONGEST = 300;
@@ -14,7 +14,7 @@ export class Sentences {
   #isInCode = false;
   #isFirst = true;
 
-  /** Adds what has been written, and returns the pieces that are complete. */
+  /** Adds what has been written, and returns the parts that are complete. */
   add(text: string): string[] {
     this.#text += text;
     return this.#take(false);
@@ -32,16 +32,16 @@ export class Sentences {
   #take(isEnd: boolean): string[] {
     const found: string[] = [];
     while (this.#text) {
-      const length = this.#isInCode ? this.#endOfCode(isEnd) : this.#endOfPiece(isEnd);
+      const length = this.#isInCode ? this.#endOfCode(isEnd) : this.#endOfPart(isEnd);
       if (length === 0) break;
-      const piece = this.#text.slice(0, length);
+      const part = this.#text.slice(0, length);
       this.#text = this.#text.slice(length);
       const isCode = this.#isInCode;
-      if (/^\s*```/.test(piece)) {
+      if (/^\s*```/.test(part)) {
         this.#isInCode = !isCode;
         continue;
       }
-      const spoken = isCode ? "" : speakable(piece);
+      const spoken = isCode ? "" : speakable(part);
       if (spoken.length < SHORTEST) continue;
       found.push(spoken);
       this.#isFirst = false;
@@ -55,7 +55,7 @@ export class Sentences {
     return line >= 0 ? line + 1 : isEnd ? this.#text.length : 0;
   }
 
-  #endOfPiece(isEnd: boolean): number {
+  #endOfPart(isEnd: boolean): number {
     const text = this.#text;
     if (/^\s*```/.test(text)) return this.#endOfCode(isEnd);
     for (const { index, 0: sign } of text.matchAll(/[.!?…]+["'”’)*_\]]*(?=\s)|\n+|[,;:–](?=\s)/g)) {
@@ -78,13 +78,13 @@ export class Sentences {
   }
 }
 
-/** Takes as many pieces as can be said in one go, and at least one. Each must end with a sign, or they would be said as one sentence. */
-export function together(pieces: string[], most: number): string {
+/** Takes as many parts as can be said in one go, and at least one. Each must end with a sign, or they would be said as one sentence. */
+export function together(parts: string[], most: number): string {
   let text = "";
-  while (pieces.length > 0 && (!text || text.length + pieces[0]!.length < most)) {
-    const piece = pieces.shift()!;
-    const isLast = pieces.length === 0;
-    text += `${text && " "}${piece}${isLast || /[.!?…,;:–]["'”’)]*$/.test(piece) ? "" : "."}`;
+  while (parts.length > 0 && (!text || text.length + parts[0]!.length < most)) {
+    const part = parts.shift()!;
+    const isLast = parts.length === 0;
+    text += `${text && " "}${part}${isLast || /[.!?…,;:–]["'”’)]*$/.test(part) ? "" : "."}`;
   }
   return text;
 }

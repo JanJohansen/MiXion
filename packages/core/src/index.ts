@@ -21,7 +21,7 @@ export * from "./permissions";
 export * from "./protocol";
 export { type DefineResult, TypeRegistry } from "./registry";
 export { isWhole, type Picture, readPicture, writePicture } from "./picture";
-export { readSound, type Sound, writeSound } from "./sound";
+export { type AudioFrame, readAudioFrame, writeAudioFrame } from "./audio";
 export { STANDARD_TYPES } from "./standard";
 export { isRealtime, LATENCY_MS, MOST_WAITING, StreamOutlet, type StreamSink } from "./streams";
 export * from "./types";

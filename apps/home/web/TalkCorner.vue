@@ -6,22 +6,22 @@ import TalkAnswer from "@mixion/ui/TalkAnswer.vue";
 import TalkButton from "@mixion/ui/TalkButton.vue";
 import { computed, onScopeDispose, ref, watch } from "vue";
 import { HOME, SETTINGS } from "./address";
-import { nameOfSound } from "./sound";
+import { nameOfStation } from "./audio";
 import { useStore } from "./store";
 
 defineOptions({ inheritAttrs: false });
-const { lists, partner, sound } = useStore();
-const talk = useTalk(() => partner.value, () => nameOfSound.value);
-/** The sound goes to the flows that are linked to this browser. */
+const { lists, partner, audio } = useStore();
+const talk = useTalk(() => partner.value, () => nameOfStation.value);
+/** The audio goes to the flows that are linked to this browser. */
 const isForFlows = computed(() => partner.value === "");
-const state = computed(() => (isForFlows.value ? sound.station.value?.state : talk.station.value) ?? null);
-const isReady = computed(() => (isForFlows.value ? sound.station.value !== null : talk.isThere.value));
+const state = computed(() => (isForFlows.value ? audio.station.value?.state : talk.station.value) ?? null);
+const isReady = computed(() => (isForFlows.value ? audio.station.value !== null : talk.isThere.value));
 const name = computed(() => lists.objects.value.get(partner.value)?.descriptor.name);
 
 const problem = computed(() => {
   if (!isForFlows.value && !name.value) return "The agent that was chosen is not there any more";
   // The speaker can be used by a flow at any time.
-  const ofStation = sound.station.value?.state.problem ?? "";
+  const ofStation = audio.station.value?.state.problem ?? "";
   if (ofStation === "Nobody listens to this microphone") return "No flow listens to this browser";
   return ofStation;
 });
@@ -46,11 +46,11 @@ onScopeDispose(() => clearTimeout(timer));
 
 function press() {
   if (!isForFlows.value) return name.value ? talk.press() : void (isShown.value = true);
-  void sound.station.value?.press();
+  void audio.station.value?.press();
 }
 function release() {
   if (!isForFlows.value) return void (name.value && talk.release());
-  sound.station.value?.release();
+  audio.station.value?.release();
 }
 </script>
 

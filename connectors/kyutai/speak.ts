@@ -29,8 +29,8 @@ const address = await new Promise<string>((resolve) => {
   const read = async (stream: ReadableStream<Uint8Array>) => {
     const decoder = new TextDecoder();
     let rest = "";
-    for await (const piece of stream) {
-      const lines = (rest + decoder.decode(piece, { stream: true })).split(/\r?\n/);
+    for await (const chunk of stream) {
+      const lines = (rest + decoder.decode(chunk, { stream: true })).split(/\r?\n/);
       rest = lines.pop()!;
       for (const line of lines) {
         // The last line tells why, if it stops.
@@ -91,7 +91,7 @@ async function addressOf({ id, sample, keep }: WorkerVoice): Promise<string> {
 async function speak(
   text: string,
   voice: WorkerVoice | null,
-  onSound: (samples: Float32Array, sampleRate: number) => void,
+  onAudio: (samples: Float32Array, sampleRate: number) => void,
   isStopped: () => boolean,
 ): Promise<void> {
   const form = new FormData();
@@ -102,11 +102,11 @@ async function speak(
   if (!answer.ok || !answer.body) throw new Error(`It cannot say this (${answer.status})`);
   let rest = new Uint8Array();
   let sampleRate = 0;
-  for await (const piece of answer.body) {
+  for await (const chunk of answer.body) {
     if (isStopped()) return control.abort();
-    const bytes = new Uint8Array(rest.length + piece.length);
+    const bytes = new Uint8Array(rest.length + chunk.length);
     bytes.set(rest);
-    bytes.set(piece, rest.length);
+    bytes.set(chunk, rest.length);
     const view = new DataView(bytes.buffer);
     let from = 0;
     if (sampleRate === 0) {
@@ -115,10 +115,10 @@ async function speak(
       sampleRate = view.getUint32(RATE_AT, true);
       from = HEADER_BYTES;
     }
-    // A piece can end in the middle of a sample.
+    // A chunk can end in the middle of a sample.
     const count = (bytes.length - from) >> 1;
     rest = bytes.slice(from + count * 2);
-    if (count > 0) onSound(Float32Array.from({ length: count }, (_, at) => view.getInt16(from + at * 2, true) / 32_767), sampleRate);
+    if (count > 0) onAudio(Float32Array.from({ length: count }, (_, at) => view.getInt16(from + at * 2, true) / 32_767), sampleRate);
   }
 }
 

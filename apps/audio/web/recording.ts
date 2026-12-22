@@ -1,8 +1,8 @@
 // Samples for voices: from the microphone or a file, and a part of them.
 
-import type { Sound } from "@mixion/core";
+import type { AudioFrame } from "@mixion/core";
 import { readWav, writeWav } from "@mixion/speech/wav";
-import { apart, openMicrophone } from "@mixion/ui/sound";
+import { apart, openMicrophone } from "@mixion/ui/audio";
 import { type Cleaning, type Denoised, evenOut, inParts, isSpeech, levelsOf, mix, NOISE_RATE, removeNoise } from "./clean";
 
 /** What the models use, so more would only take space. */
@@ -31,24 +31,24 @@ export interface Recording {
 }
 
 export async function record(onSeconds: (seconds: number) => void, onLost: () => void): Promise<Recording> {
-  const pieces: Sound[] = [];
+  const frames: AudioFrame[] = [];
   let count = 0;
-  const microphone = await openMicrophone((sound) => {
-    pieces.push(sound);
-    count += sound.samples.length / sound.channels / sound.sampleRate;
+  const microphone = await openMicrophone((audio) => {
+    frames.push(audio);
+    count += audio.samples.length / audio.channels / audio.sampleRate;
     onSeconds(count);
   }, onLost);
   return {
     async stop() {
       microphone.stop();
-      const first = pieces[0];
-      if (!first) throw new Error("The microphone gave no sound");
+      const first = frames[0];
+      if (!first) throw new Error("The microphone gave no audio");
       const { sampleRate, channels } = first;
-      const samples = new Int16Array(pieces.reduce((sum, piece) => sum + piece.samples.length, 0));
+      const samples = new Int16Array(frames.reduce((sum, frame) => sum + frame.samples.length, 0));
       let at = 0;
-      for (const piece of pieces) {
-        samples.set(piece.samples, at);
-        at += piece.samples.length;
+      for (const frame of frames) {
+        samples.set(frame.samples, at);
+        at += frame.samples.length;
       }
       const parts = apart(samples, channels);
       const buffer = new AudioBuffer({ length: parts[0]!.length, numberOfChannels: channels, sampleRate });
@@ -65,7 +65,7 @@ export async function readFile(file: File): Promise<Sample> {
   try {
     buffer = await context.decodeAudioData(await file.arrayBuffer());
   } catch {
-    throw new Error(`The browser cannot read sound from ${file.name}`);
+    throw new Error(`The browser cannot read audio from ${file.name}`);
   }
   return convert(buffer);
 }
@@ -90,7 +90,7 @@ export async function cleanBetter({ original }: Sample, ask: (wav: string) => Pr
 }
 
 /** One channel, with the rate that the models use, the level of speech evened out. */
-export async function clean({ original, denoised }: Sample, better: Better | null, cleaning: Cleaning): Promise<Sound> {
+export async function clean({ original, denoised }: Sample, better: Better | null, cleaning: Cleaning): Promise<AudioFrame> {
   // Only RNNoise tells where somebody speaks.
   const samples = mix(original, better ? { ...denoised, cleaned: better.cleaned } : denoised, cleaning);
   return evenOut({ sampleRate: RATE, channels: 1, samples: toWhole(await render(bufferOf(samples, NOISE_RATE), RATE)) });
@@ -112,15 +112,15 @@ async function render(buffer: AudioBuffer, rate: number): Promise<Float32Array> 
 }
 
 /** From and to are in seconds. */
-export function cut({ sampleRate, channels, samples }: Sound, from: number, to: number): Sound {
+export function cut({ sampleRate, channels, samples }: AudioFrame, from: number, to: number): AudioFrame {
   const at = (seconds: number) => Math.round(seconds * sampleRate) * channels;
   return { sampleRate, channels, samples: samples.slice(at(from), at(to)) };
 }
 
-/** Where somebody speaks in a sound with one channel, with a little around it. */
-export function trim(sound: Sound): { from: number; to: number } {
-  const { sampleRate, samples } = sound;
-  const levels = levelsOf(sound);
+/** Where somebody speaks in a recording with one channel, with a little around it. */
+export function trim(audio: AudioFrame): { from: number; to: number } {
+  const { sampleRate, samples } = audio;
+  const levels = levelsOf(audio);
   const most = Math.max(0, ...levels);
   const spoken = (level: number) => isSpeech(level, most);
   const all = Math.floor((samples.length / sampleRate) * 10) / 10;

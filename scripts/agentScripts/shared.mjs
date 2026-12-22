@@ -14,7 +14,7 @@ const mixion = spawn("bun", ["mixion", "start", "--port", "7498", "--hub-port", 
   cwd: root,
   env: { ...process.env, MIXION_KEYS: `${data}/keys` },
 });
-for (const stream of [mixion.stdout, mixion.stderr]) stream.on("data", (piece) => (out += piece));
+for (const stream of [mixion.stdout, mixion.stderr]) stream.on("data", (chunk) => (out += chunk));
 
 const palette = () => page.getByLabel("Palette");
 const node = (name) => page.locator("section.node", { hasText: name });

@@ -1,4 +1,4 @@
-// The data of a piece of video (DESIGN 13.3). Each piece tells its own format, so a source can
+// The data of a video frame (DESIGN 13.3). Each frame tells its own format, so a source can
 // change it at any time.
 
 import { MixionError } from "./errors";
@@ -16,7 +16,7 @@ export interface Picture {
 /** H.264 calls a picture that does not need the ones before IDR. */
 const IDR = 5;
 
-/** Whether it can be shown without the pieces before it, so that its frame has `start`. */
+/** Whether it can be shown without the frames before it, so that its frame has `start`. */
 export function isWhole({ format, data }: Picture): boolean {
   if (format === "jpeg") return true;
   // Each part begins with 0 0 1, and the type of the part is in the byte after.

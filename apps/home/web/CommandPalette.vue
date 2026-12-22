@@ -53,7 +53,7 @@ const entries = computed<Entry[]>(() => {
       }
     }
   }
-  if (!q || matchesText(q, "Settings", "theme", "dark", "light", "sound")) {
+  if (!q || matchesText(q, "Settings", "theme", "dark", "light", "audio")) {
     result.push({ key: "settings", title: "Settings", sub: "Browser", href: `#/${HOME}${SETTINGS}`, icon: "gear-six" });
   }
   for (const { descriptor } of lists.objects.value.values()) {

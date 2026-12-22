@@ -20,7 +20,7 @@ const part = divide(["home", "electricity"], (name) => page?.screenshot({ path: 
 const run = (...args) => {
   const child = spawn("bun", args, { cwd: root, env });
   child.text = "";
-  for (const stream of [child.stdout, child.stderr]) stream.on("data", (piece) => (child.text += piece));
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (child.text += chunk));
   started.push(child);
   return child;
 };
@@ -53,14 +53,14 @@ const importFlow = async (file) => {
 };
 const graph = (node) => page.locator(`[data-node="${node}"] .own`);
 const namesIn = (node) => graph(node).locator(".mx-graph-names .name").allInnerTexts();
-/** How much of the width each line covers, how many pieces it has, and if it is more than a few values. */
+/** How much of the width each line covers, how many parts it has, and if it is more than a few values. */
 const linesIn = (node) =>
   graph(node)
     .locator("path.line")
     .evaluateAll((paths) =>
       paths.map((path) => ({
         isLong: path.getBBox().width / path.ownerSVGElement.clientWidth > 0.7 && path.getAttribute("d").length > 100,
-        pieces: path.getAttribute("d").split("M").length - 1,
+        parts: path.getAttribute("d").split("M").length - 1,
         colour: getComputedStyle(path).stroke,
       })),
     );
@@ -100,7 +100,7 @@ try {
     const names = await namesIn("graph");
     check("the lines have names and values", names.length === 3 && /^Outside -?[\d.]+ °C$/.test(names[0]), names.join(" | "));
     check("each has a colour", new Set(lines.map(({ colour }) => colour)).size === 3, lines.map(({ colour }) => colour).join(" "));
-    check("there is a hole while the freezer could not be reached", lines.map(({ pieces }) => pieces).join() === "1,1,2", lines.map(({ pieces }) => pieces).join());
+    check("there is a hole while the freezer could not be reached", lines.map(({ parts }) => parts).join() === "1,1,2", lines.map(({ parts }) => parts).join());
     const before = names[0];
     await until(async () => (await namesIn("graph"))[0] !== before, "a new value");
     check("a new value is shown", true, (await namesIn("graph"))[0]);

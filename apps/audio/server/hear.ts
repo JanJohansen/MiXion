@@ -1,6 +1,6 @@
 // The node "Speech to text" (DESIGN 14.11).
 
-import type { Sound } from "@mixion/core";
+import type { AudioFrame } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import type { ModelList } from "@mixion/speech";
 import { leaveWithParent } from "./parent";
@@ -8,7 +8,7 @@ import { leaveWithParent } from "./parent";
 /** Shorter than this, somebody only touched the button, such as to interrupt. */
 const SHORTEST = 0.3;
 const LONGEST = 120;
-/** If the sound stops without an end, the connection is gone. */
+/** If the audio stops without an end, the connection is gone. */
 const QUIET_MS = 2000;
 /** Of 32,768. A microphone that works has more noise than this. */
 const SILENT = 60;
@@ -27,7 +27,7 @@ export async function offerHear(hub: Hub, models: ModelList): Promise<void> {
 }
 
 class Listener {
-  #parts: Sound[] = [];
+  #parts: AudioFrame[] = [];
   #seconds = 0;
   #isListening = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -41,10 +41,10 @@ class Listener {
     readonly models: ModelList,
   ) {
     this.#stop = node.ins.audio.listen(
-      (sound, { start, end }) => {
+      (frame, { start, end }) => {
         if (start) this.#begin();
         if (!this.#isListening) return; // It is the rest of something that was too long, or began before us.
-        this.#add(sound);
+        this.#add(frame);
         if (end) this.#end();
       },
       { onClose: () => this.#end() },
@@ -69,13 +69,13 @@ class Listener {
     this.models.use(this.node.ins.model.value).catch(() => {});
   }
 
-  #add(sound: Sound): void {
+  #add(frame: AudioFrame): void {
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => this.#end(), QUIET_MS);
     const [first] = this.#parts;
-    if (first && (first.sampleRate !== sound.sampleRate || first.channels !== sound.channels)) return;
-    this.#parts.push(sound);
-    this.#seconds += sound.samples.length / sound.channels / sound.sampleRate;
+    if (first && (first.sampleRate !== frame.sampleRate || first.channels !== frame.channels)) return;
+    this.#parts.push(frame);
+    this.#seconds += frame.samples.length / frame.channels / frame.sampleRate;
     if (this.#seconds >= LONGEST) this.#end();
   }
 
@@ -100,10 +100,10 @@ class Listener {
     this.node.outs.status.set(this.#isListening ? "listening" : this.#working > 0 ? "working" : "idle");
   }
 
-  async #write(speech: Sound, ended: number): Promise<void> {
+  async #write(speech: AudioFrame, ended: number): Promise<void> {
     const { outs, events, ins } = this.node;
     try {
-      if (isSilent(speech)) throw new Error("The microphone gives no sound. It may be turned off");
+      if (isSilent(speech)) throw new Error("The microphone gives no audio. It may be turned off");
       const model = await this.models.use(ins.model.value);
       const text = await model.hear(speech, this.#closing.signal);
       if (this.#closing.signal.aborted) return;
@@ -118,7 +118,7 @@ class Listener {
   }
 }
 
-function join(parts: Sound[]): Sound | null {
+function join(parts: AudioFrame[]): AudioFrame | null {
   const [first] = parts;
   if (!first) return null;
   const samples = new Int16Array(parts.reduce((sum, part) => sum + part.samples.length, 0));
@@ -130,4 +130,4 @@ function join(parts: Sound[]): Sound | null {
   return { sampleRate: first.sampleRate, channels: first.channels, samples };
 }
 
-const isSilent = ({ samples }: Sound) => samples.every((sample) => Math.abs(sample) < SILENT);
+const isSilent = ({ samples }: AudioFrame) => samples.every((sample) => Math.abs(sample) < SILENT);

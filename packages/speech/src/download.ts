@@ -60,11 +60,11 @@ export async function download(root: string, model: Files, tell: (progress: stri
     let told = 0;
     let got = 0;
     try {
-      for await (const piece of answer.body) {
-        got += piece.length;
+      for await (const chunk of answer.body) {
+        got += chunk.length;
         if (got > size) break;
-        hash.update(piece);
-        if (!output.write(piece)) await Promise.race([new Promise((resolve) => output.once("drain", resolve)), failed]);
+        hash.update(chunk);
+        if (!output.write(chunk)) await Promise.race([new Promise((resolve) => output.once("drain", resolve)), failed]);
         if (Date.now() - told > 500) {
           told = Date.now();
           tell(`${megabytes(done + got)} of ${sizeOf(model)}`);

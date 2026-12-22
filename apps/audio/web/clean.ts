@@ -1,11 +1,11 @@
 // Makes a sample for a voice better: noise is removed, and speech gets the same level in all of them
 // (DESIGN 14.11). Speech that a model makes is not changed, since it would have to wait for all of it.
 
-import type { Sound } from "@mixion/core";
+import type { AudioFrame } from "@mixion/core";
 
-/** RNNoise works with this rate, and pieces of 10 ms. */
+/** RNNoise works with this rate, and frames of 10 ms. */
 export const NOISE_RATE = 48_000;
-/** What it gives comes this many pieces after what it was given. */
+/** What it gives comes this many frames after what it was given. */
 const LATE = 2;
 /** -20 dBFS for speech, and at most -1 dBFS for the loudest sample. */
 const SPEECH_LEVEL = 0.1 * 32_767;
@@ -13,12 +13,12 @@ const LOUDEST = 0.89 * 32_767;
 /** More would only make noise louder. */
 const MOST_GAIN = 20;
 
-/** What RNNoise made of a sound, before it is mixed with the original. */
+/** What RNNoise made of a recording, before it is mixed with the original. */
 export interface Denoised {
   cleaned: Float32Array;
-  /** For each piece of 10 ms, from 0 to 1: how likely it is that somebody speaks. */
+  /** For each frame of 10 ms, from 0 to 1: how likely it is that somebody speaks. */
   speech: Float32Array;
-  /** The number of samples in a piece. */
+  /** The number of samples in a frame. */
   size: number;
 }
 
@@ -37,21 +37,21 @@ export async function removeNoise(samples: Float32Array): Promise<Denoised> {
   const state = rnnoise.createDenoiseState();
   const size = rnnoise.frameSize;
   const cleaned = new Float32Array(samples.length);
-  const pieces = Math.ceil(samples.length / size);
-  const speech = new Float32Array(pieces);
-  const frame = new Float32Array(size);
+  const frames = Math.ceil(samples.length / size);
+  const speech = new Float32Array(frames);
+  const buffer = new Float32Array(size);
   try {
-    // It gets silence at the end, until the last piece has come out.
-    for (let piece = 0; piece < pieces + LATE; piece++) {
-      const from = piece * size;
-      frame.fill(0);
+    // It gets silence at the end, until the last frame has come out.
+    for (let frame = 0; frame < frames + LATE; frame++) {
+      const from = frame * size;
+      buffer.fill(0);
       // It expects the numbers of 16 bits.
-      for (let index = 0; index < size && from + index < samples.length; index++) frame[index] = samples[from + index]! * 32_768;
-      const chance = state.processFrame(frame);
-      if (piece < LATE) continue;
-      const to = (piece - LATE) * size;
-      speech[piece - LATE] = chance;
-      for (let index = 0; index < size && to + index < samples.length; index++) cleaned[to + index] = frame[index]! / 32_768;
+      for (let index = 0; index < size && from + index < samples.length; index++) buffer[index] = samples[from + index]! * 32_768;
+      const chance = state.processFrame(buffer);
+      if (frame < LATE) continue;
+      const to = (frame - LATE) * size;
+      speech[frame - LATE] = chance;
+      for (let index = 0; index < size && to + index < samples.length; index++) cleaned[to + index] = buffer[index]! / 32_768;
     }
   } finally {
     state.destroy();
@@ -83,7 +83,7 @@ export async function inParts(samples: Float32Array, work: (part: Float32Array) 
   return whole;
 }
 
-/** Speech is held for this many pieces on each side, so that the ends of words are kept. With more, gaps between words are not reached. */
+/** Speech is held for this many frames on each side, so that the ends of words are kept. With more, gaps between words are not reached. */
 const HOLD = 3;
 /** Below this, nobody is believed to speak. */
 const SPEECH_FROM = 0.5;
@@ -95,19 +95,19 @@ export function mix(original: Float32Array, { cleaned, speech, size }: Denoised,
     for (let near = Math.max(0, at - HOLD); near <= Math.min(speech.length - 1, at + HOLD); near++) most = Math.max(most, speech[near]!);
     return Math.min(1, most / SPEECH_FROM);
   });
-  const gainOf = (piece: number) => 1 - pauses * (1 - (spoken[Math.min(piece, spoken.length - 1)] ?? 1));
+  const gainOf = (frame: number) => 1 - pauses * (1 - (spoken[Math.min(frame, spoken.length - 1)] ?? 1));
   return Float32Array.from(original, (sample, at) => {
-    // From one piece to the next without a step, which would be heard as a click.
+    // From one frame to the next without a step, which would be heard as a click.
     const place = at / size - 0.5;
-    const piece = Math.max(0, Math.floor(place));
-    const part = Math.max(0, Math.min(1, place - piece));
-    const gain = gainOf(piece) * (1 - part) + gainOf(piece + 1) * part;
+    const frame = Math.max(0, Math.floor(place));
+    const part = Math.max(0, Math.min(1, place - frame));
+    const gain = gainOf(frame) * (1 - part) + gainOf(frame + 1) * part;
     return (strength * cleaned[at]! + (1 - strength) * sample) * gain;
   });
 }
 
-/** The loudness of each 20 ms of a sound with one channel. */
-export function levelsOf({ sampleRate, samples }: Sound): number[] {
+/** The loudness of each 20 ms of a recording with one channel. */
+export function levelsOf({ sampleRate, samples }: AudioFrame): number[] {
   const size = Math.round(sampleRate / 50);
   const levels: number[] = [];
   for (let at = 0; at + size <= samples.length; at += size) {
@@ -122,14 +122,14 @@ export function levelsOf({ sampleRate, samples }: Sound): number[] {
 export const isSpeech = (level: number, loudest: number) => level > loudest / 20;
 
 /** Speech gets the same level, measured only where somebody speaks, so pauses do not count. */
-export function evenOut(sound: Sound): Sound {
-  const levels = levelsOf(sound);
+export function evenOut(audio: AudioFrame): AudioFrame {
+  const levels = levelsOf(audio);
   const loudest = Math.max(0, ...levels);
   const speech = levels.filter((level) => isSpeech(level, loudest));
-  if (speech.length === 0) return sound;
+  if (speech.length === 0) return audio;
   const level = Math.sqrt(speech.reduce((sum, one) => sum + one ** 2, 0) / speech.length);
   let peak = 0;
-  for (const sample of sound.samples) peak = Math.max(peak, Math.abs(sample));
+  for (const sample of audio.samples) peak = Math.max(peak, Math.abs(sample));
   const gain = Math.min(SPEECH_LEVEL / level, LOUDEST / peak, MOST_GAIN);
-  return { ...sound, samples: Int16Array.from(sound.samples, (sample) => Math.round(sample * gain)) };
+  return { ...audio, samples: Int16Array.from(audio.samples, (sample) => Math.round(sample * gain)) };
 }

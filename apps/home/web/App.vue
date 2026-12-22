@@ -2,7 +2,7 @@
 // The icons of all web apps, and the chosen one in a frame beside them. An app that has been opened
 // stays open while others are shown, so nothing in it is lost (DESIGN 14.2, 14.18).
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
-import { type Alone, ALONE_EVENT, firstApp, hasSound, isPaletteKey, isSideKey, PALETTE_EVENT, theme, toggleSideIn } from "@mixion/ui/frame";
+import { type Alone, ALONE_EVENT, firstApp, hasAudio, isPaletteKey, isSideKey, PALETTE_EVENT, theme, toggleSideIn } from "@mixion/ui/frame";
 import Icon from "@mixion/ui/Icon.vue";
 import { computed, onScopeDispose, ref, watch, watchEffect } from "vue";
 import { type Address, addressIn, hashOf, HOME, isSameAddress, parseAddress, SETTINGS, urlInFrame } from "./address";
@@ -13,7 +13,7 @@ import TalkCorner from "./TalkCorner.vue";
 import { isUntrusted } from "./trust";
 import AdminView from "./views/AdminView.vue";
 
-const { apps, isAdmin, lists, needsRestart, sound, waitingCount } = useStore();
+const { apps, isAdmin, lists, needsRestart, audio, waitingCount } = useStore();
 const { problem, isRestarting, restart } = useRestart();
 const status = useStatus();
 const STATUS_TEXT = { online: "", waiting: "", connecting: "Connecting…", offline: "No connection" };
@@ -141,7 +141,7 @@ function openLink(event: MouseEvent, id = ""): void {
   event.preventDefault();
   location.hash = hashOf(target);
 }
-window.addEventListener("click", sound.allow);
+window.addEventListener("click", audio.allow);
 
 function onLoad(id: string): void {
   const shown = shownIn(id);
@@ -156,7 +156,7 @@ function onLoad(id: string): void {
   follow(id);
   page.addEventListener("hashchange", () => follow(id));
   page.document.addEventListener("click", (event) => openLink(event, id));
-  page.document.addEventListener("click", sound.allow);
+  page.document.addEventListener("click", audio.allow);
 }
 </script>
 
@@ -190,7 +190,7 @@ function onLoad(id: string): void {
             </a>
             <span class="space" />
             <span class="sep" aria-hidden="true" />
-            <TalkCorner v-if="hasSound" @click="openLink" />
+            <TalkCorner v-if="hasAudio" @click="openLink" />
             <a
               v-if="isAdmin"
               :href="`#/${HOME}`"

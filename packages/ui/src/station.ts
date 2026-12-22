@@ -1,10 +1,10 @@
 // This browser as an object with a microphone and a speaker (DESIGN 14.11). Somebody holds a
 // button to speak, and pressing it stops what is being said.
 
-import type { Sound } from "@mixion/core";
+import type { AudioFrame } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import { reactive } from "vue";
-import { loudness, type Microphone, openMicrophone, Speaker } from "./sound";
+import { loudness, type Microphone, openMicrophone, Speaker } from "./audio";
 
 /** The end of the last word often comes after the button has been released. */
 const TAIL_MS = 200;
@@ -12,7 +12,7 @@ const TAIL_MS = 200;
 const KEEP_MS = 30_000;
 /** A link that was just made takes a moment too. */
 const WANTED_MS = 3000;
-const SILENCE: Sound = { sampleRate: 48_000, channels: 1, samples: new Int16Array() };
+const SILENCE: AudioFrame = { sampleRate: 48_000, channels: 1, samples: new Int16Array() };
 
 type Shared = OwnedObject<DefinitionOf<"AudioStation@1">>;
 
@@ -42,7 +42,7 @@ export class Station {
   /** Counts the presses, so that one that is over does not go on. */
   #press = 0;
   #isHeld = false;
-  /** The next piece is the first of what somebody says. */
+  /** The next frame is the first of what somebody says. */
   #isFirst = false;
   #closeTimer: ReturnType<typeof setTimeout> | undefined;
   #tailTimer: ReturnType<typeof setTimeout> | undefined;
@@ -64,9 +64,9 @@ export class Station {
     const setVolume = () => this.#speaker.setVolume(ins.volume.value ?? 100);
     setVolume();
     ins.volume.onChange(setVolume);
-    ins.audio.listen((sound, { start }) => {
+    ins.audio.listen((frame, { start }) => {
       if (start) this.#isIgnoring = false;
-      if (!this.#isIgnoring) this.#speaker.play(sound);
+      if (!this.#isIgnoring) this.#speaker.play(frame);
     });
     outs.audio.onDemand(({ active }) => {
       state.isWanted = active;
@@ -78,13 +78,13 @@ export class Station {
   }
 
   /** Must be called when somebody presses something, since browsers are silent before that. */
-  allowSound(): Promise<void> {
+  allowAudio(): Promise<void> {
     return this.#speaker.allow();
   }
 
   /** Something from the page itself, such as a sample. */
-  play(sound: Sound): void {
-    this.#speaker.play(sound);
+  play(frame: AudioFrame): void {
+    this.#speaker.play(frame);
   }
 
   /** Stops what is being said, also what is still on its way. */
@@ -102,7 +102,7 @@ export class Station {
     this.#isHeld = true;
     state.problem = "";
     this.silence();
-    void this.allowSound();
+    void this.allowAudio();
     const isOver = () => !this.#isHeld || press !== this.#press;
     try {
       // Both take a moment the first time.
@@ -149,11 +149,11 @@ export class Station {
     this.object.outs.audio.write(SILENCE, { start: this.#isFirst, end: true });
   }
 
-  #onSound(sound: Sound): void {
+  #onAudio(frame: AudioFrame): void {
     if (!this.state.isTalking) return;
-    this.object.outs.audio.write(sound, { start: this.#isFirst });
+    this.object.outs.audio.write(frame, { start: this.#isFirst });
     this.#isFirst = false;
-    this.state.level = loudness(sound.samples);
+    this.state.level = loudness(frame.samples);
   }
 
   async #untilWanted(): Promise<void> {
@@ -168,7 +168,7 @@ export class Station {
     if (this.#microphone) return Promise.resolve();
     this.state.microphone = "opening";
     return (this.#opening ??= openMicrophone(
-      (sound) => this.#onSound(sound),
+      (frame) => this.#onAudio(frame),
       () => {
         this.#finish();
         this.#turnOff();

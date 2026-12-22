@@ -1,4 +1,4 @@
-// Streams (DESIGN 10): pieces of text, sound and other things that are sent on at once, and are
+// Streams (DESIGN 10): text, audio and other values that are sent on at once, and are
 // not kept. They have a connection of their own, so that a large picture cannot delay a button.
 
 import {
@@ -11,12 +11,12 @@ import {
   readFrame,
   isWhole,
   readPicture,
-  readSound,
+  readAudioFrame,
   StreamOutlet,
   type StreamType,
   writeFrame,
   writePicture,
-  writeSound,
+  writeAudioFrame,
 } from "@mixion/core";
 import type { Client } from "./client";
 import type { StreamWire } from "./transport";
@@ -26,7 +26,7 @@ const RETRY_MS = 1000;
 const NEEDS: Record<StreamType["type"], string> = {
   text: "a text",
   records: "a record",
-  audio: "sound, with sampleRate, channels and samples",
+  audio: "audio, with sampleRate, channels and samples",
   video: "a picture, with format and data",
   bytes: "bytes",
 };
@@ -167,7 +167,7 @@ export function listen(
   };
 }
 
-/** The same as a loop. Sound and video that have waited for longer than `maxLatencyMs` are left out. */
+/** The same as a loop. Audio and video that have waited for longer than `maxLatencyMs` are left out. */
 export async function* read(client: Client, object: string, port: string, options: OpenOptions): AsyncGenerator<StreamFrame<any>, void> {
   const queue: { frame: StreamFrame<any>; arrived: number }[] = [];
   let wake = (): void => {};
@@ -278,7 +278,7 @@ export class StreamSource {
     const { type } = this.type;
     if (type === "text" && typeof data === "string") return new TextEncoder().encode(data);
     if (type === "records") return new TextEncoder().encode(JSON.stringify(data));
-    if (type === "audio" && data?.samples instanceof Int16Array) return writeSound(data);
+    if (type === "audio" && data?.samples instanceof Int16Array) return writeAudioFrame(data);
     if (type === "video" && data?.data instanceof Uint8Array) return writePicture(data);
     if (type === "bytes" && ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
     throw new MixionError("invalid_value", `${this.ref} needs ${NEEDS[type]}`);
@@ -294,7 +294,7 @@ export class StreamSource {
 function decoderOf(type: StreamType["type"]): (data: Uint8Array) => unknown {
   const text = (data: Uint8Array) => new TextDecoder().decode(data);
   if (type === "text") return text;
-  if (type === "audio") return readSound;
+  if (type === "audio") return readAudioFrame;
   if (type === "video") return readPicture;
   return type === "records" ? (data) => JSON.parse(text(data)) : (data) => data;
 }

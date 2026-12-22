@@ -13,7 +13,7 @@
     "./lists": "./src/lists.ts",
     "./recorder": "./src/recorder.ts",
     "./recording": "./src/recording.ts",
-    "./sound": "./src/sound.ts",
+    "./audio": "./src/audio.ts",
     "./station": "./src/station.ts",
     "./talk": "./src/talk.ts",
     "./talk-logic": "./src/talk-logic.ts",

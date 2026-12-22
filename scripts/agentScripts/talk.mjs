@@ -17,7 +17,7 @@ createServer(async (request, response) => {
   }
   if (request.url !== "/v1/chat/completions") return response.writeHead(404).end();
   let body = "";
-  for await (const piece of request) body += piece;
+  for await (const chunk of request) body += chunk;
   const { messages } = JSON.parse(body);
   const at = messages.findLastIndex(({ role }) => role === "user");
   asked.push(messages.filter(({ role }) => role === "user").map(({ content }) => textOf(content)));
@@ -109,7 +109,7 @@ await stage.play(async () => {
   check("the browser was asked for the microphone at once", (await page.evaluate(() => window.opened)) === 1);
   const partner = page.getByLabel("The button talks with");
   check("it talks with the agent", (await partner.locator("option:checked").innerText()) === "House");
-  await page.getByRole("button", { name: "Play a sound" }).click();
+  await page.getByRole("button", { name: "Test the speaker" }).click();
   await page.getByText("Playing.").waitFor();
   await page.screenshot({ path: `${here}/talk-settings.png` });
 

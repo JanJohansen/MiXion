@@ -19,7 +19,7 @@ export const run = (...args) => {
   const child = spawn("bun", args, { cwd: root, env: { ...env, MIXION_URL: "ws://127.0.0.1:7499" } });
   children.push(child);
   child.text = "";
-  for (const stream of [child.stdout, child.stderr]) stream.on("data", (piece) => (child.text += piece));
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (child.text += chunk));
   return child;
 };
 const kill = (child) => {

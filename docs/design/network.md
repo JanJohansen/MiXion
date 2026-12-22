@@ -147,7 +147,7 @@ The size is in the picture itself. A JPEG does not need the ones before, so its 
 
 **H.264 is one picture in each piece,** in the form with start codes (Annex B) and in the order it is decoded, without B-frames. A picture that does not need the ones before has its SPS and PPS just before it, and its frame has `start`, which the SDK also sets. Whoever comes later, or has missed pieces, begins at the next one, so a camera should send one at least every 2 seconds. A browser shows it with WebCodecs.
 
-The cases in `packages/protocol-tests/frames.json`, `sounds.json` and `pictures.json` show how frames, sound and pictures are written.
+The cases in `packages/protocol-tests/frames.json`, `audio.json` and `pictures.json` show how frames, audio and pictures are written.
 
 ### 13.4 Error codes
 

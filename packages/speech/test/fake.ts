@@ -20,14 +20,14 @@ serveWork({
     if (samples.length === 1) throw new Error("Too short");
     return { sampleRate, samples: samples.map((sample) => sample / 2) };
   },
-  async speak(text, voice, onSound, isStopped) {
+  async speak(text, voice, onAudio, isStopped) {
     if (text === "crash") process.exit(1);
     if (text === "fail") throw new Error("It cannot say this");
     const about = voice && `${voice.text}|${JSON.stringify(voice.settings)}|${existsSync(`${voice.keep}.kept`) ? "kept" : "new"}`;
     for (const letter of text + (about ?? "")) {
       if (isStopped()) break;
       if (text.startsWith("slowly")) await Bun.sleep(30);
-      onSound(Float32Array.of(letter.codePointAt(0)! / 32_767 + 1e-6), 8000);
+      onAudio(Float32Array.of(letter.codePointAt(0)! / 32_767 + 1e-6), 8000);
     }
     if (text.startsWith("slowly") && voice) writeFileSync(`${voice.keep}.stopped`, String(isStopped()));
   },

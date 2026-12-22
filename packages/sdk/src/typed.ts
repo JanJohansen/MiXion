@@ -14,7 +14,7 @@ import type {
   OpenOptions,
   ResolvedType,
   Picture,
-  Sound,
+  AudioFrame,
   STANDARD_TYPES,
 } from "@mixion/core";
 
@@ -62,11 +62,11 @@ type Fields<F> = Simplify<
   }
 >;
 
-/** What a piece of a stream is, or `never` if the port has a value. */
+/** The type of each value of a stream, or `never` if the port has a value. */
 type StreamData<T> =
   T extends "text" | { type: "text" } ? string
   : T extends { type: "records"; items: infer I } ? ValueOf<I>
-  : T extends "audio" | { type: "audio" } ? Sound
+  : T extends "audio" | { type: "audio" } ? AudioFrame
   : T extends "video" | { type: "video" } ? Picture
   : T extends "bytes" | { type: "bytes" } ? Uint8Array
   : never;
@@ -202,10 +202,10 @@ export interface StreamOptions extends OpenOptions {
   onClose?: (code: ErrorCode) => void;
 }
 
-/** Pieces that are sent on at once, and are not kept. An in gives those of what it is linked to. */
+/** Values that are sent on at once, and are not kept. An in gives those of what it is linked to. */
 export interface RemoteStream<T> {
   readonly ref: string;
-  /** Calls `listener` with each piece from now on. The source may run only while somebody listens. */
+  /** Calls `listener` with each value from now on. The source may run only while somebody listens. */
   listen(listener: StreamListener<T>, options?: StreamOptions): Stop;
   /** The same as a loop: `for await (const { data } of port.open())`. It ends when the loop is left. */
   open(options?: OpenOptions): AsyncGenerator<StreamFrame<T>, void>;
@@ -216,7 +216,7 @@ export interface RemoteStream<T> {
 export interface OwnedStream<T> extends RemoteStream<T>, Demand {
   /** Somebody receives it now. */
   readonly isActive: boolean;
-  /** Sends a piece to those who receive now, and to nobody else. */
+  /** Sends a value to those who receive now, and to nobody else. */
   write(data: T, info?: Partial<Pick<FrameInfo, "time" | "start" | "end">>): void;
 }
 
@@ -278,7 +278,7 @@ interface ObjectInfo {
   remove(): Promise<void>;
 }
 
-/** Without a known type, a stream is found with `port`: `object.port("outs.sound").listen(…)`. */
+/** Without a known type, a stream is found with `port`: `object.port("outs.audio").listen(…)`. */
 export interface RemoteObject<D = Unknown> extends ObjectInfo {
   readonly ins: IsUnknown<D> extends true ? AnyPorts<RemoteIn<any>>
     : { readonly [K in keyof Section<D, "ins">]: PortFor<Section<D, "ins">[K],

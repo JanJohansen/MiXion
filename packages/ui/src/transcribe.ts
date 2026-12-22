@@ -1,17 +1,17 @@
 // Writes what is said in a recording, with the same node that hears people (DESIGN 14.11).
 
-import { randomId, type Sound } from "@mixion/core";
+import { randomId, type AudioFrame } from "@mixion/core";
 import type { DefinitionOf, Hub, RemoteObject } from "@mixion/sdk";
 
 type Ear = RemoteObject<DefinitionOf<"SpeechToText@1">>;
 
-/** Sound that waits for too long is thrown away, so it is not sent all at once. */
-const PIECE_SECONDS = 0.5;
-const PIECE_MS = 10;
+/** Audio that waits for too long is thrown away, so it is not sent all at once. */
+const FRAME_SECONDS = 0.5;
+const FRAME_MS = 10;
 /** The model may have to start first. */
 const LONGEST_MS = 60_000;
 
-export async function transcribe(hub: Hub, sound: Sound): Promise<string> {
+export async function transcribe(hub: Hub, recording: AudioFrame): Promise<string> {
   const source = await hub.share("AudioStation@1", { key: `recording-${randomId()}`, name: "A recording", internal: true });
   let ear: Ear | null = null;
   try {
@@ -25,12 +25,12 @@ export async function transcribe(hub: Hub, sound: Sound): Promise<string> {
     });
     text.catch(() => {});
     const write = async () => {
-      const { sampleRate, channels, samples } = sound;
-      const size = Math.round(sampleRate * PIECE_SECONDS) * channels;
+      const { sampleRate, channels, samples } = recording;
+      const size = Math.round(sampleRate * FRAME_SECONDS) * channels;
       for (let at = 0; at < samples.length; at += size) {
-        const piece = { sampleRate, channels, samples: samples.slice(at, at + size) };
-        audio.write(piece, { start: at === 0, end: at + size >= samples.length });
-        await new Promise((resolve) => setTimeout(resolve, PIECE_MS));
+        const frame = { sampleRate, channels, samples: samples.slice(at, at + size) };
+        audio.write(frame, { start: at === 0, end: at + size >= samples.length });
+        await new Promise((resolve) => setTimeout(resolve, FRAME_MS));
       }
     };
     audio.onDemand(({ active }) => void (active && write()));

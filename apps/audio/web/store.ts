@@ -1,10 +1,10 @@
 // What the pages of the Audio app share.
 
-import type { Sound } from "@mixion/core";
+import type { AudioFrame } from "@mixion/core";
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
-import { soundVolume } from "@mixion/ui/frame";
+import { audioVolume } from "@mixion/ui/frame";
 import { useLists } from "@mixion/ui/lists";
-import { Speaker } from "@mixion/ui/sound";
+import { Speaker } from "@mixion/ui/audio";
 import { computed } from "vue";
 
 export function useAudio() {
@@ -36,9 +36,9 @@ const speaker = new Speaker(
   () => {},
 );
 /** Plays a sample, instead of one that is being played. */
-export async function listenTo(sound: Sound): Promise<void> {
+export async function listenTo(audio: AudioFrame): Promise<void> {
   speaker.silence();
-  speaker.setVolume(soundVolume.value);
-  await speaker.allow(sound.sampleRate);
-  speaker.play(sound);
+  speaker.setVolume(audioVolume.value);
+  await speaker.allow(audio.sampleRate);
+  speaker.play(audio);
 }

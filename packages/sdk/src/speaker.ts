@@ -1,16 +1,16 @@
-// Plays the pieces of an `audio` stream in a page (DESIGN 13.3).
+// Plays the frames of an `audio` stream in a page (DESIGN 13.3).
 
-import type { Sound } from "@mixion/core";
+import type { AudioFrame } from "@mixion/core";
 
-/** So much is kept ready, so that a piece that is late makes no hole. */
+/** So much is kept ready, so that a frame that is late makes no hole. */
 const MARGIN = 0.08;
 
-/** Plays pieces one after another. */
+/** Plays frames one after another. */
 export class Speaker {
   #context: AudioContext | null = null;
   #volume: GainNode | null = null;
   #level = 1;
-  /** When the next piece begins, in the time of the context. */
+  /** When the next frame begins, in the time of the context. */
   #next = 0;
   readonly #playing = new Set<AudioBufferSourceNode>();
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -36,11 +36,11 @@ export class Speaker {
     if (this.#volume) this.#volume.gain.value = this.#level;
   }
 
-  play({ sampleRate, channels, samples }: Sound): void {
+  play({ sampleRate, channels, samples }: AudioFrame): void {
     if (samples.length === 0) return;
     const context = this.#contextFor(sampleRate);
     if (context.state === "suspended") {
-      this.onProblem("The browser allows no sound before somebody has pressed something here");
+      this.onProblem("The browser allows no audio before somebody has pressed something here");
       void context.resume().then(() => this.onProblem(""));
       return;
     }
@@ -75,11 +75,11 @@ export class Speaker {
     this.#context = null;
   }
 
-  /** With the rate of the sound. Otherwise each piece is converted by itself, which can be heard. */
+  /** With the rate of the audio. Otherwise each frame is converted by itself, which can be heard. */
   #contextFor(sampleRate: number): AudioContext {
     if (this.#context?.sampleRate === sampleRate) return this.#context;
     const before = this.#context;
-    // What is left of the sound before is still heard.
+    // What is left of the audio before is still heard.
     if (before) setTimeout(() => void before.close(), Math.max(0, this.#next - before.currentTime) * 1000 + 200);
     this.#playing.clear();
     this.#next = 0;

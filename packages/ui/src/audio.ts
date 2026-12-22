@@ -1,30 +1,30 @@
 // The microphone and the speaker of this browser.
 
-import type { Sound } from "@mixion/core";
+import type { AudioFrame } from "@mixion/core";
 
 export { apart, Speaker, stereoOf } from "@mixion/sdk/controls";
 
-const PIECE_SECONDS = 0.02;
+const FRAME_SECONDS = 0.02;
 
 /**
- * Runs beside the page, so a page that is busy makes no holes in the sound. It gives pieces of
+ * Runs beside the page, so a page that is busy makes no holes in the audio. It gives frames of
  * 20 ms, with the samples of all channels in turn.
  */
 const CAPTURE = `
 registerProcessor("capture", class extends AudioWorkletProcessor {
-  #piece = null; #at = 0;
+  #frame = null; #at = 0;
   process([input]) {
     const channels = input.length;
     if (channels === 0) return true;
-    const size = Math.round(sampleRate * ${PIECE_SECONDS}) * channels;
-    for (let frame = 0; frame < input[0].length; frame++) {
-      if (this.#piece?.length !== size) { this.#piece = new Int16Array(size); this.#at = 0; }
+    const size = Math.round(sampleRate * ${FRAME_SECONDS}) * channels;
+    for (let index = 0; index < input[0].length; index++) {
+      if (this.#frame?.length !== size) { this.#frame = new Int16Array(size); this.#at = 0; }
       for (let channel = 0; channel < channels; channel++) {
-        this.#piece[this.#at++] = Math.max(-1, Math.min(1, input[channel][frame])) * 32767;
+        this.#frame[this.#at++] = Math.max(-1, Math.min(1, input[channel][index])) * 32767;
       }
       if (this.#at === size) {
-        this.port.postMessage({ channels, samples: this.#piece }, [this.#piece.buffer]);
-        this.#piece = null;
+        this.port.postMessage({ channels, samples: this.#frame }, [this.#frame.buffer]);
+        this.#frame = null;
       }
     }
     return true;
@@ -36,7 +36,7 @@ export interface Microphone {
 }
 
 /** The browser asks the person the first time, and shows that the microphone is on. */
-export async function openMicrophone(onSound: (sound: Sound) => void, onLost: () => void): Promise<Microphone> {
+export async function openMicrophone(onAudio: (frame: AudioFrame) => void, onLost: () => void): Promise<Microphone> {
   if (!navigator.mediaDevices) throw new Error("The browser allows the microphone only with https, or on localhost");
   let media: MediaStream;
   try {
@@ -56,7 +56,7 @@ export async function openMicrophone(onSound: (sound: Sound) => void, onLost: ()
     await context.audioWorklet.addModule(address).finally(() => URL.revokeObjectURL(address));
     const capture = new AudioWorkletNode(context, "capture", { numberOfOutputs: 0 });
     const { sampleRate } = context;
-    capture.port.onmessage = ({ data }) => onSound({ sampleRate, ...data });
+    capture.port.onmessage = ({ data }) => onAudio({ sampleRate, ...data });
     context.createMediaStreamSource(media).connect(capture);
     await context.resume();
   } catch (error) {
@@ -73,7 +73,7 @@ function describe({ name, message }: DOMException): string {
   return name === "NotReadableError" ? "The microphone is used by another program" : message;
 }
 
-/** How loud a piece is, from 0 to 1, for a picture of it. */
+/** How loud a frame is, from 0 to 1, for a picture of it. */
 export function loudness(samples: Int16Array): number {
   let sum = 0;
   for (const sample of samples) sum += (sample / 32_768) ** 2;

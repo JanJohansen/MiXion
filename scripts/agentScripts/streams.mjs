@@ -17,7 +17,7 @@ const part = divide(["explorer", "recorder", "flow"], (name) => page?.screenshot
 const run = (...args) => {
   const child = spawn("bun", args, { cwd: root, env });
   child.text = "";
-  for (const stream of [child.stdout, child.stderr]) stream.on("data", (piece) => (child.text += piece));
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (child.text += chunk));
   started.push(child);
   return child;
 };
@@ -60,7 +60,7 @@ try {
     await row("outs.tone").getByRole("button", { name: "Receive" }).click();
     await row("outs.power").getByRole("button", { name: "Receive" }).click();
     await sleep(3200);
-    check("the rate of the sound", /\d+ a second, .*kB\/s/.test(await row("outs.tone").innerText()), (await row("outs.tone").innerText()).replace(/\s+/g, " "));
+    check("the rate of the audio", /\d+ a second, .*kB\/s/.test(await row("outs.tone").innerText()), (await row("outs.tone").innerText()).replace(/\s+/g, " "));
     check("records have their values", (await row("outs.power").locator("li").count()) >= 2);
     await page.screenshot({ path: `${here}/streams-explorer.png`, fullPage: true });
     await row("outs.story").getByRole("button", { name: "Stop" }).click();

@@ -8,7 +8,7 @@ export interface Mark {
   value: number | null;
 }
 export type Point = { time: number; value: number };
-/** A piece of a line without a hole in it. Its last value was true until `to`. */
+/** A part of a line without a hole in it. Its last value was true until `to`. */
 export type Part = { points: Point[]; to: number };
 
 /** Returns false if it tells nothing new. */

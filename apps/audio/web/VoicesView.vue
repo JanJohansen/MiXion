@@ -57,7 +57,7 @@ const chooseWay = (event: Event) => attempt(() => maker.value!.ins.divide.set((e
         </select>
       </label>
       <p class="dim">
-        Sentence by sentence, speech begins early, but a sound that a model puts before its first word comes in each of
+        Sentence by sentence, speech begins early, but noise that a model puts before its first word comes in each of
         them. Together, they sound more like one text. With everything at once, nothing is heard until all of it has
         been written. Each "Text to speech" in a flow can have its own choice.
       </p>

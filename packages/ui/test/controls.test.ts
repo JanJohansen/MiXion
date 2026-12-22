@@ -114,7 +114,7 @@ test("a control can receive a stream, until it stops or its area goes away", () 
     height: 100,
     show({ node }) {
       stop = node.listen("ins.video", (data) => seen.push(data), { maxLatencyMs: 100, onOpen: () => seen.push("open") });
-      node.listen("outs.sound", () => {
+      node.listen("outs.audio", () => {
         throw new Error("too loud");
       });
       node.listen("calls.video", () => {});
@@ -124,11 +124,11 @@ test("a control can receive a stream, until it stops or its area goes away", () 
   expect(problems.splice(0).join()).toContain("must be a port");
   open.get("ins.video")!.onOpen();
   open.get("ins.video")!.onData("a", {});
-  open.get("outs.sound")!.onData("b", {});
+  open.get("outs.audio")!.onData("b", {});
   expect([seen, problems]).toEqual([["open", "a"], ["too loud"]]);
   expect(open.get("ins.video")!.options).toEqual({ maxLatencyMs: 100 });
   stop();
-  expect([...open.keys()]).toEqual(["outs.sound"]);
+  expect([...open.keys()]).toEqual(["outs.audio"]);
   end();
   expect(open.size).toBe(0);
 });

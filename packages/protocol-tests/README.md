@@ -49,7 +49,7 @@ The result must be the same with any size of page. The pages are then read with 
 
 The header of a piece of a stream. `frame` and `data` are bytes, written as hexadecimal digits. Reading `frame` must give the other keys, and writing them must give exactly `frame`. If there is an `error`, reading must fail with this code.
 
-## sounds.json
+## audio.json
 
 The data of a piece of an `audio` stream, which comes after the header of the frame. `data` is bytes, written as hexadecimal digits. Reading it must give the other keys, and writing them must give exactly `data`. If there is an `error`, reading must fail with this code.
 

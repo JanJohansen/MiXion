@@ -1,13 +1,13 @@
 // The node "Text to speech" (DESIGN 14.11).
 
-import type { Sound } from "@mixion/core";
+import type { AudioFrame } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import type { ModelList, ReadyModel } from "@mixion/speech";
 import { leaveWithParent } from "./parent";
 import { Sentences, together } from "./sentences";
 import type { Divide, Voices } from "./voices";
 
-/** Sound is sent so long before it is to be heard. What has been sent can still be heard after `stop`. */
+/** Audio is sent so long before it is to be heard. What has been sent can still be heard after `stop`. */
 const AHEAD_MS = 400;
 const FRAME_MS = 40;
 /** It makes no more than this before it has been heard, in case somebody interrupts. */
@@ -15,7 +15,7 @@ const MOST_READY_MS = 20_000;
 const PAUSE_MS = 120;
 /** If nothing more comes, what there is of a sentence is read. */
 const QUIET_MS = 3000;
-/** In one go, when sentences are said together. With more than 30 seconds of sound, OmniVoice would divide it by itself. */
+/** In one go, when sentences are said together. With more than 30 seconds of audio, OmniVoice would divide it by itself. */
 const MOST_LETTERS = 400;
 /** With `first`, the rest is made when only this much can still be heard, even if more is being written. */
 const SOON_MS = 1500;
@@ -25,7 +25,7 @@ type Node = OwnedObject<DefinitionOf<"TextToSpeech@1">>;
 /** One text, which may still be being written. */
 interface Text {
   /** What has not been said yet. */
-  pieces: string[];
+  parts: string[];
   isComplete: boolean;
   /** Nothing has been added for a while, so it may be over. */
   isQuiet: boolean;
@@ -81,7 +81,7 @@ class Speaker {
       );
     });
     calls.say.handle(({ text }) => {
-      if (!outs.audio.isActive) throw new Error("Nobody receives the sound. Link it to a speaker");
+      if (!outs.audio.isActive) throw new Error("Nobody receives the audio. Link it to a speaker");
       this.#begin();
       this.#add(text);
       this.#complete();
@@ -113,16 +113,16 @@ class Speaker {
     if (!text) return;
     let last = this.#texts.at(-1);
     if (!last || last.isComplete) {
-      last = { pieces: [], isComplete: false, isQuiet: false, begun: performance.now() };
+      last = { parts: [], isComplete: false, isQuiet: false, begun: performance.now() };
       this.#texts.push(last);
       void this.#work();
     }
     last.isQuiet = false;
-    last.pieces.push(...this.#sentences.add(text));
+    last.parts.push(...this.#sentences.add(text));
     this.#wake();
     clearTimeout(this.#quietTimer);
     this.#quietTimer = setTimeout(() => {
-      last.pieces.push(...this.#sentences.end());
+      last.parts.push(...this.#sentences.end());
       last.isQuiet = true;
       this.#wake();
     }, QUIET_MS);
@@ -132,7 +132,7 @@ class Speaker {
     clearTimeout(this.#quietTimer);
     const last = this.#texts.at(-1);
     if (!last || last.isComplete) return;
-    last.pieces.push(...this.#sentences.end());
+    last.parts.push(...this.#sentences.end());
     last.isComplete = true;
     this.#wake();
   }
@@ -163,22 +163,22 @@ class Speaker {
   async #next(text: Text, isFirst: boolean, player: Player, signal: AbortSignal): Promise<string | null> {
     const wanted = this.node.ins.divide.value ?? "usual";
     const divide: Divide = wanted === "usual" ? this.voices.divide : wanted;
-    const { pieces } = text;
+    const { parts } = text;
     while (!signal.aborted) {
       let soon: ReturnType<typeof setTimeout> | undefined;
       const woken = new Promise<void>((resolve) => {
         this.#wake = resolve;
-        if (divide === "first" && pieces.length > 0) soon = setTimeout(resolve, Math.max(0, player.leftMs - SOON_MS) + 10);
+        if (divide === "first" && parts.length > 0) soon = setTimeout(resolve, Math.max(0, player.leftMs - SOON_MS) + 10);
       });
-      if (pieces.length > 0) {
+      if (parts.length > 0) {
         if (divide === "sentences" || (divide === "first" && isFirst)) {
           clearTimeout(soon);
-          return pieces.shift()!;
+          return parts.shift()!;
         }
-        const isEnough = text.isComplete || text.isQuiet || pieces.join(" ").length >= MOST_LETTERS;
+        const isEnough = text.isComplete || text.isQuiet || parts.join(" ").length >= MOST_LETTERS;
         if (isEnough || (divide === "first" && player.leftMs <= SOON_MS)) {
           clearTimeout(soon);
-          return together(pieces, MOST_LETTERS);
+          return together(parts, MOST_LETTERS);
         }
       } else if (text.isComplete) return null;
       await woken;
@@ -199,16 +199,16 @@ class Speaker {
     let problem = "";
     try {
       for (let isFirst = true; ; isFirst = false) {
-        const piece = await this.#next(text, isFirst, player, signal);
-        if (piece === null) break;
+        const part = await this.#next(text, isFirst, player, signal);
+        if (part === null) break;
         const voice = this.voices.choose(this.node.ins.voice.value);
         while (model && !signal.aborted) {
-          let hasSound = false;
+          let hasAudio = false;
           try {
-            for await (const sound of model.speak(piece, voice, signal)) {
-              hasSound = true;
+            for await (const frame of model.speak(part, voice, signal)) {
+              hasAudio = true;
               this.node.outs.usedModel.set(model.name);
-              await player.add(sound);
+              await player.add(frame);
             }
             break;
           } catch (error) {
@@ -217,7 +217,7 @@ class Speaker {
             failed.add(model.id);
             // Another one says the same sentence, but not if a part of it has been heard.
             model = await this.models.use(this.node.ins.model.value, { except: failed }).catch(() => null);
-            if (hasSound) break;
+            if (hasAudio) break;
           }
         }
         if (!model) break;
@@ -230,13 +230,13 @@ class Speaker {
   }
 }
 
-/** Sends sound a little before it is to be heard, so that it can be stopped at any time. */
+/** Sends audio a little before it is to be heard, so that it can be stopped at any time. */
 class Player {
-  readonly #ready: Sound[] = [];
+  readonly #ready: AudioFrame[] = [];
   #readyMs = 0;
   #isComplete = false;
   #hasBegun = false;
-  #format: Pick<Sound, "sampleRate" | "channels"> = { sampleRate: 24_000, channels: 1 };
+  #format: Pick<AudioFrame, "sampleRate" | "channels"> = { sampleRate: 24_000, channels: 1 };
   /** When what is sent next is to be heard. */
   #at = 0;
   #wake = () => {};
@@ -257,9 +257,9 @@ class Player {
   }
 
   /** Waits if there is much already. */
-  async add(sound: Sound): Promise<void> {
-    if (sound.samples.length === 0) return;
-    const { sampleRate, channels, samples } = sound;
+  async add(frame: AudioFrame): Promise<void> {
+    if (frame.samples.length === 0) return;
+    const { sampleRate, channels, samples } = frame;
     this.#format = { sampleRate, channels };
     const size = Math.round((sampleRate * FRAME_MS) / 1000) * channels;
     for (let at = 0; at < samples.length; at += size) {

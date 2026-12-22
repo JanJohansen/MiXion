@@ -9,7 +9,7 @@
     "./updates.json": "./updates.json",
     "./history.json": "./history.json",
     "./frames.json": "./frames.json",
-    "./sounds.json": "./sounds.json",
+    "./audio.json": "./audio.json",
     "./pictures.json": "./pictures.json"
   }
 }

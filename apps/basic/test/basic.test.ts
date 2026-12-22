@@ -15,7 +15,7 @@ function serve(answer: (request: any) => Response | Promise<Response>) {
 }
 const stream = (...events: unknown[]) =>
   new Response(events.map((event) => `data: ${typeof event === "string" ? event : JSON.stringify(event)}\n\n`).join(""));
-const piece = (delta: object, finish_reason: string | null = null) => ({ choices: [{ delta, finish_reason }] });
+const chunk = (delta: object, finish_reason: string | null = null) => ({ choices: [{ delta, finish_reason }] });
 
 async function ask(url: string, { instructions = "", signal = new AbortController().signal, format = "openai" as const, rest = {} as Partial<Question> } = {}) {
   const got = { text: "", thinking: "", usage: {} as { input?: number; output?: number; seconds?: number } };
@@ -48,16 +48,16 @@ async function ask(url: string, { instructions = "", signal = new AbortControlle
   return got;
 }
 
-test("the conversation is sent, and the answer comes in pieces", async () => {
+test("the conversation is sent, and the answer comes in chunks", async () => {
   const requests: any[] = [];
   const url = serve((request) => {
     requests.push(request);
     return stream(
-      piece({ role: "assistant", content: "" }),
-      piece({ reasoning_content: "Let me " }),
-      piece({ reasoning: "think" }),
-      piece({ content: "Blå" }),
-      piece({ content: "bær" }, "stop"),
+      chunk({ role: "assistant", content: "" }),
+      chunk({ reasoning_content: "Let me " }),
+      chunk({ reasoning: "think" }),
+      chunk({ content: "Blå" }),
+      chunk({ content: "bær" }, "stop"),
       { choices: [], usage: { prompt_tokens: 7, completion_tokens: 3 } },
       "[DONE]",
     );
@@ -80,7 +80,7 @@ test("the conversation is sent, and the answer comes in pieces", async () => {
 
 test("pictures are sent to a model that can see, and the level of thinking only if one is chosen", async () => {
   const requests: any[] = [];
-  const url = serve((request) => (requests.push(request), stream(piece({ content: "A cat" }, "stop"), "[DONE]")));
+  const url = serve((request) => (requests.push(request), stream(chunk({ content: "A cat" }, "stop"), "[DONE]")));
   const messages = [
     { role: "user", text: "What is this?", time: 1, pictures: ["a.png", "gone.png"] },
     { role: "assistant", text: "A dog", time: 2 },
@@ -112,9 +112,9 @@ test("the time that the model takes to write is measured, without the time befor
     return new Response(
       new ReadableStream({
         async start(controller) {
-          controller.enqueue(encode(piece({ role: "assistant", content: "" })));
+          controller.enqueue(encode(chunk({ role: "assistant", content: "" })));
           await Bun.sleep(400);
-          controller.enqueue(encode(piece({ content: "a" })));
+          controller.enqueue(encode(chunk({ content: "a" })));
           await Bun.sleep(100);
           controller.enqueue(encode({ choices: [], usage: { prompt_tokens: 1, completion_tokens: 2 } }));
           controller.enqueue(new TextEncoder().encode("data: [DONE]\n\n"));
@@ -132,9 +132,9 @@ test("what goes wrong is told in words", async () => {
   const fails = (answer: () => Response) => expect(ask(serve(answer))).rejects;
   await fails(() => Response.json({ error: { message: "context is too long" } }, { status: 400 })).toThrow("context is too long");
   await fails(() => new Response("", { status: 502 })).toThrow("answered 502");
-  await fails(() => stream(piece({ content: "a" }), { error: { message: "out of memory" } })).toThrow("out of memory");
-  await fails(() => stream(piece({ content: "a" }))).toThrow("was lost");
-  await fails(() => stream(piece({ content: "a" }, "length"), "[DONE]")).toThrow("too long");
+  await fails(() => stream(chunk({ content: "a" }), { error: { message: "out of memory" } })).toThrow("out of memory");
+  await fails(() => stream(chunk({ content: "a" }))).toThrow("was lost");
+  await fails(() => stream(chunk({ content: "a" }, "length"), "[DONE]")).toThrow("too long");
   await expect(ask("http://127.0.0.1:1", { format: "anthropic" as never })).rejects.toThrow("anthropic");
 });
 
@@ -155,7 +155,7 @@ test("an answer ends when it is stopped", async () => {
     () =>
       new Response(
         new ReadableStream({
-          start: (controller) => controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(piece({ content: "a" }))}\n\n`)),
+          start: (controller) => controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(chunk({ content: "a" }))}\n\n`)),
           cancel: () => void (isGone = true),
         }),
       ),

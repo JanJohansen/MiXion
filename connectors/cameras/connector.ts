@@ -1,11 +1,11 @@
-// Shares each camera in the settings, with its video and sound, which are only asked for while somebody
+// Shares each camera in the settings, with its video and audio, which are only asked for while somebody
 // watches or listens (DESIGN 14.15).
 
-import { MAX_FRAME_BYTES, type Picture, type Sound } from "@mixion/core";
+import { MAX_FRAME_BYTES, type Picture, type AudioFrame } from "@mixion/core";
 import type { Hub } from "@mixion/sdk";
 import { H264Pictures } from "./h264";
 import { addressOf, Refused, RtspSession, type Track } from "./rtsp";
-import { type SoundDecoder, soundDecoderFor } from "./sound";
+import { type AudioDecoder, audioDecoderFor } from "./audio";
 import { CAMERA } from "./types";
 
 export interface CameraSettings {
@@ -29,7 +29,7 @@ interface StreamOut<T> {
 
 interface Outs {
   video: StreamOut<Picture>;
-  audio: StreamOut<Sound>;
+  audio: StreamOut<AudioFrame>;
   error: { set(value: string): void };
 }
 
@@ -109,7 +109,7 @@ class Camera {
     const { user = "", password = "" } = this.#settings;
     const session = await RtspSession.connect(this.#address!, { user, password }, signal);
     const ended = new Promise<Error>((resolve) => (session.onClose = resolve));
-    let sound: SoundDecoder | null = null;
+    let decoding: AudioDecoder | null = null;
     let watchdog: ReturnType<typeof setInterval> | undefined;
     try {
       const tracks = await session.describe();
@@ -130,19 +130,19 @@ class Camera {
       );
       await session.setUp(video, (packet) => pictures.add(packet));
 
-      let soundProblem = "";
+      let audioError = "";
       const audio = tracks.find(({ kind }) => kind === "audio");
       if (audio) {
-        const decoder = await soundDecoderFor(audio, (piece) => this.#outs.audio.write(piece));
-        if ("problem" in decoder) soundProblem = decoder.problem;
+        const decoder = await audioDecoderFor(audio, (frame) => this.#outs.audio.write(frame));
+        if ("problem" in decoder) audioError = decoder.problem;
         else {
-          sound = decoder;
+          decoding = decoder;
           // Only decoded while somebody listens.
           await session.setUp(audio, (packet) => this.#wanted.audio && decoder.add(packet));
         }
       }
       await session.play();
-      this.#outs.error.set(soundProblem);
+      this.#outs.error.set(audioError);
       watchdog = setInterval(() => {
         if (Date.now() - lastAt > this.#options.silentMs) session.close(new Error("The camera sends no pictures"));
       }, Math.min(1000, this.#options.silentMs / 2));
@@ -150,7 +150,7 @@ class Camera {
       if (!signal.aborted) throw error;
     } finally {
       clearInterval(watchdog);
-      sound?.stop();
+      decoding?.stop();
       session.close();
     }
   }

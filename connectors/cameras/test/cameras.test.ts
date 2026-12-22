@@ -1,11 +1,11 @@
 import { afterAll, expect, test } from "bun:test";
-import { Broker, isWhole, type Picture, type Sound } from "@mixion/core";
+import { Broker, isWhole, type Picture, type AudioFrame } from "@mixion/core";
 import { createHub, type Hub } from "@mixion/sdk";
 import { type CameraSettings, startConnector } from "../connector";
 import { H264Pictures } from "../h264";
 import { addressOf, parseSdp, type Packet } from "../rtsp";
-import { adtsHeader, configOf, piecesOf, soundDecoderFor } from "../sound";
-import { FakeCamera, type FakeOptions, PASSWORD, PICTURES, rtp, SOUND, USER } from "./fake";
+import { adtsHeader, audioDecoderFor, configOf, framesOf } from "../audio";
+import { FakeCamera, type FakeOptions, PASSWORD, PICTURES, rtp, AUDIO, USER } from "./fake";
 
 const cleanUps: (() => void)[] = [];
 afterAll(() => cleanUps.forEach((cleanUp) => cleanUp()));
@@ -33,12 +33,12 @@ function packetsOf(pictures: Uint8Array[][]): Packet[] {
   pictures.forEach((parts, index) => {
     const payloads = parts.flatMap((part) => {
       if (part.length <= 1200) return [part];
-      const pieces: Uint8Array[] = [];
+      const fragments: Uint8Array[] = [];
       for (let at = 1; at < part.length; at += 1200) {
         const header = (at === 1 ? 0x80 : 0) | (at + 1200 >= part.length ? 0x40 : 0) | (part[0]! & 0x1f);
-        pieces.push(Buffer.concat([Uint8Array.of((part[0]! & 0xe0) | 28, header), part.subarray(at, at + 1200)]));
+        fragments.push(Buffer.concat([Uint8Array.of((part[0]! & 0xe0) | 28, header), part.subarray(at, at + 1200)]));
       }
-      return pieces;
+      return fragments;
     });
     payloads.forEach((payload, at) =>
       packets.push({ marker: at === payloads.length - 1, sequence: sequence++, timestamp: index * 9000, payload }),
@@ -142,21 +142,21 @@ test("AAC is decoded into samples", async () => {
   const config = configOf("1408");
   expect(config).toEqual({ profile: 2, rateIndex: 8, channels: 1 });
   expect([...adtsHeader(config, 100)]).toEqual([0xff, 0xf1, 0x60, 0x40, 0x0d, 0x7f, 0xfc]);
-  const sounds: Sound[] = [];
+  const frames: AudioFrame[] = [];
   const track = { kind: "audio", codec: "MPEG4-GENERIC", payload: 97, clockRate: 16_000, channels: 1, control: "" } as const;
-  const decoder = await soundDecoderFor({ ...track, fmtp: { mode: "AAC-hbr", config: "1408" } }, (sound) => sounds.push(sound));
+  const decoder = await audioDecoderFor({ ...track, fmtp: { mode: "AAC-hbr", config: "1408" } }, (frame) => frames.push(frame));
   if ("problem" in decoder) throw new Error(decoder.problem);
-  // Two pieces in one packet, as some cameras send them.
-  const [first, second] = [SOUND[3]!, SOUND[4]!];
+  // Two frames in one packet, as some cameras send them.
+  const [first, second] = [AUDIO[3]!, AUDIO[4]!];
   const header = Uint8Array.of(0, 32, first.length >> 5, (first.length & 0x1f) << 3, second.length >> 5, (second.length & 0x1f) << 3);
-  expect(piecesOf(Buffer.concat([header, first, second]), 13, 3, 3)).toEqual([first, second]);
-  for (const piece of SOUND.slice(0, 10)) {
-    const head = Uint8Array.of(0, 16, piece.length >> 5, (piece.length & 0x1f) << 3);
-    decoder.add({ marker: true, sequence: 0, timestamp: 0, payload: Buffer.concat([head, piece]) });
+  expect(framesOf(Buffer.concat([header, first, second]), 13, 3, 3)).toEqual([first, second]);
+  for (const frame of AUDIO.slice(0, 10)) {
+    const head = Uint8Array.of(0, 16, frame.length >> 5, (frame.length & 0x1f) << 3);
+    decoder.add({ marker: true, sequence: 0, timestamp: 0, payload: Buffer.concat([head, frame]) });
   }
   decoder.stop();
-  const samples = sounds.flatMap(({ samples }) => [...samples]);
-  expect(sounds[0]).toMatchObject({ sampleRate: 16_000, channels: 1 });
+  const samples = frames.flatMap(({ samples }) => [...samples]);
+  expect(frames[0]).toMatchObject({ sampleRate: 16_000, channels: 1 });
   expect(samples.length).toBeGreaterThan(8 * 1024);
   // The tone of ffmpeg's sine is at 1/8 of the loudest.
   const loudest = Math.max(...samples.slice(4096).map(Math.abs));
@@ -164,19 +164,19 @@ test("AAC is decoded into samples", async () => {
   expect(loudest).toBeLessThan(5000);
 });
 
-test("G.711 is understood, and other sound is told", async () => {
-  const sounds: Sound[] = [];
+test("G.711 is understood, and other audio is told", async () => {
+  const frames: AudioFrame[] = [];
   const track = { kind: "audio", payload: 8, clockRate: 8000, channels: 1, fmtp: {}, control: "" } as const;
-  const alaw = await soundDecoderFor({ ...track, codec: "PCMA" }, (sound) => sounds.push(sound));
-  const ulaw = await soundDecoderFor({ ...track, codec: "PCMU" }, (sound) => sounds.push(sound));
+  const alaw = await audioDecoderFor({ ...track, codec: "PCMA" }, (frame) => frames.push(frame));
+  const ulaw = await audioDecoderFor({ ...track, codec: "PCMU" }, (frame) => frames.push(frame));
   if ("problem" in alaw || "problem" in ulaw) throw new Error("Not understood");
   alaw.add({ marker: true, sequence: 0, timestamp: 0, payload: Uint8Array.of(0xd5, 0x55, 0x2a, 0xaa) });
   ulaw.add({ marker: true, sequence: 0, timestamp: 0, payload: Uint8Array.of(0xff, 0x7f, 0x00, 0x80) });
-  expect(sounds.map(({ samples }) => [...samples])).toEqual([
+  expect(frames.map(({ samples }) => [...samples])).toEqual([
     [8, -8, -32256, 32256],
     [0, 0, -32124, 32124],
   ]);
-  const other = await soundDecoderFor({ ...track, codec: "MPEG4-LATM" }, () => {});
+  const other = await audioDecoderFor({ ...track, codec: "MPEG4-LATM" }, () => {});
   expect("problem" in other && other.problem).toContain("MPEG4-LATM");
 });
 
@@ -238,13 +238,13 @@ test.concurrent("the camera is only connected while somebody watches, and sends 
   expect(camera.asked.slice(0, 5)).toEqual(["DESCRIBE", "DESCRIBE", "SETUP", "SETUP", "PLAY"]);
 });
 
-test.concurrent("the sound of the camera comes as samples while somebody listens", async () => {
+test.concurrent("the audio of the camera comes as samples while somebody listens", async () => {
   const { user, camera } = await start();
-  const sounds: Sound[] = [];
-  const stop = audio(user).listen((sound: Sound) => sounds.push(sound));
-  await until(() => sounds.length >= 5);
-  expect(sounds[0]).toMatchObject({ sampleRate: 16_000, channels: 1 });
-  expect(sounds[0]!.samples.length).toBe(1024);
+  const frames: AudioFrame[] = [];
+  const stop = audio(user).listen((frame: AudioFrame) => frames.push(frame));
+  await until(() => frames.length >= 5);
+  expect(frames[0]).toMatchObject({ sampleRate: 16_000, channels: 1 });
+  expect(frames[0]!.samples.length).toBe(1024);
   stop();
   await until(() => camera.asked.includes("TEARDOWN"));
 });
@@ -252,9 +252,9 @@ test.concurrent("the sound of the camera comes as samples while somebody listens
 test.concurrent("Basic, G.711 and a camera that needs no password", async () => {
   for (const options of [{ login: "basic", audio: "pcma" }, { login: "none", audio: "none" }] as FakeOptions[]) {
     const { user } = await start(options);
-    let [pictures, sounds] = [0, 0];
-    const stops = [video(user).listen(() => pictures++), audio(user).listen(() => sounds++)];
-    await until(() => pictures >= 3 && (options.audio === "none" || sounds >= 3));
+    let [pictures, frames] = [0, 0];
+    const stops = [video(user).listen(() => pictures++), audio(user).listen(() => frames++)];
+    await until(() => pictures >= 3 && (options.audio === "none" || frames >= 3));
     stops.forEach((stop) => stop());
   }
 });

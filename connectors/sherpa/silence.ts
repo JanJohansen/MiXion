@@ -14,13 +14,13 @@ const FADE_MS = 5;
 
 export function startWithSilence({ samples, sampleRate }: Samples): Samples {
   const size = Math.round(sampleRate / 100);
-  const levels = Array.from({ length: Math.floor(samples.length / size) }, (_, piece) =>
-    Math.sqrt(samples.subarray(piece * size, (piece + 1) * size).reduce((sum, sample) => sum + sample ** 2, 0) / size),
+  const levels = Array.from({ length: Math.floor(samples.length / size) }, (_, frame) =>
+    Math.sqrt(samples.subarray(frame * size, (frame + 1) * size).reduce((sum, sample) => sum + sample ** 2, 0) / size),
   );
   const loudest = levels.reduce((most, level) => Math.max(most, level), 0);
-  const isSpeech = (piece: number) => levels[piece]! > loudest / 20;
+  const isSpeech = (frame: number) => levels[frame]! > loudest / 20;
   // Two in a row, so that a click does not count.
-  const first = levels.findIndex((_, piece) => piece + 1 < levels.length && isSpeech(piece) && isSpeech(piece + 1));
+  const first = levels.findIndex((_, frame) => frame + 1 < levels.length && isSpeech(frame) && isSpeech(frame + 1));
   if (first < 0) return { samples, sampleRate };
   const of = (ms: number) => Math.round((ms / 1000) * sampleRate);
   const from = Math.max(0, first * size - of(BEFORE_MS));

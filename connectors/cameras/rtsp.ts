@@ -1,5 +1,5 @@
 // Talks RTSP with a camera (DESIGN 14.15): it asks what the camera sends, and has the pictures and the
-// sound sent over the same TCP connection, where nothing is lost on the way.
+// audio sent over the same TCP connection, where nothing is lost on the way.
 
 import { createHash } from "node:crypto";
 import { connect, type Socket } from "node:net";
@@ -296,7 +296,7 @@ export function authorizationFor(challenge: string, { user, password }: Login): 
   return () => basic;
 }
 
-/** The tracks with video or sound. */
+/** The tracks with video or audio. */
 export function parseSdp(sdp: string, base: string): Track[] {
   const tracks: Track[] = [];
   let sessionControl = "";

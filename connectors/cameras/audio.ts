@@ -1,43 +1,43 @@
-// Makes samples of 16 bits from the sound of a camera (DESIGN 14.15), so that flows and audio models can
+// Makes samples of 16 bits from the audio of a camera (DESIGN 14.15), so that flows and audio models can
 // use it. AAC is decoded with FAAD2, which has the licence GPL-2.0, and G.711 here.
 
-import type { Sound } from "@mixion/core";
+import type { AudioFrame } from "@mixion/core";
 import type { Packet, Track } from "./rtsp";
 
-export interface SoundDecoder {
+export interface AudioDecoder {
   add(packet: Packet): void;
   stop(): void;
 }
 
-/** With a `problem` instead, if the sound cannot be understood. */
-export async function soundDecoderFor(track: Track, onSound: (sound: Sound) => void): Promise<SoundDecoder | { problem: string }> {
+/** With a `problem` instead, if the audio cannot be understood. */
+export async function audioDecoderFor(track: Track, onAudio: (frame: AudioFrame) => void): Promise<AudioDecoder | { problem: string }> {
   if (track.codec === "PCMA" || track.codec === "PCMU") {
     const table = track.codec === "PCMA" ? A_LAW : MU_LAW;
     return {
       add: ({ payload }) =>
-        onSound({ sampleRate: track.clockRate, channels: track.channels, samples: Int16Array.from(payload, (byte) => table[byte]!) }),
+        onAudio({ sampleRate: track.clockRate, channels: track.channels, samples: Int16Array.from(payload, (byte) => table[byte]!) }),
       stop: () => {},
     };
   }
-  if (track.codec === "MPEG4-GENERIC" && /^aac-hbr$/i.test(track.fmtp.mode ?? "")) return await aacDecoder(track, onSound);
-  return { problem: `Its sound is ${track.codec || "of a kind"} that cannot be understood yet, so only the pictures come` };
+  if (track.codec === "MPEG4-GENERIC" && /^aac-hbr$/i.test(track.fmtp.mode ?? "")) return await aacDecoder(track, onAudio);
+  return { problem: `Its audio is ${track.codec || "of a kind"} that cannot be understood yet, so only the pictures come` };
 }
 
 const SAMPLE_RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
 
-/** What the camera tells in `config`, which the decoder needs in front of each piece. */
+/** What the camera tells in `config`, which the decoder needs in front of each frame. */
 export function configOf(hex: string): { profile: number; rateIndex: number; channels: number } {
   const bytes = Buffer.from(hex, "hex");
-  if (bytes.length < 2) throw new Error("The sound has no config");
+  if (bytes.length < 2) throw new Error("The audio has no config");
   const bits = (bytes[0]! << 8) | bytes[1]!;
   const profile = bits >> 11;
   const rateIndex = (bits >> 7) & 0x0f;
   const channels = (bits >> 3) & 0x0f;
-  if (rateIndex >= SAMPLE_RATES.length || profile === 0 || profile > 4) throw new Error(`The sound has a config that is not known (${hex})`);
+  if (rateIndex >= SAMPLE_RATES.length || profile === 0 || profile > 4) throw new Error(`The audio has a config that is not known (${hex})`);
   return { profile, rateIndex, channels };
 }
 
-/** The header of 7 bytes that a stream of AAC has before each piece (ADTS). */
+/** The header of 7 bytes that a stream of AAC has before each frame (ADTS). */
 export function adtsHeader({ profile, rateIndex, channels }: ReturnType<typeof configOf>, size: number): Uint8Array {
   const length = size + 7;
   return Uint8Array.of(
@@ -51,8 +51,8 @@ export function adtsHeader({ profile, rateIndex, channels }: ReturnType<typeof c
   );
 }
 
-/** The pieces of AAC in one RTP packet, after their headers (RFC 3640). */
-export function piecesOf(payload: Uint8Array, sizeLength: number, indexLength: number, indexDeltaLength: number): Uint8Array[] {
+/** The frames of AAC in one RTP packet, after their headers (RFC 3640). */
+export function framesOf(payload: Uint8Array, sizeLength: number, indexLength: number, indexDeltaLength: number): Uint8Array[] {
   if (payload.length < 2) return [];
   const headerBits = (payload[0]! << 8) | payload[1]!;
   const headerBytes = Math.ceil(headerBits / 8);
@@ -67,18 +67,18 @@ export function piecesOf(payload: Uint8Array, sizeLength: number, indexLength: n
     sizes.push(read(sizeLength));
     read(sizes.length === 1 ? indexLength : indexDeltaLength);
   }
-  const pieces: Uint8Array[] = [];
+  const frames: Uint8Array[] = [];
   let at = 2 + headerBytes;
   for (const size of sizes) {
-    // A piece in several packets is not used by cameras, which send short pieces.
+    // A frame in several packets is not used by cameras, which send short frames.
     if (at + size > payload.length) break;
-    pieces.push(payload.subarray(at, at + size));
+    frames.push(payload.subarray(at, at + size));
     at += size;
   }
-  return pieces;
+  return frames;
 }
 
-async function aacDecoder(track: Track, onSound: (sound: Sound) => void): Promise<SoundDecoder | { problem: string }> {
+async function aacDecoder(track: Track, onAudio: (frame: AudioFrame) => void): Promise<AudioDecoder | { problem: string }> {
   let config: ReturnType<typeof configOf>;
   try {
     config = configOf(track.fmtp.config ?? "");
@@ -94,15 +94,15 @@ async function aacDecoder(track: Track, onSound: (sound: Sound) => void): Promis
   return {
     add({ payload }) {
       if (isStopped) return;
-      for (const piece of piecesOf(payload, sizeLength, indexLength, indexDeltaLength)) {
-        const framed = new Uint8Array(7 + piece.length);
-        framed.set(adtsHeader(config, piece.length));
-        framed.set(piece, 7);
+      for (const frame of framesOf(payload, sizeLength, indexLength, indexDeltaLength)) {
+        const framed = new Uint8Array(7 + frame.length);
+        framed.set(adtsHeader(config, frame.length));
+        framed.set(frame, 7);
         let decoded: { channelData: Float32Array[]; sampleRate: number };
         try {
           decoded = faad.decode(framed);
         } catch {
-          // A damaged piece. The next one comes in less than 0.1 seconds.
+          // A damaged frame. The next one comes in less than 0.1 seconds.
           continue;
         }
         const { channelData, sampleRate } = decoded;
@@ -119,7 +119,7 @@ async function aacDecoder(track: Track, onSound: (sound: Sound) => void): Promis
             samples[index * channels + channel] = Math.round(Math.max(-1, Math.min(1, value)) * 32_767);
           }
         }
-        onSound({ sampleRate: sampleRate / step, channels, samples });
+        onAudio({ sampleRate: sampleRate / step, channels, samples });
       }
     },
     stop() {

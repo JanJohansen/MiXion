@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { apart, loudness, stereoOf } from "../src/sound";
+import { apart, loudness, stereoOf } from "../src/audio";
 
 test("channels are taken apart", () => {
   expect(apart(Int16Array.from([16_384, -16_384, 0, 8192]), 2).map((channel) => [...channel])).toEqual([

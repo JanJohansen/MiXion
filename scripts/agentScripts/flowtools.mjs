@@ -44,7 +44,7 @@ createServer(async (request, response) => {
   if (request.url !== "/v1/chat/completions") return response.writeHead(404).end();
   if (request.headers.authorization !== `Bearer ${KEY}`) return response.writeHead(401).end();
   let body = "";
-  for await (const piece of request) body += piece;
+  for await (const chunk of request) body += chunk;
   const { messages, tools = [] } = JSON.parse(body);
   const at = messages.findLastIndex(({ role }) => role === "user");
   const question = textOf(messages[at].content);
@@ -68,7 +68,7 @@ createServer(async (request, response) => {
 async function start() {
   mixion = spawn("bun", ["mixion", "start", "--port", "7498", "--hub-port", "7499", "--data", data], { cwd: root, env });
   mixion.text = "";
-  for (const stream of [mixion.stdout, mixion.stderr]) stream.on("data", (piece) => ((mixion.text += piece), (log += piece)));
+  for (const stream of [mixion.stdout, mixion.stderr]) stream.on("data", (chunk) => ((mixion.text += chunk), (log += chunk)));
   while (!mixion.text.includes("Open http")) await sleep(100);
 }
 function kill() {

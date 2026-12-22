@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Receives a stream when somebody asks for it, since what makes it only works while somebody does.
-import type { Json, Picture, PortType, Sound, StreamType } from "@mixion/core";
+import type { Json, Picture, PortType, AudioFrame, StreamType } from "@mixion/core";
 import type { RemoteObject } from "@mixion/sdk";
 import { showVideo, type VideoView } from "@mixion/sdk/controls";
 import { onScopeDispose, ref, shallowRef } from "vue";
@@ -22,7 +22,7 @@ const problem = ref("");
 const text = ref("");
 const records = shallowRef<{ key: number; time: number; value: Json }[]>([]);
 const rate = ref("");
-/** Of sound and video. */
+/** Of audio and video. */
 const format = ref("");
 const screen = ref<HTMLElement>();
 let view: VideoView | null = null;
@@ -51,7 +51,7 @@ function onData(data: unknown, { time, start }: { time: number; start: boolean }
       );
       return view.show(picture);
     }
-    const { sampleRate, channels, samples } = data as Sound;
+    const { sampleRate, channels, samples } = data as AudioFrame;
     bytes += samples.byteLength;
     format.value = `${formatNumber(sampleRate / 1000)} kHz, ${channels === 1 ? "one channel" : `${channels} channels`}`;
   }

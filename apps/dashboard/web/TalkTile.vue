@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A button to talk with one agent, and its latest answer (DESIGN 14.11). The button fills the tile until
 // there is something to read.
-import { SETTINGS_URL, soundName } from "@mixion/ui/frame";
+import { SETTINGS_URL, stationName } from "@mixion/ui/frame";
 import Icon from "@mixion/ui/Icon.vue";
 import { useTalk } from "@mixion/ui/talk";
 import TalkAnswer from "@mixion/ui/TalkAnswer.vue";
@@ -10,7 +10,7 @@ import { computed, ref } from "vue";
 import TileHead from "./TileHead.vue";
 
 const props = defineProps<{ agent: string; icon: string; name: string }>();
-const talk = useTalk(() => props.agent, () => soundName.value || `A tile for ${props.name}`);
+const talk = useTalk(() => props.agent, () => stationName.value || `A tile for ${props.name}`);
 const { isThere, station, session, isSpeaking, canRenew, hush, renew, handOver } = talk;
 
 const isHeld = ref(false);

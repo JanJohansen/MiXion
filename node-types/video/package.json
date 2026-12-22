@@ -2,7 +2,7 @@
   "name": "@mixion/node-types-video",
   "version": "0.1.0",
   "private": true,
-  "description": "Pictures and sound from a camera on a node in a flow",
+  "description": "Pictures and audio from a camera on a node in a flow",
   "type": "module",
   "exports": "./index.ts",
   "dependencies": {

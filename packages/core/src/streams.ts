@@ -40,7 +40,7 @@ export interface StreamContext {
   mayRead(by: Identity, object: string): boolean;
 }
 
-/** Sound that is later than this is worse than a hole. The receiver can choose another limit. */
+/** Audio that is later than this is worse than a hole. The receiver can choose another limit. */
 export const LATENCY_MS = 500;
 /** Above this, nobody can say how late it will be. */
 export const MOST_WAITING = 8 * 1024 * 1024;
@@ -182,7 +182,7 @@ export class Streams {
         continue;
       }
       if (isLate) reader.isSkipping = true;
-      // Sound can go on anywhere, but a picture may need the ones before.
+      // Audio can go on anywhere, but a picture may need the ones before.
       else if (source.type.type === "audio" || start) reader.isSkipping = false;
       if (reader.isSkipping || sent.has(reader.session)) continue;
       sent.add(reader.session);

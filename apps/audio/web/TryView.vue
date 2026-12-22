@@ -36,7 +36,7 @@ function say(words: string) {
 }
 function readText() {
   line.value!.hush();
-  void line.value!.station.allowSound();
+  void line.value!.station.allowAudio();
   say(text.value);
 }
 const chooseVoice = () => line.value?.mouth.ins.voice.set(voice.value || null);

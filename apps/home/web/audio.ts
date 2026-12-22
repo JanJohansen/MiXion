@@ -2,8 +2,8 @@
 
 import type { Hub } from "@mixion/sdk";
 import { browserName } from "@mixion/ui/connect";
-import { hasSound, soundName, soundVolume } from "@mixion/ui/frame";
-import { openMicrophone } from "@mixion/ui/sound";
+import { hasAudio, stationName, audioVolume } from "@mixion/ui/frame";
+import { openMicrophone } from "@mixion/ui/audio";
 import { shareStation, type Station } from "@mixion/ui/station";
 import { computed, ref, shallowRef, watch } from "vue";
 
@@ -14,9 +14,9 @@ const SOON_MS = 500;
 const SOON_TRIES = 6;
 const LATER_MS = 3000;
 
-export const nameOfSound = computed(() => soundName.value || browserName());
+export const nameOfStation = computed(() => stationName.value || browserName());
 
-export function createSound(hub: Hub) {
+export function createAudio(hub: Hub) {
   const station = shallowRef<Station | null>(null);
   const problem = ref("");
   /** Counts, so that what was begun before it was turned off does not go on. */
@@ -26,10 +26,10 @@ export function createSound(hub: Hub) {
     const mine = ++turn;
     for (let tries = 0; mine === turn; tries++) {
       try {
-        const shared = await shareStation(hub, { key: KEY, name: nameOfSound.value, ins: { volume: soundVolume.value } });
+        const shared = await shareStation(hub, { key: KEY, name: nameOfStation.value, ins: { volume: audioVolume.value } });
         if (mine !== turn) return void shared.close();
         // A flow can change it too.
-        shared.object.ins.volume.onChange((volume) => (soundVolume.value = volume ?? 100));
+        shared.object.ins.volume.onChange((volume) => (audioVolume.value = volume ?? 100));
         station.value = shared;
         problem.value = "";
         return;
@@ -56,15 +56,15 @@ export function createSound(hub: Hub) {
   const isIn = ref(hub.status === "online");
   hub.onStatus((status) => (isIn.value ||= status === "online"));
   watch(
-    () => isIn.value && hasSound.value,
+    () => isIn.value && hasAudio.value,
     (isWanted) => {
       stop();
       if (isWanted) void start();
     },
     { immediate: true },
   );
-  watch(nameOfSound, (name) => void station.value?.object.rename({ name }));
-  watch(soundVolume, (volume) => {
+  watch(nameOfStation, (name) => void station.value?.object.rename({ name }));
+  watch(audioVolume, (volume) => {
     const { ins } = station.value?.object ?? {};
     if (ins && ins.volume.value !== volume) void ins.volume.set(volume);
   });
@@ -73,7 +73,7 @@ export function createSound(hub: Hub) {
     station,
     problem,
     /** Browsers are silent until somebody has pressed something, here or in an app. */
-    allow: () => void station.value?.allowSound(),
+    allow: () => void station.value?.allowAudio(),
     /** Asks the browser now, so that it does not ask when somebody begins to speak. */
     async ask(): Promise<void> {
       const microphone = await openMicrophone(

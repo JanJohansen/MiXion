@@ -247,7 +247,7 @@ test("settings that cannot be used are reported", () => {
   const entries = (key: object) => ({ servers: { type: "map", items: { type: "struct", fields: { key } } } });
   expect(read(entries({ type: "integer", secret: true }))).toThrow("must have a string");
   expect(read(entries({ type: "string", secret: 1 }))).toThrow("secret");
-  expect(read({ sound: "audio" })).toThrow("values");
+  expect(read({ audio: "audio" })).toThrow("values");
   expect(read({ what: "strin" })).toThrow("not valid");
   expect(read({ "a b": "string" })).toThrow("name");
 });

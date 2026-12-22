@@ -27,7 +27,7 @@ if (!isReal) {
   createServer(async (request, response) => {
     if (request.url !== "/v1/chat/completions") return response.end(JSON.stringify({ data: [{ id: "tester" }] }));
     let body = "";
-    for await (const piece of request) body += piece;
+    for await (const chunk of request) body += chunk;
     const step = next(JSON.parse(body).messages);
     const send = (delta, finish_reason = null) =>
       response.write(`data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 1, model: "tester", choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
@@ -62,7 +62,7 @@ async function connect(json) {
 function startPi(text) {
   const child = spawn("node", [pi, "--print", "--no-session", "--no-builtin-tools", "--model", `test/${model}`, text], { cwd: home, env, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
-  for (const stream of [child.stdout, child.stderr]) stream.on("data", (piece) => (out += piece));
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (out += chunk));
   return { child, done: new Promise((resolve) => child.on("close", () => resolve(out.trim()))) };
 }
 const lamp = () => stage.lamp.text.trim().split("\n").at(-1);

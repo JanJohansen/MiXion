@@ -17,7 +17,7 @@
       "rung": { "from": "bell.on", "to": "aMinute.input" },
       "show": { "from": "aMinute.output", "to": "screen.on" },
       "picture": { "from": "camera.video", "to": "screen.video" },
-      "sound": { "from": "camera.audio", "to": "screen.audio" },
+      "audio": { "from": "camera.audio", "to": "screen.audio" },
       "change": { "from": "bell.on", "to": "rings.input" },
       "tell": { "from": "rings.turnedOn", "to": "words.send" },
       "say": { "from": "words.sent", "to": "mouth.say" },
@@ -37,7 +37,7 @@
   "devices": {
     "plugin-homeassistant/binary_sensor.doorbell_visitor": { "name": "Somebody rings at the door", "type": "homeassistant.BinarySensor@1" },
     "plugin-cameras/doorbell": { "name": "The camera at the door, in the plugin Cameras", "type": "cameras.Camera@1" },
-    "browser/station": { "name": "A browser with its sound turned on", "type": "AudioStation@1" }
+    "browser/station": { "name": "A browser with its audio turned on", "type": "AudioStation@1" }
   },
   "plugins": [],
   "code": {}

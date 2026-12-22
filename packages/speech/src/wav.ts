@@ -1,13 +1,13 @@
 // WAV files, which programs in any language can read. Only samples of 16 bits.
 
-import { MixionError, type Sound } from "@mixion/core";
+import { MixionError, type AudioFrame } from "@mixion/core";
 
 const HEADER_BYTES = 44;
 const PCM = 1;
 /** Says that the real format comes later in the same part, as for more than two channels. */
 const EXTENSIBLE = 0xfffe;
 
-export function writeWav({ sampleRate, channels, samples }: Sound): Uint8Array<ArrayBuffer> {
+export function writeWav({ sampleRate, channels, samples }: AudioFrame): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(HEADER_BYTES + samples.length * 2);
   const view = new DataView(bytes.buffer);
   const text = (at: number, letters: string) => bytes.set(new TextEncoder().encode(letters), at);
@@ -27,12 +27,12 @@ export function writeWav({ sampleRate, channels, samples }: Sound): Uint8Array<A
   return bytes;
 }
 
-export function readWav(bytes: Uint8Array): Sound {
+export function readWav(bytes: Uint8Array): AudioFrame {
   const fail = (message: string) => new MixionError("invalid_value", message);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const textAt = (at: number) => new TextDecoder("latin1").decode(bytes.subarray(at, at + 4));
   if (bytes.length < 12 || textAt(0) !== "RIFF" || textAt(8) !== "WAVE") throw fail("It is not a WAV file");
-  let format: Pick<Sound, "sampleRate" | "channels"> | null = null;
+  let format: Pick<AudioFrame, "sampleRate" | "channels"> | null = null;
   for (let at = 12; at + 8 <= bytes.length; ) {
     const [name, size, from] = [textAt(at), view.getUint32(at + 4, true), at + 8];
     if (name === "fmt ") {
@@ -53,11 +53,11 @@ export function readWav(bytes: Uint8Array): Sound {
     }
     at = from + size + (size % 2);
   }
-  throw fail("The WAV file has no sound");
+  throw fail("The WAV file has no audio");
 }
 
 /** The average of all channels. */
-export function mono({ sampleRate, channels, samples }: Sound): Sound {
+export function mono({ sampleRate, channels, samples }: AudioFrame): AudioFrame {
   if (channels === 1) return { sampleRate, channels, samples };
   const mixed = new Int16Array(samples.length / channels);
   for (let frame = 0; frame < mixed.length; frame++) {
@@ -68,4 +68,4 @@ export function mono({ sampleRate, channels, samples }: Sound): Sound {
   return { sampleRate, channels: 1, samples: mixed };
 }
 
-export const secondsOf = ({ sampleRate, channels, samples }: Sound) => samples.length / channels / sampleRate;
+export const secondsOf = ({ sampleRate, channels, samples }: AudioFrame) => samples.length / channels / sampleRate;

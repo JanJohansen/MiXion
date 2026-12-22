@@ -25,16 +25,16 @@ test.each([
   ["```\nnever closed", []],
   ["", []],
   ["… 👍 ---", []],
-])("%j", (text, pieces) => {
-  expect(divide(text)).toEqual(pieces);
-  expect(divide(text, 1)).toEqual(pieces);
+])("%j", (text, parts) => {
+  expect(divide(text)).toEqual(parts);
+  expect(divide(text, 1)).toEqual(parts);
 });
 
 test("a very long sentence is divided between words", () => {
-  const pieces = divide("word ".repeat(200));
-  expect(pieces.length).toBeGreaterThan(3);
-  for (const piece of pieces) expect(piece.length).toBeLessThanOrEqual(300);
-  expect(pieces.join(" ").split(" ")).toHaveLength(200);
+  const parts = divide("word ".repeat(200));
+  expect(parts.length).toBeGreaterThan(3);
+  for (const part of parts) expect(part.length).toBeLessThanOrEqual(300);
+  expect(parts.join(" ").split(" ")).toHaveLength(200);
   expect(divide("x".repeat(1000)).join("")).toBe("x".repeat(1000));
 });
 
@@ -53,10 +53,10 @@ test.each([
   expect(speakable(text)).toBe(spoken);
 });
 
-test("pieces are said together, up to a length, and lines without a sign at the end are kept apart", () => {
-  const pieces = ["Here:", "one", "two", "It is late,", '"and dark."', "Bye"];
-  expect(together(pieces, 20)).toBe("Here: one. two.");
-  expect(together(pieces, 100)).toBe('It is late, "and dark." Bye');
-  expect(pieces).toEqual([]);
+test("parts are said together, up to a length, and lines without a sign at the end are kept apart", () => {
+  const parts = ["Here:", "one", "two", "It is late,", '"and dark."', "Bye"];
+  expect(together(parts, 20)).toBe("Here: one. two.");
+  expect(together(parts, 100)).toBe('It is late, "and dark." Bye');
+  expect(parts).toEqual([]);
   expect(together(["A very long sentence.", "More."], 5)).toBe("A very long sentence.");
 });

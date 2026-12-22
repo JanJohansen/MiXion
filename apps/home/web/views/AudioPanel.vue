@@ -1,23 +1,23 @@
 <script setup lang="ts">
 // The microphone and the speaker of this browser: whether MiXion may use them, and for what.
 import { browserName } from "@mixion/ui/connect";
-import { hasSound, soundName, soundVolume, talksWith } from "@mixion/ui/frame";
+import { hasAudio, stationName, audioVolume, talksWith } from "@mixion/ui/frame";
 import { computed, ref } from "vue";
-import { nameOfSound } from "../sound";
+import { nameOfStation } from "../audio";
 import { useStore } from "../store";
 
-const { lists, partner, partners, sound } = useStore();
-const { station, problem } = sound;
+const { lists, partner, partners, audio } = useStore();
+const { station, problem } = audio;
 const canTalk = computed(() => [...lists.offers.value.values()].some(({ type }) => type === "SpeechToText@1"));
 
 const refusal = ref("");
 async function turn(event: Event) {
-  hasSound.value = (event.target as HTMLInputElement).checked;
+  hasAudio.value = (event.target as HTMLInputElement).checked;
   refusal.value = "";
-  if (!hasSound.value) return;
+  if (!hasAudio.value) return;
   // It stays the same one when another agent is made later.
   if (talksWith.value === null && partner.value) talksWith.value = partner.value;
-  await sound.ask().catch((error: Error) => (refusal.value = error.message));
+  await audio.ask().catch((error: Error) => (refusal.value = error.message));
 }
 
 const others = (mine: "from" | "to", other: "from" | "to", port: string) =>
@@ -31,7 +31,7 @@ const sources = others("to", "from", "ins.audio");
 
 /** Three quiet tones, so that somebody can hear that the speaker works. */
 async function playTones() {
-  await station.value!.allowSound();
+  await station.value!.allowAudio();
   const sampleRate = 24_000;
   const samples = Int16Array.from({ length: sampleRate * 0.9 }, (_, at) => {
     const seconds = at / sampleRate;
@@ -43,22 +43,22 @@ async function playTones() {
 </script>
 
 <template>
-  <section class="panel sound" aria-label="Microphone and speaker">
-    <label class="row"><input type="checkbox" :checked="hasSound" @change="turn" /> Use the microphone and the speaker of this browser</label>
+  <section class="panel audio" aria-label="Microphone and speaker">
+    <label class="row"><input type="checkbox" :checked="hasAudio" @change="turn" /> Use the microphone and the speaker of this browser</label>
     <p class="dim">
       A button to talk is then on every page, and flows can use both while MiXion is open here. The microphone is only on
       while somebody holds a button, and half a minute after that.
     </p>
-    <template v-if="hasSound">
+    <template v-if="hasAudio">
       <p v-if="refusal || problem" class="problem" role="alert">{{ refusal || problem }}</p>
       <label class="field">
         Name
         <input
           type="text"
-          :value="soundName"
+          :value="stationName"
           :placeholder="`${browserName()}, or such as Tablet in the kitchen`"
           maxlength="60"
-          @change="soundName = ($event.target as HTMLInputElement).value.trim()"
+          @change="stationName = ($event.target as HTMLInputElement).value.trim()"
         />
       </label>
       <label class="field">
@@ -74,14 +74,14 @@ async function playTones() {
       <div class="field">
         <label class="field">
           Volume
-          <input v-model.number="soundVolume" type="range" min="0" max="100" />
+          <input v-model.number="audioVolume" type="range" min="0" max="100" />
         </label>
-        <span class="dim">{{ soundVolume }} %</span>
-        <button type="button" :disabled="!station" @click="playTones">Play a sound</button>
+        <span class="dim">{{ audioVolume }} %</span>
+        <button type="button" :disabled="!station" @click="playTones">Test the speaker</button>
         <span v-if="station?.state.isPlaying" role="status" class="dim">Playing.</span>
       </div>
       <p v-if="station" class="dim">
-        Flows know it as “{{ nameOfSound }}”. The microphone is linked to {{ listeners.join(", ") || "nothing" }}, and the
+        Flows know it as “{{ nameOfStation }}”. The microphone is linked to {{ listeners.join(", ") || "nothing" }}, and the
         speaker to {{ sources.join(", ") || "nothing" }}.
       </p>
     </template>
@@ -90,7 +90,7 @@ async function playTones() {
 </template>
 
 <style scoped>
-.sound {
+.audio {
   display: grid;
   gap: 0.7rem;
   padding: 0.9rem 1.1rem;

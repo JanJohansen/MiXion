@@ -37,7 +37,7 @@ const mixion = spawn("bun", ["mixion", "start", "--port", "7498", "--hub-port", 
   cwd: root,
   env: { ...process.env, MIXION_KEYS: `${data}/keys` },
 });
-for (const stream of [mixion.stdout, mixion.stderr]) stream.on("data", (piece) => (out += piece));
+for (const stream of [mixion.stdout, mixion.stderr]) stream.on("data", (chunk) => (out += chunk));
 const kill = () => {
   try {
     execSync(process.platform === "win32" ? `taskkill /PID ${mixion.pid} /T /F` : `kill ${mixion.pid}`, { stdio: "ignore" });
@@ -57,7 +57,7 @@ createServer(async (request, reply) => {
   if (request.url === "/v1/models") return json({ data: [{ id: "pretended", owned_by: "seppia", max_model_len: 32000, input_modalities: ["text"] }] });
   if (request.url === "/v1/stats") return json({ gpu: {}, last_request: null });
   let body = "";
-  for await (const piece of request) body += piece;
+  for await (const chunk of request) body += chunk;
   asked.push(JSON.parse(body || "{}").messages?.at(-1)?.content);
   const pause = wordMs;
   reply.on("close", () => void (stopped += Number(!reply.writableFinished)));
@@ -103,7 +103,7 @@ async function talk(file) {
   await button.hover();
   await page.mouse.down();
   await page.getByText("Speak now").first().waitFor();
-  const isSaid = page.evaluate((sound) => window.say(sound), readFileSync(file, "base64"));
+  const isSaid = page.evaluate((audio) => window.say(audio), readFileSync(file, "base64"));
   await sleep(500);
   await picture("talking");
   await isSaid;
@@ -192,7 +192,7 @@ try {
 
     await page.goto(`${HOST}/#/home/settings`);
     await page.getByLabel("Use the microphone").check();
-    await page.getByRole("button", { name: "Play a sound" }).click();
+    await page.getByRole("button", { name: "Test the speaker" }).click();
     await page.getByText("Playing.").waitFor();
     await picture("station");
   });
@@ -332,7 +332,7 @@ try {
     page = watched(await context.newPage());
     await page.goto(`${HOST}/apps/flow/`);
     await page.locator('input[type="file"]').setInputFiles(join(root, "examples/flows/talk-with-an-agent.json"));
-    const choice = page.getByLabel("Instead of A browser with its sound turned on");
+    const choice = page.getByLabel("Instead of A browser with its audio turned on");
     await choice.selectOption({ index: 1 });
     await picture("import");
     await page.getByRole("button", { name: "Import", exact: true }).last().click();
@@ -353,7 +353,7 @@ try {
     await talk(question);
     const released = Date.now();
     await page.getByText("Playing.").waitFor({ timeout: 60_000 });
-    ok("the flow answers with sound", Date.now() - released, "ms after the button was released");
+    ok("the flow answers with audio", Date.now() - released, "ms after the button was released");
     await picture("flow-station");
     await sleep(1000); // A fast voice begins before all of this answer has been written.
     const before = stopped;

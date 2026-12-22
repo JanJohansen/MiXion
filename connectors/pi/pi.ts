@@ -325,11 +325,11 @@ class Reporter {
     const { answer } = this;
     switch (event.type) {
       case "message_update": {
-        const piece = event.assistantMessageEvent;
-        if (piece.type !== "text_delta" && piece.type !== "thinking_delta") return;
+        const update = event.assistantMessageEvent;
+        if (update.type !== "text_delta" && update.type !== "thinking_delta") return;
         this.#firstAt ||= performance.now();
-        if (piece.type === "text_delta") answer.text(piece.delta);
-        else answer.thinking(piece.delta);
+        if (update.type === "text_delta") answer.text(update.delta);
+        else answer.thinking(update.delta);
         return;
       }
       case "message_end": {

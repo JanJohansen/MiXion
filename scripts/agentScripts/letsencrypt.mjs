@@ -16,7 +16,7 @@ let browser, page, mixion;
 function run(...args) {
   const program = spawn("bun", args, { cwd: root, env });
   program.out = "";
-  for (const stream of [program.stdout, program.stderr]) stream.on("data", (piece) => (program.out += piece));
+  for (const stream of [program.stdout, program.stderr]) stream.on("data", (chunk) => (program.out += chunk));
   running.add(program);
   return program;
 }

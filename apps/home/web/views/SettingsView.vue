@@ -3,7 +3,7 @@
 import { firstApp, theme, THEMES } from "@mixion/ui/frame";
 import Icon from "@mixion/ui/Icon.vue";
 import { useStore } from "../store";
-import SoundPanel from "./SoundPanel.vue";
+import AudioPanel from "./AudioPanel.vue";
 
 const { apps } = useStore();
 const THEME_ICONS: Record<keyof typeof THEMES, string> = {
@@ -51,7 +51,7 @@ const THEME_ICONS: Record<keyof typeof THEMES, string> = {
 
     <section class="group">
       <h2 class="sec-heading">Voice &amp; Audio</h2>
-      <SoundPanel />
+      <AudioPanel />
     </section>
   </article>
 </template>

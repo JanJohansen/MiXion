@@ -3,7 +3,7 @@
 
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
-import type { Json, Sound } from "@mixion/core";
+import type { Json, AudioFrame } from "@mixion/core";
 import { type Message, messageReader, packMessage } from "./messages";
 
 /** A voice, as the program gets it. */
@@ -21,7 +21,7 @@ export interface WorkerVoice {
 interface Waiting {
   resolve(result: Message): void;
   reject(error: Error): void;
-  onSound(sound: Sound): void;
+  onAudio(frame: AudioFrame): void;
 }
 
 export interface WorkerOptions {
@@ -63,16 +63,16 @@ export class ModelWorker {
       if (message.op === "ready") return resolve();
       const waiting = this.#waiting.get(message.id ?? 0);
       if (!waiting) return;
-      if (message.op === "sound") {
+      if (message.op === "audio") {
         const samples = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length >> 1);
-        return waiting.onSound({ sampleRate: message.sampleRate as number, channels: 1, samples });
+        return waiting.onAudio({ sampleRate: message.sampleRate as number, channels: 1, samples });
       }
       this.#waiting.delete(message.id!);
       if (message.op === "failed") waiting.reject(new Error(String(message.problem)));
       else waiting.resolve(message);
     });
     const reading = (async () => {
-      for await (const piece of child.stdout) read(piece);
+      for await (const chunk of child.stdout) read(chunk);
     })().catch((error: Error) => {
       // It wrote something else. Nothing that comes after can be trusted.
       this.#lastLine = `It cannot be understood: ${error.message}`;
@@ -89,8 +89,8 @@ export class ModelWorker {
     });
   }
 
-  /** Resolves with the answer. Sound that comes before it is given to `onSound`. */
-  ask(message: Message, { bytes, onSound = () => {}, signal }: { bytes?: Uint8Array; onSound?: (sound: Sound) => void; signal?: AbortSignal } = {}): Promise<Message> {
+  /** Resolves with the answer. Audio that comes before it is given to `onAudio`. */
+  ask(message: Message, { bytes, onAudio = () => {}, signal }: { bytes?: Uint8Array; onAudio?: (frame: AudioFrame) => void; signal?: AbortSignal } = {}): Promise<Message> {
     if (signal?.aborted || this.#child.exitCode !== null) return Promise.reject(new Error("It was stopped"));
     const id = this.#nextId++;
     return new Promise<Message>((resolve, reject) => {
@@ -103,7 +103,7 @@ export class ModelWorker {
       this.#waiting.set(id, {
         resolve: (result) => (end(), resolve(result)),
         reject: (error) => (end(), reject(error)),
-        onSound,
+        onAudio,
       });
       signal?.addEventListener("abort", onAbort);
       this.#send({ ...message, id }, bytes);

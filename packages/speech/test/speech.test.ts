@@ -54,9 +54,9 @@ function setUp(gate?: Gate) {
 const wav = writeWav({ sampleRate: 8000, channels: 1, samples: Int16Array.from([1, 2, 3]) });
 const voiceOf = (text: string, settings = {}): VoiceChoice => ({ id: sampleId(wav, text), text, wav: () => wav, settings });
 
-async function textOf(sounds: AsyncIterable<{ sampleRate: number; samples: Int16Array }>): Promise<string> {
+async function textOf(frames: AsyncIterable<{ sampleRate: number; samples: Int16Array }>): Promise<string> {
   let text = "";
-  for await (const { sampleRate, samples } of sounds) {
+  for await (const { sampleRate, samples } of frames) {
     expect(sampleRate).toBe(8000);
     text += String.fromCodePoint(...samples);
   }
@@ -217,7 +217,7 @@ test("requests need the token, and cannot reach other files", async () => {
     fetch(`${url}${path}`, { method, body, headers: { authorization: `Bearer ${token}` } });
   expect((await ask("/speak", JSON.stringify({ text: "x", voice: { id: "../../secret" } }))).status).toBe(500);
   expect((await ask("/samples/..%2Fx", wav, "PUT")).status).toBe(404);
-  expect((await ask(`/samples/${"a".repeat(64)}`, "not a sound", "PUT")).status).toBe(500);
+  expect((await ask(`/samples/${"a".repeat(64)}`, "not audio", "PUT")).status).toBe(500);
   expect((await ask("/speak", JSON.stringify({ text: "x".repeat(6000) }))).status).toBe(400);
   expect((await ask("/hear", wav)).status).toBe(404);
   expect(await outs.status.get()).toBe("ready");

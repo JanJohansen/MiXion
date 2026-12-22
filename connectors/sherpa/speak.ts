@@ -42,7 +42,7 @@ function sampleOf(path: string): Samples {
 async function speak(
   text: string,
   voice: WorkerVoice | null,
-  onSound: (samples: Float32Array, sampleRate: number) => void,
+  onAudio: (samples: Float32Array, sampleRate: number) => void,
   isStopped: () => boolean,
 ): Promise<void> {
   const sample = sampleOf(voice?.sample ?? file("test_wavs/bria.wav"));
@@ -57,7 +57,7 @@ async function speak(
     },
     onProgress({ samples }: { samples: Float32Array }) {
       if (isStopped()) return false;
-      onSound(samples, tts.sampleRate);
+      onAudio(samples, tts.sampleRate);
       return true;
     },
   });

@@ -1,6 +1,6 @@
 // Finds the models that others share, and chooses the best one that works (DESIGN 14.11).
 
-import type { Json, Sound } from "@mixion/core";
+import type { Json, AudioFrame } from "@mixion/core";
 import type { DefinitionOf, Discovery, Hub, RemoteObject } from "@mixion/sdk";
 import { readWav, writeWav } from "./wav";
 
@@ -150,27 +150,27 @@ export class ReadyModel {
     readonly token: string,
   ) {}
 
-  async hear(speech: Sound, signal?: AbortSignal): Promise<string> {
+  async hear(speech: AudioFrame, signal?: AbortSignal): Promise<string> {
     const answer = await this.#ask("/hear", { body: writeWav(speech), ...(signal && { signal }) });
     return ((await answer.json()) as { text: string }).text;
   }
 
-  /** The same sound with one channel, and without its noise. */
-  async clean(sound: Sound, signal?: AbortSignal): Promise<Sound> {
-    const answer = await this.#ask("/clean", { body: writeWav(sound), ...(signal && { signal }) });
+  /** The same audio with one channel, and without its noise. */
+  async clean(audio: AudioFrame, signal?: AbortSignal): Promise<AudioFrame> {
+    const answer = await this.#ask("/clean", { body: writeWav(audio), ...(signal && { signal }) });
     return readWav(await answer.bytes());
   }
 
-  /** The speech in pieces, as it is made. */
-  async *speak(text: string, voice: VoiceChoice | null, signal?: AbortSignal): AsyncGenerator<Sound, void> {
+  /** The speech in frames, as it is made. */
+  async *speak(text: string, voice: VoiceChoice | null, signal?: AbortSignal): AsyncGenerator<AudioFrame, void> {
     const answer = await this.#askWithVoice("/speak", text, voice, signal);
     const sampleRate = Number(answer.headers.get("x-sample-rate"));
-    // A piece can end in the middle of a sample.
+    // A chunk can end in the middle of a sample.
     let rest = new Uint8Array();
-    for await (const piece of answer.body as ReadableStream<Uint8Array>) {
-      const bytes = new Uint8Array(rest.length + piece.length);
+    for await (const chunk of answer.body as ReadableStream<Uint8Array>) {
+      const bytes = new Uint8Array(rest.length + chunk.length);
       bytes.set(rest);
-      bytes.set(piece, rest.length);
+      bytes.set(chunk, rest.length);
       const whole = bytes.length - (bytes.length % 2);
       rest = bytes.slice(whole);
       if (whole > 0) yield { sampleRate, channels: 1, samples: new Int16Array(bytes.buffer, 0, whole / 2) };

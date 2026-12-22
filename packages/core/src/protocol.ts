@@ -151,7 +151,7 @@ type CommonMessage =
 
 /** Receives a stream. An in gives what it is linked to. */
 export interface OpenOptions {
-  /** Sound and video that have waited for longer are left out. */
+  /** Audio and video that have waited for longer are left out. */
   maxLatencyMs?: number;
 }
 
