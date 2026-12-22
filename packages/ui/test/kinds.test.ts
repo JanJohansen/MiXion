@@ -21,7 +21,7 @@ test("a kind comes from the category, and what nobody offers to make is a device
 test("all icons that are used are in Phosphor", () => {
   const host = createRequire(join(import.meta.dir, "../../host/package.json"));
   const folder = join(dirname(host.resolve("@phosphor-icons/core")), "../assets/regular");
-  const kinds: Kind[] = ["device", "time", "logic", "ai", "show", "shared", "own"];
+  const kinds: Kind[] = ["device", "time", "logic", "ai", "display", "shared", "own"];
   const names = [...STANDARD_TYPES.map((type) => ("icon" in type ? type.icon : "")), ...kinds.map((kind) => iconOf(undefined, kind))];
   expect(names.filter((name) => name && !existsSync(join(folder, `${name}.svg`)))).toEqual([]);
 });

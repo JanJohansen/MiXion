@@ -15,7 +15,7 @@ const VideoPlayer = defineNodeType(
     },
   },
   // The page receives the pictures and the audio itself. If this did, the camera would always run.
-  { label: "Video player", category: "Show", run: () => {} },
+  { label: "Video player", category: "Display", run: () => {} },
 );
 
 export default [VideoPlayer];

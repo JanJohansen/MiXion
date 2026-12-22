@@ -48,7 +48,7 @@ class Dashboards {
     }
     // Those that are made are plain, until others can see them.
     saved.on("added", ({ id }) => this.#adapt(id));
-    await this.hub.offer(PLAIN, { label: "Dashboard", category: "Show", persist: true }, (node) => {
+    await this.hub.offer(PLAIN, { label: "Dashboard", category: "Display", persist: true }, (node) => {
       this.#add(node);
       return () => this.#forget(node.id);
     });

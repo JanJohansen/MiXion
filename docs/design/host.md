@@ -105,7 +105,7 @@ export default async function detect(settings) {
 
 **Icons come from [Phosphor](https://phosphoricons.com),** with the licence MIT. The Host has all of them, at `/icons/timer.svg` and, filled, at `/icons/timer-fill.svg`, so no page asks the internet. An outline is for what is off, and a filled one for what is on. At `/icons/names.json` it has the names, with the words that each can be found by.
 
-**Each kind of node has a colour:** devices, time, logic, AI, show, shared values and own code. It comes from the category that a type is offered with, and from what it extends, such as `Agent`. An object that nobody offers to make counts as a device here, and a category that only a plugin has counts as logic. It is the same in all apps. The colour is never alone, since the icon and the name say the same. A type without an icon is shown with one for its kind.
+**Each kind of node has a colour:** devices, time, logic, AI, display, shared values and own code. It comes from the category that a type is offered with, and from what it extends, such as `Agent`. An object that nobody offers to make counts as a device here, and a category that only a plugin has counts as logic. It is the same in all apps. The colour is never alone, since the icon and the name say the same. A type without an icon is shown with one for its kind.
 
 **Settings** are for one browser, and everybody has them: light, dark or as the machine has it, which app to begin with, and its microphone and speaker (14.11).
 

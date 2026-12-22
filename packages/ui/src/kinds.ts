@@ -2,14 +2,14 @@
 
 import type { ResolvedType } from "@mixion/core";
 
-export type Kind = "device" | "time" | "logic" | "ai" | "show" | "shared" | "own";
+export type Kind = "device" | "time" | "logic" | "ai" | "display" | "shared" | "own";
 
 const ICONS: Record<Kind, string> = {
   device: "cpu",
   time: "clock",
   logic: "circuitry",
   ai: "sparkle",
-  show: "eye",
+  display: "eye",
   shared: "share-network",
   own: "function",
 };
@@ -20,7 +20,7 @@ const BY_CATEGORY: Record<string, Kind> = {
   Time: "time",
   AI: "ai",
   Voice: "ai",
-  Show: "show",
+  Display: "display",
   "Shared values": "shared",
   Functions: "own",
   Scripts: "own",

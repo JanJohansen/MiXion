@@ -63,7 +63,7 @@ const Graph = defineNodeType(
   },
   {
     label: "Graph",
-    category: "Show",
+    category: "Display",
     run: (node, { hub }) => followSources(node as unknown as GraphPorts, hub),
   },
 );

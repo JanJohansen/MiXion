@@ -13,7 +13,7 @@ Agreed and implemented on 2026-12-20, superseding the first visual pass of step 
 - **Function before looks.** Every element serves scannability, live state visibility, or direct action. Avoid decorative gradients, heavy blur, or marketing-style whitespace.
 - **Dark-first, VS Code-inspired workbench.** Deep graphite/obsidian surfaces (`#0c0e12` through `#1d222c`) create tonal depth without opaque boxy borders. Light mode remains fully supported with matching semantic tokens.
 - **Hairline translucent borders.** Separate regions and rows with subtle alpha dividers (`rgb(255 255 255 / 0.07)` / `0.11` in dark; `rgb(15 23 42 / 0.08)` / `0.13` in light) rather than solid high-contrast outlines.
-- **Color means state or category, never decoration.** Keep the 7 semantic node-kind colors (`device`, `time`, `logic`, `ai`, `show`, `shared`, `own`) and Phosphor outline/filled icons, tuned for consistent contrast on dark surfaces, plus compact port-direction badges (`IN`, `OUT`, `EVT`, `CALL`).
+- **Color means state or category, never decoration.** Keep the 7 semantic node-kind colors (`device`, `time`, `logic`, `ai`, `display`, `shared`, `own`) and Phosphor outline/filled icons, tuned for consistent contrast on dark surfaces, plus compact port-direction badges (`IN`, `OUT`, `EVT`, `CALL`).
 - **Zero external network requests.** Icons (Phosphor) and any bundled fonts remain served locally by the Host.
 
 ### Coherence across apps vs. Dashboards
@@ -60,7 +60,7 @@ Keep legacy CSS variable names (`--back`, `--panel`, `--bar`, `--text`, `--dim`,
 | `--logic` | `#6ca0ff` | `#2563eb` |
 | `--time` | `#b088ff` | `#7c3aed` |
 | `--ai` | `#3ecfb8` | `#0f766e` |
-| `--show` | `#f47ab3` | `#be185d` |
+| `--display` | `#f47ab3` | `#be185d` |
 | `--shared` | `#4cd98b` | `#15803d` |
 | `--own` | `#9aa7bc` | `#475569` |
 | `--port-in` / `--port-out` / `--port-event` / `--port-call` | `#6ca0ff` / `#3dd68c` / `#f5b942` / `#b088ff` | `#2563eb` / `#15803d` / `#b45309` / `#7c3aed` |

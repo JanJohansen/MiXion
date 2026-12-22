@@ -50,7 +50,7 @@
   --logic: light-dark(#2563eb, #6ca0ff);
   --time: light-dark(#7c3aed, #b088ff);
   --ai: light-dark(#0f766e, #3ecfb8);
-  --show: light-dark(#be185d, #f47ab3);
+  --display: light-dark(#be185d, #f47ab3);
   --shared: light-dark(#15803d, #4cd98b);
   --own: light-dark(#475569, #9aa7bc);
 
@@ -96,8 +96,8 @@
 .kind-ai {
   --kind: var(--ai);
 }
-.kind-show {
-  --kind: var(--show);
+.kind-display {
+  --kind: var(--display);
 }
 .kind-shared {
   --kind: var(--shared);
