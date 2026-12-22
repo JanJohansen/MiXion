@@ -107,3 +107,26 @@ test("an owner answers for what it can find out, and is asked once for a long an
   for (const hub of [owner, user]) hub.close();
   broker.close();
 });
+
+test("a page ends before it is too large for the hub, and nothing is lost", () => {
+  const text = "a".repeat(50_000);
+  const times = Array.from({ length: 200 }, (_, index) => index + 1);
+  const entries = times.map((time) => ({ run: "a", seq: time, time, value: text }) as Entry);
+  const moments = times.map((time) => ({ time, value: text }));
+  const readers = [(query: HistoryQuery) => readEntries(entries, query), (query: HistoryQuery) => readMoments(moments, query)];
+  for (const read of readers) {
+    const seen: number[] = [];
+    let pages = 0;
+    for (let cursor = ""; ; ) {
+      const page = read({ last: 150, ...(cursor && { cursor }) });
+      expect(JSON.stringify(page).length).toBeLessThan(1024 * 1024 / 2);
+      seen.push(...page.entries.map((item) => (item as Entry).time));
+      pages++;
+      if (!(cursor = page.next)) break;
+    }
+    expect(seen).toEqual(times.slice(-150));
+    expect(pages).toBeGreaterThan(10);
+  }
+  // One that is too large by itself is still tried, and the hub tells what is wrong with it.
+  expect(readMoments([{ time: 1, value: "a".repeat(900_000) }], { last: 1 }).entries).toHaveLength(1);
+});

@@ -2,6 +2,19 @@
 
 import type { Entry, Gap, HistoryPage, HistoryQuery, Json } from "@mixion/core";
 
+/** In characters, as JSON. The hub refuses a message above 1 MB, and a character can take 3 bytes. */
+const PAGE_TEXT = 300_000;
+
+/** How many of the first items one page can have. It has at least one, however long that is. */
+function pageLength(items: readonly unknown[], pageSize: number): number {
+  let size = 0;
+  for (let count = 0; count < Math.min(items.length, pageSize); count++) {
+    size += JSON.stringify(items[count]).length;
+    if (count > 0 && size > PAGE_TEXT) return count;
+  }
+  return Math.min(items.length, pageSize);
+}
+
 /** A page of entries from one run, oldest first. */
 export function readEntries(
   all: readonly Entry[],
@@ -11,8 +24,9 @@ export function readEntries(
   let entries = all.filter(({ time }) => time >= from && time < to);
   if (cursor) entries = entries.filter((entry) => entry.seq >= Number(cursor));
   else if (last !== undefined) entries = last > 0 ? entries.slice(-last) : [];
-  const next = entries[pageSize];
-  return { entries: entries.slice(0, pageSize), next: next ? String(next.seq) : "" };
+  const length = pageLength(entries, pageSize);
+  const next = entries[length];
+  return { entries: entries.slice(0, length), next: next ? String(next.seq) : "" };
 }
 
 // --- What an owner can find out ---
@@ -55,8 +69,9 @@ export function readMoments(all: readonly Moment[], query: HistoryQuery, pageSiz
     const entries = items.flatMap((item, index) => (isGap(item) ? [] : [index]));
     if (last < entries.length) items = last > 0 ? items.slice(entries.at(-last)) : [];
   }
-  const next = items[pageSize];
-  return { entries: items.slice(0, pageSize), next: next ? String(startOf(next)) : "" };
+  const length = pageLength(items, pageSize);
+  const next = items[length];
+  return { entries: items.slice(0, length), next: next ? String(startOf(next)) : "" };
 }
 
 // --- Reading a period ---
