@@ -92,7 +92,7 @@ test("an agent finds, reads and changes what its rules allow", async () => {
   // Not the agent or the flow, and nothing that belongs to a flow.
   expect((await use(tools, "find", {})).map(({ object }: any) => object)).toEqual(["ha/desk", "ha/hall", "ha/radio"]);
   const [found] = await use(tools, "find", { words: "desk office", type: "Lamp" });
-  expect(found).toMatchObject({ object: "ha/desk", name: "Desk lamp", canSet: { on: { type: "boolean" } } });
+  expect(found).toMatchObject({ object: "ha/desk", name: "Desk lamp", canSet: { on: { type: expect.stringContaining("Whether the object should be on") } } });
   expect(await use(tools, "find", { words: "garage" })).toContain("Nothing was found");
   // By what it measures or what can be set, but only by the whole name of it.
   expect((await use(tools, "find", { words: "Brightness office" })).map(({ object }: any) => object)).toEqual(["ha/desk"]);

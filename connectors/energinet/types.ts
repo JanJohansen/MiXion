@@ -33,7 +33,7 @@ export const POWER_SYSTEM = {
   icon: "windmill",
   tags: ["sensor"],
   outs: {
-    solar: MW,
+    solar: { ...MW, description: "From solar panels" },
     onshoreWind: { ...MW, description: "From wind turbines on land" },
     offshoreWind: { ...MW, description: "From wind turbines at sea" },
     powerStations: { ...MW, description: "From large and small power stations" },

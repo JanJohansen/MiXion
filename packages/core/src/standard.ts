@@ -63,15 +63,21 @@ const FLOW = {
 
 /** What a function consists of. The ports are written as in a type. */
 const CODE = {
-  ins: { type: "map", items: "any" },
-  outs: { type: "map", items: "any" },
-  code: "string",
+  ins: { type: "map", items: "any", description: "The inputs, by name, each written as in a type definition" },
+  outs: { type: "map", items: "any", description: "The outputs, by name, each written as in a type definition" },
+  code: { type: "string", description: "The body of the function or the script, in TypeScript" },
   icon: { type: "string", default: "", description: "The name of an icon. Without one, a new version has that of the version before" },
 } as const;
 const SCRIPT = {
   ...CODE,
-  events: { type: "map", items: "any", default: {} },
-  calls: { type: "map", items: "any", default: {} },
+  events: { type: "map", items: "any", default: {}, description: "The events, by name, each written as in a type definition" },
+  calls: { type: "map", items: "any", default: {}, description: "The calls, by name, each written as in a type definition" },
+} as const;
+
+const RENAME = {
+  detail: true,
+  description: "Give the object another name",
+  args: { name: { type: "string", description: "The new name" } },
 } as const;
 
 /** By name, the newest version and the earlier ones. */
@@ -149,7 +155,10 @@ const REQUESTS = {
 const REPLY = {
   detail: true,
   description: "Answer a request. An empty answer is a no",
-  args: { request: "string", answer: { type: "string", default: "" } },
+  args: {
+    request: { type: "string", description: "The key of the request in the output `requests`" },
+    answer: { type: "string", default: "", description: "One of the options of the request, or any text if the request has no options" },
+  },
 } as const;
 
 /** A file that people can read and change through its object. */
@@ -163,7 +172,10 @@ const FILE_CALLS = {
   save: {
     detail: true,
     description: "Replace the text. With a version, this fails if somebody has changed it since",
-    args: { text: "string", version: { type: "string", default: "" } },
+    args: {
+      text: { type: "string", description: "The whole new text of the file" },
+      version: { type: "string", default: "", description: "The output `version` when the text was read. Without one, the text is always replaced" },
+    },
   },
   remove: { detail: true, description: "Move it to the trash, which is a folder where its owner keeps its files" },
 } as const;
@@ -248,8 +260,8 @@ export const STANDARD_TYPES = [
     version: 1,
     description: "Something that can be switched on and off",
     icon: "power",
-    ins: { on: "boolean" },
-    outs: { on: "boolean" },
+    ins: { on: { type: "boolean", description: "Whether the object should be on" } },
+    outs: { on: { type: "boolean", description: "Whether the object is on" } },
     calls: { toggle: { description: "Switch it on if it is off, and off if it is on" } },
   },
   {
@@ -259,9 +271,14 @@ export const STANDARD_TYPES = [
     description: "A light with adjustable brightness",
     icon: "lightbulb",
     tags: ["light"],
-    ins: { brightness: { type: "number", min: 0, max: 100, unit: "%", default: 100 } },
+    ins: { brightness: { type: "number", min: 0, max: 100, unit: "%", default: 100, description: "The brightness that the lamp should have while it is on" } },
     outs: { brightness: { type: "number", min: 0, max: 100, unit: "%", description: "0 while the lamp is off" } },
-    events: { overheated: { data: { temperature: { type: "number", unit: "°C" } } } },
+    events: {
+      overheated: {
+        description: "The lamp has become too hot",
+        data: { temperature: { type: "number", unit: "°C", description: "The temperature of the lamp" } },
+      },
+    },
     calls: { identify: { description: "Blink so a person can find it" } },
   },
   {
@@ -270,7 +287,7 @@ export const STANDARD_TYPES = [
     description: "Measures a temperature",
     icon: "thermometer",
     tags: ["sensor"],
-    outs: { temperature: { type: "number", unit: "°C" } },
+    outs: { temperature: { type: "number", unit: "°C", description: "The temperature that was measured last" } },
   },
   {
     name: "AudioSource",
@@ -278,7 +295,7 @@ export const STANDARD_TYPES = [
     description: "Something that produces audio, such as a microphone",
     icon: "microphone",
     tags: ["audio"],
-    outs: { audio: "audio" },
+    outs: { audio: { type: "audio", description: "The audio that the source produces" } },
   },
   {
     name: "AudioSink",
@@ -286,7 +303,7 @@ export const STANDARD_TYPES = [
     description: "Something that plays audio, such as a speaker",
     icon: "speaker-high",
     tags: ["audio"],
-    ins: { audio: "audio" },
+    ins: { audio: { type: "audio", description: "The audio to play" } },
   },
   {
     name: "AudioStation",
@@ -294,7 +311,7 @@ export const STANDARD_TYPES = [
     extends: ["AudioSource@1", "AudioSink@1"],
     description: "A microphone and a speaker, such as those of a browser. Audio comes only while somebody holds its button",
     icon: "headset",
-    ins: { volume: { type: "number", min: 0, max: 100, unit: "%", default: 100, setting: true } },
+    ins: { volume: { type: "number", min: 0, max: 100, unit: "%", default: 100, setting: true, description: "How loud the speaker plays" } },
     outs: {
       isTalking: { type: "boolean", default: false, persist: false, description: "Somebody holds the button, and the microphone is on" },
       isPlaying: { type: "boolean", default: false, persist: false, description: "Audio can be heard" },
@@ -306,7 +323,7 @@ export const STANDARD_TYPES = [
     description: "Something that produces video, such as a camera",
     icon: "video-camera",
     tags: ["video"],
-    outs: { video: "video" },
+    outs: { video: { type: "video", description: "The video that the source produces" } },
   },
   {
     name: "Collection",
@@ -314,21 +331,29 @@ export const STANDARD_TYPES = [
     description: "A long list that is read in pages",
     icon: "list-bullets",
     outs: {
-      count: "integer",
-      revision: "integer",
-      live: { type: "boolean", default: false },
+      count: { type: "integer", description: "How many entries the collection has" },
+      revision: { type: "integer", description: "Another number each time that the content has changed" },
+      live: { type: "boolean", default: false, description: "Whether the owner can send changes to a page that has been read" },
     },
     calls: {
       query: {
+        description: "Read one page of the entries",
         args: {
-          search: { type: "string", default: "" },
-          sort: { type: "string", default: "" },
-          cursor: { type: "string", default: "" },
-          limit: { type: "integer", min: 1, max: 200, default: 50 },
+          search: { type: "string", default: "", description: "Only entries that match this text. Empty for all entries" },
+          sort: { type: "string", default: "", description: "The field to sort by. Empty for the usual order" },
+          cursor: { type: "string", default: "", description: "Where the page begins: `next` from the page before. Empty for the first page" },
+          limit: { type: "integer", min: 1, max: 200, default: 50, description: "The largest number of entries in the page" },
         },
-        result: { items: { type: "list", items: "any" }, next: "string" },
+        result: {
+          items: { type: "list", items: "any", description: "The entries of the page" },
+          next: { type: "string", description: "The cursor of the next page. Empty on the last page" },
+        },
       },
-      get: { args: { id: "string" }, result: { item: "any" } },
+      get: {
+        description: "Read one entry",
+        args: { id: { type: "string", description: "The id of the entry" } },
+        result: { item: { type: "any", description: "The entry" } },
+      },
     },
   },
   {
@@ -338,16 +363,18 @@ export const STANDARD_TYPES = [
     icon: "circuitry",
     tags: ["system"],
     outs: {
-      version: "string",
-      started: "time",
+      version: { type: "string", description: "The version of the hub" },
+      started: { type: "time", description: "When the hub was started" },
       clients: {
         type: "map",
+        description: "The clients that are connected now, by their ids",
         items: { type: "struct", fields: { name: "string", since: "time" } },
       },
-      objects: "integer",
-      links: "integer",
+      objects: { type: "integer", description: "How many objects the hub has" },
+      links: { type: "integer", description: "How many links the hub has" },
       traffic: {
         type: "struct",
+        description: "How many messages the hub receives and sends",
         fields: {
           received: { type: "number", unit: "messages/s" },
           sent: { type: "number", unit: "messages/s" },
@@ -355,13 +382,21 @@ export const STANDARD_TYPES = [
       },
       warnings: {
         type: "list",
+        description: "The latest warnings of the hub",
         items: { type: "struct", fields: { time: "time", text: "string" } },
       },
     },
     events: {
       audit: {
         description: "Somebody has used, linked, created or approved something",
-        data: { by: "string", action: "string", target: "string", detail: { type: "string", default: "" }, through: { type: "string", default: "" }, agent: { type: "string", default: "" } },
+        data: {
+          by: { type: "string", description: "The user or the client that did it" },
+          action: { type: "string", description: "What was done, such as `set`, `call` or `link`" },
+          target: { type: "string", description: "The id of the object, the port or the client that it was done to" },
+          detail: { type: "string", default: "", description: "More about the action, such as the source of a link" },
+          through: { type: "string", default: "", description: "The client that acted for the user or the client in `by`. Empty if there was none" },
+          agent: { type: "string", default: "", description: "The agent that acted with permissions of its own. Empty if there was none" },
+        },
       },
     },
   },
@@ -374,6 +409,7 @@ export const STANDARD_TYPES = [
     outs: {
       clients: {
         type: "map",
+        description: "The clients that are approved, by their ids",
         items: {
           type: "struct",
           fields: {
@@ -387,6 +423,7 @@ export const STANDARD_TYPES = [
       },
       waiting: {
         type: "map",
+        description: "The requests that wait for approval, by the ids of the requests",
         items: {
           type: "struct",
           fields: {
@@ -418,19 +455,33 @@ export const STANDARD_TYPES = [
       },
     },
     calls: {
-      endMandate: { description: "The object has no permissions until somebody gives it a new mandate", args: { object: "string" } },
-      setAgent: { description: "Give an agent permissions of its own, whoever asks it", args: { agent: "string", permissions: PERMISSIONS } },
-      resetAgent: { description: "The agent acts for whoever asks it again", args: { agent: "string" } },
-      approve: { args: { id: "string", permissions: PERMISSIONS } },
-      refuse: { args: { id: "string" } },
-      change: { args: { uid: "string", permissions: PERMISSIONS } },
-      remove: { args: { uid: "string" } },
+      endMandate: { description: "The object has no permissions until somebody gives it a new mandate", args: { object: { type: "string", description: "The id of the object that has the mandate" } } },
+      setAgent: { description: "Give an agent permissions of its own, whoever asks it", args: { agent: { type: "string", description: "The id of the agent" }, permissions: { ...PERMISSIONS, description: "All permissions that the agent gets" } } },
+      resetAgent: { description: "The agent acts for whoever asks it again", args: { agent: { type: "string", description: "The id of the agent" } } },
+      approve: {
+        description: "Let a client that waits use the hub",
+        args: { id: { type: "string", description: "The id of the request" }, permissions: { ...PERMISSIONS, description: "All permissions that the client gets" } },
+      },
+      refuse: { description: "Refuse a client that waits. It is not listed again for an hour", args: { id: { type: "string", description: "The id of the request" } } },
+      change: {
+        description: "Replace the permissions of an approved client",
+        args: { uid: { type: "string", description: "The id of the client" }, permissions: { ...PERMISSIONS, description: "All permissions that the client has from now on" } },
+      },
+      remove: { description: "Remove an approved client. The links that it made stop working", args: { uid: { type: "string", description: "The id of the client" } } },
       add: {
         description: "Approve a client in advance. The key must be given to the client",
-        args: { uid: "string", name: "string", permissions: PERMISSIONS },
-        result: { key: "string" },
+        args: {
+          uid: { type: "string", description: "The id that the client will connect with" },
+          name: { type: "string", description: "The name of the client, for people" },
+          permissions: { ...PERMISSIONS, description: "All permissions that the client gets" },
+        },
+        result: { key: { type: "string", description: "The key that the client must connect with. It is told only here" } },
       },
-      newKey: { args: { uid: "string" }, result: { key: "string" } },
+      newKey: {
+        description: "Give an approved client another key. The key before stops working",
+        args: { uid: { type: "string", description: "The id of the client" } },
+        result: { key: { type: "string", description: "The new key. It is told only here" } },
+      },
     },
   },
   {
@@ -479,22 +530,26 @@ export const STANDARD_TYPES = [
     calls: {
       approve: {
         description: "Let a plugin run. It is refused if the plugin asks for something else than was seen",
-        args: { plugin: "string", asksFor: { type: "list", items: "string" }, parts: { type: "list", items: "string" } },
+        args: {
+          plugin: { type: "string", description: "The name of the plugin" },
+          asksFor: { type: "list", items: "string", description: "The permissions that the person has seen and agrees to" },
+          parts: { type: "list", items: "string", description: "The parts of the plugin that the person has seen and agrees to" },
+        },
       },
-      turnOn: { description: "Use a plugin that has been turned off", args: { plugin: "string" } },
-      turnOff: { description: "Stop a plugin until it is turned on again", args: { plugin: "string" } },
-      restart: { description: "Restart the program of a plugin", args: { plugin: "string" } },
+      turnOn: { description: "Use a plugin that has been turned off", args: { plugin: { type: "string", description: "The name of the plugin" } } },
+      turnOff: { description: "Stop a plugin until it is turned on again", args: { plugin: { type: "string", description: "The name of the plugin" } } },
+      restart: { description: "Restart the program of a plugin", args: { plugin: { type: "string", description: "The name of the plugin" } } },
       configure: {
         description: "Change settings of a plugin, and restart its program. Those that are not mentioned are kept",
         args: {
-          plugin: "string",
-          values: { type: "map", items: "any" },
+          plugin: { type: "string", description: "The name of the plugin" },
+          values: { type: "map", items: "any", description: "The new values, by the names of the settings" },
           clear: { type: "list", items: "string", default: [], description: "Settings to forget" },
         },
       },
       detect: {
         description: "Look for values for the settings of a plugin. It fills in what is empty, if there is one choice",
-        args: { plugin: "string" },
+        args: { plugin: { type: "string", description: "The name of the plugin" } },
       },
       refresh: { description: "Look for plugins that have been added, changed or removed" },
       restartAll: { description: "Restart the hub, the Host and all programs" },
@@ -522,7 +577,7 @@ export const STANDARD_TYPES = [
       allow: {
         description: "Make MiXion's own certificate for these addresses and names. It is used after a restart",
         args: {
-          names: { type: "list", items: "string" },
+          names: { type: "list", items: "string", description: "All addresses and names that the certificate is for" },
           isNew: { type: "boolean", default: false, description: "Also make a new file, which must be installed on all devices again" },
         },
         result: {
@@ -540,19 +595,19 @@ export const STANDARD_TYPES = [
     // An agent may not use one as an ordinary object, since a flow can do everything.
     tags: ["system"],
     ins: {
-      draft: { ...FLOW, edit: true, default: { nodes: {}, links: {}, layout: {} } },
-      autostart: { type: "boolean", edit: true, default: true },
+      draft: { ...FLOW, edit: true, default: { nodes: {}, links: {}, layout: {} }, description: "The nodes and links that are being edited. They run after a deploy" },
+      autostart: { type: "boolean", edit: true, default: true, description: "Whether the flow starts together with the flow server" },
       folder: { type: "string", edit: true, default: "", maxLength: 200, description: 'Where it is in the list of flows, such as "Light/Hall"' },
     },
     outs: {
-      active: FLOW,
-      deployedBy: { type: "struct", fields: { client: "string", user: { type: "string", default: "" }, agent: { type: "string", default: "" } } },
+      active: { ...FLOW, description: "The nodes and links of the latest deploy" },
+      deployedBy: { type: "struct", description: "Who made the latest deploy", fields: { client: "string", user: { type: "string", default: "" }, agent: { type: "string", default: "" } } },
       hasMandate: {
         type: "boolean",
         default: false,
         description: "It has the permissions of whoever deployed it. Otherwise it was deployed by an older version, and has those of the flow server",
       },
-      status: { type: "enum", options: ["stopped", "starting", "running", "error"], persist: false },
+      status: { type: "enum", options: ["stopped", "starting", "running", "error"], persist: false, description: "How the flow works now" },
       errors: {
         type: "map",
         items: "string",
@@ -562,21 +617,24 @@ export const STANDARD_TYPES = [
     },
     calls: {
       deploy: { edit: true, description: "Check the draft, and run it instead of the active flow" },
-      start: {},
-      stop: {},
-      rename: { detail: true, edit: true, args: { name: "string" } },
+      start: { description: "Run the active nodes and links" },
+      stop: { description: "Stop the flow. The nodes and links are kept" },
+      rename: { ...RENAME, edit: true },
       changeDraft: {
         detail: true,
         edit: true,
         description: "Give the draft other nodes and links, if it still has those in `from`. New nodes get a place. The result tells what prevents a deploy",
-        args: { from: FLOW, to: FLOW },
-        result: { errors: { type: "map", items: "string" } },
+        args: {
+          from: { ...FLOW, description: "The draft that the change was made from" },
+          to: { ...FLOW, description: "The new draft" },
+        },
+        result: { errors: { type: "map", items: "string", description: "What prevents a deploy, by place. Empty if nothing does" } },
       },
       deployDraft: {
         detail: true,
         edit: true,
         description: "Deploy, if the draft still is what somebody has seen and agreed to",
-        args: { draft: FLOW },
+        args: { draft: { ...FLOW, description: "The draft that somebody has seen and agreed to" } },
       },
     },
   },
@@ -638,7 +696,10 @@ export const STANDARD_TYPES = [
     calls: {
       forget: {
         description: "Delete the history of a port. If a rule selects the port, it starts again from now",
-        args: { object: "string", port: "string" },
+        args: {
+          object: { type: "string", description: "The id of the object" },
+          port: { type: "string", description: 'The port of the object, such as "outs.temperature"' },
+        },
       },
     },
   },
@@ -683,12 +744,12 @@ export const STANDARD_TYPES = [
     calls: {
       token: {
         description: "A token for requests, if it needs one. It works until it has not been used for an hour",
-        result: { token: "string" },
+        result: { token: { type: "string", description: "The token" } },
       },
       prepare: {
         description:
           "Make it ready for a question, and start it if that is needed. If it is not ready after a while, call it again",
-        result: { isReady: "boolean" },
+        result: { isReady: { type: "boolean", description: "Whether requests can be sent now" } },
       },
     },
   },
@@ -719,16 +780,16 @@ export const STANDARD_TYPES = [
       error: { type: "string", default: "", persist: false, description: "Why it does not work" },
       progress: { type: "string", default: "", persist: false, detail: true, description: "What is being installed" },
       needs: { type: "string", default: "", persist: false, detail: true, description: "What `install` would get, and from where" },
-      runsOn: { type: "enum", options: ["processor", "graphics"], default: "processor", persist: false },
+      runsOn: { type: "enum", options: ["processor", "graphics"], default: "processor", persist: false, description: "Whether the model uses the processor or the graphics card" },
       url: { type: "string", default: "", persist: false, detail: true, description: "Where programs on the same machine can reach it" },
     },
     calls: {
       prepare: {
         detail: true,
         description: "Start it if that is needed. If it is not ready after a while, call it again",
-        result: { isReady: "boolean" },
+        result: { isReady: { type: "boolean", description: "Whether requests can be sent now" } },
       },
-      token: { detail: true, description: "What requests to its address must have", result: { token: "string" } },
+      token: { detail: true, description: "What requests to its address must have", result: { token: { type: "string", description: "The token" } } },
       install: { detail: true, description: "Get what it needs from the internet. The output `progress` tells how it goes" },
     },
   },
@@ -784,10 +845,14 @@ export const STANDARD_TYPES = [
     calls: {
       save: {
         detail: true,
-        args: { text: "string", settings: { type: "map", items: { type: "map", items: "any" } } },
+        description: "Change the text of the sample and the settings",
+        args: {
+          text: { type: "string", description: "Exactly what is said in the sample" },
+          settings: { type: "map", items: { type: "map", items: "any" }, description: "The settings for each model, by the id of its object" },
+        },
       },
-      listen: { detail: true, description: "The sample, as a WAV file in base64", result: { wav: "string" } },
-      rename: { detail: true, args: { name: "string" } },
+      listen: { detail: true, description: "The sample, as a WAV file in base64", result: { wav: { type: "string", description: "A WAV file in base64" } } },
+      rename: RENAME,
       remove: { detail: true, description: "Move it to the trash, which is a folder where its owner keeps its files" },
     },
   },
@@ -808,12 +873,13 @@ export const STANDARD_TYPES = [
     },
     calls: {
       create: {
+        description: "Make a voice from a sample",
         args: {
-          name: "string",
+          name: { type: "string", description: "The name of the voice" },
           text: { type: "string", description: "Exactly what is said in the sample" },
           wav: { type: "string", description: "A WAV file in base64, with 3 to 12 seconds of somebody who speaks whole sentences" },
         },
-        result: { object: "string" },
+        result: { object: { type: "string", description: "The id of the new voice" } },
       },
       clean: {
         detail: true,
@@ -830,19 +896,19 @@ export const STANDARD_TYPES = [
     icon: "ear",
     tags: ["ai", "audio"],
     ins: {
-      audio: "audio",
+      audio: { type: "audio", description: "The speech to write down" },
       model: { type: "ref", of: "SpeechToTextModel@1", setting: true, description: "Without one, the one with the highest priority" },
     },
     outs: {
       text: { type: "string", default: "", description: "What was said last" },
-      status: { type: "enum", options: ["idle", "listening", "working"], default: "idle", persist: false },
-      error: { type: "string", default: "", persist: false, detail: true },
+      status: { type: "enum", options: ["idle", "listening", "working"], default: "idle", persist: false, description: "Listening is while somebody speaks, and working is while the model writes the text" },
+      error: { type: "string", default: "", persist: false, detail: true, description: "Why the latest speech gave no text" },
       usedModel: { type: "string", default: "", detail: true, description: "The name of the model that wrote the latest text" },
       delay: { type: "number", default: 0, unit: "s", detail: true, description: "From the end of the latest speech until its text" },
     },
     events: {
       speechStarted: { description: "Somebody begins to speak. Link it to `stop` of what speaks, so that it can be interrupted" },
-      transcribed: { data: { text: "string" } },
+      transcribed: { description: "The text of what somebody said is ready", data: { text: { type: "string", description: "What was said" } } },
     },
   },
   {
@@ -865,14 +931,14 @@ export const STANDARD_TYPES = [
     },
     outs: {
       audio: { type: "audio", description: "It works only while somebody receives this" },
-      status: { type: "enum", options: ["idle", "working", "speaking"], default: "idle", persist: false },
-      error: { type: "string", default: "", persist: false, detail: true },
+      status: { type: "enum", options: ["idle", "working", "speaking"], default: "idle", persist: false, description: "Working is before the first audio, and speaking is while there is audio" },
+      error: { type: "string", default: "", persist: false, detail: true, description: "Why the latest text could not be spoken" },
       usedModel: { type: "string", default: "", detail: true, description: "The name of the model that spoke last" },
       delay: { type: "number", default: 0, unit: "s", detail: true, description: "From the first text until the first audio" },
     },
     events: { finished: { description: "It has said everything, or was stopped" } },
     calls: {
-      say: { args: { text: "string" } },
+      say: { description: "Speak a complete text", args: { text: { type: "string", description: "The text to speak" } } },
       stop: { description: "Be silent at once, and forget the rest of this text" },
     },
   },
@@ -883,25 +949,25 @@ export const STANDARD_TYPES = [
     icon: "function",
     tags: ["system"],
     outs: {
-      functions: versionsOf(CODE),
-      scripts: versionsOf(SCRIPT),
+      functions: { ...versionsOf(CODE), description: "The functions, by name" },
+      scripts: { ...versionsOf(SCRIPT), description: "The scripts, by name" },
     },
     calls: {
       save: {
         description: "Make a function, or a new version of it. Flows keep the version that they have",
-        args: { name: "string", ...CODE },
-        result: { type: "string" },
+        args: { name: { type: "string", description: "The name of the function" }, ...CODE },
+        result: { type: { type: "string", description: "The type that was made, with its version" } },
       },
       saveScript: {
         description: "The same for a script",
-        args: { name: "string", ...SCRIPT },
-        result: { type: "string" },
+        args: { name: { type: "string", description: "The name of the script" }, ...SCRIPT },
+        result: { type: { type: "string", description: "The type that was made, with its version" } },
       },
-      remove: { description: "Remove a function or script that no flow has", args: { name: "string" } },
+      remove: { description: "Remove a function or script that no flow has", args: { name: { type: "string", description: "The name of the function or the script" } } },
       try: {
         description: "Run the code of a function once with these values, without saving it",
-        args: { ...CODE, values: { type: "map", items: "any", default: {} } },
-        result: { outs: { type: "map", items: "any" } },
+        args: { ...CODE, values: { type: "map", items: "any", default: {}, description: "The value of each input, by name" } },
+        result: { outs: { type: "map", items: "any", description: "The value of each output, by name" } },
       },
     },
   },
@@ -924,8 +990,14 @@ export const STANDARD_TYPES = [
       make: {
         edit: true,
         description: "Make a flow with this draft. Nodes without a place get one. The result tells what prevents a deploy",
-        args: { name: "string", draft: FLOW },
-        result: { flow: "string", errors: { type: "map", items: "string" } },
+        args: {
+          name: { type: "string", description: "The name of the flow" },
+          draft: { ...FLOW, description: "The nodes and links of the flow" },
+        },
+        result: {
+          flow: { type: "string", description: "The id of the new flow" },
+          errors: { type: "map", items: "string", description: "What prevents a deploy, by place. Empty if nothing does" },
+        },
       },
     },
   },
@@ -946,7 +1018,7 @@ export const STANDARD_TYPES = [
           range: { type: "list", items: "number", default: [], description: "For a number: the lowest and the highest, or nothing" },
           description: { type: "string", default: "", description: "What it is for" },
         },
-        result: { object: "string" },
+        result: { object: { type: "string", description: "The id of the new shared value" } },
       },
     },
   },
@@ -955,9 +1027,9 @@ export const STANDARD_TYPES = [
     version: 1,
     description: "A page with tiles that show and set objects",
     icon: "squares-four",
-    ins: { content: { ...DASHBOARD, setting: true, edit: true, default: {} } },
+    ins: { content: { ...DASHBOARD, setting: true, edit: true, default: {}, description: "The tiles, and where they are" } },
     calls: {
-      rename: { detail: true, edit: true, args: { name: "string" } },
+      rename: { ...RENAME, edit: true },
       press: { detail: true, description: "Press a button that a flow decides about", args: { button: { type: "string", description: 'Its event, such as "goodNight"' } } },
     },
   },
@@ -972,7 +1044,7 @@ export const STANDARD_TYPES = [
         edit: true,
         description: "What a dashboard would be with these changes. It changes nothing",
         args: {
-          content: DASHBOARD,
+          content: { ...DASHBOARD, description: "The dashboard as it is now" },
           tiles: {
             type: "map",
             description: "By id: new tiles, and changes to others. What is left out stays as it is",
@@ -992,7 +1064,7 @@ export const STANDARD_TYPES = [
           },
           remove: { type: "list", items: "string", default: [], description: "The ids of tiles" },
         },
-        result: { content: DASHBOARD },
+        result: { content: { ...DASHBOARD, description: "The dashboard with the changes" } },
       },
     },
   },
@@ -1021,7 +1093,7 @@ export const STANDARD_TYPES = [
         label: "Colour temperature",
         description: "For all lamps that have it. Not set means as in the scene",
       },
-      showMembers: { type: "boolean", default: false, setting: true, edit: true, label: "Show each device in the tile" },
+      showMembers: { type: "boolean", default: false, setting: true, edit: true, label: "Show each device in the tile", description: "Whether the tile of the group has a line for each member" },
     },
     outs: {
       scene: { type: "string", default: "", description: "The scene that was chosen last" },
@@ -1046,7 +1118,7 @@ export const STANDARD_TYPES = [
     calls: {
       choose: { description: "Use a scene. The sliders begin again", args: { scene: { type: "string", description: "Its name" } } },
       save: { edit: true, description: "Make a scene from how everything is now, or replace it", args: { scene: { type: "string", description: "Its name" } } },
-      forget: { detail: true, edit: true, description: "Remove a scene", args: { scene: "string" } },
+      forget: { detail: true, edit: true, description: "Remove a scene", args: { scene: { type: "string", description: "The name of the scene" } } },
       adjusted: {
         detail: true,
         description: "Tell that somebody has changed one member by itself, so that the sliders go on from there. It sets nothing",
@@ -1055,7 +1127,7 @@ export const STANDARD_TYPES = [
           values: { type: "map", items: "any", description: "How it is now, by the name of the input" },
         },
       },
-      rename: { detail: true, edit: true, args: { name: "string" } },
+      rename: { ...RENAME, edit: true },
     },
   },
   {
@@ -1069,11 +1141,11 @@ export const STANDARD_TYPES = [
       make: {
         edit: true,
         description: "Make a group",
-        args: { name: "string", members: { type: "list", items: "string", default: [], description: "The ids of objects" } },
-        result: { object: "string" },
+        args: { name: { type: "string", description: "The name of the group" }, members: { type: "list", items: "string", default: [], description: "The ids of objects" } },
+        result: { object: { type: "string", description: "The id of the new group" } },
       },
-      setMembers: { edit: true, description: "Decide what belongs to a group", args: { object: "string", members: { type: "list", items: "string" } } },
-      remove: { edit: true, description: "Remove a group and its scenes", args: { object: "string" } },
+      setMembers: { edit: true, description: "Decide what belongs to a group", args: { object: { type: "string", description: "The id of the group" }, members: { type: "list", items: "string", description: "The ids of all objects that the group has from now on" } } },
+      remove: { edit: true, description: "Remove a group and its scenes", args: { object: { type: "string", description: "The id of the group" } } },
     },
   },
   {
@@ -1095,7 +1167,7 @@ export const STANDARD_TYPES = [
     tags: ["ai"],
     ins: {
       harness: { type: "ref", of: "Harness@1", setting: true, edit: true, description: "Without one, the first that fits" },
-      languageModel: { ...MODEL, setting: true, edit: true },
+      languageModel: { ...MODEL, setting: true, edit: true, description: "The language model that answers" },
       instructions: { type: "string", default: "", setting: true, edit: true, description: "What it is, and how it should answer" },
       thinking: {
         type: "string",
@@ -1149,12 +1221,12 @@ export const STANDARD_TYPES = [
       },
     },
     calls: {
-      rename: { detail: true, edit: true, args: { name: "string" } },
+      rename: { ...RENAME, edit: true },
       trust: {
         detail: true,
         edit: true,
         description: "Let it use files and commands without asking. This needs the permission `system`",
-        args: { isTrusted: "boolean" },
+        args: { isTrusted: { type: "boolean", description: "True to stop asking, and false to ask again" } },
       },
     },
   },
@@ -1189,17 +1261,21 @@ export const STANDARD_TYPES = [
     tags: ["ai"],
     calls: {
       createInstructions: {
-        args: { name: "string", text: "string" },
-        result: { object: "string" },
+        description: "Make instructions that any number of agents can be linked to",
+        args: {
+          name: { type: "string", description: "The name of the instructions, and of their file" },
+          text: { type: "string", description: "How an agent should behave" },
+        },
+        result: { object: { type: "string", description: "The id of the new instructions" } },
       },
       createSkill: {
         description: "This needs the permission `code`",
         args: {
-          name: "string",
+          name: { type: "string", description: "The name of the skill, and of its folder" },
           description: { type: "string", description: "When an agent should use it" },
           text: { type: "string", description: "What it should do then" },
         },
-        result: { object: "string" },
+        result: { object: { type: "string", description: "The id of the new skill" } },
       },
     },
   },
@@ -1221,7 +1297,7 @@ export const STANDARD_TYPES = [
       url: { type: "string", default: "", detail: true, description: "The address that the program connects to" },
       hasToken: { type: "boolean", default: false, description: "It can connect with the token that was made last" },
       program: { type: "string", default: "", description: "What the program calls itself" },
-      lastUsed: { type: "time" },
+      lastUsed: { type: "time", description: "When the program last used a tool" },
       requests: REQUESTS,
       uses: {
         type: "map",
@@ -1245,10 +1321,10 @@ export const STANDARD_TYPES = [
       newToken: {
         detail: true,
         description: "Make the token that the program must have. It is told only once, and the one before stops working",
-        result: { token: "string" },
+        result: { token: { type: "string", description: "The token" } },
       },
       reply: REPLY,
-      rename: { detail: true, args: { name: "string" } },
+      rename: RENAME,
     },
   },
   {
@@ -1258,9 +1334,9 @@ export const STANDARD_TYPES = [
     icon: "chat-circle",
     tags: ["ai"],
     ins: {
-      agent: { type: "ref", of: "Agent@1" },
+      agent: { type: "ref", of: "Agent@1", description: "The agent that answers" },
       keep: { type: "boolean", default: false, setting: true, description: "Never remove it by itself" },
-      startedBy: { ...STARTED_BY, setting: true },
+      startedBy: { ...STARTED_BY, setting: true, description: "The person or the node that started the session" },
       thinking: { type: "string", default: "", setting: true, description: "How much the model thinks first. Without one, as its agent says" },
       readAloud: { ...READ_ALOUD, setting: true },
     },
@@ -1330,7 +1406,7 @@ export const STANDARD_TYPES = [
         },
       },
       outdated: { type: "boolean", default: false, persist: false, detail: true, description: "Its agent has been changed since" },
-      lastUsed: { type: "time", detail: true },
+      lastUsed: { type: "time", detail: true, description: "When the session was last used" },
       usage: {
         type: "struct",
         detail: true,
@@ -1345,30 +1421,30 @@ export const STANDARD_TYPES = [
         detail: true,
         description: "A part of an answer, while it is being written",
         data: {
-          message: "string",
-          part: { type: "enum", options: ["text", "thinking"] },
+          message: { type: "string", description: "The key of the message in the output `messages`" },
+          part: { type: "enum", options: ["text", "thinking"], description: "Whether this belongs to the answer or to what the model thinks" },
           at: { type: "integer", description: "Where in the text it belongs" },
-          text: "string",
+          text: { type: "string", description: "The new text" },
         },
       },
-      answered: { data: { text: "string" } },
+      answered: { description: "An answer is complete", data: { text: { type: "string", description: "The whole answer" } } },
     },
     calls: {
       send: {
         description: "Ask something. It waits for its turn if an answer is being written",
-        args: { text: "string", pictures: PICTURES },
+        args: { text: { type: "string", description: "The question" }, pictures: PICTURES },
       },
       picture: {
         detail: true,
         description: "A picture that was sent with a message",
-        args: { name: "string" },
-        result: { type: "string", data: { type: "string", description: "In base64" } },
+        args: { name: { type: "string", description: "The name of the picture in the message" } },
+        result: { type: { type: "string", description: "The media type of the picture, such as `image/jpeg`" }, data: { type: "string", description: "In base64" } },
       },
       reply: REPLY,
       stop: { detail: true, description: "Stop the answer, and forget the questions that wait" },
       retry: { detail: true, description: "Ask the latest question again" },
       update: { detail: true, description: "Go on with the agent as it is now" },
-      rename: { detail: true, args: { name: "string" } },
+      rename: RENAME,
     },
   },
   {
@@ -1378,7 +1454,7 @@ export const STANDARD_TYPES = [
     icon: "question",
     tags: ["ai"],
     ins: {
-      agent: { type: "ref", of: "Agent@1" },
+      agent: { type: "ref", of: "Agent@1", description: "The agent that answers" },
     },
     outs: {
       answer: { type: "string", default: "", description: "The latest answer" },
@@ -1401,12 +1477,16 @@ export const STANDARD_TYPES = [
     },
     events: {
       answered: {
-        description: "`text` is the answer",
-        data: { question: "string", text: "string", session: "string" },
+        description: "The agent has answered a question",
+        data: {
+          question: { type: "string", description: "The question that was asked" },
+          text: { type: "string", description: "The answer" },
+          session: { type: "string", description: "The id of the session with the question and the answer" },
+        },
       },
     },
     calls: {
-      ask: { args: { text: "string" } },
+      ask: { description: "Ask the agent something. The event `answered` has the answer", args: { text: { type: "string", description: "The question" } } },
     },
   },
   {
@@ -1430,8 +1510,8 @@ export const STANDARD_TYPES = [
         detail: true,
         description: "A use of it is over",
         data: {
-          use: "string",
-          text: { type: "string", default: "" },
+          use: { type: "string", description: "The id of the use, as the call `use` returned it" },
+          text: { type: "string", default: "", description: "The result, for the agent" },
           error: { type: "string", default: "", description: "Empty if it worked" },
         },
       },
@@ -1440,8 +1520,8 @@ export const STANDARD_TYPES = [
       use: {
         detail: true,
         description: "It returns at once. The event `finished` with the same `use` has the result",
-        args: { text: { type: "string", default: "" } },
-        result: { use: "string" },
+        args: { text: { type: "string", default: "", description: "What the agent writes to the tool" } },
+        result: { use: { type: "string", description: "The id of this use" } },
       },
     },
   },
@@ -1487,6 +1567,7 @@ export const STANDARD_TYPES = [
         type: "map",
         default: {},
         persist: false,
+        description: "All sessions, by their ids",
         items: {
           type: "struct",
           fields: {
@@ -1505,32 +1586,35 @@ export const STANDARD_TYPES = [
       },
     },
     events: {
-      started: { data: { session: "string" } },
-      finished: { data: { session: "string", text: "string" } },
-      needsPerson: { description: "A session or an MCP client waits for an answer to a request", data: { session: "string", title: "string" } },
+      started: { description: "A session was started", data: { session: { type: "string", description: "The id of the session" } } },
+      finished: { description: "An answer in a session is complete", data: { session: { type: "string", description: "The id of the session" }, text: { type: "string", description: "The whole answer" } } },
+      needsPerson: { description: "A session or an MCP client waits for an answer to a request", data: {
+          session: { type: "string", description: "The id of the session or the MCP client" },
+          title: { type: "string", description: "The title of the request" },
+        } },
     },
     calls: {
       start: {
         description: "Start a session, with a first question",
         args: {
-          agent: "string",
-          text: "string",
+          agent: { type: "string", description: "The id of the agent" },
+          text: { type: "string", description: "The first question" },
           pictures: PICTURES,
           thinking: { type: "string", default: "", description: "As the input of the session" },
           readAloud: READ_ALOUD,
         },
-        result: { session: "string" },
+        result: { session: { type: "string", description: "The id of the new session" } },
       },
       remove: {
         description: "Remove all sessions that fit, except those that are kept or being used",
         args: {
-          select: SELECT_SESSIONS,
+          select: { ...SELECT_SESSIONS, description: "Which sessions to remove. Everything that is given must fit" },
           unusedDays: { type: "integer", min: 0, default: 0, description: "Only those not used for this long" },
           isTrial: { type: "boolean", default: false, description: "Only tell how many it would remove" },
         },
-        result: { count: "integer" },
+        result: { count: { type: "integer", description: "How many sessions were removed, or would be" } },
       },
-      cleanUp: { description: "Remove the old ones now", result: { count: "integer" } },
+      cleanUp: { description: "Remove the old ones now", result: { count: { type: "integer", description: "How many sessions were removed" } } },
     },
   },
 ] as const satisfies readonly TypeDef[];

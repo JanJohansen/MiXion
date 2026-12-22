@@ -5,10 +5,10 @@ const COUNTER = {
   version: 1,
   description: "Counts up, by a step that can be changed",
   icon: "plus-circle",
-  ins: { step: { type: "integer", min: 1, max: 10, default: 1 } },
-  outs: { count: "integer" },
+  ins: { step: { type: "integer", min: 1, max: 10, default: 1, description: "How much the call `add` adds" } },
+  outs: { count: { type: "integer", description: "The number that has been reached" } },
   calls: {
-    add: { description: "Add one step", result: { count: "integer" } },
+    add: { description: "Add one step", result: { count: { type: "integer", description: "The new count" } } },
     reset: { description: "Start again from 0" },
   },
 } as const satisfies TypeDef;

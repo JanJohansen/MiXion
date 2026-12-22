@@ -2,7 +2,7 @@
 
 This document tells how the terms and the model that were agreed on 2026-12-22 are carried out in the code, the stored data, the tests and the documents. [terms.html](mockups/terms.html) has the terms, and [DECISIONS.md](DECISIONS.md) has what was chosen. When a step is finished, it is marked here. When all steps are finished, this file moves to `archive/`.
 
-**Status:** agreed on 2026-12-22. Steps 0 to 3 are finished. Step 4 is next. The stored data of the user was converted on the same day.
+**Status:** agreed on 2026-12-22. Steps 0 to 3 are finished. Step 4 has begun: the descriptions are written, and the rest of its design waits for the user. The stored data of the user was converted on the same day.
 
 ## Rules for every step
 
@@ -130,22 +130,17 @@ The renames are done in this order, one or more commits for each. The number of 
 
 ## Step 4: descriptions, and access rules for ports
 
-- **To be designed:** a description on an object, and which one is used when two programs register different descriptions of a type (DESIGN 4.5).
-- **The missing descriptions are written.** In the standard types and our own node types, these are without one:
+**Finished on 2026-12-22: every type and port of our own has a description,** and so has each argument and result of a call and each value of an event. 207 were missing in the standard types, and 48 in the connectors, the node types, the Host and the plugin template. `scripts/descriptions.test.ts` fails if one is missing. The tool `mixion_read` sends the descriptions of the ports to the model, so the model reads more text than before. The effect has not been measured yet.
 
-| | In all | Without a description |
-|---|---|---|
-| Types | 65 | 0 |
-| Inputs | 99 | 13 |
-| Outputs | 133 | 28 |
-| Events | 21 | 5 |
-| Calls | 91 | 21 |
-| Arguments of calls | 119 | 89 |
-| Values of events | 29 | 27 |
-| Results of calls | 32 | 28 |
+**Proposed, and not agreed on yet.** Nothing below is built. When the user has answered, the design is changed first (DESIGN 4.5, 7.1, 12.3 and 14.7).
 
-- The types in `connectors/` have not been counted. A new test fails when a type of our own lacks a description.
-- **An access rule can name ports,** and a call that is named becomes a tool with the name, the description and the arguments of the call. Objects with the tag `ai` or `system` are still never allowed.
+1. **An object can have a description,** an optional text in the descriptor next to `name`. The owner of the object sets it, as it sets the name. Where an object has none, the description of its type is shown.
+2. **If two programs register different descriptions of a type, the longest is used,** and not the shortest as today. A description from a client that may `share` the type counts before one from a client that may not, since any approved client can register a type, and models read the description. Labels and icons keep the present rule.
+3. **An access rule gets `ports` in its `select`,** a list such as `["calls.skip", "outs.song"]`. Without it, the rule is for all ports. The order of precedence stays object, type, labels. `ports` only decides between two rules that otherwise say as much, so a rule for a whole object is not opened by a rule for a port of its type.
+4. **A call that a rule names becomes a tool.** If the `select` of the rule has `object`, the tool is for that object. Otherwise there is one tool for the call, with the object as an argument, so that a rule for all lamps does not give a tool for each lamp. The four general tools are left out if the rules only name calls.
+5. **Rules with ports are written in the Explorer,** as other rules are today. Chat keeps its one choice for everything.
+
+Objects with the tag `ai` or `system` are still never allowed, and an input or a call with `edit` still asks a person first.
 
 ## Step 5: agents, sessions and harnesses
 

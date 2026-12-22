@@ -55,14 +55,14 @@ export interface Host {
 
 export const HOST_UID = "host";
 
-const HOST_TYPE = {
+export const HOST_TYPE = {
   name: "mixion.Host",
   version: 2,
   description: "Runs plugins and serves their web apps",
   icon: "hard-drives",
   tags: ["system"],
   outs: {
-    address: "string",
+    address: { type: "string", description: "The address of MiXion in a browser" },
     updated: { type: "time", description: "When something was last changed while it ran, such as a web app" },
     needsRestart: {
       type: "boolean",
@@ -71,6 +71,7 @@ const HOST_TYPE = {
     },
     plugins: {
       type: "map",
+      description: "How each plugin works now, by its name",
       items: {
         type: "struct",
         fields: {
@@ -107,7 +108,15 @@ const HOST_TYPE = {
       },
     },
   },
-  events: { crashed: { data: { plugin: "string", exitCode: "integer" } } },
+  events: {
+    crashed: {
+      description: "The background program of a plugin has stopped by itself",
+      data: {
+        plugin: { type: "string", description: "The name of the plugin" },
+        exitCode: { type: "integer", description: "The exit code of the program" },
+      },
+    },
+  },
 } as const satisfies TypeDef;
 
 export async function startHost(options: HostOptions): Promise<Host> {

@@ -164,7 +164,7 @@ const Send = defineNodeType(
     description: "Sends its value as an event, which can set an input",
     icon: "paper-plane-tilt",
     ins: { value: { type: "$T", setting: true, description: "What to send" } },
-    events: { sent: { description: "Sent each time that `send` is called", data: { value: "$T" } } },
+    events: { sent: { description: "Sent each time that `send` is called", data: { value: { type: "$T", description: "The value of the input" } } } },
     calls: { send: { label: "Send", control: true, description: "Send the value now" } },
   },
   {
@@ -194,7 +194,7 @@ const Text = defineNodeType(
       d: { type: "any", description: "Replaces {d} in the text" },
     },
     outs: { text: { type: "string", description: "Not set while a value in it is missing" } },
-    events: { sent: { description: "Sent each time that `send` is called, such as to an agent", data: { text: "string" } } },
+    events: { sent: { description: "Sent each time that `send` is called, such as to an agent", data: { text: { type: "string", description: "The text, with the values in it" } } } },
     calls: { send: { label: "Send", control: true, description: "Send the text now. Fails while a value in it is missing" } },
   },
   {
@@ -221,8 +221,8 @@ const TextBox = defineNodeType(
     description: "A field on the node. What somebody writes in it is sent when they press Enter",
     icon: "textbox",
     outs: { text: { type: "string", description: "What was written last" } },
-    events: { entered: { description: "Somebody has pressed Enter", data: { text: "string" } } },
-    calls: { enter: { control: true, description: "Write a text, as if somebody did it on the node", args: { text: { type: "string", label: "Write, and press Enter" } } } },
+    events: { entered: { description: "Somebody has pressed Enter", data: { text: { type: "string", description: "What was written" } } } },
+    calls: { enter: { control: true, description: "Write a text, as if somebody did it on the node", args: { text: { type: "string", label: "Write, and press Enter", description: "The text to write" } } } },
   },
   {
     label: "Text box",
@@ -255,7 +255,7 @@ const OnChange = defineNodeType(
     icon: "lightning",
     ins: { input: { type: "$T", description: "The value to follow. The first one after a start is not a change" } },
     events: {
-      changed: { description: "The value is different", data: { value: "$T" } },
+      changed: { description: "The value is different", data: { value: { type: "$T", description: "The new value" } } },
       turnedOn: { description: "The value has become true" },
       turnedOff: { description: "The value has become false" },
     },

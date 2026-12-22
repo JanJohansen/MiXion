@@ -11,8 +11,8 @@ const Tool = defineNodeType(
     // A flow begins and ends with it, which is a loop. It does not run in circles, since an answer only ends a use.
     tags: ["delay"],
     description: "Lets AI agents use this flow. When one does, `used` has what it wrote, and it gets what is sent to `answer`",
-    events: { used: { description: "An agent has used the tool, and waits. `text` is what it wrote", data: { text: "string" } } },
-    calls: { answer: { description: "The result, for the agent that waits", args: { text: "string" } } },
+    events: { used: { description: "An agent has used the tool, and waits. `text` is what it wrote", data: { text: { type: "string", description: "What the agent wrote" } } } },
+    calls: { answer: { description: "The result, for the agent that waits", args: { text: { type: "string", description: "The result" } } } },
   },
   {
     label: "Tool",

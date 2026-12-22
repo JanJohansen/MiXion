@@ -42,6 +42,7 @@ Example:
 - **A type has a `default`, an object has a `value`.** The definition is shared by every lamp, while the value belongs to one lamp.
 - **`null` means "not set".** A port without a default is `null` until it gets a value, so a sensor that has not reported yet does not look like it measured 0. Setting an input to `null` gives it its default again.
 - **Short form:** `"on": "boolean"` means `"on": { "type": "boolean" }`.
+- **`description`** tells what a type or a port is for. Each argument and result of a call and each value of an event can have one too, since they are written as value types. People read the descriptions in the flow editor and the Explorer, and an AI model uses them to choose the right port. A type from others may lack descriptions, but `scripts/descriptions.test.ts` fails if a type of MiXion's own does.
 - **Names:** an input and a call may not share a name, and neither may an output and an event. This lets a flow refer to a port simply as `lamp.on`.
 - **`setting: true`** marks an input that is usually only typed in, such as the time of a Delay. An editor shows it as a setting, and as an input only when somebody chooses that. On a node for an object that exists it is an input, unless it needs `edit` (12.3).
 - **`control: true`** marks an input, an output or a call that a node in a flow has a control for (11.7).

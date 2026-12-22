@@ -24,7 +24,7 @@ export const SERVER = {
     },
   },
   outs: {
-    status: { type: "enum", options: ["stopped", "starting", "running", "error"], default: "stopped" },
+    status: { type: "enum", options: ["stopped", "starting", "running", "error"], default: "stopped", description: "How the program works now" },
     outside: {
       type: "boolean",
       default: false,
@@ -35,7 +35,7 @@ export const SERVER = {
     speed: { type: "number", default: 0, unit: "tokens/s", description: "Of the latest answer, also if it was stopped. 0 before the first" },
   },
   events: {
-    line: { description: "What the program writes", data: { text: "string" } },
+    line: { description: "What the program writes", data: { text: { type: "string", description: "The line" } } },
   },
   calls: {
     restart: { description: "Stop it and start it again" },
