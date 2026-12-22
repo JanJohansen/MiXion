@@ -20,7 +20,7 @@ Last updated 2026-12-22. [README.md](README.md) tells what is in the other docum
 
 ## Next tasks, in this order
 
-1. **Carry out step 4 of [REFACTORING.md](REFACTORING.md),** descriptions, and access rules for ports, and then the next ones, one step at a time and on `main`. The descriptions of all our own types and ports are written. The rest of step 4 has a proposed design with five points in REFACTORING.md, which the user must agree on before it is built. After steps 4 and 5, `scripts/flow-models` and `scripts/dashboard-models` measure again how well a model works. They need a model on the graphics card, so ask the user first.
+1. **Carry out step 4 of [REFACTORING.md](REFACTORING.md),** descriptions, and access rules for ports, and then the next ones, one step at a time and on `main`. The descriptions of all our own types and ports are written. The rest of step 4 has a design with five points in REFACTORING.md. Points 1, 4 and 5 are agreed, and points 2 and 3 must be agreed on before they are built. After steps 4 and 5, `scripts/flow-models` and `scripts/dashboard-models` measure again how well a model works. They need a model on the graphics card, so ask the user first.
 2. **Use the tablet in the kitchen.** It is let in, has the certificate, and has talked with an agent. MiXion is an app on it. The dashboard has been tried in a pretended kitchen, at the size of the tablet and with touch (`tablet.mjs`). Left is the real one, which the user makes: a group with the lamps and a scene, and a dashboard with the group, the temperature, the humidity and an agent, and maybe a panel with a slider for each lamp, see the [guide](userguides/GUIDE.md). Then maybe a kiosk browser, see [PLAN.md](PLAN.md).
 
 Then choose from [PLAN.md](PLAN.md).
@@ -39,7 +39,7 @@ The rest of what could be tried is in the [guide](userguides/GUIDE.md) now.
 
 ## Questions to be answered
 
-1. Are the five points of the proposed design in step 4 of [REFACTORING.md](REFACTORING.md) right?
+1. What is decided about points 2 and 3 of the design in step 4 of [REFACTORING.md](REFACTORING.md): which description of a type is used, and which access rule counts?
 2. What comes after the tablet in the kitchen? A theme editor was mentioned, to choose the yellow of the lamps, see [PLAN.md](PLAN.md).
 3. When should we discuss how values are transported, before or after step 4? The user may have an idea for subscriptions, see [PLAN.md](PLAN.md). It begins with a section of the design that is missing.
 

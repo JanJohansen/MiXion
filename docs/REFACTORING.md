@@ -132,13 +132,13 @@ The renames are done in this order, one or more commits for each. The number of 
 
 **Finished on 2026-12-22: every type and port of our own has a description,** and so has each argument and result of a call and each value of an event. 207 were missing in the standard types, and 48 in the connectors, the node types, the Host and the plugin template. `scripts/descriptions.test.ts` fails if one is missing. The tool `mixion_read` sends the descriptions of the ports to the model, so the model reads more text than before. The effect has not been measured yet.
 
-**Proposed, and not agreed on yet.** Nothing below is built. When the user has answered, the design is changed first (DESIGN 4.5, 7.1, 12.3 and 14.7).
+**The design of the rest.** The user answered on 2026-12-22. Points 1, 4 and 5 are agreed, and points 2 and 3 are still discussed. Nothing below is built. The design is changed first (DESIGN 4.5, 7.1, 12.3 and 14.7).
 
-1. **An object can have a description,** an optional text in the descriptor next to `name`. The owner of the object sets it, as it sets the name. Where an object has none, the description of its type is shown.
-2. **If two programs register different descriptions of a type, the longest is used,** and not the shortest as today. A description from a client that may `share` the type counts before one from a client that may not, since any approved client can register a type, and models read the description. Labels and icons keep the present rule.
-3. **An access rule gets `ports` in its `select`,** a list such as `["calls.skip", "outs.song"]`. Without it, the rule is for all ports. The order of precedence stays object, type, labels. `ports` only decides between two rules that otherwise say as much, so a rule for a whole object is not opened by a rule for a port of its type.
-4. **A call that a rule names becomes a tool.** If the `select` of the rule has `object`, the tool is for that object. Otherwise there is one tool for the call, with the object as an argument, so that a rule for all lamps does not give a tool for each lamp. The four general tools are left out if the rules only name calls.
-5. **Rules with ports are written in the Explorer,** as other rules are today. Chat keeps its one choice for everything.
+1. **Agreed: an object can have a description,** an optional text in the descriptor next to `name`. The owner of the object sets it, as it sets the name. Where an object has none, the description of its type is shown.
+2. **Discussed: which description of a type is used when two programs register different ones.** Today the shortest is used, and a saved definition in `hub.sqlite` counts like a program. After an update of a plugin, the earlier description can therefore win over the new one. Proposed: the description from a program that may `share` the type is used, a saved one only until such a program has registered the type, and the longest if two such programs differ. Labels and icons keep the present rule.
+3. **Discussed: which access rule counts when several fit.** An access rule gets `ports` in its `select`, a list such as `["calls.skip", "outs.song"]`. Without it, the rule is for all ports. The user wants the most detailed rule to count first. Proposed: how exactly the object is chosen is compared first (object, type, labels), and `ports` after that.
+4. **Agreed: a call that a rule names becomes a tool, which always has the id of the object as an argument,** also when the rule is for one object. A rule for all lamps thus gives one tool, and not one for each lamp. The four general tools are left out if the rules only name calls.
+5. **Agreed for now: rules with ports are written in the Explorer,** as other rules are today. Chat keeps its one choice for everything.
 
 Objects with the tag `ai` or `system` are still never allowed, and an input or a call with `edit` still asks a person first.
 

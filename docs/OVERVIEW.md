@@ -301,7 +301,7 @@ The **access rules** of the agent list what is allowed. An access rule applies t
 
 | The access rule | What the model gets |
 |---|---|
-| Names a call | One tool for that call. Its name, description and arguments come from the call. |
+| Names a call | One tool for that call. Its name, description and arguments come from the call, and the id of the object is one more argument. |
 | Covers objects without naming a call | Four general tools, which find, read, set and call the objects: `mixion_find`, `mixion_read`, `mixion_set` and `mixion_call`. A tool for each call would give hundreds of tools in the context. |
 
 - **Some objects are never allowed,** whatever the access rules say: agents, sessions, harnesses, the hub, the Host and other objects with the tag `ai` or `system`. A model could otherwise approve its own requests, or change its own access rules.

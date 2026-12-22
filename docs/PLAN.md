@@ -66,6 +66,7 @@ The steps, with what each should do and how it was tested, are in [archive/STEPS
 - **In the hub,** each subscription compares and serializes the value by itself, also when many of them send the same.
 - **Links are found by going through all links,** for each `set`, for example. There is no index by port or by object.
 - **A link between two nodes of the same flow** goes from the flow server to the hub and back.
+- **Rules for single objects and rooms, when users come.** The hub looks only at types when it checks a permission. The access rules of agents, which also choose objects and labels, are checked in the harness (`packages/agent`). When the hub must check such rules for each object, it may need an index for them too.
 
 ### Behind a reverse proxy
 
