@@ -342,11 +342,11 @@ test("an administrator sees the mandates and gives an agent permissions of its o
   const harness = client(server.url, "harness", options);
   await until(() => harness.status === "waiting");
   await approve("harness", { ...NOTHING, share: ["*"], act: ["*"] });
-  const shareSession = async (owner: Hub) => {
-    const session = await owner.share("Session@1", { key: "session", persist: true });
-    session.calls.send.handle(async (_, { asker }) => void (await asker!.through("harness/agent").giveMandate(session.id)));
+  const shareHarness = async (owner: Hub) => {
+    const work = await owner.share("Harness@1", { key: "one", persist: true });
+    work.calls.send.handle(async (_, { asker }) => void (await asker!.through("harness/agent").giveMandate(work.id)));
   };
-  await shareSession(harness);
+  await shareHarness(harness);
   await harness.share("Agent@1", { key: "agent", persist: true });
 
   const lists = { mandates: {} as Record<string, any>, agents: {} as Record<string, any> };
@@ -361,10 +361,10 @@ test("an administrator sees the mandates and gives an agent permissions of its o
   await until(() => lists.agents["harness/agent"]);
   const own = { ...ALL, share: [], act: [], record: false }; // What makes no sense for an agent is left out.
   expect(lists.agents["harness/agent"].permissions).toEqual(own);
-  await hub.object("harness/session", "Session@1").calls.send({ text: "x" });
+  await hub.object("harness/one", "Harness@1").calls.send({ text: "x" });
   const mandate = { client: "admin", user: "", agent: "harness/agent", time: expect.any(Number) };
-  await until(() => lists.mandates["harness/session"]);
-  expect(lists.mandates).toEqual({ "harness/session": mandate });
+  await until(() => lists.mandates["harness/one"]);
+  expect(lists.mandates).toEqual({ "harness/one": mandate });
 
   // Both are there after a restart.
   const { keys } = hub;
@@ -374,14 +374,14 @@ test("an administrator sees the mandates and gives an agent permissions of its o
   harness.close();
   Object.assign(lists, { mandates: {}, agents: {} });
   watch(hub);
-  await until(() => lists.mandates["harness/session"] && lists.agents["harness/agent"]);
+  await until(() => lists.mandates["harness/one"] && lists.agents["harness/agent"]);
   expect(lists.agents["harness/agent"].permissions).toEqual(own);
 
   ({ calls } = hub.object("hub/clients", "Clients@1"));
-  await calls.endMandate({ object: "harness/session" });
+  await calls.endMandate({ object: "harness/one" });
   await calls.resetAgent({ agent: "harness/agent" });
   await until(() => Object.keys({ ...lists.mandates, ...lists.agents }).length === 0);
-  expect(await codeOf(calls.endMandate({ object: "harness/session" }))).toBe("not_found");
+  expect(await codeOf(calls.endMandate({ object: "harness/one" }))).toBe("not_found");
   expect(await codeOf(calls.resetAgent({ agent: "harness/agent" }))).toBe("not_found");
 
   // Permissions end with the agent.

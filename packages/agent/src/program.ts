@@ -1,12 +1,15 @@
-// What a harness must be able to do.
+// What a harness type must be able to do.
 
 import type { Json } from "@mixion/core";
-import type { DefinitionOf, ValueOf } from "@mixion/sdk";
+import type { SessionEntry } from "./entries";
 
-type Outs = DefinitionOf<"Session@1">["outs"];
-/** What a session got from its agent. */
-export type Definition = ValueOf<Outs["definition"]>;
-export type Message = ValueOf<Outs["messages"]["items"]>;
+/** What a harness type needs of the agent to begin. */
+export interface Definition {
+  name: string;
+  model: { provider: string; name?: string };
+  instructions: string;
+  thinking: string;
+}
 
 /** A model that can answer now. */
 export interface ReadyModel {
@@ -25,7 +28,7 @@ export interface ReadyModel {
   token: string;
 }
 
-/** What a person has sent with a question. */
+/** What a person has sent with a message. */
 export interface Picture {
   /** Such as "image/jpeg". */
   type: string;
@@ -59,7 +62,7 @@ export type Allow = (request: {
   code?: WrittenCode;
 }) => Promise<string | void>;
 
-/** A tool of MiXion's own. A harness gives it to the model in its own way. */
+/** A tool of MiXion's own. A harness type gives it to the model in its own way. */
 export interface AgentTool {
   name: string;
   description: string;
@@ -73,7 +76,7 @@ export interface AgentTool {
   run(args: Record<string, unknown>, allow: Allow): Promise<string>;
 }
 
-/** What an agent may do now. A change counts from the next question. */
+/** What an agent may do now. A change counts from the next turn. */
 export interface Access {
   /** The harness's own tools, for files and commands. With "ask", it calls `allow` before each use. */
   ownTools: "off" | "ask" | "on";
@@ -108,50 +111,68 @@ export interface PersonRequest {
   code?: WrittenCode;
 }
 
-/** Where a harness reports an answer while it is being written. */
+/** Where a harness type reports an answer while it is being written. */
 export interface Answer {
-  text(piece: string): void;
+  text(part: string): void;
   /** What the model thinks before it answers. */
-  thinking(piece: string): void;
+  thinking(part: string): void;
   /** The model has begun to use a tool. What it writes afterwards is another message. */
   tool(name: string, args: Record<string, unknown>): ToolUse;
   /** With how long the model took to write the output, if it is known. The time before it began does not count. */
   usage(tokens: { input: number; output: number; seconds?: number }): void;
+  /** What the model gets before the messages. It is only saved when it is not the same as before. */
+  systemPrompt(text: string): void;
+  /** The model does not get what came before the entry `firstKept` any more, but this text. */
+  summary(text: string, firstKept: string): void;
+  /** What only this harness type needs to go on, by its name. */
+  data(name: string, items: readonly Json[]): void;
 }
 
-export interface Question {
+/** The work from a message until the answer is complete. */
+export interface Turn {
+  /** That of its entries. */
+  id: string;
   /** It can be empty if there are pictures. */
   text: string;
-  /** Those of this question. There are none if the model cannot see. */
+  /** Those of this message. */
   pictures: readonly Picture[];
-  /** One of those in `messages`, by its name. Null if it is gone. */
+  /** One of those in the entries, by its name. Null if it is gone. */
   pictureOf(name: string): Picture | null;
   /** One of those in `model.thinking`, or empty to let the model do as it usually does. */
   thinking: string;
-  /** The whole session, with the question last. Only for a harness that does not save it itself. */
-  messages: readonly Message[];
+  /** What the model should get, with the message last. */
+  entries: readonly SessionEntry[];
   model: ReadyModel;
-  /** The question has been asked before, and what came after it should be forgotten. */
+  /** The message has been sent before, and what came after it should be forgotten. */
   isRetry: boolean;
   access: Access;
   answer: Answer;
   allow: Allow;
   /** Waits for a person, for as long as it takes. An empty answer is a no. */
   request(request: PersonRequest): Promise<string>;
-  /** Somebody has stopped the answer. */
+  /** Returns when everything so far is in the session, which must be true before something is done. */
+  saved(): Promise<void>;
+  /** Somebody has stopped the turn. */
   signal: AbortSignal;
 }
 
-export interface HarnessSession {
+/** The work of one harness type with one session. */
+export interface Work {
   /** Returns when the answer is complete, and fails if there is none. */
-  ask(question: Question): Promise<void>;
+  run(turn: Turn): Promise<void>;
   /** It is not used for now, and may go on later. */
   close?(): void;
 }
 
 export interface HarnessProgram {
-  /** Begins a session, or goes on with one after a restart or when the agent has changed. */
-  open(about: { key: string; agent: string; definition: Definition }): HarnessSession | Promise<HarnessSession>;
-  /** The session has been removed, with everything that the harness has saved about it. */
-  forget?(key: string): void | Promise<void>;
+  /**
+   * Begins to work with a session, or goes on with one after a restart or when the agent has changed.
+   * `entries` returns everything in the session, also what other harness types have added.
+   */
+  open(about: {
+    agent: string;
+    definition: Definition;
+    entries(): readonly SessionEntry[];
+    pictureOf(name: string): Picture | null;
+  }): Work | Promise<Work>;
 }

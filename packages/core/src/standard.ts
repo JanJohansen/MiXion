@@ -223,7 +223,7 @@ const SELECT_SESSIONS = {
     node: { type: "string", default: "" },
     agent: { type: "string", default: "" },
     model: { type: "string", default: "", description: "The name of a model, or the id of its provider" },
-    harness: { type: "string", default: "" },
+    harnessType: { type: "string", default: "", description: 'Such as "pi.Harness"' },
   },
 } as const;
 
@@ -1151,12 +1151,77 @@ export const STANDARD_TYPES = [
   {
     name: "Harness",
     version: 1,
-    description: "A program that runs sessions with AI models",
+    description: "Does the work for one session with an AI agent. The parent type of all harness types",
     icon: "terminal-window",
     tags: ["ai"],
+    ins: {
+      agent: { type: "ref", of: "Agent@1", description: "The agent that answers. Without one, that of the session" },
+      session: { type: "ref", of: "Session@1", setting: true, description: "The session to work with. Without one, it begins a new one" },
+    },
     outs: {
-      sessionType: { type: "string", description: "The type of its sessions, which is created to start one" },
-      usesTools: { type: "boolean", default: false, description: "Its agents can use other objects, and perhaps files and commands" },
+      status: {
+        type: "enum",
+        options: ["idle", "loading", "working", "waiting", "error"],
+        default: "idle",
+        description: "Loading is waiting for the model provider to start, and waiting is for a person",
+      },
+      error: { type: "string", default: "", detail: true, description: "Why it failed" },
+      answer: { type: "string", default: "", description: "The latest complete answer" },
+      writing: {
+        type: "text",
+        description: "The text of the answers while they are written, such as for a voice. It starts anew after each tool call",
+      },
+      currentSession: { type: "ref", of: "Session@1", detail: true, description: "The session that it works with, also when it has begun one itself" },
+      partial: {
+        type: "struct",
+        detail: true,
+        description: "The answer that is being written. The session gets it when it is complete",
+        fields: {
+          id: { type: "string", description: "The id that the entry in the session will get" },
+          turn: { type: "string", default: "" },
+          text: { type: "string", default: "" },
+          thinking: { type: "string", default: "", description: "What the model thinks before it answers" },
+        },
+      },
+      requests: REQUESTS,
+      queued: {
+        type: "list",
+        default: [],
+        detail: true,
+        description: "The messages that wait for their turn",
+        items: {
+          type: "struct",
+          fields: {
+            text: "string",
+            pictures: { type: "list", items: "string", default: [], description: "Their names in the session" },
+            by: { type: "map", items: "string", default: {}, description: "Who sent it" },
+          },
+        },
+      },
+      speed: { type: "number", default: 0, detail: true, unit: "tokens/s", description: "Of the latest answer. 0 if not known" },
+    },
+    events: {
+      part: {
+        detail: true,
+        description: "A part of an answer, while it is being written",
+        data: {
+          id: { type: "string", description: "The id that the entry in the session will get" },
+          turn: { type: "string", description: "The id of the entry that began the turn" },
+          part: { type: "enum", options: ["text", "thinking"], description: "Whether this belongs to the answer or to what the model thinks" },
+          at: { type: "integer", description: "Where in the text it belongs" },
+          text: { type: "string", description: "The new text" },
+        },
+      },
+      answered: { description: "An answer is complete", data: { text: { type: "string", description: "The whole answer" } } },
+    },
+    calls: {
+      send: {
+        description: "Send a message to the agent. It waits for its turn if an answer is being written",
+        args: { text: { type: "string", description: "The message" }, pictures: PICTURES },
+      },
+      stop: { detail: true, description: "Stop the turn, and forget the messages that wait" },
+      reply: REPLY,
+      retry: { detail: true, description: "Do the latest turn again" },
     },
   },
   {
@@ -1166,7 +1231,13 @@ export const STANDARD_TYPES = [
     icon: "robot",
     tags: ["ai"],
     ins: {
-      harness: { type: "ref", of: "Harness@1", setting: true, edit: true, description: "Without one, the first that fits" },
+      harnessType: {
+        type: "string",
+        default: "",
+        setting: true,
+        edit: true,
+        description: "The type of the harness that works with its sessions, such as `pi.Harness`. Without one, the first that fits",
+      },
       languageModel: { ...MODEL, setting: true, edit: true, description: "The language model that answers" },
       instructions: { type: "string", default: "", setting: true, edit: true, description: "What it is, and how it should answer" },
       thinking: {
@@ -1212,7 +1283,7 @@ export const STANDARD_TYPES = [
       },
     },
     outs: {
-      agent: { type: "ref", of: "Agent@1", description: "Itself, to link to a session" },
+      agent: { type: "ref", of: "Agent@1", description: "Itself, to link to a harness" },
       isTrusted: {
         type: "boolean",
         default: false,
@@ -1299,11 +1370,11 @@ export const STANDARD_TYPES = [
       program: { type: "string", default: "", description: "What the program calls itself" },
       lastUsed: { type: "time", description: "When the program last used a tool" },
       requests: REQUESTS,
-      uses: {
+      toolCalls: {
         type: "map",
         default: {},
         detail: true,
-        description: "The latest that it has done. Their names are in the order that they came",
+        description: "Its latest tool calls. Their names are in the order that they came",
         items: {
           type: "struct",
           fields: {
@@ -1312,7 +1383,7 @@ export const STANDARD_TYPES = [
             isChange: { type: "boolean", default: false, description: "It was not only to read something" },
             input: { type: "string", default: "" },
             output: { type: "string", default: "" },
-            state: { type: "enum", options: ["running", "done", "failed"] },
+            status: { type: "enum", options: ["running", "done", "error"] },
           },
         },
       },
@@ -1330,82 +1401,27 @@ export const STANDARD_TYPES = [
   {
     name: "Session",
     version: 1,
-    description: "One session with an agent",
+    description: "The log of the work with an agent. A harness does the work",
     icon: "chat-circle",
     tags: ["ai"],
     ins: {
-      agent: { type: "ref", of: "Agent@1", description: "The agent that answers" },
+      agent: { type: "ref", of: "Agent@1", description: "The agent that answers, from the next turn" },
       keep: { type: "boolean", default: false, setting: true, description: "Never remove it by itself" },
-      startedBy: { ...STARTED_BY, setting: true, description: "The person or the node that started the session" },
+      keepDays: {
+        type: "integer",
+        min: 0,
+        max: 36500,
+        unit: "days",
+        setting: true,
+        description: "How long after its last use this session is kept. With 0, for ever. Without a value, the session manager decides",
+      },
       thinking: { type: "string", default: "", setting: true, description: "How much the model thinks first. Without one, as its agent says" },
       readAloud: { ...READ_ALOUD, setting: true },
     },
     outs: {
-      state: {
-        type: "enum",
-        options: ["idle", "loading", "working", "waiting", "failed"],
-        default: "idle",
-        description: "Loading is waiting for the model provider to start, and waiting is for a person",
-      },
-      problem: { type: "string", default: "", detail: true, description: "Why it failed" },
-      answer: { type: "string", default: "", description: "The latest complete answer" },
-      writing: {
-        type: "text",
-        description: "The text of the answers while they are written, such as for a voice. It starts anew after each tool",
-      },
-      messages: {
-        type: "map",
-        default: {},
-        detail: true,
-        description: "The latest messages. Their names are in the order that they came",
-        items: {
-          type: "struct",
-          fields: {
-            role: { type: "enum", options: ["user", "assistant", "tool"] },
-            text: { type: "string", default: "" },
-            thinking: { type: "string", default: "", description: "What the model thought before it answered" },
-            time: "time",
-            isStopped: { type: "boolean", default: false, description: "It ended before it was complete" },
-            pictures: { type: "list", items: "string", default: [], description: "What was sent with it, by names for the call `picture`" },
-          },
-        },
-      },
-      uses: {
-        type: "map",
-        default: {},
-        detail: true,
-        description: "What the messages with the role `tool` did, by the names of the messages",
-        items: {
-          type: "struct",
-          fields: {
-            input: { type: "string", default: "" },
-            output: { type: "string", default: "" },
-            state: { type: "enum", options: ["running", "done", "failed"] },
-          },
-        },
-      },
-      requests: REQUESTS,
-      queued: { type: "list", items: "string", default: [], detail: true, description: "Questions that wait for their turn" },
-      queuedPictures: {
-        type: "list",
-        items: { type: "list", items: "string" },
-        default: [],
-        detail: true,
-        description: "The pictures of each question in `queued`",
-      },
-      definition: {
-        type: "struct",
-        detail: true,
-        description: "What it got from its agent. It is kept when the agent is changed",
-        fields: {
-          name: "string",
-          harness: { type: "string", default: "" },
-          model: MODEL,
-          instructions: { type: "string", default: "" },
-          thinking: { type: "string", default: "" },
-        },
-      },
-      outdated: { type: "boolean", default: false, persist: false, detail: true, description: "Its agent has been changed since" },
+      startedBy: { ...STARTED_BY, description: "The person or the node that started the session" },
+      harness: { type: "string", default: "", description: "The id of the harness that works with it now. Empty if there is none" },
+      file: { type: "string", default: "", detail: true, description: "The file with the log, which has one entry in each line, as JSON" },
       lastUsed: { type: "time", detail: true, description: "When the session was last used" },
       usage: {
         type: "struct",
@@ -1414,37 +1430,19 @@ export const STANDARD_TYPES = [
         default: { input: 0, output: 0 },
         fields: { input: "integer", output: "integer" },
       },
-      speed: { type: "number", default: 0, detail: true, unit: "tokens/s", description: "Of the latest complete answer. 0 if not known" },
     },
     events: {
-      piece: {
+      entry: {
         detail: true,
-        description: "A part of an answer, while it is being written",
+        description: "Something has been added to the log, such as a message or a tool call. The history of this event has the earlier entries",
         data: {
-          message: { type: "string", description: "The key of the message in the output `messages`" },
-          part: { type: "enum", options: ["text", "thinking"], description: "Whether this belongs to the answer or to what the model thinks" },
-          at: { type: "integer", description: "Where in the text it belongs" },
-          text: { type: "string", description: "The new text" },
+          entry: {
+            type: "map",
+            items: "any",
+            description: "It has `id`, `time`, `turn`, and one field that tells what it is, such as `message`. Long texts are shortened, and it then has `isShortened`",
+          },
         },
       },
-      answered: { description: "An answer is complete", data: { text: { type: "string", description: "The whole answer" } } },
-    },
-    calls: {
-      send: {
-        description: "Ask something. It waits for its turn if an answer is being written",
-        args: { text: { type: "string", description: "The question" }, pictures: PICTURES },
-      },
-      picture: {
-        detail: true,
-        description: "A picture that was sent with a message",
-        args: { name: { type: "string", description: "The name of the picture in the message" } },
-        result: { type: { type: "string", description: "The media type of the picture, such as `image/jpeg`" }, data: { type: "string", description: "In base64" } },
-      },
-      reply: REPLY,
-      stop: { detail: true, description: "Stop the answer, and forget the questions that wait" },
-      retry: { detail: true, description: "Ask the latest question again" },
-      update: { detail: true, description: "Go on with the agent as it is now" },
-      rename: RENAME,
     },
   },
   {
@@ -1576,11 +1574,13 @@ export const STANDARD_TYPES = [
             agentName: { type: "string", default: "" },
             provider: { type: "string", default: "" },
             model: { type: "string", default: "" },
-            harness: { type: "string", default: "" },
+            harness: { type: "string", default: "", description: "The id of the harness that works with it now" },
+            harnessType: { type: "string", default: "", description: 'Such as "pi.Harness"' },
             node: { type: "string", default: "" },
-            state: { type: "string", default: "" },
+            status: { type: "string", default: "", description: "That of its harness" },
             lastUsed: { type: "time", default: 0 },
-            keep: { type: "boolean", default: false },
+            keep: { type: "boolean", default: false, description: "It is never removed by itself, also because a node in a flow works with it" },
+            keepDays: { type: "integer", default: -1, description: "Its own time. With 0, it is kept for ever, and -1 means that it has none of its own" },
           },
         },
       },
@@ -1595,15 +1595,75 @@ export const STANDARD_TYPES = [
     },
     calls: {
       start: {
-        description: "Start a session, with a first question",
+        description: "Start a session, with a first message",
         args: {
           agent: { type: "string", description: "The id of the agent" },
-          text: { type: "string", description: "The first question" },
+          text: { type: "string", description: "The first message" },
           pictures: PICTURES,
           thinking: { type: "string", default: "", description: "As the input of the session" },
           readAloud: READ_ALOUD,
         },
-        result: { session: { type: "string", description: "The id of the new session" } },
+        result: {
+          session: { type: "string", description: "The id of the new session" },
+          harness: { type: "string", description: "The id of the harness that works with it" },
+        },
+      },
+      open: {
+        detail: true,
+        description: "The harness that works with a session, which is created if there is none. Call it before each message",
+        args: { session: { type: "string", description: "The id of the session" } },
+        result: { harness: { type: "string", description: "The id of the harness" } },
+      },
+      claim: {
+        detail: true,
+        description: "Take a session for a harness, or a new one. Only the client that owns the harness can do this",
+        args: {
+          harness: { type: "string", description: "The id of the harness" },
+          session: { type: "string", default: "", description: "The id of the session. Without one, a new one" },
+          agent: { type: "string", default: "", description: "The agent of a new session" },
+        },
+        result: {
+          session: { type: "string", description: "The id of the session" },
+          folder: { type: "string", description: "Where its files are" },
+        },
+      },
+      append: {
+        detail: true,
+        description: "Add entries to a session. Only the client that owns its harness can do this",
+        args: {
+          harness: { type: "string", description: "The id of the harness" },
+          session: { type: "string", description: "The id of the session" },
+          part: { type: "string", description: "A list of entries as JSON, or a part of that text" },
+          at: { type: "integer", min: 0, default: 0, description: "Where in the text the part begins" },
+          isLast: { type: "boolean", default: true, description: "The text is complete" },
+        },
+      },
+      savePictures: {
+        detail: true,
+        description: "Save pictures in the session of a harness. Only the client that owns the harness can do this",
+        args: { harness: { type: "string", description: "The id of the harness" }, pictures: PICTURES },
+        result: { names: { type: "list", items: "string", description: "Their names in the session, for a message" } },
+      },
+      picture: {
+        detail: true,
+        description: "A picture that was sent with a message",
+        args: { session: { type: "string", description: "The id of the session" }, name: { type: "string", description: "The name of the picture in the message" } },
+        result: { type: { type: "string", description: "The media type of the picture, such as `image/jpeg`" }, data: { type: "string", description: "In base64" } },
+      },
+      whole: {
+        detail: true,
+        description: "A part of an entry that the event `entry` has shortened, as JSON",
+        args: {
+          session: { type: "string", description: "The id of the session" },
+          entry: { type: "string", description: "The id of the entry" },
+          at: { type: "integer", min: 0, default: 0, description: "Where in the text to begin" },
+        },
+        result: { part: { type: "string", description: "A part of the text" }, isLast: { type: "boolean", description: "There is no more" } },
+      },
+      rename: {
+        detail: true,
+        description: "Give a session another title",
+        args: { session: { type: "string", description: "The id of the session" }, name: { type: "string", description: "The new title" } },
       },
       remove: {
         description: "Remove all sessions that fit, except those that are kept or being used",

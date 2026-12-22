@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
+import type { SessionEntry } from "@mixion/agent/entries";
 import { useHub, useValue } from "@mixion/sdk/vue";
+import { useSession } from "@mixion/ui/session";
+import { itemsOf } from "@mixion/ui/session-logic";
 import { readAloudNow } from "@mixion/ui/talk-logic";
 import { computed, nextTick, ref, shallowRef, watch } from "vue";
 import Composer from "./Composer.vue";
-import { addPiece, addressOf, mergeSaved, type Messages, type Piece, usualLevel } from "./logic";
+import { addressOf, KEEP_DAYS, keepChoiceOf, keepFrom, nameOfSender, usualLevel } from "./logic";
 import MessageView from "./MessageView.vue";
 import { useDrafts } from "./pictures";
 import ReadAloudButton from "./ReadAloudButton.vue";
 import RequestView from "./RequestView.vue";
-import { useAgent, useChat, useHas, useModel } from "./store";
+import { useAgent, useChat, useModel } from "./store";
 import ThinkingSelect from "./ThinkingSelect.vue";
 import ToolView from "./ToolView.vue";
 import { type Ask, useVoice } from "./voice";
@@ -17,44 +20,29 @@ import VoiceButton from "./VoiceButton.vue";
 import VoiceStatus from "./VoiceStatus.vue";
 
 const { id } = defineProps<{ id: string }>();
-const { objects, types } = useChat();
+const { objects, types, agents } = useChat();
 const hub = useHub();
 const item = computed(() => objects.value.get(id));
 const isOnline = computed(() => item.value?.descriptor.online ?? false);
-const session = computed(() => item.value?.object as RemoteObject<DefinitionOf<"Session@1">> | undefined);
+const { session, harness, manager, entries, hasEarlier, loadEarlier, writing, status, error, requests, queued, speed, isBusy, isAway, open } = useSession(() => id);
 
-const { value: state } = useValue(() => session.value?.outs.state);
-const { value: problem } = useValue(() => session.value?.outs.problem);
-const { value: uses } = useValue(() => session.value?.outs.uses);
-const { value: requests } = useValue(() => session.value?.outs.requests);
-const { value: queued } = useValue(() => session.value?.outs.queued);
-const { value: definition } = useValue(() => session.value?.outs.definition);
-const { value: outdated } = useValue(() => session.value?.outs.outdated);
 const { value: usage } = useValue(() => session.value?.outs.usage);
-const { value: speed } = useValue(() => session.value?.outs.speed);
 const { value: keep } = useValue(() => session.value?.ins.keep);
+const { value: keepDays } = useValue(() => session.value?.ins.keepDays);
 const { value: agent } = useValue(() => session.value?.ins.agent);
-const isBusy = computed(() => isOnline.value && ["loading", "working", "waiting"].includes(state.value ?? ""));
+const { model, thinking: usual, readAloud: ofAgent } = useAgent(() => agent.value);
+const nameOf = (id: string) => objects.value.get(id)?.descriptor.name ?? id;
 
-const messages = shallowRef<Messages>({});
-watch(
-  session,
-  (session, _, onCleanup) => {
-    if (!session) return;
-    const stops = [
-      session.outs.messages.subscribe((saved) => {
-        messages.value = mergeSaved(messages.value, (saved ?? {}) as Messages);
-      }),
-      session.events.piece.subscribe((piece) => {
-        messages.value = addPiece(messages.value, piece as Piece);
-      }),
-    ];
-    onCleanup(() => stops.forEach((stop) => stop()));
-  },
-  { immediate: true },
-);
-const latest = computed(() => Object.keys(messages.value).at(-1) ?? "");
-const isAnswering = computed(() => isBusy.value && messages.value[latest.value]?.role === "assistant");
+/** Long texts that somebody has asked for, instead of the shortened ones. */
+const whole = shallowRef(new Map<string, SessionEntry>());
+const items = computed(() => {
+  const all = entries.value.map((entry) => ({ ...entry, ...whole.value.get(entry.id), turn: entry.turn }));
+  const shown = itemsOf(all, writing.value, new Set(Object.keys(requests.value)));
+  // The latest error is shown with what can be done about it.
+  return status.value === "error" && shown.at(-1)?.kind === "error" ? shown.slice(0, -1) : shown;
+});
+const isAnswering = computed(() => isBusy.value && writing.value !== null);
+const keepChoice = computed(() => keepChoiceOf(keep.value ?? false, keepDays.value));
 
 // --- The end stays in sight, unless somebody has scrolled up to read ---
 
@@ -64,57 +52,74 @@ function onScroll() {
   const { scrollHeight = 0, scrollTop = 0, clientHeight = 0 } = scroller.value ?? {};
   isAtEnd = scrollHeight - scrollTop - clientHeight < 60;
 }
-watch([messages, uses, requests, queued, state, outdated], async () => {
+watch([items, requests, queued, status], async () => {
   if (!isAtEnd) return;
   await nextTick();
   scroller.value?.scrollTo({ top: scroller.value.scrollHeight });
 });
+/** What somebody reads stays where it is. */
+async function showEarlier() {
+  const { scrollHeight = 0, scrollTop = 0 } = scroller.value ?? {};
+  await loadEarlier();
+  await nextTick();
+  scroller.value?.scrollTo({ top: scroller.value.scrollHeight - scrollHeight + scrollTop });
+}
 
 // --- What somebody can do ---
 
 const failure = ref("");
-async function attempt(action: (session: RemoteObject<DefinitionOf<"Session@1">>) => Promise<unknown>) {
+async function attempt(action: () => Promise<unknown> | undefined) {
   failure.value = "";
   try {
-    await action(session.value!);
+    await action();
   } catch (error) {
     failure.value = (error as Error).message;
   }
 }
-const has = useHas(() => id);
-const { drafts, add, remove: removeDrafts, sendWith } = useDrafts();
-const about = useModel(() => definition.value?.model);
-const canSee = computed(() => has("calls", "picture") && about.value.canSee);
-const load = (name: string) => session.value!.calls.picture({ name });
-const { value: queuedPictures } = useValue(() => (has("outs", "queuedPictures") ? session.value?.outs.queuedPictures : undefined));
+/** The whole of an entry, and of the result if it is a tool call. */
+const loadAll = (id: string) =>
+  attempt(async () => {
+    const result = entries.value.find(({ toolResult }) => toolResult?.toolCall === id);
+    const found = new Map(whole.value);
+    for (const entry of [id, ...(result ? [result.id] : [])]) {
+      let text = "";
+      for (let isLast = false; !isLast; ) {
+        const next = await manager.value!.calls.whole({ session: session.value!.id, entry, at: text.length });
+        text += next.part;
+        isLast = next.isLast;
+      }
+      found.set(entry, { ...JSON.parse(text), isShortened: false });
+    }
+    whole.value = found;
+  });
 
-const { value: thinking } = useValue(() => (has("ins", "thinking") ? session.value?.ins.thinking : undefined));
-const { value: ownReadAloud } = useValue(() => (has("ins", "readAloud") ? session.value?.ins.readAloud : undefined));
-const { readAloud: ofAgent } = useAgent(() => agent.value);
+const { drafts, add, remove: removeDrafts, sendWith } = useDrafts();
+const about = useModel(() => model.value);
+const load = (name: string) => manager.value!.calls.picture({ session: id, name });
+
+const { value: thinking } = useValue(() => session.value?.ins.thinking);
+const { value: ownReadAloud } = useValue(() => session.value?.ins.readAloud);
 const readAloud = computed(() => readAloudNow(ownReadAloud.value, ofAgent.value));
 
 const { leave, read: readTyped, say, isThere: canRead } = useVoice();
-const post = (text: string) =>
-  sendWith((pictures) => session.value!.calls.send({ text, ...(pictures.length > 0 && { pictures }) }));
-const send = async (text: string) => {
+/** The harness can be another one than before, so it is found each time. */
+async function post(text: string, follow: (() => Promise<void>) | null) {
   isAtEnd = true;
-  if (readAloud.value === "always") await readTyped(id);
+  const { calls } = await open();
+  if (follow) await follow();
   else leave(id);
-  return post(text);
-};
-const ask: Ask = async (text, read) => {
-  isAtEnd = true;
-  if (readAloud.value === "never") leave(id);
-  else await read(id);
-  await post(text);
-};
+  await sendWith((pictures) => calls.send({ text, ...(pictures.length > 0 && { pictures }) }));
+}
+const send = (text: string) => post(text, readAloud.value === "always" ? () => readTyped(id) : null);
+const ask: Ask = (text, read) => post(text, readAloud.value === "never" ? null : () => read(id));
+const retry = () => attempt(async () => (await open()).calls.retry());
 
 /** Somebody who begins to speak seldom wants the rest of the answer. */
 const interrupt = () => {
-  if (isBusy.value) void attempt(({ calls }) => calls.stop());
+  if (isBusy.value) void attempt(() => harness.value?.calls.stop());
 };
 
-const provider = computed(() => objects.value.get(definition.value?.model.provider ?? ""));
+const provider = computed(() => objects.value.get(model.value?.provider ?? ""));
 const { value: warning } = useValue(
   () => (provider.value?.object as RemoteObject<DefinitionOf<"ModelProvider@1">> | undefined)?.outs.warning,
 );
@@ -126,9 +131,9 @@ const modeOfProvider = computed(() => {
 });
 const { value: mode } = useValue(() => modeOfProvider.value);
 const startModel = () =>
-  attempt(async ({ calls }) => {
+  attempt(async () => {
     await modeOfProvider.value!.set("auto");
-    await calls.retry();
+    await (await open()).calls.retry();
   });
 
 const isRenaming = ref(false);
@@ -144,8 +149,14 @@ function rename() {
   if (!isRenaming.value) return;
   isRenaming.value = false;
   const name = title.value.trim();
-  if (name && name !== item.value?.descriptor.name) void attempt(({ calls }) => calls.rename({ name }));
+  if (name && name !== item.value?.descriptor.name) void attempt(() => manager.value?.calls.rename({ session: id, name }));
 }
+const chooseKeep = (choice: string) =>
+  attempt(() => {
+    const { ins } = session.value!;
+    const { keep, keepDays } = keepFrom(choice);
+    return Promise.all([ins.keep.set(keep), ins.keepDays.set(keepDays)]);
+  });
 function remove() {
   if (!confirm("Remove this session? It cannot be brought back.")) return;
   void attempt(async () => {
@@ -172,96 +183,126 @@ function remove() {
         />
         <h1 v-else :title="item.descriptor.name">{{ item.descriptor.name }}</h1>
         <small class="dim">
-          <a v-if="agent" :href="addressOf('agent', agent)">{{ definition?.name }}</a>
+          <a v-if="agent" :href="addressOf('agent', agent)">{{ nameOf(agent) }}</a>
           <template v-if="provider"> · {{ provider.descriptor.name }}</template>
-          <template v-if="definition?.model.name"> · {{ definition.model.name }}</template>
+          <template v-if="model?.name"> · {{ model.name }}</template>
           <template v-if="usage?.output"> · {{ (usage.input + usage.output).toLocaleString() }} tokens</template>
           <template v-if="speed"> · {{ speed < 10 ? speed : Math.round(speed) }} tokens/s</template>
         </small>
       </div>
       <div class="chips">
-        <label>
-          <input
-            type="checkbox"
-            :checked="keep === true"
-            :disabled="!isOnline"
-            @change="attempt(({ ins }) => ins.keep.set(!keep))"
-          />
-          Keep
-        </label>
+        <select
+          v-if="!harness?.descriptor.internal && (agents.length > 1 || !agents.some(({ id }) => id === agent))"
+          :value="agent ?? ''"
+          :disabled="!isOnline"
+          aria-label="Agent"
+          title="The agent that answers, from the next turn"
+          @change="attempt(() => session!.ins.agent.set(($event.target as HTMLSelectElement).value))"
+        >
+          <option v-if="!agents.some(({ id }) => id === agent)" :value="agent ?? ''" disabled>Choose an agent</option>
+          <option v-for="{ id: key, descriptor } in agents" :key="key" :value="key">{{ descriptor.name }}</option>
+        </select>
+        <select
+          :value="keepChoice"
+          :disabled="!isOnline"
+          aria-label="Keep"
+          title="How long this session is kept after it was used last"
+          @change="chooseKeep(($event.target as HTMLSelectElement).value)"
+        >
+          <option value="usual">Kept as usual</option>
+          <option v-for="days in KEEP_DAYS" :key="days" :value="String(days)">Kept {{ days === 1 ? "1 day" : `${days} days` }}</option>
+          <option v-if="!['usual', 'always', ...KEEP_DAYS.map(String)].includes(keepChoice)" :value="keepChoice">Kept {{ keepChoice }} days</option>
+          <option value="always">Always kept</option>
+        </select>
         <button type="button" class="quiet" :disabled="!isOnline" @click="startRename">Rename</button>
         <button type="button" class="quiet" @click="remove">Remove</button>
       </div>
     </header>
     <div ref="scroller" class="messages" @scroll="onScroll">
       <div class="inner">
-        <template v-for="(message, key) in messages" :key="key">
-          <ToolView v-if="message.role === 'tool'" :text="message.text" :use="uses?.[key]" />
+        <button v-if="hasEarlier" type="button" class="quiet earlier" @click="attempt(showEarlier)">Show earlier entries</button>
+        <template v-for="entry in items" :key="entry.id">
           <MessageView
-            v-else
-            :message
+            v-if="entry.kind === 'message' || entry.kind === 'answer'"
+            :item="entry"
+            :sender="entry.kind === 'message' ? nameOfSender(entry.by, hub.uid, nameOf) : ''"
             :load
+            :load-all="entry.kind === 'answer' && entry.isShortened ? () => loadAll(entry.id) : undefined"
             :is-online
             :can-read
-            :is-writing="isAnswering && key === latest"
-            @read="say(message.text ?? '')"
+            @read="say(entry.text)"
           />
-        </template>
-        <template v-if="isOnline">
-          <RequestView
-            v-for="(request, key) in requests ?? {}"
-            :key="key"
-            :request
-            :reply="(answer) => session!.calls.reply({ request: String(key), answer })"
+          <ToolView
+            v-else-if="entry.kind === 'toolCall'"
+            :title="entry.title"
+            :status="entry.status"
+            :input="entry.input"
+            :output="entry.output"
+            :load-all="entry.isShortened ? () => loadAll(entry.id) : undefined"
           />
+          <details v-else-if="entry.kind === 'request'" class="request">
+            <summary>
+              {{ entry.title }}
+              {{ entry.answer === null ? "Nobody answered." : entry.answer || "No answer" }}
+              <template v-if="entry.answer !== null && nameOfSender(entry.by, hub.uid, nameOf)">({{ nameOfSender(entry.by, hub.uid, nameOf) }})</template>
+            </summary>
+            <pre v-if="entry.text">{{ entry.text }}</pre>
+          </details>
+          <details v-else-if="entry.kind === 'text'" class="request">
+            <summary>{{ entry.title }}</summary>
+            <pre>{{ entry.text }}</pre>
+            <button v-if="entry.isShortened" type="button" class="quiet" @click="loadAll(entry.id)">Show all of it</button>
+          </details>
+          <p v-else-if="entry.kind === 'error'" class="warn">{{ entry.text }}</p>
+          <p v-else class="dim">{{ entry.name }}</p>
         </template>
-        <p v-if="isBusy && !isAnswering && state !== 'waiting'" class="dim" role="status">
-          {{ state === "loading" ? "Waiting for the model to start…" : "Thinking…" }}
+        <RequestView
+          v-for="(request, key) in requests"
+          :key="key"
+          :request
+          :reply="(answer) => harness!.calls.reply({ request: String(key), answer })"
+        />
+        <p v-if="isBusy && !isAnswering && status !== 'waiting'" class="dim" role="status">
+          {{ status === "loading" ? "Waiting for the model to start…" : "Thinking…" }}
         </p>
-        <div v-if="state === 'failed'" class="failed">
-          <p class="problem" role="alert">{{ problem }}</p>
+        <div v-if="status === 'error'" class="error">
+          <p class="problem" role="alert">{{ error }}</p>
           <div v-if="isOnline" class="chips">
             <button v-if="mode === 'off'" type="button" class="main" @click="startModel">
               Let {{ provider?.descriptor.name }} start when it is needed
             </button>
-            <button type="button" @click="attempt(({ calls }) => calls.retry())">Try again</button>
+            <button type="button" @click="retry">Try again</button>
           </div>
         </div>
-        <p v-for="(text, index) in queued ?? []" :key="index" class="queued">
-          <small v-if="queuedPictures?.[index]?.length">(with {{ queuedPictures[index].length === 1 ? "a picture" : `${queuedPictures[index].length} pictures` }}) </small>{{ text }}
+        <p v-for="({ text, pictures = [] }, index) in queued" :key="index" class="queued">
+          <small v-if="pictures.length > 0">(with {{ pictures.length === 1 ? "a picture" : `${pictures.length} pictures` }}) </small>{{ text }}
         </p>
       </div>
     </div>
     <footer>
-      <div v-if="outdated" class="chips">
-        <span class="dim">The agent has been changed since this session began.</span>
-        <button type="button" :disabled="isBusy" @click="attempt(({ calls }) => calls.update())">
-          Use it as it is now
-        </button>
-      </div>
       <p v-if="warning" class="warn">{{ provider?.descriptor.name }}: {{ warning }}.</p>
-      <p v-if="!isOnline" class="warn">The harness of this session is not running, so it can only be read.</p>
+      <p v-if="!isOnline" class="warn">The program of the app Chat is not running, so this session can only be read.</p>
+      <p v-else-if="isAway" class="warn">The plugin of this session's harness is not running.</p>
       <p v-if="failure" class="problem" role="alert">{{ failure }}</p>
       <VoiceStatus />
-      <Composer :send :disabled="!isOnline" :drafts :can-see :add-pictures="add" @remove="(draft) => removeDrafts([draft])">
+      <Composer :send :disabled="!isOnline" :drafts :can-see="about.canSee" :add-pictures="add" @remove="(draft) => removeDrafts([draft])">
         <template #tools>
           <ThinkingSelect
-            v-if="has('ins', 'thinking') && about.levels.length > 0"
+            v-if="about.levels.length > 0"
             :model-value="thinking ?? ''"
             :levels="about.levels"
-            :usual="usualLevel(definition?.thinking ?? '', about.levels)"
+            :usual="usualLevel(usual ?? '', about.levels)"
             :disabled="!isOnline"
             aria-label="How much it thinks"
-            @update:model-value="(level) => attempt(({ ins }) => ins.thinking.set(level))"
+            @update:model-value="(level) => attempt(() => session!.ins.thinking.set(level))"
           />
         </template>
-        <button v-if="isBusy" type="button" @click="attempt(({ calls }) => calls.stop())">Stop</button>
+        <button v-if="isBusy" type="button" @click="attempt(() => harness!.calls.stop())">Stop</button>
         <ReadAloudButton
-          v-if="has('ins', 'readAloud')"
           :now="readAloud"
           :session="id"
           :disabled="!isOnline"
-          @choose="(value) => attempt(({ ins }) => ins.readAloud.set(value))"
+          @choose="(value) => attempt(() => session!.ins.readAloud.set(value))"
         />
         <VoiceButton :ask :interrupt :disabled="!isOnline" />
       </Composer>
@@ -319,9 +360,19 @@ footer {
   gap: 0.6rem;
   padding-top: 0.4rem;
 }
-.failed {
+.error {
   display: grid;
   gap: 0.5rem;
+}
+.request {
+  color: var(--dim);
+  font-size: 0.88rem;
+}
+.request summary {
+  cursor: pointer;
+}
+.earlier {
+  justify-self: center;
 }
 .queued {
   justify-self: end;

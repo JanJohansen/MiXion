@@ -42,7 +42,7 @@ bun mixion convert [--data data]
 bun mixion convert --try <backup>
 bun mixion convert <file with a flow.json>
 
-convert is for data from before the names of version 6 of the hub's data. It makes a backup first. With
+convert is for data from before the names of version 7 of the hub's data. It makes a backup first. With
 --try, it only tells what it would do with the data in a backup, and what you must look at yourself.
 
 --setup gives a new setup code, for example if the administrator's browser has been lost.

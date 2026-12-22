@@ -1,4 +1,5 @@
-// The conversion of what MiXion stored before the terms were renamed (docs/REFACTORING.md, step 2).
+// The conversion of what MiXion stored before the terms were renamed, and before a session was divided into a
+// session and a harness (docs/REFACTORING.md, steps 2 and 5).
 
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";
@@ -34,20 +35,21 @@ interface Old {
 }
 const LISTS = ["types", "objects", "links", "recorded", "mandates"] as const;
 
-/** The databases as version 5 of the hub and version 1 of the Recorder made them. */
-function writeOld(old: Old): void {
+/** The databases as version 5 of the hub and version 1 of the Recorder made them, or versions 6 and 2. */
+function writeOld(old: Old, version: 5 | 6 = 5): void {
+  const clients = version === 5 ? "devices" : "clients";
   const hub = new Database(join(data, "hub.sqlite"), { create: true });
   for (const table of LISTS) {
     hub.run(`CREATE TABLE ${table} (position INTEGER PRIMARY KEY, data TEXT NOT NULL)`);
     (old[table] ?? []).forEach((row, position) => hub.run(`INSERT INTO ${table} VALUES (?, ?)`, [position, JSON.stringify(row)]));
   }
-  hub.run("CREATE TABLE devices (uid TEXT PRIMARY KEY, data TEXT NOT NULL)");
-  for (const row of old.devices ?? []) hub.run("INSERT INTO devices VALUES (?, ?)", [row.uid as string, JSON.stringify(row)]);
+  hub.run(`CREATE TABLE ${clients} (uid TEXT PRIMARY KEY, data TEXT NOT NULL)`);
+  for (const row of old.devices ?? []) hub.run(`INSERT INTO ${clients} VALUES (?, ?)`, [row.uid as string, JSON.stringify(row)]);
   hub.run("CREATE TABLE agents (id TEXT PRIMARY KEY, data TEXT NOT NULL)");
   for (const row of old.agents ?? []) hub.run("INSERT INTO agents VALUES (?, ?)", [row.id as string, JSON.stringify(row)]);
   hub.run("CREATE TABLE object_values (object TEXT PRIMARY KEY, data TEXT NOT NULL)");
   for (const [object, row] of Object.entries(old.values ?? {})) hub.run("INSERT INTO object_values VALUES (?, ?)", [object, JSON.stringify(row)]);
-  hub.run("PRAGMA user_version = 5");
+  hub.run(`PRAGMA user_version = ${version}`);
   hub.close();
 
   const recorder = new Database(join(data, "plugins/recorder/history.sqlite"), { create: true });
@@ -59,7 +61,7 @@ function writeOld(old: Old): void {
     recorder.run("INSERT INTO ports VALUES (?, ?, ?, 30)", [id, object, port]);
     values.forEach((value, seq) => recorder.run("INSERT INTO entries VALUES (?, ?, 1, ?, ?)", [id, 1000 + seq, seq, JSON.stringify(value)]));
   });
-  recorder.run("PRAGMA user_version = 1");
+  recorder.run(`PRAGMA user_version = ${version - 4}`);
   recorder.close();
   if (old.approvals) writeFileSync(join(data, "plugins.json"), JSON.stringify(old.approvals));
 }
@@ -82,8 +84,8 @@ function readNew(folder = data) {
 }
 
 /** Converts the data folder, and returns what a person must look at. */
-async function run(old: Old): Promise<string[]> {
-  writeOld(old);
+async function run(old: Old, version: 5 | 6 = 5): Promise<string[]> {
+  writeOld(old, version);
   return (await convert({ root, data, backup: join(root, "backup") })).notes;
 }
 
@@ -232,6 +234,8 @@ const NEW_FLOW = {
     agent: { create: "Agent@1", ins: { instructions: "Be short", accessRules: { all: { select: { type: "McpClient" }, access: "read" } } }, shown: ["languageModel", "thinking"] },
     screen: { create: "video.VideoPlayer@1" },
     isBroken: { create: "logic.Equals@1", ins: { b: "error" } },
+    session: { create: "basic.Harness@1" },
+    isSessionBroken: { create: "logic.Equals@1", ins: { b: "error" } },
   },
   links: {
     ...FLOW.links,
@@ -239,6 +243,7 @@ const NEW_FLOW = {
     began: { from: "ear.speechStarted", to: "session.stop", exclusive: true },
     broken: { from: "model.status", to: "isBroken.a" },
     watched: { from: "model.status", to: "watch.input" },
+    sessionBroken: { from: "session.status", to: "isSessionBroken.a" },
     model: { from: "worker.problem", to: "agent.languageModel" },
   },
   layout: { ear: [0, 0] },
@@ -267,11 +272,10 @@ test("a function and a script are kept with their earlier versions, and code wit
   expect(notes).toEqual([expect.stringMatching(/function Mean, version 1,.*"failed"/), expect.stringMatching(/function Mean, version 1,.*\.client/), expect.stringMatching(/script Watch.*"problem"/)]);
 });
 
-test("sessions, questions of nodes, dashboards, groups and rules of the Recorder have the new names", async () => {
+test("questions of nodes, dashboards, groups and rules of the Recorder have the new names", async () => {
   await run({
-    objects: [EAR, object("pi/one", "pi.Session@1", ["Session@1"]), object("chat/ask", "AskAgent@1"), object("dashboard/hall", "dashboard.Hall@1", ["Dashboard@1"]), object("dashboard/group", "Scenes@1"), object("recorder/main", "Recorder@1"), object("chat/helper", "Agent@1"), WORKER],
+    objects: [EAR, object("chat/ask", "AskAgent@1"), object("dashboard/hall", "dashboard.Hall@1", ["Dashboard@1"]), object("dashboard/group", "Scenes@1"), object("recorder/main", "Recorder@1"), object("chat/helper", "Agent@1"), WORKER],
     values: {
-      "pi/one": { "ins.startedBy": { device: "admin", node: "" }, "outs.state": "failed", "outs.problem": "No", "outs.messages": { m1: { role: "user", text: "The device has a problem" } } },
       "chat/ask": { "outs.problem": "No", "outs.queued": [{ question: "Why?", device: "admin" }] },
       "dashboard/hall": { "ins.content": { tiles: { ear: { kind: "value", object: "audio/ear", port: "outs.state" }, worker: { kind: "value", object: "house/worker", port: "outs.state" }, graph: { kind: "graph", ports: ["audio/ear#outs.problem", "house/worker#outs.problem"] }, bell: { kind: "button", port: "events.heard" } } } },
       "dashboard/group": { "outs.values": { Evening: { "chat/helper": { model: null }, "house/worker": { model: 1 } } } },
@@ -282,8 +286,6 @@ test("sessions, questions of nodes, dashboards, groups and rules of the Recorder
     },
   });
   expect(readNew().values).toEqual({
-    // The ports of a session are renamed in step 5.
-    "pi/one": { "ins.startedBy": { client: "admin", node: "" }, "outs.state": "failed", "outs.problem": "No", "outs.messages": { m1: { role: "user", text: "The device has a problem" } } },
     "chat/ask": { "outs.error": "No", "outs.queued": [{ question: "Why?", client: "admin" }] },
     "dashboard/hall": { "ins.content": { tiles: { ear: { kind: "value", object: "audio/ear", port: "outs.status" }, worker: { kind: "value", object: "house/worker", port: "outs.state" }, graph: { kind: "graph", ports: ["audio/ear#outs.error", "house/worker#outs.problem"] }, bell: { kind: "button", port: "events.heard" } } } },
     "dashboard/group": { "outs.values": { Evening: { "chat/helper": { languageModel: null }, "house/worker": { model: 1 } } } },
@@ -326,12 +328,151 @@ test("a file with a flow is converted, with the types of its objects from the fi
   };
   const { file: converted, notes } = convertFlowFile(file);
   expect(converted).toEqual({
-    ...file, version: 2, draft: NEW_FLOW,
+    ...file, version: 3, draft: NEW_FLOW,
     devices: { ...file.devices, "mcp/one": { name: "Claude", type: "McpClient@1" } },
   });
   expect(notes).toHaveLength(1);
   expect(() => convertFlowFile(converted)).toThrow("has the new names already");
   expect(() => convertFlowFile({ version: 1 })).toThrow("does not contain a flow");
+});
+
+// --- From version 6, where a session was one object ---
+
+const BASIC = "plugin-basic/evening.talk";
+const session = (id: string, more: Row = {}) => object(id, "basic.Session@1", ["Session@1"], more);
+const NODE = session(BASIC, { parent: "plugin-flow/evening" });
+
+test("old sessions are left out, with everything about them", async () => {
+  mkdirSync(join(data, "plugins/pi/conversations/one"), { recursive: true });
+  const by = { client: "admin" };
+  const notes = await run({
+    types: [
+      { name: "basic.Session", version: 1, extends: ["Session@1"], tags: [], ins: {}, outs: {}, events: {}, calls: {} },
+      { name: "example.Worker", version: 1, extends: [], tags: [], ins: { chat: { type: "ref", of: "Session@1" } }, outs: {}, events: {}, calls: {} },
+    ],
+    objects: [session("plugin-basic/new-1"), session("plugin-basic/new-2"), NODE, object("plugin-basic/harness", "Harness@1"), WORKER],
+    links: [
+      { ...link("plugin-flow/evening.ear#events.transcribed", `${BASIC}#calls.send`), createdBy: by, through: { client: "plugin-flow" } },
+      { ...link("house/worker#events.heard", "plugin-basic/new-1#calls.send"), createdBy: by, through: null },
+      { ...link("house/worker#outs.state", "flow/log#ins.input"), createdBy: by, through: null },
+    ],
+    recorded: [{ object: BASIC, by: "plugin-recorder", ports: ["outs.state"] }],
+    mandates: [{ object: "plugin-basic/new-1", by, time: 4 }],
+    values: { "plugin-basic/new-1": { "outs.answer": "Hello" }, "house/worker": { "outs.state": "failed" } },
+  }, 6);
+  const { types, objects, links, recorded, mandates, values } = readNew();
+  expect(types.map(({ name }) => name)).toEqual(["example.Worker"]);
+  expect(types[0].ins.chat.of).toBe("Harness@1");
+  expect(objects.map(({ id }) => id)).toEqual(["house/worker"]);
+  expect(links.map(({ from }) => from)).toEqual(["house/worker#outs.state"]);
+  expect([recorded, mandates, values]).toEqual([[], [], { "house/worker": { "outs.state": "failed" } }]);
+  expect(existsSync(join(data, "plugins/pi/conversations"))).toBeFalse();
+  expect(existsSync(join(root, "backup/data/plugins/pi/conversations/one"))).toBeTrue();
+  // The links of a flow are made again when it starts, so nobody needs to know about them.
+  expect(notes).toEqual([expect.stringMatching(/old sessions were left out, which were 2/), expect.stringMatching(/house\/worker#events\.heard to plugin-basic\/new-1#calls\.send was left out/)]);
+});
+
+test("a node that was a session is a harness, and a person is told what the harness does not have", async () => {
+  const flow = {
+    nodes: {
+      agent: { create: "Agent@1", ins: { harness: "plugin-pi/harness", instructions: "Be short" }, shown: ["harness"] },
+      talk: { create: "pi.Session@1", ins: { thinking: "low" }, shown: ["thinking", "outs.problem", "outs.speed", "outs.messages"] },
+      other: { create: "basic.Session@1", ins: { keep: true }, shown: ["keep"] },
+      isBroken: { create: "logic.Equals@1", ins: { b: "failed" } },
+      log: { create: "logic.Log@1" },
+    },
+    links: {
+      who: { from: "agent.agent", to: "talk.agent" },
+      state: { from: "talk.state", to: "isBroken.a" },
+      problem: { from: "talk.problem", to: "log.input" },
+      uses: { from: "talk.uses", to: "log.input" },
+    },
+  };
+  const notes = await run({ objects: [object("flow/evening", "Flow@1")], values: { "flow/evening": { "ins.draft": flow } } }, 6);
+  expect(readNew().values["flow/evening"]["ins.draft"]).toEqual({
+    nodes: {
+      agent: { create: "Agent@1", ins: { harnessType: "pi.Harness", instructions: "Be short" }, shown: ["harnessType"] },
+      talk: { create: "pi.Harness@1", ins: {}, shown: ["outs.error", "outs.speed"] },
+      other: { create: "basic.Harness@1", ins: {} },
+      isBroken: { create: "logic.Equals@1", ins: { b: "error" } },
+      log: { create: "logic.Log@1" },
+    },
+    links: {
+      who: { from: "agent.agent", to: "talk.agent" },
+      state: { from: "talk.status", to: "isBroken.a" },
+      problem: { from: "talk.error", to: "log.input" },
+      uses: { from: "talk.uses", to: "log.input" },
+    },
+  });
+  expect(notes).toEqual([expect.stringMatching(/node talk, with a value for thinking/), expect.stringMatching(/node other, with a value for keep/), expect.stringMatching(/link with talk\.uses/)]);
+});
+
+test("agents, rules of the session manager, tool calls and what refers to a node have the new names", async () => {
+  const notes = await run({
+    objects: [object("chat/one", "Agent@1"), object("chat/two", "Agent@1"), object("plugin-chat/sessions", "SessionManager@1"), object("mcp/claude", "McpClient@1"), object("dashboard/hall", "Dashboard@1"), object("recorder/main", "Recorder@1"), NODE],
+    values: {
+      "chat/one": { "ins.harness": "plugin-basic/harness", "ins.accessRules": { all: { select: {}, access: "use" } } },
+      "chat/two": { "ins.harness": null },
+      "plugin-chat/sessions": { "ins.keepDays": 5, "ins.rules": { pi: { select: { harness: "plugin-pi", node: "" }, keepDays: 7 }, flows: { select: { startedBy: "flow" }, keepDays: 2 } } },
+      "mcp/claude": { "outs.uses": { a: { title: "Find", state: "done", input: "failed" }, b: { title: "Use", state: "failed" } } },
+      "dashboard/hall": { "ins.content": { tiles: { talk: { kind: "value", object: BASIC, port: "outs.state" } } } },
+      "recorder/main": { "ins.rules": { talk: { select: { type: "Session", port: "outs.state" } } } },
+    },
+    history: [[BASIC, "outs.state", "idle", "failed"], ["house/worker", "outs.status", "failed"]],
+  }, 6);
+  const { values, history } = readNew();
+  expect(values).toEqual({
+    "chat/one": { "ins.harnessType": "basic.Harness", "ins.accessRules": { all: { select: {}, access: "use" } } },
+    "chat/two": { "ins.harnessType": null },
+    "plugin-chat/sessions": { "ins.keepDays": 5, "ins.rules": { pi: { select: { harnessType: "pi.Harness", node: "" }, keepDays: 7 }, flows: { select: { startedBy: "flow" }, keepDays: 2 } } },
+    "mcp/claude": { "outs.toolCalls": { a: { title: "Find", status: "done", input: "failed" }, b: { title: "Use", status: "error" } } },
+    // The node gets the same id again.
+    "dashboard/hall": { "ins.content": { tiles: { talk: { kind: "value", object: BASIC, port: "outs.status" } } } },
+    "recorder/main": { "ins.rules": { talk: { select: { type: "Harness", port: "outs.status" } } } },
+  });
+  expect(history).toEqual([[BASIC, "outs.status", "idle"], [BASIC, "outs.status", "error"], ["house/worker", "outs.status", "failed"]]);
+  expect(notes).toEqual([]);
+});
+
+test("the plugins that run and list sessions get what they need, and nobody else gets more", async () => {
+  const permissions = {
+    basic: { ...NEW_NONE, share: ["basic.*", "Session", "Harness"], read: ["Agent", "ModelProvider"], use: ["ModelProvider"] },
+    pi: { ...NEW_NONE, share: ["pi.*", "Session", "Harness", "Skill"], read: ["*"], use: ["ModelProvider"], act: ["*"] },
+    chat: { ...NEW_NONE, share: ["Agent", "SessionManager"], read: ["Harness", "Agent", "Session", "McpClient"], use: ["Session"], create: ["Session"], act: ["Session"], system: true },
+    cameras: { ...NEW_NONE, share: ["cameras.*"] },
+  };
+  const row = (uid: string, permissions: Row) => ({ uid, name: uid, permissions, answered: permissions });
+  const notes = await run({
+    devices: [row("plugin-basic", permissions.basic), row("tablet", { ...NEW_NONE, use: ["Session", "Lamp"], read: ["*"] })],
+    approvals: Object.fromEntries(Object.entries(permissions).map(([id, permissions]) => [id, { permissions, isNew: false }])),
+  }, 6);
+  const basic = { ...NEW_NONE, share: ["basic.*", "Harness"], read: ["Agent", "ModelProvider", "Session", "SessionManager"], use: ["ModelProvider", "SessionManager"] };
+  const { clients } = readNew();
+  expect(clients.map(({ permissions }) => permissions)).toEqual([basic, { ...NEW_NONE, use: ["Harness", "Session", "Lamp"], read: ["*"] }]);
+  expect(clients[0].answered).toEqual(basic);
+  const approved = JSON.parse(readFileSync(join(data, "plugins.json"), "utf8"));
+  expect(approved).toEqual({
+    basic: { permissions: basic, isNew: false },
+    pi: { permissions: { ...NEW_NONE, share: ["pi.*", "Harness", "Skill"], read: ["*"], use: ["ModelProvider", "SessionManager"], act: ["*"] }, isNew: false },
+    chat: { permissions: { ...NEW_NONE, share: ["Agent", "SessionManager", "Session"], read: ["Harness", "Agent", "Session", "McpClient"], use: ["Harness", "Session"], create: ["Harness"], act: ["Harness"], system: true }, isNew: false },
+    cameras: { permissions: permissions.cameras, isNew: false },
+  });
+  expect(notes).toEqual(["basic", "pi", "chat"].map((id) => expect.stringContaining(`The plugin ${id} got the permissions`)));
+  // What was converted covers what each plugin asks for now. The lists here only have a part of the other types.
+  for (const [id, folder] of [["basic", "apps/basic"], ["pi", "connectors/pi"], ["chat", "apps/chat"]] as const) {
+    const { mixion } = JSON.parse(readFileSync(join(import.meta.dir, "../../..", folder, "package.json"), "utf8"));
+    for (const [action, types] of Object.entries(mixion.permissions as Record<string, unknown>)) {
+      if (!Array.isArray(types)) continue;
+      const wanted = types.filter((type) => /^(Harness|Session|SessionManager)$/.test(type));
+      expect({ id, action, missing: wanted.filter((type) => !(approved[id].permissions[action] as string[]).includes(type)) }).toEqual({ id, action, missing: [] });
+    }
+  }
+});
+
+test("a file with a flow from version 2 gets a harness instead of a session", () => {
+  const { file, notes } = convertFlowFile({ mixion: "flow", version: 2, name: "Talk", draft: { nodes: { talk: { create: "basic.Session@1" }, log: { create: "logic.Log@1" } }, links: { a: { from: "talk.state", to: "log.input" } } }, devices: {}, plugins: [], code: {} });
+  expect(file).toMatchObject({ version: 3, draft: { nodes: { talk: { create: "basic.Harness@1" } }, links: { a: { from: "talk.status" } } } });
+  expect(notes).toEqual([]);
 });
 
 test("a hub starts with what was converted, and a second conversion changes nothing", async () => {

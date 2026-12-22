@@ -1,6 +1,6 @@
 {
   "mixion": "flow",
-  "version": 2,
+  "version": 3,
   "name": "Danish electricity, the last day",
   "draft": {
     "nodes": {

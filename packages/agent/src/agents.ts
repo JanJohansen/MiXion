@@ -1,4 +1,4 @@
-// Reads agents, and tells when they are changed.
+// Reads agents. A harness does this for each turn, so a change applies from the next one.
 
 import { isEqual, MixionError } from "@mixion/core";
 import type { Discovery, Hub } from "@mixion/sdk";
@@ -6,9 +6,6 @@ import type { DefinitionOf } from "@mixion/sdk";
 import type { FlowMode } from "./flow-author";
 import type { Rules } from "./house";
 import type { Access, Definition, SkillFolder } from "./program";
-
-const PORTS = ["harness", "languageModel", "instructions", "thinking"] as const;
-type Listener = (now: Definition) => void;
 
 /** What an agent may do now, before its access rules have become tools. */
 export interface AgentAccess extends Omit<Access, "tools"> {
@@ -21,20 +18,18 @@ export interface AgentAccess extends Omit<Access, "tools"> {
 export class Agents {
   readonly #found: Discovery<DefinitionOf<"Agent@1">>;
   #skills: Discovery<DefinitionOf<"Skill@1">> | null = null;
-  readonly #watched = new Map<string, { listeners: Set<Listener>; stop: () => void }>();
 
   constructor(readonly hub: Hub) {
     this.#found = hub.discover("Agent@1", { internal: true }); // Also those in flows.
   }
 
-  /** What a session needs. Nothing in it changes when the agent does. */
-  async read(id: string | null): Promise<Definition> {
-    if (!id) throw new MixionError("invalid_value", "A session needs an agent");
+  /** What the harness type needs to begin. If it changes, the harness type begins again. */
+  async read(id: string): Promise<Definition> {
+    if (!id) throw new MixionError("invalid_value", "This session has no agent. Choose one");
     await this.#found.ready;
     const agent = this.#found.objects.find((object) => object.id === id);
-    if (!agent) throw new MixionError("not_found", `There is no agent ${id}`);
-    const [harness, model, instructions, thinking] = await Promise.all([
-      agent.ins.harness.get(),
+    if (!agent) throw new MixionError("not_found", `There is no agent ${id}. Choose another one`);
+    const [model, instructions, thinking] = await Promise.all([
       agent.ins.languageModel.get(),
       agent.ins.instructions.get(),
       // An agent that an earlier version shares does not have it.
@@ -42,14 +37,14 @@ export class Agents {
     ]);
     const { name } = agent.descriptor;
     if (!model) throw new MixionError("invalid_value", `${name} has no model yet`);
-    return { name, harness: harness ?? "", model, instructions: instructions ?? "", thinking: thinking ?? "" };
+    return { name, model, instructions: instructions ?? "", thinking: thinking ?? "" };
   }
 
-  /**
-   * What the agent may do now. It is not a part of the definition, so that what is taken away is also
-   * taken from the sessions that have begun. Without its agent, a session may do nothing.
-   */
-  async readAccess(id: string | null): Promise<AgentAccess> {
+  /** As people know it. */
+  nameOf = (id: string): string => this.#found.objects.find((object) => object.id === id)?.descriptor.name ?? "The agent";
+
+  /** What the agent may do now. Without an agent, that is nothing. */
+  async readAccess(id: string): Promise<AgentAccess> {
     await this.#found.ready;
     const agent = this.#found.objects.find((object) => object.id === id);
     if (!agent) return { ownTools: "off", folder: "", rules: {}, flows: "off", skills: [], missing: [] };
@@ -85,39 +80,7 @@ export class Agents {
     }
     return { skills, missing };
   }
-
-  /** Calls the listener with the agent when it is known, and each time it changes. The result ends it. */
-  watch(id: string, listener: Listener): () => void {
-    const watched = this.#watched.get(id) ?? this.#start(id);
-    watched.listeners.add(listener);
-    void this.read(id).then(
-      (now) => watched.listeners.has(listener) && listener(now),
-      () => {}, // It has been removed, or has no model any more. The session can go on.
-    );
-    return () => {
-      watched.listeners.delete(listener);
-      if (watched.listeners.size > 0 || this.#watched.get(id) !== watched) return;
-      watched.stop();
-      this.#watched.delete(id);
-    };
-  }
-
-  #start(id: string) {
-    const agent = this.hub.object(id, "Agent@1");
-    const listeners = new Set<Listener>();
-    const tell = (_: unknown, { stale }: { stale: boolean }) => {
-      if (stale) return;
-      void this.read(id).then(
-        (now) => listeners.forEach((listener) => listener(now)),
-        () => {},
-      );
-    };
-    const stops = PORTS.map((port) => agent.ins[port].subscribe(tell));
-    const watched = { listeners, stop: () => stops.forEach((stop) => stop()) };
-    this.#watched.set(id, watched);
-    return watched;
-  }
 }
 
 export const isSame = (a: Definition, b: Definition) =>
-  isEqual(a.model, b.model) && a.instructions === b.instructions && a.harness === b.harness && (a.thinking ?? "") === (b.thinking ?? "");
+  isEqual(a.model, b.model) && a.instructions === b.instructions && (a.thinking ?? "") === (b.thinking ?? "");

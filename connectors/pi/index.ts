@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
-import { offerSessions, shareFiles } from "@mixion/agent";
+import { offerHarness, shareFiles } from "@mixion/agent";
 import { createHub } from "@mixion/sdk";
 import { pi } from "./pi";
 
@@ -13,7 +13,7 @@ const hub = createHub({
   uid: process.env.MIXION_UID ?? "plugin-pi",
   name: process.env.MIXION_NAME ?? "Pi",
   key: process.env.MIXION_KEY,
-  wants: { share: ["pi.*", "Session", "Harness", "Skill"], read: ["*"], use: ["ModelProvider"], act: ["*"] },
+  wants: { share: ["pi.*", "Harness", "Skill"], read: ["*"], use: ["ModelProvider", "SessionManager"], act: ["*"] },
 });
 
 // What an agent runs inherits the environment, so MiXion's keys must not be in it.
@@ -27,4 +27,4 @@ process.env.PI_OFFLINE = "1";
 const program = pi({ folder, config: configFolder, onWarning: (text) => hub.onWarning(text) });
 // What Pi has taught itself can be used by other agents. Somebody else's Pi is not ours to change.
 await shareFiles(hub, { folder: configFolder, kinds: ["skill"], canEdit: !config, trash: join(folder, "trash") });
-await offerSessions(hub, { name: "Pi", type: "pi.Session", program, usesTools: true, folder });
+await offerHarness(hub, { name: "Pi", type: "pi.Harness", program, usesTools: true });

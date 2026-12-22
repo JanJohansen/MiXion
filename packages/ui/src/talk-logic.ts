@@ -1,12 +1,14 @@
 // The parts of talking with an agent that can be tested without a browser.
 
+import { latestAnswer as answerIn, latestMessage as latest, type SessionEntry } from "@mixion/agent/entries";
+
 /** Which answers are read aloud: those to what was spoken, all of them, or none. */
 export type ReadAloud = "spoken" | "always" | "never";
 /** What a session says itself counts before its agent. */
 export const readAloudNow = (own: string | null | undefined, ofAgent: string | null | undefined): ReadAloud =>
   own === "always" || own === "never" ? own : ofAgent === "always" || ofAgent === "never" ? ofAgent : "spoken";
 
-/** After this long without a question or an answer, what somebody says begins a new session. */
+/** After this long without a message or an answer, what somebody says begins a new session. */
 const FRESH_MS = 10 * 60_000;
 export interface Last {
   session: string;
@@ -17,21 +19,15 @@ export interface Last {
 export const goesOn = (last: Last | null, agent: string, now: number): boolean =>
   last !== null && last.agent === agent && now - last.time < FRESH_MS;
 
-interface Said {
-  role: string;
-  text?: string;
-}
-/** The latest question, whoever asked it. */
-export function latestQuestion(messages: Readonly<Record<string, Said>> | null | undefined): { id: string; text: string } | null {
-  const [id, said] = Object.entries(messages ?? {}).findLast(([, { role }]) => role === "user") ?? [];
-  return id && said ? { id, text: said.text?.trim() ?? "" } : null;
+/** The latest message, whoever sent it. */
+export function latestMessage(entries: readonly SessionEntry[]): { id: string; text: string } | null {
+  const { id, message } = latest(entries) ?? {};
+  return id && message ? { id, text: message.text.trim() } : null;
 }
 
-/** The answer to the latest question, as far as it has been written. Their names are in the order that they came. */
-export function latestAnswer(messages: Readonly<Record<string, Said>> | null | undefined): string {
-  const all = Object.values(messages ?? {});
-  const answers = all.slice(all.findLastIndex(({ role }) => role === "user") + 1);
-  return withoutSigns(answers.findLast(({ role, text }) => role === "assistant" && text?.trim())?.text ?? "");
+/** The answer to the latest message, as far as it has been written. */
+export function latestAnswer(entries: readonly SessionEntry[], writing: { text: string } | null = null): string {
+  return withoutSigns(writing?.text.trim() ? writing.text : answerIn(entries));
 }
 
 /** Markdown as it would be said: without the signs for headings, bold text and code. */

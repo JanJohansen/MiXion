@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Where a question is written, with its pictures. The slot `tools` is for how it is answered, and the
+// Where a message is written, with its pictures. The slot `tools` is for how the agent answers, and the
 // other one for buttons beside Send.
 import Icon from "@mixion/ui/Icon.vue";
 import { nextTick, onMounted, ref } from "vue";

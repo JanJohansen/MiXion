@@ -20,7 +20,7 @@ import { latestAgent, useChat, useModel } from "./store";
 import ThinkingSelect from "./ThinkingSelect.vue";
 
 const { id } = defineProps<{ id: string; isFirst?: boolean }>();
-const { harnesses, providers, objects, types, links, instructions: shared, skills } = useChat();
+const { harnessTypes, providers, objects, types, links, instructions: shared, skills } = useChat();
 const hub = useHub();
 const item = computed(() => objects.value.get(id));
 const agent = computed(() => item.value?.object as RemoteObject<DefinitionOf<"Agent@1">> | undefined);
@@ -28,14 +28,14 @@ const agent = computed(() => item.value?.object as RemoteObject<DefinitionOf<"Ag
 const name = ref(id ? "" : "Assistant");
 const model = shallowRef<Model | null>(null);
 const instructions = ref(
-  id ? "" : "You are a friendly assistant in somebody's home. Answer briefly, in the language of the question.",
+  id ? "" : "You are a friendly assistant in somebody's home. Answer briefly, in the language of the message.",
 );
 const thinking = ref("");
 const readAloud = ref<ReadAloud>("spoken");
 /** The page can be newer than the server behind it. */
 const hasChoices = computed(() => "readAloud" in (types.value.get("Agent@1")?.ins ?? {}));
 const about = useModel(() => model.value);
-const harness = ref<string | null>(null);
+const harnessType = ref("");
 /** What it may do. A new agent may use objects, and asks before it uses files and commands. */
 const rules = shallowRef<Rules>({});
 const access = ref<AccessChoice>(id ? "none" : "use");
@@ -68,7 +68,7 @@ const stopWaiting = watch(
     void attempt(async () => {
       const { ins, outs } = agent;
       const [first, about, mayFlows, level, aloud] = await Promise.all([
-        Promise.all([ins.languageModel.get(), ins.instructions.get(), ins.harness.get()]),
+        Promise.all([ins.languageModel.get(), ins.instructions.get(), ins.harnessType.get()]),
         Promise.all([ins.accessRules.get(), ins.ownTools.get(), ins.folder.get(), outs.isTrusted.get(), ins.skills.get()]),
         // An agent from an earlier version does not have it before its server has been restarted.
         agent.has("ins.flows") ? ins.flows.get() : null,
@@ -77,7 +77,7 @@ const stopWaiting = watch(
       ]);
       model.value = first[0];
       instructions.value = first[1] ?? "";
-      harness.value = first[2];
+      harnessType.value = first[2] ?? "";
       rules.value = about[0] ?? {};
       access.value = accessOf(rules.value);
       wasTrusted.value = about[3] ?? false;
@@ -153,22 +153,8 @@ const choices = computed(() =>
 );
 const chosen = computed(() => choices.value.findIndex((choice) => model.value && isSameModel(choice.model, model.value)));
 
-/** Which harnesses have agents that can use something. */
-const tooled = ref<Record<string, boolean>>({});
-watch(
-  harnesses,
-  (all) => {
-    for (const { id: key, object } of all) {
-      if (stops.has(key)) continue;
-      const { outs } = object as RemoteObject<DefinitionOf<"Harness@1">>;
-      stops.set(key, outs.usesTools.subscribe((value) => (tooled.value = { ...tooled.value, [key]: value ?? false })));
-    }
-  },
-  { immediate: true },
-);
-const canUse = computed(() =>
-  harness.value ? (tooled.value[harness.value] ?? false) : Object.values(tooled.value).includes(true),
-);
+/** Whether its harness can use tools. */
+const canUse = computed(() => harnessTypes.value.some(({ name, usesTools }) => usesTools && (!harnessType.value || name === harnessType.value)));
 
 const save = () =>
   attempt(async () => {
@@ -187,7 +173,7 @@ const save = () =>
       await Promise.all([
         ins.languageModel.set(value),
         saveInstructions(agent.value),
-        ins.harness.set(harness.value),
+        ins.harnessType.set(harnessType.value),
         ins.accessRules.set(may.accessRules),
         ins.ownTools.set(may.ownTools),
         ins.flows.set(may.flows),
@@ -203,7 +189,7 @@ const save = () =>
         ...may,
         languageModel: value,
         instructions: follows.value ? "" : instructions.value,
-        ...(harness.value && { harness: harness.value }),
+        ...(harnessType.value && { harnessType: harnessType.value }),
         ...(hasChoices.value && { thinking: thinking.value, readAloud: readAloud.value }),
       };
       const made = await hub.create("Agent@1", { name: title, ins });
@@ -214,7 +200,7 @@ const save = () =>
     location.hash = addressOf("new");
   });
 function remove() {
-  if (!confirm("Remove this agent? Its sessions are kept, and can go on.")) return;
+  if (!confirm("Remove this agent? Its sessions are kept, and can go on with another agent.")) return;
   void attempt(async () => {
     await hub.removeObject(id);
     location.hash = addressOf("new");
@@ -287,11 +273,14 @@ function remove() {
       </template>
       <textarea v-else v-model="instructions" rows="8" aria-label="Instructions" :disabled="!isLoaded" />
     </div>
-    <label v-if="harnesses.length > 1">
-      <b>Harness</b>
-      <select v-model="harness" :disabled="!isLoaded">
-        <option :value="null">The first that fits</option>
-        <option v-for="{ id: key, descriptor } in harnesses" :key="key" :value="key">{{ descriptor.name }}</option>
+    <label v-if="harnessTypes.length > 1 || harnessType">
+      <b>Harness type</b>
+      <select v-model="harnessType" :disabled="!isLoaded">
+        <option value="">The first that fits</option>
+        <option v-for="{ name: type, label } in harnessTypes" :key="type" :value="type">{{ label }}</option>
+        <option v-if="harnessType && !harnessTypes.some(({ name: type }) => type === harnessType)" :value="harnessType">
+          {{ harnessType }} (not running)
+        </option>
       </select>
     </label>
     <fieldset v-if="canUse" class="panel" :disabled="!isLoaded">
@@ -353,8 +342,7 @@ function remove() {
       <button v-if="id" type="button" :disabled="isSaving" @click="remove">Remove</button>
     </div>
     <p v-if="id" class="dim">
-      New sessions use what you save here. The others go on as before, until you say in them that they should
-      use it. What it may do is changed in all of them, from the next question.
+      What you save here applies from the next turn, in all sessions with this agent.
     </p>
   </form>
 </template>

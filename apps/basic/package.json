@@ -2,7 +2,7 @@
   "name": "@mixion/basic",
   "version": "0.1.0",
   "private": true,
-  "description": "Runs simple sessions with AI models, without tools",
+  "description": "A harness type for simple sessions with AI models, without tools",
   "type": "module",
   "dependencies": {
     "@mixion/agent": "workspace:*",
@@ -14,9 +14,9 @@
     "icon": "chat-teardrop",
     "server": "./server/index.ts",
     "permissions": {
-      "share": ["basic.*", "Session", "Harness"],
-      "read": ["Agent", "ModelProvider"],
-      "use": ["ModelProvider"]
+      "share": ["basic.*", "Harness"],
+      "read": ["Agent", "ModelProvider", "Session", "SessionManager"],
+      "use": ["ModelProvider", "SessionManager"]
     }
   }
 }

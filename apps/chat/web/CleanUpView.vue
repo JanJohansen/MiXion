@@ -60,13 +60,13 @@ const addRule = () =>
   });
 const removeRule = (key: string) => attempt(() => manager.value!.ins.rules.patch({ [key]: null }));
 
-function describe({ startedBy, agent, model, node, harness }: Select): string {
+function describe({ startedBy, agent, model, node, harnessType }: Select): string {
   const parts = [
     startedBy && (startedBy === "flow" ? "started by flows" : "started by people"),
     agent && `with ${nameOf(agent)}`,
     model && `using ${nameOf(model)}`,
     node && `from ${nameOf(node)}`,
-    harness && `run by ${harness}`,
+    harnessType && `using ${harnessType}`,
   ];
   return parts.filter(Boolean).join(", ") || "of any kind";
 }
@@ -101,7 +101,7 @@ const numberIn = (event: Event) =>
         </li>
       </ul>
       <p class="dim">
-        If several rules fit, the longest time is used. A session that is marked with Keep is never removed.
+        If several rules fit, the longest time is used. A session can have a time of its own, which is used instead and is chosen in the session.
       </p>
     </section>
 

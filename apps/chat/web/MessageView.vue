@@ -1,37 +1,58 @@
 <script setup lang="ts">
+// A message from somebody, or an answer from the model.
 import { computed } from "vue";
 import Icon from "@mixion/ui/Icon.vue";
-import type { Message } from "./logic";
+import type { Item } from "@mixion/ui/session-logic";
 import { toHtml } from "./markdown";
 import SentPicture from "./SentPicture.vue";
 
-const { message } = defineProps<{
-  message: Message;
-  isWriting: boolean;
+const { item } = defineProps<{
+  item: Extract<Item, { kind: "message" | "answer" }>;
+  /** Who sent it, if it was not this browser. */
+  sender?: string;
   /** Gets one of its pictures. */
   load: (name: string) => Promise<{ type: string; data: string }>;
+  /** Gets the whole of it. Only given if some of it was left out. */
+  loadAll?: (() => Promise<unknown>) | undefined;
   isOnline: boolean;
   /** It can be read aloud here. */
   canRead: boolean;
 }>();
 defineEmits<{ read: [] }>();
-const html = computed(() => (message.role === "assistant" ? toHtml(message.text ?? "") : ""));
+const html = computed(() => (item.kind === "answer" ? toHtml(item.text) : ""));
 </script>
 
 <template>
-  <div class="message" :class="message.role">
-    <details v-if="message.thinking" class="thinking">
-      <summary>{{ isWriting && !message.text ? "Thinking…" : "What it thought" }}</summary>
-      <p>{{ message.thinking }}</p>
-    </details>
-    <!-- It has no HTML from the model, see markdown.ts. -->
-    <div v-if="message.role === 'assistant'" class="text answer" v-html="html" />
-    <template v-else>
-      <div v-if="message.pictures?.length" class="pictures">
-        <SentPicture v-for="name in message.pictures" :key="name" :name :load :is-online />
+  <div class="message" :class="item.kind === 'message' ? 'user' : 'assistant'">
+    <template v-if="item.kind === 'message'">
+      <small v-if="sender" class="dim">{{ sender }}</small>
+      <div v-if="item.pictures.length > 0" class="pictures">
+        <SentPicture v-for="name in item.pictures" :key="name" :name :load :is-online />
       </div>
-      <p v-if="message.text" class="text">{{ message.text }}</p>
+      <p v-if="item.text" class="text">{{ item.text }}</p>
     </template>
+    <template v-else>
+      <details v-if="item.thinking" class="thinking">
+        <summary>{{ item.isWriting && !item.text ? "Thinking…" : "What it thought" }}</summary>
+        <p>{{ item.thinking }}</p>
+      </details>
+      <!-- It has no HTML from the model, see markdown.ts. -->
+      <div class="text answer" v-html="html" />
+      <small v-if="item.isStopped" class="dim">This answer is not complete.</small>
+      <button v-if="loadAll" type="button" class="quiet read" @click="loadAll">Show all of it</button>
+      <button
+        v-if="canRead && item.text && !item.isWriting"
+        type="button"
+        class="quiet read"
+        title="Read this answer aloud"
+        aria-label="Read this answer aloud"
+        @click="$emit('read')"
+      >
+        <Icon name="speaker-high" />
+      </button>
+    </template>
+  </div>
+</template>
     <small v-if="message.isStopped" class="dim">This answer is not complete.</small>
     <button
       v-if="canRead && message.role === 'assistant' && message.text && !isWriting"

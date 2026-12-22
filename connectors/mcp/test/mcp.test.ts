@@ -84,12 +84,12 @@ for (const mode of ["legacy", "auto"] as const) {
     expect(await use("mixion_find", {})).toStartWith("ERROR You may not use anything");
 
     expect(await agent.outs.program.get()).toBe("tester 3");
-    const uses = Object.values((await agent.outs.uses.get())!);
-    expect(uses.map(({ title, state, isChange }) => `${title} ${state} ${isChange}`)).toEqual([
+    const calls = Object.values((await agent.outs.toolCalls.get())!);
+    expect(calls.map(({ title, status, isChange }) => `${title} ${status} ${isChange}`)).toEqual([
       "Look for desk done false",
-      'Set Desk lamp: on = "True" failed true',
+      'Set Desk lamp: on = "True" error true',
       'Set Desk lamp: on = "True" done true',
-      "Look for everything failed false",
+      "Look for everything error false",
     ]);
   });
 }
@@ -182,9 +182,9 @@ test("what was only read is forgotten before what was changed", async () => {
   const { use } = await connectTo(connector.url, token);
   await use("mixion_set", SET);
   for (let i = 0; i < 105; i++) await use("mixion_read", { object: "house/lamp" });
-  const uses = Object.values((await agent.outs.uses.get())!);
-  expect(uses).toHaveLength(100);
-  expect(uses[0]!.title).toContain("Set Desk lamp");
+  const calls = Object.values((await agent.outs.toolCalls.get())!);
+  expect(calls).toHaveLength(100);
+  expect(calls[0]!.title).toContain("Set Desk lamp");
 });
 
 test("the token still works after a restart, and what was being done has failed", async () => {
@@ -202,8 +202,8 @@ test("the token still works after a restart, and what was being done has failed"
   const second = await connectTo(again.url, token);
   expect(await second.use("mixion_find", { words: "desk" })).toContain("house/lamp");
   expect(await agent.outs.requests.get()).toEqual({});
-  expect(Object.values((await agent.outs.uses.get())!).map(({ state, output }) => `${state} ${output}`.slice(0, 27))).toEqual([
-    "failed MiXion was restarted",
+  expect(Object.values((await agent.outs.toolCalls.get())!).map(({ status, output }) => `${status} ${output}`.slice(0, 27))).toEqual([
+    "error MiXion was restarted",
     expect.stringContaining("done"),
   ]);
 });
@@ -223,7 +223,7 @@ test("a flow is a tool with its own name, as long as it runs", async () => {
   await until(async () => (await names()).length === 1);
   await until(async () => (await names())[0] === "flow_good_night");
   expect(await use("flow_good_night", { text: "well" })).toBe("Slept well");
-  expect(Object.values((await agent.outs.uses.get())!).map(({ title, isChange }) => [title, isChange])).toEqual([['Use Good night: "well"', true]]);
+  expect(Object.values((await agent.outs.toolCalls.get())!).map(({ title, isChange }) => [title, isChange])).toEqual([['Use Good night: "well"', true]]);
   await agent.ins.accessRules.set({ all: { access: "read" } });
   expect(await use("flow_good_night", {})).toStartWith("ERROR You may not change anything");
   flow.close();

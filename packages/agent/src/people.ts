@@ -2,6 +2,7 @@
 
 import { MixionError } from "@mixion/core";
 import type { Caller } from "@mixion/sdk";
+import type { By } from "./entries";
 import { unlessStopped } from "./model";
 import type { Allow, PersonRequest } from "./program";
 
@@ -14,6 +15,9 @@ interface PeopleOptions {
   now(): number;
   /** The answer that is remembered, such as "Always in this session". */
   always: string;
+  /** Remembers a request, and returns its id. `isApproval` is whether something may be done. */
+  onAsk?(request: PersonRequest, isApproval: boolean): string;
+  onReply?(request: string, answer: string, by: By): void;
   /** How many requests wait now. */
   onChange?(waiting: number): void;
 }
@@ -28,9 +32,10 @@ export class People {
   constructor(readonly options: PeopleOptions) {}
 
   /** Waits for as long as it takes. */
-  ask({ title, text = "", options = [], suggestion = "", needsSystem = false, code }: PersonRequest, signal: AbortSignal): Promise<string> {
-    const { patch, now, onChange } = this.options;
-    const id = `r${++this.#count}`;
+  ask(request: PersonRequest, signal: AbortSignal, isApproval = false): Promise<string> {
+    const { title, text = "", options = [], suggestion = "", needsSystem = false, code } = request;
+    const { patch, now, onAsk, onChange } = this.options;
+    const id = onAsk?.(request, isApproval) ?? `r${++this.#count}`;
     const answered = new Promise<string>((answer) => this.#waiting.set(id, { needsSystem, needsCode: code !== undefined, options, answer }));
     patch({ [id]: { title, text, options, suggestion, needsSystem, ...(code && { code }), time: now() } });
     onChange?.(this.#waiting.size);
@@ -43,7 +48,7 @@ export class People {
   }
 
   /** The call `reply`. */
-  reply({ request: id, answer = "" }: { request: string; answer?: string }, { may }: Pick<Caller, "may">): void {
+  reply({ request: id, answer = "" }: { request: string; answer?: string }, { may }: Pick<Caller, "may">, by: By = {}): void {
     const request = this.#waiting.get(id);
     if (!request) throw new MixionError("not_found", "It is not waiting for this any more");
     if (request.needsSystem && !may.includes("system")) {
@@ -56,6 +61,7 @@ export class People {
     if (answer && request.options.length > 0 && !request.options.includes(answer)) {
       throw new MixionError("invalid_value", `The answer must be one of: ${request.options.join(", ")}`);
     }
+    this.options.onReply?.(id, answer, by);
     request.answer(answer);
   }
 

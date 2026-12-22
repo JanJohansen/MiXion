@@ -12,15 +12,16 @@ const hub = createHub({
   name: process.env.MIXION_NAME ?? "Chat",
   key: process.env.MIXION_KEY,
   wants: {
-    share: ["Agent", "SessionManager", "Instructions", "Skill", "AgentFiles", "AskAgent"],
+    share: ["Agent", "Session", "SessionManager", "Instructions", "Skill", "AgentFiles", "AskAgent"],
     read: ["Harness", "Agent", "Session", "McpClient"],
-    use: ["Session"],
-    act: ["Session"],
-    create: ["Session"],
+    use: ["Harness", "Session"],
+    act: ["Harness"],
+    create: ["Harness"],
     system: true,
   },
 });
-await offerFiles(hub, { data: process.env.MIXION_DATA ?? join(import.meta.dir, "../data"), folders });
+const data = process.env.MIXION_DATA ?? join(import.meta.dir, "../data");
+await offerFiles(hub, { data, folders });
 await offerAgents(hub);
-const manager = await startManager(hub);
+const manager = await startManager(hub, { folder: join(data, "sessions") });
 await offerAsk(hub, manager);

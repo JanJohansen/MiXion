@@ -168,26 +168,26 @@ test("settings are only inputs when somebody has chosen that, or has linked them
 });
 
 test("details are left out of a node until somebody asks for them, or has linked them", () => {
-  const start: FlowContent = { nodes: { chat: { create: "Session@1" } }, links: {} };
-  const type = around.type("Session@1")!;
+  const start: FlowContent = { nodes: { chat: { create: "Harness@1" } }, links: {} };
+  const type = around.type("Harness@1")!;
   const names = (flow: FlowContent) => {
     const { from, to } = portsOf("chat", flow, around);
     return [...to, ...from].map(({ name }) => name).join(" ");
   };
   const change = (flow: FlowContent, ports: string[], isShown: boolean) =>
     applyPatch(flow as Json, showDetails(flow, "chat", ports, isShown) as Json) as FlowContent;
-  expect(names(start)).toBe("agent send state answer writing answered");
+  expect(names(start)).toBe("agent send status answer writing answered");
   const one = change(start, ["outs.speed", "calls.stop"], true);
-  expect(names(one)).toBe("agent send stop state answer writing speed answered");
+  expect(names(one)).toBe("agent send stop status answer writing speed answered");
   expect(isDeployed(one, start)).toBe(true);
   const all = change(one, detailsOf("chat", one, type).map(({ port }) => port), true);
   expect(names(all)).toBe(
-    "agent send picture reply stop retry update rename state problem answer writing messages uses requests queued queuedPictures definition outdated lastUsed usage speed piece answered",
+    "agent send stop reply retry status error answer writing currentSession partial requests queued speed part answered",
   );
   expect(change(one, ["outs.speed", "calls.stop"], false)).toEqual(start);
 
-  const linked = { ...start, links: { l1: { from: "chat.problem", to: "log.input" }, l2: { from: "x.y", to: "chat.retry" } } };
-  expect(names(linked)).toBe("agent send retry state problem answer writing answered");
+  const linked = { ...start, links: { l1: { from: "chat.error", to: "log.input" }, l2: { from: "x.y", to: "chat.retry" } } };
+  expect(names(linked)).toBe("agent send retry status error answer writing answered");
   expect(sizeOf("chat", linked, around).height).toBeGreaterThan(heightOf(portsOf("chat", linked, around)));
 });
 

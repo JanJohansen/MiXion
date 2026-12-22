@@ -1,21 +1,22 @@
-// The smallest harness there can be: it sends the session, and shows the answer.
+// The smallest harness type there can be: it sends the session to the model, and shows the answer.
 
-import { effortOf, type HarnessProgram, type Message, type Question } from "@mixion/agent";
+import { effortOf, type HarnessProgram, type Turn } from "@mixion/agent";
 
-/** The latest ones. Each question sends all of the session again, and servers only take some. */
+/** The latest ones. Each turn sends all of the session again, and servers only take some. */
 const MOST_PICTURES = 8;
 
 export const basic: HarnessProgram = {
   open: ({ definition: { instructions } }) => ({
-    async ask(question) {
-      const { model, answer, signal, thinking } = question;
+    async run(turn) {
+      const { model, answer, signal, thinking } = turn;
       if (model.format !== "openai") throw new Error(`Basic cannot use a model provider with the format ${model.format}`);
+      answer.systemPrompt(instructions);
       const response = await fetch(`${model.url}/chat/completions`, {
         method: "POST",
         headers: { "content-type": "application/json", ...(model.token && { authorization: `Bearer ${model.token}` }) },
         body: JSON.stringify({
           model: model.name,
-          messages: [...(instructions ? [{ role: "system", content: instructions }] : []), ...messagesFor(question)],
+          messages: [...(instructions ? [{ role: "system", content: instructions }] : []), ...messagesFor(turn)],
           ...(thinking && { reasoning_effort: effortOf(thinking) }),
           stream: true,
           stream_options: { include_usage: true },
@@ -43,10 +44,14 @@ export const basic: HarnessProgram = {
   }),
 };
 
-function messagesFor({ messages, model, pictureOf }: Question): object[] {
-  const sent = new Set(model.images ? messages.flatMap(({ pictures = [] }, at) => pictures.map((_, index) => `${at} ${index}`)).slice(-MOST_PICTURES) : []);
-  return messages.flatMap(({ role, text = "", pictures = [] }: Message, at): object[] => {
-    if (role === "tool") return [];
+function messagesFor({ entries, model, pictureOf }: Turn): object[] {
+  const all = entries.flatMap(({ message, answer, summary }) => {
+    if (message) return [{ role: "user", text: message.text, pictures: message.pictures ?? [] }];
+    if (answer?.text) return [{ role: "assistant", text: answer.text, pictures: [] }];
+    return summary ? [{ role: "user", text: `(What was said before this, in short: ${summary.text})`, pictures: [] }] : [];
+  });
+  const sent = new Set(model.images ? all.flatMap(({ pictures }, at) => pictures.map((_, index) => `${at} ${index}`)).slice(-MOST_PICTURES) : []);
+  return all.flatMap(({ role, text, pictures }, at): object[] => {
     if (pictures.length === 0) return text ? [{ role, content: text }] : [];
     const seen = pictures.flatMap((name, index) => (sent.has(`${at} ${index}`) ? (pictureOf(name) ?? []) : []));
     const missing = pictures.length - seen.length;

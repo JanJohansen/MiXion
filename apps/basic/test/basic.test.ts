@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import type { Question } from "@mixion/agent";
+import type { SessionEntry, Turn } from "@mixion/agent";
 import { basic, eventsIn } from "../server/basic";
 
 const servers: { stop(force: boolean): unknown }[] = [];
@@ -17,19 +17,20 @@ const stream = (...events: unknown[]) =>
   new Response(events.map((event) => `data: ${typeof event === "string" ? event : JSON.stringify(event)}\n\n`).join(""));
 const chunk = (delta: object, finish_reason: string | null = null) => ({ choices: [{ delta, finish_reason }] });
 
-async function ask(url: string, { instructions = "", signal = new AbortController().signal, format = "openai" as const, rest = {} as Partial<Question> } = {}) {
+async function ask(url: string, { instructions = "", signal = new AbortController().signal, format = "openai" as const, rest = {} as Partial<Turn> } = {}) {
   const got = { text: "", thinking: "", usage: {} as { input?: number; output?: number; seconds?: number } };
-  const definition = { name: "", model: { provider: "x" }, instructions };
-  const session = await basic.open({ key: "one", agent: "", definition });
-  await session.ask({
+  const definition = { name: "", model: { provider: "x" }, instructions, thinking: "" };
+  const work = await basic.open({ agent: "", definition, entries: () => [], pictureOf: () => null });
+  await work.run({
+    id: "c",
     text: "And now?",
     pictures: [],
     pictureOf: () => null,
     thinking: "",
-    messages: [
-      { role: "user", text: "Hi", time: 1 },
-      { role: "assistant", text: "Hello", thinking: "a greeting", time: 2 },
-      { role: "user", text: "And now?", time: 3 },
+    entries: [
+      { id: "a", turn: "a", time: 1, message: { text: "Hi" } },
+      { id: "b", turn: "a", time: 2, answer: { text: "Hello", thinking: "a greeting" } },
+      { id: "c", turn: "c", time: 3, message: { text: "And now?" } },
     ],
     model: { url, format, name: "small", context: 0, images: false, thinking: [], token: "" },
     isRetry: false,
@@ -41,14 +42,18 @@ async function ask(url: string, { instructions = "", signal = new AbortControlle
       text: (text) => void (got.text += text),
       thinking: (text) => void (got.thinking += text),
       usage: (tokens) => void (got.usage = tokens),
+      systemPrompt: () => {},
+      summary: () => {},
+      data: () => {},
     },
+    saved: async () => {},
     signal,
     ...rest,
   });
   return got;
 }
 
-test("the session is sent, and the answer comes in chunks", async () => {
+test("the entries are sent, and the answer comes in chunks", async () => {
   const requests: any[] = [];
   const url = serve((request) => {
     requests.push(request);
@@ -81,13 +86,13 @@ test("the session is sent, and the answer comes in chunks", async () => {
 test("pictures are sent to a model that can see, and the level of thinking only if one is chosen", async () => {
   const requests: any[] = [];
   const url = serve((request) => (requests.push(request), stream(chunk({ content: "A cat" }, "stop"), "[DONE]")));
-  const messages = [
-    { role: "user", text: "What is this?", time: 1, pictures: ["a.png", "gone.png"] },
-    { role: "assistant", text: "A dog", time: 2 },
-    { role: "user", text: "", time: 3, pictures: ["b.png"] },
-  ] as const;
+  const entries: SessionEntry[] = [
+    { id: "a", turn: "a", time: 1, message: { text: "What is this?", pictures: ["a.png", "gone.png"] } },
+    { id: "b", turn: "a", time: 2, answer: { text: "A dog" } },
+    { id: "c", turn: "c", time: 3, message: { text: "", pictures: ["b.png"] } },
+  ];
   const pictureOf = (name: string) => (name === "gone.png" ? null : { type: "image/png", data: name });
-  const about = { messages: messages as never, pictureOf };
+  const about = { entries, pictureOf };
   const model = { url, format: "openai" as const, name: "small", context: 0, token: "", images: true, thinking: [] };
   await ask(url, { rest: { ...about, model, thinking: "off" } });
   const image = (name: string) => ({ type: "image_url", image_url: { url: `data:image/png;base64,${name}` } });
@@ -104,6 +109,21 @@ test("pictures are sent to a model that can see, and the level of thinking only 
   expect(requests[1].reasoning_effort).toBe("medium");
   await ask(url);
   expect(requests[2]).not.toHaveProperty("reasoning_effort");
+});
+
+test("what another harness type has done is sent as far as Basic understands it", async () => {
+  const requests: any[] = [];
+  const url = serve((request) => (requests.push(request), stream(chunk({ content: "ok" }, "stop"), "[DONE]")));
+  const entries: SessionEntry[] = [
+    { id: "s", turn: "a", time: 1, summary: { text: "It was about tea", firstKept: "a" } },
+    { id: "a", turn: "a", time: 2, message: { text: "Light" } },
+    { id: "t", turn: "a", time: 3, toolCall: { tool: "mixion_set", title: "Set the lamp", arguments: {} } },
+    { id: "r", turn: "a", time: 4, toolResult: { toolCall: "t", text: "Done" } },
+    { id: "b", turn: "a", time: 5, answer: { text: "It is on" } },
+    { id: "c", turn: "c", time: 6, message: { text: "Thanks" } },
+  ];
+  await ask(url, { rest: { entries } });
+  expect(requests[0].messages.map(({ content }: any) => content)).toEqual([expect.stringContaining("It was about tea"), "Light", "It is on", "Thanks"]);
 });
 
 test("the time that the model takes to write is measured, without the time before it begins", async () => {

@@ -356,6 +356,7 @@
       "name": "@mixion/ui",
       "version": "0.1.0",
       "dependencies": {
+        "@mixion/agent": "workspace:*",
         "@mixion/core": "workspace:*",
         "@mixion/sdk": "workspace:*",
       },

@@ -1,4 +1,4 @@
-// Pictures for a question. They are made smaller here, since a call can have at most 1 MB.
+// Pictures for a message. They are made smaller here, since a call can have at most 1 MB.
 
 import { onScopeDispose, shallowRef } from "vue";
 

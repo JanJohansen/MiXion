@@ -1,94 +1,44 @@
-// The node "AskAgent", with a harness that answers when the test says so.
+// The node "AskAgent", with a harness type that answers when the test says so.
 
-import { afterEach, expect, test } from "bun:test";
-import { offerSessions, type Question } from "@mixion/agent";
-import { Broker, EVERYTHING, type Gate, NOTHING, type Session } from "@mixion/core";
-import { createHub, type Hub } from "@mixion/sdk";
+import { expect, test } from "bun:test";
 import { waitFor } from "@mixion/sdk/testing";
-import { offerAgents } from "../server/agents";
-import { offerAsk } from "../server/ask";
-import { startManager } from "../server/manager";
-
-const closing: (() => void)[] = [];
-afterEach(() => {
-  for (const close of closing.splice(0).reverse()) close();
-});
-
-async function until(condition: () => unknown | Promise<unknown>): Promise<void> {
-  for (let i = 0; i < 300; i++) {
-    if (await condition()) return;
-    await Bun.sleep(10);
-  }
-  throw new Error(`Did not happen in time: ${condition}`);
-}
+import { gateFor, manual, startHouse, told, until } from "./setup";
 
 async function setUp({ withHarness = true } = {}) {
   // Somebody without the permission `system`.
-  const gate = {
-    permissionsOf: ({ client }: { client: string }) => (client === "child" ? { ...NOTHING, read: ["*"], use: ["*"] } : EVERYTHING),
-    ask: () => "denied",
-    enter: (session: Session) => session.admit({ client: session.uid }),
-    leave: () => {},
-  } as unknown as Gate;
-  const broker = new Broker({ onWarning: () => {}, gate, removeAfterMs: 2000 });
-  const connect = (uid: string): Hub => {
-    const hub = createHub({ broker, uid, onWarning: () => {} });
-    closing.push(() => hub.close());
-    return hub;
-  };
-  const startChat = async () => {
-    const hub = connect("chat");
-    await offerAgents(hub);
-    const manager = await startManager(hub);
-    closing.push(() => manager.stop());
-    await offerAsk(hub, manager, { retryMs: 30 });
-    return hub;
-  };
-  const chat = await startChat();
-  const provider = await connect("models").share("ModelProvider@1", { key: "server", outs: { url: "http://models", models: { small: { name: "Small" } } } });
-  provider.calls.prepare.handle(() => ({ isReady: true }));
-  const asked: { question: Question; end(error?: Error): void }[] = [];
-  const program = {
-    open: () => ({
-      ask: (question: Question) =>
-        new Promise<void>((resolve, reject) => asked.push({ question, end: (error) => (error ? reject(error) : resolve()) })),
-    }),
-  };
-  const startHarness = () => offerSessions(connect("one"), { name: "One", type: "one.Session", program });
+  const house = await startHouse({ gate: gateFor({ child: { read: ["*"], use: ["*"] } }) });
+  const { user, offer, newAgent } = house;
+  const { program, turns, ends, answer } = manual();
+  const startHarness = () => offer(program);
   if (withHarness) await startHarness();
-  const user = connect("user");
-  const agent = await user.create("Agent@1", { key: "helper", name: "Helper", ins: { languageModel: { provider: "models/server" } } });
+  const agent = await newAgent({}, "helper");
   const node = (await user.create("AskAgent@1", { key: "house.ask", internal: true, ins: { agent: agent.id } })) as any;
   const answered: any[] = [];
   node.events.answered.subscribe((data: any) => answered.push(data));
-  const sessions = async () => (await user.object("chat/sessions", "SessionManager@1").outs.sessions.get()) ?? {};
-  const answer = (index: number, text: string) => {
-    asked[index]!.question.answer.text(text);
-    asked[index]!.end();
-  };
+  const sessions = async () => (await house.sessions.outs.sessions.get()) ?? {};
   const queue = async () => ((await node.outs.queued.get()) ?? []).map(({ text }: any) => text);
-  return { chat, startChat, startHarness, connect, user, agent, node, asked, answer, answered, sessions, queue };
+  return { ...house, startHarness, agent, node, turns, ends, answer, answered, sessions, queue };
 }
 
 test("each question has a session of its own, and they are answered in order", async () => {
-  const { node, asked, answer, answered, sessions, queue } = await setUp();
+  const { node, turns, ends, answer, answered, sessions, queue } = await setUp();
   await expect(node.calls.ask({ text: " " })).rejects.toThrow("empty");
   for (const text of ["one", "two", "three"]) await node.calls.ask({ text });
-  await until(() => asked.length === 1);
+  await until(() => turns.length === 1);
   await Bun.sleep(50);
-  expect(asked).toHaveLength(1);
+  expect(turns).toHaveLength(1);
   expect(await queue()).toEqual(["one", "two", "three"]);
-  answer(0, "first");
-  await until(() => asked.length === 2);
+  await answer(0, "first");
+  await until(() => turns.length === 2);
   await waitFor(node.outs.answer, "first");
 
   // Nothing is lost when one fails.
-  asked[1]!.end(new Error("The model is tired"));
-  await until(() => asked.length === 3);
+  ends[1]!.reject(new Error("The model is tired"));
+  await until(() => turns.length === 3);
   await waitFor(node.outs.error, "The model is tired");
   // It only knows its own question.
-  expect(asked[2]!.question.messages.map(({ text }) => text)).toEqual(["three"]);
-  answer(2, "third");
+  expect(told(turns[2]!.entries)).toEqual(["message three"]);
+  await answer(2, "third");
   await until(() => answered.length === 2);
   await until(async () => (await queue()).length === 0);
   await waitFor(node.outs.error, "");
@@ -104,54 +54,55 @@ test("each question has a session of its own, and they are answered in order", a
 });
 
 test("an answer that is stopped, or whose session is removed, does not hold back the others", async () => {
-  const { node, user, asked, answer, answered, sessions } = await setUp();
+  const { node, user, turns, answer, answered, sessions } = await setUp();
   for (const text of ["one", "two", "three"]) await node.calls.ask({ text });
-  await until(() => asked.length === 1);
+  await until(() => turns.length === 1);
   const idOf = async (text: string) => Object.entries(await sessions()).find(([, { title }]: any) => title === text)?.[0];
   await until(() => idOf("one"));
-  await user.object((await idOf("one"))!, "Session@1").calls.stop();
-  await until(() => asked.length === 2);
+  const harness = (await user.object((await idOf("one"))!, "Session@1").outs.harness.get())!;
+  await user.object(harness, "Harness@1").calls.stop();
+  await until(() => turns.length === 2);
   await waitFor(node.outs.error, "The answer was stopped");
   await until(() => idOf("two"));
   await user.removeObject((await idOf("two"))!);
-  await until(() => asked.length === 3);
+  await until(() => turns.length === 3);
   await waitFor(node.outs.error, "The session was removed");
-  answer(2, "third");
+  await answer(2, "third");
   await until(() => answered.length === 1);
   expect(answered[0]).toMatchObject({ question: "three", text: "third" });
 });
 
-test("questions wait while no harness is running", async () => {
-  const { node, startHarness, asked, answer, queue } = await setUp({ withHarness: false });
+test("questions wait while no harness type is running", async () => {
+  const { node, startHarness, turns, answer, queue } = await setUp({ withHarness: false });
   await node.calls.ask({ text: "one" });
-  await waitFor(node.outs.error, "No harness is running. The question waits");
+  await waitFor(node.outs.error, "No plugin with a harness type is running, such as Basic or Pi. The question waits");
   expect(await queue()).toEqual(["one"]);
   await startHarness();
-  await until(() => asked.length === 1);
-  answer(0, "first");
+  await until(() => turns.length === 1);
+  await answer(0, "first");
   await waitFor(node.outs.answer, "first");
   await waitFor(node.outs.error, "");
 });
 
 test("after a restart, it waits for the same session and goes on with the others", async () => {
-  const { chat, startChat, node, asked, answer, queue, sessions } = await setUp();
+  const { stopChat, startChat, node, turns, answer, queue, sessions } = await setUp();
   for (const text of ["one", "two"]) await node.calls.ask({ text });
-  await until(() => asked.length === 1);
+  await until(() => turns.length === 1);
   await until(async () => (await node.outs.queued.get())[0].session);
-  chat.close();
+  stopChat();
   await Bun.sleep(30);
-  const again = await startChat();
+  await startChat();
   await Bun.sleep(50);
-  expect(asked).toHaveLength(1);
-  answer(0, "first");
+  expect(turns).toHaveLength(1);
+  await answer(0, "first");
   await waitFor(node.outs.answer, "first");
-  await until(() => asked.length === 2);
+  await until(() => turns.length === 2);
 
   // This one is answered while nobody waits for it.
   await until(async () => (await node.outs.queued.get())[0].session);
-  again.close();
+  stopChat();
   await Bun.sleep(30);
-  answer(1, "second");
+  await answer(1, "second");
   await Bun.sleep(50);
   await startChat();
   await waitFor(node.outs.answer, "second");
@@ -159,13 +110,13 @@ test("after a restart, it waits for the same session and goes on with the others
   await until(async () => Object.keys(await sessions()).length === 2);
 });
 
-test("an agent that does not ask before it uses files can only be asked by those who may do that", async () => {
-  const { agent, node, connect, asked } = await setUp();
+test("an agent that does not ask before it uses files can only be turns by those who may do that", async () => {
+  const { agent, node, connect, turns } = await setUp();
   await agent.calls.trust({ isTrusted: true });
   const child = connect("child").object(node.id, "AskAgent@1");
   await child.calls.ask({ text: "Delete everything" });
   await waitFor(node.outs.error, "Only those with the permission `system` may use Helper");
-  expect(asked).toHaveLength(0);
+  expect(turns).toHaveLength(0);
   await node.calls.ask({ text: "Hi" });
-  await until(() => asked.length === 1);
+  await until(() => turns.length === 1);
 });

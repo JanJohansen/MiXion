@@ -27,9 +27,31 @@ export function createVoice(hub: Hub, { objects, offers }: Pick<Lists, "objects"
   const isThere = computed(() => [...offers.value.values()].some(({ type }) => type === "SpeechToText@1"));
 
   const isSpeaking = computed(() => (line.value?.state.mouth ?? "idle") !== "idle");
+  let stopFollowing: (() => void) | null = null;
+  let follower: VoiceLine | null = null;
+  /** The harness writes the answers, and a session can get another one later. */
   async function follow(line: VoiceLine | null, session: string | null): Promise<void> {
+    if (session && session === reading && line === follower && stopFollowing) return;
     reading = session;
-    await line?.read(session && `${session}#outs.writing`);
+    follower = line;
+    stopFollowing?.();
+    stopFollowing = null;
+    if (!session) return line?.read(null);
+    await new Promise<void>((resolve, reject) => {
+      let isStopped = false;
+      const stop = hub.object(session, "Session@1").outs.harness.subscribe((harness) => {
+        // While it has none, the harness that it had is gone, and so is the link.
+        if (!isStopped) line?.read(harness ? `${harness}#outs.writing` : null).then(resolve, reject);
+      });
+      stopFollowing = () => {
+        isStopped = true;
+        stop();
+        resolve();
+      };
+    }).catch((error) => {
+      if (follower === line && reading === session) stopFollowing = null; // It can be tried again.
+      throw error;
+    });
   }
   const hush = () => line.value?.hush();
   function leave(): void {
@@ -76,7 +98,7 @@ export function createVoice(hub: Hub, { objects, offers }: Pick<Lists, "objects"
       opened.hush();
       await action(opened);
     } catch (error) {
-      tell(error); // The question is still asked, and the answer can be read.
+      tell(error); // The message is still sent, and the answer can be read.
     }
   }
 
@@ -111,7 +133,7 @@ export function createVoice(hub: Hub, { objects, offers }: Pick<Lists, "objects"
       hush();
       others.hush();
     },
-    /** The answers in this session are read aloud, also to a question that was written. */
+    /** The answers in this session are read aloud, also to a message that was written. */
     read: (session: string) => attempt((line) => follow(line, session)),
     /** Reads one text, and not what comes after it. */
     say: (text: string) =>
@@ -126,6 +148,7 @@ export function createVoice(hub: Hub, { objects, offers }: Pick<Lists, "objects"
     },
     async close(): Promise<void> {
       isClosed = true;
+      stopFollowing?.();
       scope.stop();
       window.removeEventListener("pagehide", onPageHide);
       others.close();

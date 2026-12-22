@@ -8,7 +8,7 @@ import { completePermissions, type StoredState, type StoredValues } from "@mixio
 import type { StoredAgent, StoredClient } from "./clients";
 
 const TABLES = ["types", "objects", "links", "recorded", "mandates"] as const;
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 /** The data has other names than this version (docs/REFACTORING.md), and a program must convert it. */
 export class OldDataError extends Error {}

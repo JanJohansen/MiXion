@@ -30,6 +30,7 @@
     "permissions": {
       "share": [
         "Agent",
+        "Session",
         "SessionManager",
         "Instructions",
         "Skill",
@@ -43,13 +44,14 @@
         "McpClient"
       ],
       "use": [
+        "Harness",
         "Session"
       ],
       "create": [
-        "Session"
+        "Harness"
       ],
       "act": [
-        "Session"
+        "Harness"
       ],
       "system": true
     },

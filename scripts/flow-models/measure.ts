@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { pi } from "../../connectors/pi/pi";
-import type { AgentTool, Allow, Question } from "../../packages/agent/src";
+import { type AgentTool, type Allow, contextOf, newId, type SessionEntry, type Turn } from "../../packages/agent/src";
 
 /** An agent that may make flows has it in Chat too. */
 const SKILL = { name: "make-a-flow", folder: join(import.meta.dir, "../../packages/agent/skills/make-a-flow") };
@@ -17,8 +17,8 @@ interface Result {
   task: string;
   problem: string | null;
   seconds: number;
-  uses: number;
-  /** Uses of tools that were refused, such as with a port that does not exist. */
+  toolCalls: number;
+  /** Tool calls that were refused, such as with a port that does not exist. */
   mistakes: number;
   tokens: number;
   hadToGoOn: boolean;
@@ -53,8 +53,8 @@ export async function measureAll<T extends { key: string }>(kept: string, all: r
     for (const task of tasks) {
       const result = await measure(task, time);
       results.push(result);
-      const { problem, seconds, uses, mistakes, hadToGoOn } = result;
-      const about = [`${seconds} s`, `${uses} tools`, mistakes > 0 && `${mistakes} refused`, hadToGoOn && "asked first"].filter(Boolean).join(", ");
+      const { problem, seconds, toolCalls, mistakes, hadToGoOn } = result;
+      const about = [`${seconds} s`, `${toolCalls} tool calls`, mistakes > 0 && `${mistakes} refused`, hadToGoOn && "asked first"].filter(Boolean).join(", ");
       console.log(`${problem === null ? "ok   " : "WRONG"} ${task.key.padEnd(18)} ${about}${problem === null ? "" : `\n      ${problem}`}`);
     }
   }
@@ -68,9 +68,12 @@ export async function measureAll<T extends { key: string }>(kept: string, all: r
   async function measure(task: T, time: number): Promise<Result> {
     const files = mkdtempSync(join(tmpdir(), `${kept}-pi-`));
     const log: string[] = [];
-    const result: Result = { task: task.key, problem: null, seconds: 0, uses: 0, mistakes: 0, tokens: 0, hadToGoOn: false };
+    const result: Result = { task: task.key, problem: null, seconds: 0, toolCalls: 0, mistakes: 0, tokens: 0, hadToGoOn: false };
     const program = pi({ folder: files, config: join(files, "config") });
-    const session = await program.open({ key: "new-1", agent: "x/agent", definition: { name: "Helper", model: { provider: "x" }, instructions: "" } });
+    /** The session, which Pi goes on from. */
+    const entries: SessionEntry[] = [];
+    const definition = { name: "Helper", model: { provider: "x" }, instructions: "", thinking: "" };
+    const work = await program.open({ agent: "x/agent", definition, entries: () => entries, pictureOf: () => null });
     const ask: Ask = async (text, tools, allow) => {
       result.hadToGoOn ||= text === GO_ON;
       log.push(`# ${text}`);
@@ -80,12 +83,15 @@ export async function measureAll<T extends { key: string }>(kept: string, all: r
         part = kind;
         log.push(chunk);
       };
-      const question: Question = {
+      const id = newId();
+      entries.push({ id, turn: id, time: Date.now(), message: { text } });
+      const turn: Turn = {
+        id,
         text,
         pictures: [],
         pictureOf: () => null,
         thinking: "",
-        messages: [],
+        entries: contextOf(entries),
         model: { url: options.url, format: "openai", name, context: Number(options.context), images: false, thinking: [], token: process.env.MODEL_TOKEN ?? "" },
         isRetry: false,
         access: { ownTools: "off", folder: "", tools, skills: [SKILL] },
@@ -94,7 +100,7 @@ export async function measureAll<T extends { key: string }>(kept: string, all: r
           thinking: write("thinks"),
           usage: ({ output }) => void (result.tokens += output),
           tool: (tool, args) => {
-            result.uses++;
+            result.toolCalls++;
             part = "";
             log.push(`\n[${tool}] ${JSON.stringify(args)}`);
             return {
@@ -102,14 +108,18 @@ export async function measureAll<T extends { key: string }>(kept: string, all: r
               failed: (message) => (result.mistakes++, void log.push(`\n  ✗ ${message}`)),
             };
           },
+          systemPrompt: () => {},
+          summary: () => {},
+          data: (name, items) => void entries.push({ id: newId(), turn: id, time: Date.now(), data: { [name]: [...items] } }),
         },
         allow,
         request: async () => "",
+        saved: async () => {},
         signal: AbortSignal.timeout(Number(options.minutes) * 60_000),
       };
       const begin = performance.now();
       try {
-        await session.ask(question);
+        await work.run(turn);
       } finally {
         result.seconds = Math.round(result.seconds * 10 + (performance.now() - begin) / 100) / 10;
         log.push("\n\n");
@@ -120,7 +130,7 @@ export async function measureAll<T extends { key: string }>(kept: string, all: r
     } catch (error) {
       result.problem = `it did not end: ${(error as Error).message}`;
     } finally {
-      session.close?.();
+      work.close?.();
       rmSync(files, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
     log.push(`\n${result.problem ?? "This is right."}\n`);

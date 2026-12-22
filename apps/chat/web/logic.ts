@@ -1,21 +1,12 @@
 // The parts of the chat app that can be tested without a browser.
 
+import type { By } from "@mixion/agent/entries";
 import type { DefinitionOf, ValueOf } from "@mixion/sdk";
 import { matchesText } from "@mixion/ui/text";
 import type { SessionInfo } from "../shared/select";
 
-type SessionType = DefinitionOf<"Session@1">;
-export type Message = ValueOf<SessionType["outs"]["messages"]["items"]>;
-export type Messages = Record<string, Message>;
-export type Use = ValueOf<SessionType["outs"]["uses"]["items"]>;
-export type Request = ValueOf<SessionType["outs"]["requests"]["items"]>;
+export type Request = ValueOf<DefinitionOf<"Harness@1">["outs"]["requests"]["items"]>;
 export type Rules = ValueOf<DefinitionOf<"Agent@1">["ins"]["accessRules"]>;
-export interface Piece {
-  message: string;
-  part: "text" | "thinking";
-  at: number;
-  text: string;
-}
 export interface Model {
   provider: string;
   name?: string;
@@ -41,34 +32,19 @@ export const nameOfLevel = (level: string): string => LEVELS[level] ?? level.cha
 export const usualLevel = (ofAgent: string, levels: readonly string[]): string =>
   ofAgent && levels.includes(ofAgent) ? `As the agent: ${nameOfLevel(ofAgent).toLowerCase()}` : "Usual thinking";
 
-const PARTS = ["text", "thinking"] as const;
-
-/**
- * What to show when the saved messages arrive. An answer that is being written is saved only now
- * and then, so the pieces that have come since can be ahead of it.
- */
-export function mergeSaved(shown: Messages, saved: Messages): Messages {
-  return Object.fromEntries(
-    Object.entries(saved).map(([id, message]) => {
-      const known = Object.hasOwn(shown, id) ? shown[id] : undefined;
-      // After a retry, another answer can have the same name.
-      const before = known?.time === message.time ? known : undefined;
-      const result = { ...message };
-      for (const part of PARTS) {
-        const [old, now] = [before?.[part] ?? "", message[part] ?? ""];
-        if (old.length > now.length && old.startsWith(now)) result[part] = old;
-      }
-      return [id, result];
-    }),
-  );
+/** How long a session is kept, as one choice: as the session manager decides, always, or a number of days. */
+export const keepChoiceOf = (keep: boolean, keepDays: number | null | undefined): string =>
+  keep || keepDays === 0 ? "always" : keepDays ? String(keepDays) : "usual";
+export const KEEP_DAYS = [1, 7, 30, 90, 365];
+export function keepFrom(choice: string): { keep: boolean; keepDays: number | null } {
+  return { keep: choice === "always", keepDays: Number(choice) || null };
 }
 
-/** Adds a piece of an answer. One that is there already, or that comes after a hole, is left out. */
-export function addPiece(shown: Messages, { message: id, part, at, text }: Piece): Messages {
-  const message = Object.hasOwn(shown, id) ? shown[id] : undefined;
-  const before = message?.[part] ?? "";
-  if (!message || at > before.length || at + text.length <= before.length) return shown;
-  return { ...shown, [id]: { ...message, [part]: before.slice(0, at) + text } };
+/** Who sent a message or replied. Empty for this browser. */
+export function nameOfSender({ client = "", user, agent, node }: By, own: string, nameOf: (id: string) => string): string {
+  if (node) return nameOf(node);
+  if (agent) return nameOf(agent);
+  return client === own ? "" : user || client;
 }
 
 export interface SessionItem {
@@ -142,7 +118,7 @@ export function accessOf(rules: Rules): AccessChoice {
 }
 export const rulesFor = (access: Exclude<AccessChoice, "rules">): Rules => (access === "none" ? {} : { [ALL]: { access } });
 
-/** "#/session/plugin-basic/new-1" is the page "session", about an object. */
+/** "#/session/plugin-chat/session-1" is the page "session", about an object. */
 export function parseAddress(hash: string): { page: string; id: string } {
   try {
     const [, page = "", id = ""] = /^#\/(\w+)(?:\/(.*))?$/.exec(decodeURIComponent(hash)) ?? [];

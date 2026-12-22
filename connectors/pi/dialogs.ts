@@ -1,15 +1,15 @@
 // Lets Pi's extensions ask people in the chat, instead of in a terminal.
 
 import type { ExtensionUIContext } from "@earendil-works/pi-coding-agent";
-import type { PersonRequest, Question } from "@mixion/agent";
+import type { PersonRequest, Turn } from "@mixion/agent";
 
 /** Texts without colours, since there is no terminal. */
 const theme = new Proxy({}, { get: () => (...args: unknown[]) => String(args.at(-1) ?? "") });
 
-export function dialogs(question: () => Question | null, note: (text: string) => void): ExtensionUIContext {
+export function dialogs(turn: () => Turn | null, note: (text: string) => void): ExtensionUIContext {
   /** Extensions run on the machine, so an answer can let them do anything. */
   const request = async (about: PersonRequest): Promise<string | undefined> =>
-    (await question()?.request({ ...about, needsSystem: true })) || undefined;
+    (await turn()?.request({ ...about, needsSystem: true })) || undefined;
   const nothing = () => {};
   const context: Partial<ExtensionUIContext> = {
     select: (title, options) => request({ title, options }),

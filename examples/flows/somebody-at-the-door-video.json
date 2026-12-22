@@ -1,6 +1,6 @@
 {
   "mixion": "flow",
-  "version": 2,
+  "version": 3,
   "name": "Somebody at the door, with video from the camera itself",
   "draft": {
     "nodes": {

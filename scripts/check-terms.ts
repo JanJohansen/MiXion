@@ -35,11 +35,6 @@ const LEFT_OUT: Exception[] = [
   { file: /^bun\.lock$|\.(svg|png|h264|pem)$/, why: "Nobody reads them as text" },
 ];
 
-/** The ports of a session keep their names until step 5 of docs/REFACTORING.md. */
-const SESSION: Exception = {
-  file: /^(packages\/agent|apps\/(basic|chat)|connectors\/pi)\/|^examples\/|^packages\/core\/src\/standard\.ts$|^docs\/design\/agents\.md$/,
-  why: "The ports of Session@1 change in step 5",
-};
 
 export const TERMS: Term[] = [
   { before: /\bDevices@\d|\bhub\/devices\b|\b(by|deployedBy|startedBy|createdBy|identity)\??\.device\b/, now: "Clients@1, hub/clients, client" },
@@ -78,26 +73,23 @@ export const TERMS: Term[] = [
     now: "frame of a stream, chunk of bytes or part of a text",
     except: [
       { file: /./, line: /puzzle-piece/, why: "The name of an icon" },
-      { file: /^apps\/flow\/test\/editor\.test\.ts$/, line: /"agent send picture/, why: "The ports of Session@1 change in step 5" },
       { file: /^\.claude\/skills\/wrapup\//, line: /piece of work/, why: "Ordinary English" },
-      SESSION,
     ],
   },
   { before: /\bevents\.(began|heard)\b|`(began|heard)`|(?<!class=|v-if=)"(began|heard)"/, now: "speechStarted, transcribed" },
   {
     before: /\bouts\.problems?\b/,
     now: "outs.error, or outs.errors of a flow",
-    except: [SESSION, { file: /^packages\/ui\/src\/talk\.ts$/, why: "The ports of Session@1 change in step 5" }],
   },
   {
     before: /\bouts\.state\b/,
     now: "outs.status, if it tells how an object works",
     except: [
-      SESSION,
       { file: /^connectors\/homeassistant\//, why: "What a cover or an alarm is, such as open" },
-      { file: /^packages\/ui\/src\/talk\.ts$/, why: "The ports of Session@1 change in step 5" },
     ],
   },
+  { before: /\b(basic|pi)\.Session\b/, now: "basic.Harness, pi.Harness" },
+  { before: /\bouts\.uses\b/, now: "toolCalls of an MCP client, or the entries of a session" },
   { before: /\bins\.tools\b|\bthings in MiXion\b/i, now: "accessRules, Access rules" },
   { before: /\bins\b|\bouts\b|\b(an|the|its|each) out\b(?! of)/, now: "input, output", isProse: true },
 ];

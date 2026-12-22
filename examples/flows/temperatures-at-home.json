@@ -1,6 +1,6 @@
 {
   "mixion": "flow",
-  "version": 2,
+  "version": 3,
   "name": "Temperatures at home, the last three days",
   "draft": {
     "nodes": {

@@ -11,18 +11,18 @@ export type Select = NonNullable<Rule["select"]>;
 const DAY = 24 * 60 * 60 * 1000;
 
 export function fits(select: Select, session: SessionInfo): boolean {
-  const { startedBy, node, agent, model, harness } = select;
+  const { startedBy, node, agent, model, harnessType } = select;
   return (
     (!startedBy || startedBy === (session.node ? "flow" : "person")) &&
     (!node || node === session.node) &&
     (!agent || agent === session.agent) &&
     (!model || model === session.model || model === session.provider) &&
-    (!harness || harness === session.harness)
+    (!harnessType || harnessType === session.harnessType)
   );
 }
 
 /** Somebody wants to keep it, or is using it now. */
-export const isProtected = ({ keep, state }: SessionInfo) => keep || ["loading", "working", "waiting"].includes(state);
+export const isProtected = ({ keep, status }: SessionInfo) => keep || ["loading", "working", "waiting"].includes(status);
 
 /** Recurring sessions come from the same node. */
 export const groupOf = ({ node, agent }: SessionInfo) => (node ? `node ${node}` : `agent ${agent}`);
@@ -45,7 +45,10 @@ export function findOld(
   }
   return all
     .filter(([id, session]) => {
-      if (isProtected(session) || isLast.has(id)) return false;
+      if (isProtected(session)) return false;
+      const { keepDays: own } = session;
+      if (own >= 0) return own > 0 && now - session.lastUsed > own * DAY;
+      if (isLast.has(id)) return false;
       const fitting = Object.values(rules).filter(({ select = {} }) => fits(select, session));
       const days = fitting.length > 0 ? fitting.map((rule) => rule.keepDays) : [keepDays];
       if (days.includes(0)) return false; // For ever.

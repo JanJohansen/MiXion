@@ -287,7 +287,7 @@ The connector `mcp` lets programs with an agent of their own, such as Claude Cod
 - **It can never use** agents, sessions, flows, the administration, or itself, like our own agents.
 - **It has a token,** which the call `newToken` makes. It is shown once, with the text to paste into the program. Only a hash of it is saved. A new token replaces the one before and ends what was begun with it, and a removed object's token stops working.
 - **It asks people** through its `requests`, where the rules say `ask`. The chat app shows them, and the manager tells about them with `needsPerson`. "Always" counts until MiXion restarts. Most programs give up after a minute without an answer, so they are told every 15 seconds that a person has not answered yet. If a program still gives up, nobody is asked any more, and nothing is done.
-- **What it has done is in `uses`,** the latest 100, with the time and the result. Nobody has to trust what the program says about it. What was only read is forgotten before what was changed.
+- **What it has done is in `toolCalls`,** the latest 100, with the time, the `status` (`running`, `done` or `error`) and the result. Nobody has to trust what the program says about it. What was only read is forgotten before what was changed.
 
 **Only programs on the same machine can connect,** at `http://127.0.0.1:7440/mcp`. A setting changes the port. The connector looks at the host and the origin of each request, so that a web page cannot use it, also if its name leads to this machine. From other machines it needs the certificates in 12.6.
 

@@ -4,9 +4,10 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Access, AgentTool, HarnessSession, PersonRequest, Question } from "@mixion/agent";
+import { type Access, type AgentTool, type Content, contextOf, newId, type PersonRequest, type Picture, type SessionEntry, type Turn, type Work } from "@mixion/agent";
 import { configState } from "../config";
 import { mayRead, requestFor } from "../guard";
+import { readForPi } from "../log";
 import { pi } from "../pi";
 
 const cleaning: (() => unknown)[] = [];
@@ -19,7 +20,7 @@ function newFolder(): string {
   return folder;
 }
 
-type Reply = { text?: string; thinking?: string; tool?: string; args?: object; error?: string };
+type Reply = { text?: string; thinking?: string; tool?: string; args?: object; error?: string; input?: number };
 /** Answers each request with the next reply, and remembers what it was asked. */
 function serve(replies: Reply[]) {
   const requests: any[] = [];
@@ -30,7 +31,7 @@ function serve(replies: Reply[]) {
     async fetch(request) {
       requests.push(await request.json());
       tokens.push(request.headers.get("authorization"));
-      const { text, thinking, tool, args, error } = replies.shift() ?? { text: "Nothing more" };
+      const { text, thinking, tool, args, error, input = 10 } = replies.shift() ?? { text: "Nothing more" };
       if (error) return Response.json({ error: { message: error } }, { status: 400 });
       const chunk = (delta: object, finish_reason: string | null = null) =>
         `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 1, model: "small", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
@@ -42,7 +43,7 @@ function serve(replies: Reply[]) {
           ...(text ? [chunk({ content: text.slice(0, 3) }), chunk({ content: text.slice(3) })] : []),
           ...(tool ? [chunk({ tool_calls: [call] })] : []),
           chunk({}, tool ? "tool_calls" : "stop"),
-          `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 1, model: "small", choices: [], usage: { prompt_tokens: 10, completion_tokens: 5 } })}\n\n`,
+          `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 1, model: "small", choices: [], usage: { prompt_tokens: input, completion_tokens: 5 } })}\n\n`,
           "data: [DONE]\n\n",
         ].join(""),
         { headers: { "content-type": "text/event-stream" } },
@@ -68,49 +69,85 @@ function setUp(replies: Reply[], { folder = newFolder(), instructions = "Be kind
   const told: string[] = [];
   const asked: PersonRequest[] = [];
   const answers: string[] = [];
-  const open = (key = "new-1") => {
-    const definition = { name: "Helper", model: { provider: "x" }, instructions };
-    const session = program.open({ key, agent: "plugin-chat/helper", definition }) as HarnessSession;
+  const prompts: string[] = [];
+  /** The session, which has everything that is needed to go on. */
+  const entries: SessionEntry[] = [];
+  const files = new Map<string, Picture>();
+  const pictureOf = (name: string) => files.get(name) ?? null;
+  const add = (turn: string, content: Content): string => {
+    const id = newId();
+    // As it is after it has been a line in a file.
+    entries.push(JSON.parse(JSON.stringify({ id, time: Date.now(), turn: turn || id, ...content })));
+    return id;
+  };
+  const open = () => {
+    const definition = { name: "Helper", model: { provider: "x" }, instructions, thinking: "" };
+    const session = program.open({ agent: "plugin-chat/helper", definition, entries: () => entries, pictureOf }) as Work;
     cleaning.push(() => session.close?.());
     return session;
   };
-  const ask = async (session: HarnessSession, text: string, access: Partial<Access> = {}, rest: Partial<Question> = {}) => {
+  const ask = async (session: Work, text: string, access: Partial<Access> = {}, rest: Partial<Turn> = {}) => {
     told.length = 0;
     let answer = "";
+    let isSaved = true;
+    const { pictures = [], isRetry = false } = rest;
+    const names = pictures.map((picture, index) => (files.set(`${index}.png`, picture), `${index}.png`));
+    const before = entries.findLast(({ message }) => message);
+    const turn = isRetry ? add("", { retry: { message: before!.id } }) : add("", { message: { text, ...(names.length > 0 && { pictures: names }) } });
     const request = async (about: PersonRequest) => (asked.push(about), answers.shift() ?? "");
-    await session.ask({
+    let part = "";
+    const complete = () => {
+      if (part) add(turn, { answer: { text: part } });
+      part = "";
+    };
+    await session.run({
+      id: turn,
       text,
       pictures: [],
-      pictureOf: () => null,
+      pictureOf,
       thinking: "",
-      messages: [],
+      entries: contextOf(entries),
       model: { url: server.url, format: "openai", name: "small", context: 100_000, images: true, thinking: [], token: "secret" },
-      isRetry: false,
+      isRetry,
       access: { ownTools: "off", folder: "", tools: [], skills: [], ...access },
       answer: {
-        text: (chunk) => void (answer += chunk),
+        text: (chunk) => void ((answer += chunk), (part += chunk)),
         thinking: (chunk) => void told.push(`thinking ${chunk}`),
         usage: ({ input, output }) => void told.push(`usage ${input} ${output}`),
-        tool: (name) => ({ done: (text) => void told.push(`${name}: ${text}`), failed: (text) => void told.push(`${name} failed: ${text}`) }),
+        tool: (name, args) => {
+          complete();
+          isSaved = false;
+          const toolCall = add(turn, { toolCall: { tool: name, title: name, arguments: args as never } });
+          const end = (text: string, isError: boolean) => void add(turn, { toolResult: { toolCall, text, isError } });
+          return {
+            done: (text) => (end(text, false), void told.push(`${name}: ${text}`)),
+            failed: (text) => (end(text, true), void told.push(`${name} failed: ${text}`)),
+          };
+        },
+        systemPrompt: (text) => void prompts.push(text),
+        summary: (text, firstKept) => void add(turn, { summary: { text, firstKept } }),
+        data: (name, items) => void add(turn, { data: { [name]: [...items] } }),
       },
       allow: async ({ title, text, needsSystem }) => {
+        if (!isSaved) throw new Error("The call was not in the session yet");
         if ((await request({ title, text, needsSystem })) !== "Yes") throw new Error("A person said no");
       },
       request,
+      saved: async () => void (isSaved = true),
       signal: new AbortController().signal,
       ...rest,
-    });
+    }).finally(complete);
     return answer;
   };
-  return { ...server, folder, config, work: join(folder, "work", "plugin-chat_helper"), program, open, ask, told, asked, answers };
+  return { ...server, folder, config, work: join(folder, "work", "plugin-chat_helper"), open, ask, told, asked, answers, prompts, entries, add, files };
 }
 const toolsIn = (request: any) => (request.tools ?? []).map((tool: any) => tool.function.name);
 const systemIn = (request: any) => request.messages.filter(({ role }: any) => role === "system" || role === "developer").map(({ content }: any) => (typeof content === "string" ? content : content.map((part: any) => part.text).join(""))).join("\n");
-const questionsIn = (request: any) =>
+const textsIn = (request: any) =>
   request.messages.filter(({ role }: any) => role === "user").map(({ content }: any) => (typeof content === "string" ? content : content.map((part: any) => part.text).join("")));
 
 test("an agent uses MiXion's tools, and goes on after a restart", async () => {
-  const { open, ask, requests, tokens, told, folder, program } = setUp([
+  const { open, ask, requests, tokens, told, folder, prompts, entries } = setUp([
     { thinking: "Hmm", text: "I will try.", tool: "mixion_set", args: { on: "true" } },
     { text: "It is on." },
     { text: "The lamp." },
@@ -127,11 +164,13 @@ test("an agent uses MiXion's tools, and goes on after a restart", async () => {
   session.close!();
 
   expect(await ask(open(), "What did I ask about?", { tools: [lamp] })).toBe("The lamp.");
-  expect(questionsIn(requests[2])).toEqual(["Light, please", "What did I ask about?"]);
-  const files = join(folder, "conversations", "new-1");
-  expect(existsSync(files)).toBe(true);
-  await program.forget!("new-1");
-  expect(existsSync(files)).toBe(false);
+  expect(textsIn(requests[2])).toEqual(["Light, please", "What did I ask about?"]);
+  // It keeps nothing itself, and gives the model the same as if it had not been restarted.
+  expect(existsSync(join(folder, "conversations"))).toBe(false);
+  expect(requests[2].messages.slice(1, 5).map(({ role }: any) => role)).toEqual(["user", "assistant", "tool", "assistant"]);
+  expect(requests[2].messages.slice(0, 4)).toEqual(requests[1].messages.slice(0, 4));
+  expect(prompts[0]).toContain("Be kind");
+  expect(entries.filter(({ data }) => data).length).toBeGreaterThan(0);
 });
 
 test("it asks before it uses files and commands, and a no is told to the model", async () => {
@@ -167,19 +206,22 @@ test("when it is trusted, it does not ask, and a chosen folder is used", async (
   expect(readFileSync(join(folder, "a/b.txt"), "utf8")).toBe("x");
 });
 
-test("a retry forgets the first try, also when Pi never got the question", async () => {
-  const { open, ask, requests } = setUp([{ text: "one" }, { error: "out of memory" }, { text: "two" }, { text: "three" }]);
+test("a retry forgets the first try, also when Pi never got the message", async () => {
+  const { open, ask, requests, add } = setUp([{ text: "one" }, { error: "out of memory" }, { text: "two" }, { text: "three" }]);
   const session = open();
   await ask(session, "First");
   await expect(ask(session, "Second")).rejects.toThrow("out of memory");
   expect(await ask(session, "Second", {}, { isRetry: true })).toBe("two");
-  expect(questionsIn(requests[2])).toEqual(["First", "Second"]);
+  expect(textsIn(requests[2])).toEqual(["First", "Second"]);
+  // The model provider was away, so the first try never came to Pi.
+  add("", { message: { text: "Third" } });
   expect(await ask(session, "Third", {}, { isRetry: true })).toBe("three");
-  expect(questionsIn(requests[3])).toEqual(["First", "Second", "Third"]);
+  expect(textsIn(requests[3])).toEqual(["First", "Second", "Third"]);
+  expect(requests[3].messages.filter(({ role }: any) => role === "assistant")).toHaveLength(2);
 });
 
 test("pictures and the level of thinking reach the model, and a retry does not double them", async () => {
-  const { open, ask, requests } = setUp([{ error: "out of memory" }, { text: "red" }, { text: "fine" }, { text: "usual" }, { text: "toggled" }]);
+  const { open, ask, requests, entries, files } = setUp([{ error: "out of memory" }, { text: "red" }, { text: "fine" }, { text: "usual" }, { text: "toggled" }]);
   const session = open();
   const pictures = [{ type: "image/png", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" }];
   await expect(ask(session, "What is this?", {}, { pictures, thinking: "xhigh" })).rejects.toThrow("out of memory");
@@ -191,12 +233,23 @@ test("pictures and the level of thinking reach the model, and a retry does not d
   ]);
   expect(requests.slice(0, 2).map((request) => request.reasoning_effort)).toEqual(["xhigh", "xhigh"]);
   expect(requests[1].messages[0].role).toBe("system"); // Many servers do not know "developer".
+  // They are files in the session, and not a part of what Pi saves.
+  expect(JSON.stringify(entries)).not.toContain(pictures[0]!.data);
   await ask(session, "Quickly", {}, { thinking: "off" });
   expect(requests[2].reasoning_effort).toBe("none");
   await ask(session, "As you like");
   expect(requests[3]).not.toHaveProperty("reasoning_effort");
   await ask(session, "Think", {}, { thinking: "on" });
   expect(requests[4].reasoning_effort).toBe("medium");
+  expect(partsIn(requests[4])[1].image_url.url).toEndWith(pictures[0]!.data);
+
+  // After a restart they come from the files, and one that is gone is told about.
+  session.close!();
+  await ask(open(), "Again");
+  expect(partsIn(requests[5])[1].image_url.url).toEndWith(pictures[0]!.data);
+  files.clear();
+  await ask(open(), "Again");
+  expect(partsIn(requests[6])[1].text).toContain("is gone");
 });
 
 test("an answer can be stopped while a person is asked", async () => {
@@ -211,6 +264,60 @@ test("an answer can be stopped while a person is asked", async () => {
   expect(await ask(session, "Again", { ownTools: "ask" })).toBe("Later");
 });
 
+test("a session goes from Pi to another harness type and back", async () => {
+  const { open, ask, requests, add } = setUp([
+    { text: "I will try.", tool: "mixion_set", args: { on: true } },
+    { text: "It is on." },
+    { text: "Tea" },
+  ]);
+  const session = open();
+  await ask(session, "Light", { tools: [lamp] });
+  session.close!();
+  // What Basic does has only the common fields, and so does what an agent did with tools elsewhere.
+  const turn = add("", { message: { text: "What do you drink?" } });
+  add(turn, { answer: { text: "I will look." } });
+  const toolCall = add(turn, { toolCall: { tool: "look", title: "Look", arguments: { where: "kitchen" } } });
+  add(turn, { toolResult: { toolCall, text: "Tea" } });
+  add(turn, { answer: { text: "Tea." } });
+  add(add("", { message: { text: "Why?" } }), { error: "It failed" });
+
+  expect(await ask(open(), "What was it?", { tools: [lamp] })).toBe("Tea");
+  const { messages } = requests[2];
+  const short = messages.slice(1).map(({ role, content, tool_calls: calls }: any) => {
+    const text = typeof content === "string" ? content : (content ?? []).map(({ text }: any) => text).join("");
+    return [role, text, ...(calls ?? []).map((call: any) => `${call.function.name} ${call.function.arguments}`)].filter(Boolean).join(": ");
+  });
+  expect(short).toEqual([
+    "user: Light",
+    'assistant: I will try.: mixion_set {"on":true}',
+    "tool: The lamp is on",
+    "assistant: It is on.",
+    "user: What do you drink?",
+    'assistant: I will look.: look {"where":"kitchen"}',
+    "tool: Tea",
+    "assistant: Tea.",
+    "user: Why?",
+    "user: What was it?",
+  ]);
+});
+
+test("a long session is made shorter, and the session tells which entries the summary replaced", async () => {
+  const long = "word ".repeat(1500);
+  const { open, ask, url, entries } = setUp([{ text: long, input: 2000 }, { text: long, input: 4000 }, { text: long, input: 7000 }, ...Array(9).fill({ text: "In short: tea" })]);
+  const model = { url, format: "openai" as const, name: "small", context: 8000, images: true, thinking: [], token: "secret" };
+  const session = open();
+  for (const text of ["one", "two", "three", "four", "five"]) await ask(session, text, {}, { model });
+  const summary = entries.find(({ summary }) => summary)?.summary;
+  expect(summary?.text).toContain("tea");
+  const kept = entries.find(({ id }) => id === summary!.firstKept);
+  expect(kept?.message).toBeDefined();
+  // Pi goes on from its own summary after a restart.
+  session.close!();
+  const { entries: read } = readForPi(entries, "", () => null);
+  expect(read.some(({ type }) => type === "compaction")).toBeTrue();
+  expect(new Set(read.map(({ id }) => id)).size).toBe(read.length);
+});
+
 const TOOL = `import { Type } from "typebox";
 export default function (pi) {
   pi.registerTool({
@@ -222,7 +329,7 @@ export default function (pi) {
   });
 }`;
 
-test("it can extend itself, and the change is used from the next question", async () => {
+test("it can extend itself, and the change is used from the next turn", async () => {
   const { open, ask, requests, config, answers, asked, told } = setUp([
     { text: "Hej" },
     { text: "Still here" },
@@ -315,7 +422,7 @@ test("an agent without files can read its skills, and nothing else", async () =>
   expect(asked).toEqual([]);
   expect(folder).toBeString();
 
-  // A change is used from the next question, and so is a skill that is taken away.
+  // A change is used from the next turn, and so is a skill that is taken away.
   writeFileSync(join(tea.folder, "SKILL.md"), "---\nname: tea\ndescription: When somebody is thirsty\n---\nx");
   await ask(session, "More?", { tools: [lamp], skills: [tea] });
   expect(systemIn(requests[3])).toContain("When somebody is thirsty");

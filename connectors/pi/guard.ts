@@ -2,7 +2,7 @@
 
 import { basename, resolve } from "node:path";
 import { type ExtensionFactory, getPackageDir } from "@earendil-works/pi-coding-agent";
-import type { Question } from "@mixion/agent";
+import type { Turn } from "@mixion/agent";
 import { isInside } from "./config";
 
 const LONGEST = 20_000;
@@ -16,16 +16,18 @@ interface GuardOptions {
   skills: readonly string[];
   /** Tools that ask by themselves, if that is needed. */
   free: readonly string[];
-  /** The question that is being answered. */
-  question: () => Question | null;
+  /** The one that is being done. */
+  turn: () => Turn | null;
 }
 
-export function guard({ cwd, config, skills, free, question }: GuardOptions): ExtensionFactory {
+export function guard({ cwd, config, skills, free, turn }: GuardOptions): ExtensionFactory {
   return (pi) => {
     pi.on("tool_call", async ({ toolName, input }) => {
-      const now = question();
+      const now = turn();
       const args = input as Record<string, unknown>;
       if (!now) return { block: true, reason: "Nobody has asked for this" };
+      // What a tool does must be in the session before it is done.
+      await now.saved();
       if (free.includes(toolName) || now.access.ownTools === "on") return;
       if (now.access.ownTools === "off") {
         if (toolName === "read" && mayReadIn(skills, args, cwd)) return;

@@ -1,4 +1,4 @@
-// The objects that the chat app uses. It does not know which harness or model provider they are from.
+// The objects that the chat app uses. It does not know which harness type or model provider they are from.
 
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { useValue } from "@mixion/sdk/vue";
@@ -29,7 +29,13 @@ export function useChat() {
     isOnline: computed(() => managers.value[0]?.descriptor.online ?? false),
     /** Those in flows are changed there, and are used there. */
     agents: computed(() => agents.value.filter(({ descriptor }) => !descriptor.internal)),
-    harnesses: ofType("Harness@1"),
+    /** A harness type is offered by a plugin, which runs then. */
+    harnessTypes: computed(() =>
+      [...offers.value.values()]
+        .filter(({ type }) => type !== "Harness@1" && isA(type, "Harness@1"))
+        .map(({ type, label }) => ({ name: type.slice(0, type.lastIndexOf("@")), label, usesTools: types.value.get(type)?.tags.includes("tools") ?? false }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    ),
     providers: ofType("ModelProvider@1"),
     instructions: ofType("Instructions@1"),
     skills: ofType("Skill@1"),

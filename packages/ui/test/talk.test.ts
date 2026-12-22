@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { answersTo, goesOn, latestAnswer, latestQuestion, partnerOf, readAloudNow } from "../src/talk-logic";
+import type { SessionEntry } from "@mixion/agent/entries";
+import { answersTo, goesOn, latestAnswer, latestMessage, partnerOf, readAloudNow } from "../src/talk-logic";
 
 test("a session decides about its voice before its agent does", () => {
   expect(readAloudNow("agent", "always")).toBe("always");
@@ -16,21 +17,29 @@ test("a session goes on for ten minutes, with the same agent", () => {
   expect(goesOn(null, "chat/house", 1000)).toBeFalse();
 });
 
-test("the answer is what came after the latest question, as it is said", () => {
-  const said = (role: string, text: string) => ({ role, text });
-  const messages = { "1": said("user", "Hello"), "2": said("assistant", "Hi!"), "3": said("user", "Where?") };
-  expect(latestAnswer(messages)).toBe("");
-  expect(latestAnswer({ ...messages, "4": said("assistant", "I look"), "5": said("tool", "found"), "6": said("assistant", "") })).toBe("I look");
+let time = 0;
+const entry = (id: string, content: object) => ({ id, turn: "1", time: ++time, ...content }) as SessionEntry;
+const message = (id: string, text: string) => entry(id, { message: { text } });
+const answer = (id: string, text: string) => entry(id, { answer: { text } });
+
+test("the answer is what came after the latest message, as it is said", () => {
+  const entries = [message("1", "Hello"), answer("2", "Hi!"), message("3", "Where?")];
+  expect(latestAnswer(entries)).toBe("");
+  const tool = entry("5", { toolCall: { tool: "look", title: "Look", arguments: {} } });
+  expect(latestAnswer([...entries, answer("4", "I look"), tool, answer("6", "")])).toBe("I look");
   const marked = "## Paris\nIt is **there**, with `code` and [a link](http://house).\n```ts\n1\n```";
-  expect(latestAnswer({ "1": said("assistant", marked) })).toBe("Paris\nIt is there, with code and a link.\n\n1");
-  expect(latestAnswer(null)).toBe("");
+  expect(latestAnswer([answer("1", marked)])).toBe("Paris\nIt is there, with code and a link.\n\n1");
+  // What is being written is not in the session yet.
+  expect(latestAnswer(entries, { text: "**In** the" })).toBe("In the");
+  expect(latestAnswer([...entries, answer("4", "I look")], { text: "" })).toBe("I look");
+  expect(latestAnswer([])).toBe("");
 });
 
-test("the latest question is known, also before it has an answer", () => {
-  const messages = { "1": { role: "user", text: "Hello" }, "2": { role: "assistant", text: "Hi!" } };
-  expect(latestQuestion(messages)).toEqual({ id: "1", text: "Hello" });
-  expect(latestQuestion({ ...messages, "3": { role: "user", text: " Where? " } })).toEqual({ id: "3", text: "Where?" });
-  expect(latestQuestion(null)).toBeNull();
+test("the latest message is known, also before it has an answer", () => {
+  const entries = [message("1", "Hello"), answer("2", "Hi!")];
+  expect(latestMessage(entries)).toEqual({ id: "1", text: "Hello" });
+  expect(latestMessage([...entries, message("3", " Where? ")])).toEqual({ id: "3", text: "Where?" });
+  expect(latestMessage([])).toBeNull();
 });
 
 test("a request with code has no buttons, since it must be read first", () => {

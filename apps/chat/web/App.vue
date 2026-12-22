@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Sessions with AI models, whichever harness runs them (DESIGN 14.7).
+// Sessions with AI models, whichever harness type works with them (DESIGN 14.7).
 import { ApprovalGate, useStatus, useValue } from "@mixion/sdk/vue";
 import Icon from "@mixion/ui/Icon.vue";
 import { computed, onScopeDispose, ref } from "vue";
@@ -29,7 +29,7 @@ const groups = computed(() =>
   groupSessions((sessions.value ?? {}) as Record<string, SessionInfo>, search.value),
 );
 /** A node can start many sessions, or have one of its own. */
-const isGroup = (node: string, items: { id: string }[]) => node !== "" && node !== items[0]!.id;
+const isGroup = (node: string, items: { session: SessionInfo }[]) => node !== "" && node !== items[0]!.session.harness;
 const now = ref(Date.now());
 const timer = setInterval(() => (now.value = Date.now()), 30_000);
 onScopeDispose(() => clearInterval(timer));
@@ -70,11 +70,11 @@ const BUSY = ["loading", "working"];
             >
               <span>{{ session.title }}</span>
               <small>
-                <b v-if="session.state === 'waiting'" class="warn">asks you</b>
-                <b v-else-if="BUSY.includes(session.state)">answering</b>
-                <span v-else-if="session.state === 'failed'" class="warn">failed</span>
+                <b v-if="session.status === 'waiting'" class="warn">asks you</b>
+                <b v-else-if="BUSY.includes(session.status)">answering</b>
+                <span v-else-if="session.status === 'error'" class="warn">error</span>
                 <template v-else>{{ describeAge(session.lastUsed, now) }}</template>
-                · {{ session.agentName }}{{ session.node === id ? " · in a flow" : session.keep ? " · kept" : "" }}
+                · {{ session.agentName }}{{ session.node && session.node === session.harness ? " · in a flow" : session.keep || session.keepDays === 0 ? " · kept" : "" }}
               </small>
             </a>
           </component>

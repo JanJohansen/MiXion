@@ -14,6 +14,8 @@
     "./recorder": "./src/recorder.ts",
     "./recording": "./src/recording.ts",
     "./audio": "./src/audio.ts",
+    "./session": "./src/session.ts",
+    "./session-logic": "./src/session-logic.ts",
     "./station": "./src/station.ts",
     "./talk": "./src/talk.ts",
     "./talk-logic": "./src/talk-logic.ts",
@@ -25,6 +27,7 @@
     "./*.vue": "./src/*.vue"
   },
   "dependencies": {
+    "@mixion/agent": "workspace:*",
     "@mixion/core": "workspace:*",
     "@mixion/sdk": "workspace:*"
   },

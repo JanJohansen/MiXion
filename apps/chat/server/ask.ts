@@ -1,9 +1,10 @@
 // The node "AskAgent" in flows: each question has a session of its own, and they are
 // answered one after another.
 
+import { isMessage, latestAnswer } from "@mixion/agent";
 import { MixionError } from "@mixion/core";
 import type { Asker as Person, DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
-import type { Manager, Session } from "./manager";
+import type { Harness, Manager } from "./manager";
 
 /** The hub refuses values above 1 MB. */
 const MOST_QUEUED = 200;
@@ -95,18 +96,18 @@ class Asker {
     const { outs, id } = this.node;
     const { text, session: earlier = "", client = "", maySystem = false } = outs.queued.value![0]!;
     if (earlier) {
-      const session = this.hub.object(earlier, "Session@1") as unknown as Session;
-      const hasBegun = Object.keys((await session.outs.messages.get()) ?? {}).length > 0 || (await session.outs.queued.get())?.length;
-      return { session: earlier, text: await this.#follow(session, hasBegun ? null : text) };
+      const harness = await this.manager.open(earlier);
+      const hasBegun = this.manager.entries(earlier).some(isMessage) || (await harness.outs.queued.get())?.length;
+      return { session: earlier, text: await this.#follow(earlier, harness, hasBegun ? null : text) };
     }
     const agent = await this.#agent();
     if (!this.#people[0] && (await this.#usesThings(agent))) {
       throw new MixionError("denied", "MiXion was restarted before this was answered, and the agent only acts for somebody who asks. Ask again");
     }
-    const session = await this.manager.open(agent, { startedBy: { client, node: id }, maySystem });
+    const { session, harness } = await this.manager.create({ agent, startedBy: { client, node: id }, maySystem });
     const [first, ...others] = outs.queued.value!;
-    outs.queued.set([{ ...first!, session: session.id }, ...others]);
-    return { session: session.id, text: await this.#follow(session, text) };
+    outs.queued.set([{ ...first!, session }, ...others]);
+    return { session, text: await this.#follow(session, harness, text) };
   }
 
   async #usesThings(id: string): Promise<boolean> {
@@ -123,15 +124,15 @@ class Asker {
   }
 
   /** Asks the question, if there is one, and waits for the answer for as long as it takes. */
-  #follow(session: Session, question: string | null): Promise<string> {
+  #follow(session: string, harness: Harness, question: string | null): Promise<string> {
     const { signal } = this.#closing;
     const { promise, resolve, reject } = Promise.withResolvers<string>();
     const stops: (() => void)[] = [];
     const fail = (message: string) => reject(new Error(message));
     // Without a question, it may be over already.
     let hasWorked = question === null;
-    const finish = async () => {
-      const text = await session.outs.answer.get();
+    const finish = () => {
+      const text = latestAnswer(this.manager.entries(session));
       if (text) resolve(text);
       else fail("The answer was stopped");
     };
@@ -139,19 +140,19 @@ class Asker {
     signal.addEventListener("abort", onAbort);
     stops.push(
       () => signal.removeEventListener("abort", onAbort),
-      session.events.answered.subscribe(({ text }) => resolve(text)),
-      session.outs.state.subscribe((state, { stale }) => {
-        if (stale || state === null) return;
-        if (state === "failed") session.outs.problem.get().then((problem) => fail(problem || "It failed"), reject);
-        else if (state !== "idle") hasWorked = true;
-        else if (hasWorked) finish().catch(reject);
+      harness.events.answered.subscribe(({ text }) => resolve(text)),
+      harness.outs.status.subscribe((status, { stale }) => {
+        if (stale || status === null) return;
+        if (status === "error") harness.outs.error.get().then((error) => fail(error || "It failed"), reject);
+        else if (status !== "idle") hasWorked = true;
+        else if (hasWorked) finish();
       }),
     );
-    const found = this.hub.discover("Session@1", { id: session.id });
+    const found = this.hub.discover("Session@1", { id: session });
     found.on("removed", () => fail("The session was removed"));
     stops.push(() => found.stop());
     const [person] = this.#people;
-    if (question !== null) (person ? session.as(person) : session).calls.send({ text: question }).catch(reject);
+    if (question !== null) (person ? harness.as(person) : harness).calls.send({ text: question }).catch(reject);
     return promise.finally(() => stops.forEach((stop) => stop()));
   }
 }

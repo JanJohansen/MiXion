@@ -1,10 +1,10 @@
 // One program outside MiXion: what it may do, what it has done, and what it asks people.
 
-import { ABOUT_TOOLS, type AgentTool, type House, People, type Rules, shorten } from "@mixion/agent";
+import { ABOUT_TOOLS, type AgentTool, type House, People, type Rules } from "@mixion/agent";
 import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";
 import { createMcpHandler, type McpHttpHandler, Server } from "@modelcontextprotocol/server";
 
-const MOST_USES = 100;
+const MOST_CALLS = 100;
 /** All tools are always listed, since many programs ask for the list only once. The rules decide what they do. Flows can come and go. */
 const EVERYTHING: Rules = { all: { select: {}, access: "use" } };
 const CLIENT_INFO = "io.modelcontextprotocol/clientInfo";
@@ -48,8 +48,8 @@ export class McpClient {
     calls.reply.handle((given, caller) => this.#people.reply(given, caller));
     calls.rename.handle(({ name }) => node.rename({ name: name.trim() || "MCP client" }));
     // What was being done when this program ended.
-    for (const [id, { state }] of Object.entries(outs.uses.value ?? {})) {
-      if (state === "running") outs.uses.patch({ [id]: { state: "failed", output: "MiXion was restarted" } });
+    for (const [id, { status }] of Object.entries(outs.toolCalls.value ?? {})) {
+      if (status === "running") outs.toolCalls.patch({ [id]: { status: "error", output: "MiXion was restarted" } });
     }
   }
 
@@ -135,31 +135,31 @@ export class McpClient {
       end("done", text);
       return text;
     } catch (error) {
-      end("failed", (error as Error).message);
+      end("error", (error as Error).message);
       throw error;
     }
   }
 
   /** Shows what is done, so that nobody has to trust what the program says about it. */
-  #remember(tool: AgentTool, args: Record<string, unknown>): (state: "done" | "failed", output: string) => void {
+  #remember(tool: AgentTool, args: Record<string, unknown>): (status: "done" | "error", output: string) => void {
     const { hub, node } = this.options;
-    const { uses } = node.outs;
-    const before = Object.entries(uses.value ?? {});
+    const { toolCalls } = node.outs;
+    const before = Object.entries(toolCalls.value ?? {});
     // With zeros, since a name that is a number would not keep its place.
     const id = `u${String(Number(before.at(-1)?.[0].slice(1) ?? 0) + 1).padStart(8, "0")}`;
     // What was only read is forgotten first, so that it does not hide what was changed.
-    const [oldest] = before.length < MOST_USES ? [] : (before.find(([, { isChange }]) => !isChange) ?? before[0]!);
-    const use = {
+    const [oldest] = before.length < MOST_CALLS ? [] : (before.find(([, { isChange }]) => !isChange) ?? before[0]!);
+    const call = {
       title: shorten(tool.describe(args)),
       time: hub.now(),
       isChange: tool.isChange ?? false,
       input: shorten(JSON.stringify(args, null, 1)),
       output: "",
-      state: "running",
+      status: "running" as const,
     };
-    uses.patch({ ...(oldest && { [oldest]: null }), [id]: use });
-    return (state, output) => {
-      if (!this.#isClosed && uses.value?.[id]) uses.patch({ [id]: { state, output: shorten(output) } });
+    toolCalls.patch({ ...(oldest && { [oldest]: null }), [id]: call });
+    return (status, output) => {
+      if (!this.#isClosed && toolCalls.value?.[id]) toolCalls.patch({ [id]: { status, output: shorten(output) } });
     };
   }
 
@@ -183,3 +183,7 @@ export class McpClient {
     if (name !== this.options.node.outs.program.value) this.options.node.outs.program.set(name);
   }
 }
+
+/** What people see of what a tool was given and what it returned. */
+const LONGEST_DETAIL = 1000;
+const shorten = (text: string) => (text.length > LONGEST_DETAIL ? `${text.slice(0, LONGEST_DETAIL)}…` : text);

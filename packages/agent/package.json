@@ -5,7 +5,8 @@
   "description": "What all programs that run sessions with AI models have in common",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./entries": "./src/entries.ts"
   },
   "dependencies": {
     "@mixion/core": "workspace:*",

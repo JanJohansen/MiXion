@@ -1,4 +1,4 @@
-// Makes a model ready for a question (DESIGN 14.6).
+// Makes a model ready for a turn (DESIGN 14.6).
 
 import type { Hub } from "@mixion/sdk";
 import type { Definition, ReadyModel } from "./program";

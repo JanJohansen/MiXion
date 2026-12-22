@@ -34,7 +34,7 @@ export interface FlowFile {
   code: Record<string, CodeContent>;
 }
 
-const FILE_VERSION = 2;
+const FILE_VERSION = 3;
 const CODE_TYPE = /^(function|script)\.([A-Za-z][\w-]*)@(\d+)$/;
 
 /** "function.Average@2" is the function Average. Null for all other types. */
@@ -84,7 +84,7 @@ export function readFlowFile(text: string): FlowFile {
   if (!isPlainObject(file) || file.mixion !== "flow" || !isPlainObject(file.draft)) {
     throw new Error("This file does not contain a flow");
   }
-  if (file.version === 1) {
+  if (Number(file.version) < FILE_VERSION) {
     throw new Error("This file was made by an earlier version of MiXion, with other names. Run: bun mixion convert <file>");
   }
   if (file.version !== FILE_VERSION) throw new Error("This file was made by a newer version of MiXion");

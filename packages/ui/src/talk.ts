@@ -2,10 +2,11 @@
 // the latest one, and the answer is read aloud and can be shown (DESIGN 14.11).
 
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
-import { useHub, useValue } from "@mixion/sdk/vue";
+import { useHub } from "@mixion/sdk/vue";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { useLists } from "./lists";
-import { goesOn, type Last, latestAnswer, latestQuestion, readAloudNow } from "./talk-logic";
+import { useSession } from "./session";
+import { goesOn, type Last, latestAnswer, latestMessage, readAloudNow } from "./talk-logic";
 import { createVoice, type Ask } from "./voice";
 
 /** Shorter than this, the button was only touched. */
@@ -14,21 +15,12 @@ const TOUCH_MS = 350;
 export type Talk = ReturnType<typeof useTalk>;
 
 export function useTalk(agentId: () => string, nameOf: () => string) {
-  const { objects, offers, isA } = useLists();
+  const { objects, offers } = useLists();
   const voice = createVoice(useHub(), { objects, offers }, nameOf);
   onScopeDispose(() => void voice.close());
 
-  const objectOf = <T extends string>(id: string) => {
-    const item = objects.value.get(id);
-    return item?.descriptor.online ? (item.object as unknown as RemoteObject<DefinitionOf<T>>) : undefined;
-  };
   const last = shallowRef<Last | null>(null);
-  const session = computed(() => objectOf<"Session@1">(last.value?.session ?? ""));
-  const { value: state } = useValue(() => session.value?.outs.state);
-  const { value: failure } = useValue(() => session.value?.outs.problem);
-  const { value: messages } = useValue(() => session.value?.outs.messages);
-  const { value: requests } = useValue(() => session.value?.outs.requests);
-  const isBusy = computed(() => ["loading", "working", "waiting"].includes(state.value ?? ""));
+  const { session, harness, manager, entries, writing, status, error, requests, isBusy, open } = useSession(() => last.value?.session ?? "");
   // An answer that took long, or that somebody asked for in Chat, also counts.
   watch(isBusy, () => last.value && (last.value = { ...last.value, time: Date.now() }));
 
@@ -38,24 +30,25 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
   const isSending = ref(false);
   /** Somebody has asked for a new session, and not said anything yet. */
   const isNew = ref(false);
-  /** The latest question was asked with this button, and the answer is not followed somewhere else. */
+  /** The latest message was sent with this button, and the answer is not followed somewhere else. */
   const isHere = ref(false);
-  const question = computed(() => latestQuestion(messages.value));
+  const message = computed(() => latestMessage(entries.value));
   // Somebody else can go on with the session, such as in Chat.
   watch(
-    () => question.value?.id,
+    () => message.value?.id,
     () => {
-      if (!question.value || question.value.text === said) return;
+      if (!message.value || message.value.text === said) return;
       isHere.value = false;
       heard.value = "";
     },
   );
   let pressedAt = 0;
-  /** The latest question that was asked with this button. */
+  /** The latest message that was sent with this button. */
   let said = "";
 
   async function isAloud(agent: string): Promise<boolean> {
-    const [own, ofAgent] = await Promise.all([session.value?.ins.readAloud.get(), objectOf<"Agent@1">(agent)?.ins.readAloud.get()]);
+    const about = objects.value.get(agent)?.object as unknown as RemoteObject<DefinitionOf<"Agent@1">> | undefined;
+    const [own, ofAgent] = await Promise.all([session.value?.ins.readAloud.get(), about?.ins.readAloud.get()]);
     return readAloudNow(own, ofAgent) !== "never";
   }
   const ask: Ask = async (text, read) => {
@@ -67,16 +60,16 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
       const agent = agentId();
       if (session.value && goesOn(last.value, agent, Date.now())) {
         last.value = { ...last.value!, time: Date.now() };
-        if (await isAloud(agent)) await read(session.value.id);
-        await session.value.calls.send({ text });
+        const { id } = session.value;
+        const working = await open();
+        if (await isAloud(agent)) await read(id);
+        await working.calls.send({ text });
         return;
       }
       last.value = null;
-      const manager = [...objects.value.values()].find(({ descriptor }) => descriptor.online && isA(descriptor.type, "SessionManager@1"));
-      if (!manager) throw new Error("The program of the app Chat is not running");
+      if (!manager.value) throw new Error("The program of the app Chat is not running");
       const aloud = await isAloud(agent);
-      const { calls } = manager.object as unknown as RemoteObject<DefinitionOf<"SessionManager@1">>;
-      const { session: id } = await calls.start({ agent, text });
+      const { session: id } = await manager.value.calls.start({ agent, text });
       last.value = { session: id, agent, time: Date.now() };
       if (aloud) await read(id);
     } finally {
@@ -88,8 +81,8 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
   const isListening = computed(
     () => isHeld.value || isSending.value || station.value?.isTalking || (voice.line.value?.state.ear ?? "idle") !== "idle",
   );
-  const asked = computed(() => Object.entries(requests.value ?? {}).map(([id, request]) => ({ id, ...request })));
-  const answer = computed(() => (isListening.value ? "" : latestAnswer(messages.value)));
+  const asked = computed(() => Object.entries(requests.value).map(([id, request]) => ({ id, ...request })));
+  const answer = computed(() => (isListening.value ? "" : latestAnswer(entries.value, writing.value)));
 
   return {
     station,
@@ -113,10 +106,10 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
       if (isHeld.value) return "Wait…";
       if (isListening.value) return "Writing what you said…";
       if (isNew.value) return "What you say next begins a new session";
-      if (state.value === "loading") return "The model is starting…";
-      return state.value === "working" && !answer.value ? "Thinking…" : "";
+      if (status.value === "loading") return "The model is starting…";
+      return status.value === "working" && !answer.value ? "Thinking…" : "";
     }),
-    problem: computed(() => problem.value || voice.problem.value || (isHere.value && state.value === "failed" ? failure.value : "") || ""),
+    problem: computed(() => problem.value || voice.problem.value || (isHere.value && status.value === "error" ? error.value : "") || ""),
 
     press(): void {
       problem.value = "";
@@ -124,7 +117,7 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
       isNew.value = false;
       pressedAt = Date.now();
       isHeld.value = true;
-      const interrupt = () => void (isBusy.value && session.value?.calls.stop().catch(() => {}));
+      const interrupt = () => void (isBusy.value && harness.value?.calls.stop().catch(() => {}));
       void voice.press(ask, interrupt);
     },
     release(): void {
@@ -147,7 +140,7 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
     },
     async reply(request: string, answer: string): Promise<void> {
       problem.value = "";
-      await session.value?.calls.reply({ request, answer }).catch((error: Error) => (problem.value = error.message));
+      await harness.value?.calls.reply({ request, answer }).catch((error: Error) => (problem.value = error.message));
     },
   };
 }

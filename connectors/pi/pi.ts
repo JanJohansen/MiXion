@@ -1,7 +1,7 @@
-// Runs sessions with Pi (DESIGN 14.9). Pi does the work in this process. This file gives it the
-// model, the instructions and the tools of an agent, and tells MiXion what it does.
+// Works with sessions with Pi (DESIGN 14.9). Pi does the work in this process. This file gives it the
+// model, the instructions, the tools and the entries of a session, and tells MiXion what it does.
 
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -17,10 +17,11 @@ import {
   SettingsManager,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { type AgentTool, type Definition, effortOf, type HarnessProgram, type HarnessSession, type Picture, type Question, type ToolUse } from "@mixion/agent";
+import { type AgentTool, type Definition, afterRetries, effortOf, type HarnessProgram, type ToolUse, type Turn, type Work } from "@mixion/agent";
 import { configState, isInside, problemsIn, skillState } from "./config";
 import { dialogs } from "./dialogs";
 import { describeUse, guard } from "./guard";
+import { PI, readForPi, withNames } from "./log";
 import { promptFor } from "./prompt";
 
 const PROVIDER = "mixion";
@@ -29,7 +30,7 @@ const UNKNOWN_CONTEXT = 32_768;
 const CHECK = "pi_check_config";
 
 export interface PiOptions {
-  /** Where sessions and the files of agents are. */
+  /** Where the files of agents are. */
   folder: string;
   /** Pi's own configuration, with its normal files. */
   config: string;
@@ -38,11 +39,9 @@ export interface PiOptions {
 
 export function pi(options: PiOptions): HarnessProgram {
   mkdirSync(options.config, { recursive: true });
-  const historyOf = (key: string) => join(options.folder, "conversations", encodeURIComponent(key));
   return {
-    open: ({ key, agent, definition }) =>
-      new PiSession(options, historyOf(key), join(options.folder, "work", folderName(agent)), definition),
-    forget: (key) => rmSync(historyOf(key), { recursive: true, force: true }),
+    open: ({ agent, definition, entries, pictureOf }) =>
+      new PiWork(options, join(options.folder, "work", folderName(agent)), definition, entries, pictureOf),
   };
 }
 
@@ -57,33 +56,44 @@ interface Opened {
   /** What it was opened with. If that changes, it is opened again. */
   about: string;
   config: string;
+  /** How many of Pi's entries are in the session. */
+  saved: number;
+  /** The turn of each of Pi's entries, by its id. */
+  turns: Map<string, string>;
 }
 
-class PiSession implements HarnessSession {
+class PiWork implements Work {
   #opened: Opened | null = null;
-  #question: Question | null = null;
-  /** What extensions have told while a question is being answered. */
+  #turn: Turn | null = null;
+  /** What extensions have told during a turn. */
   #notes: string[] = [];
 
   constructor(
     readonly options: PiOptions,
-    readonly history: string,
     readonly ownFolder: string,
     readonly definition: Definition,
+    readonly entries: Parameters<HarnessProgram["open"]>[0]["entries"],
+    readonly pictureOf: Turn["pictureOf"],
   ) {}
 
-  async ask(question: Question): Promise<void> {
-    this.#question = question;
+  async run(turn: Turn): Promise<void> {
+    this.#turn = turn;
     this.#notes = [];
-    const { session } = await this.#open(question);
-    const { signal, answer, text, pictures } = question;
+    // It begins again from the entries, which do not have the first try any more.
+    if (turn.isRetry) this.close();
+    const opened = await this.#open(turn);
+    const { session } = opened;
+    const { signal, answer, text, pictures } = turn;
     signal.throwIfAborted();
+    answer.systemPrompt(session.systemPrompt);
     const stop = () => void session.abort();
     signal.addEventListener("abort", stop, { once: true });
-    const reporter = new Reporter(answer, question.access.tools);
-    const unsubscribe = session.subscribe((event) => reporter.receive(event));
+    const reporter = new Reporter(answer, turn.access.tools);
+    const unsubscribe = session.subscribe((event) => {
+      reporter.receive(event);
+      if (event.type === "message_end" || event.type === "compaction_end") this.#save(opened, turn);
+    });
     try {
-      if (question.isRetry) await goBack(session, text, pictures);
       const before = session.messages.length;
       const images = pictures.map(({ type, data }) => ({ type: "image" as const, data, mimeType: type }));
       await session.prompt(text, { source: "rpc", ...(images.length > 0 && { images }) });
@@ -95,7 +105,25 @@ class PiSession implements HarnessSession {
     } finally {
       unsubscribe();
       signal.removeEventListener("abort", stop);
-      this.#question = null;
+      this.#save(opened, turn);
+      if (this.#turn === turn) this.#turn = null;
+    }
+  }
+
+  /** Adds what Pi has added since to the session. */
+  #save(opened: Opened, turn: Turn): void {
+    const added = opened.session.sessionManager.getEntries().slice(opened.saved);
+    if (added.length === 0) return;
+    opened.saved += added.length;
+    for (const { id } of added) opened.turns.set(id, turn.id);
+    const message = turn.entries.findLast(({ message }) => message)?.message;
+    const names = new Map((message?.pictures ?? []).flatMap((name) => [[this.pictureOf(name)?.data ?? "", name] as const]));
+    turn.answer.data(PI, added.map((entry) => withNames(entry, names)));
+    for (const entry of added) {
+      if (entry.type !== "compaction") continue;
+      const first = opened.turns.get(entry.firstKeptEntryId) ?? turn.id;
+      const kept = afterRetries(this.entries()).find(({ message, turn }) => message && turn === first);
+      if (kept) turn.answer.summary(entry.summary, kept.id);
     }
   }
 
@@ -104,13 +132,13 @@ class PiSession implements HarnessSession {
     this.#opened = null;
   }
 
-  async #open(question: Question): Promise<Opened> {
-    const { access, model } = question;
+  async #open(turn: Turn): Promise<Opened> {
+    const { access, model } = turn;
     const cwd = access.folder || this.ownFolder;
     const skills = this.#skillsFor(access);
     const about = JSON.stringify([cwd, access.ownTools === "off", access.tools.map(({ name, description }) => [name, description]), skills]);
     if (this.#opened && this.#opened.about !== about) this.close();
-    const opened = (this.#opened ??= await this.#create(cwd, about, question));
+    const opened = (this.#opened ??= await this.#create(cwd, about, turn));
     const { session, settings, runtime } = opened;
 
     if (this.#stateOf(skills) !== opened.config) {
@@ -119,15 +147,15 @@ class PiSession implements HarnessSession {
       opened.config = this.#stateOf(skills); // Pi may have written something itself.
     }
     // The address, the token or the model can be another one each time.
-    runtime.registerProvider(PROVIDER, providerFor(question));
+    runtime.registerProvider(PROVIDER, providerFor(turn));
     await session.setModel(runtime.getModel(PROVIDER, model.name)!);
-    session.setThinkingLevel(levelFor(question.thinking));
+    session.setThinkingLevel(levelFor(turn.thinking));
     if (model.context > 0) limitCompaction(settings, model.context);
     return opened;
   }
 
   /** The folders of the skills that were chosen for the agent. Those in the configuration come by themselves. */
-  #skillsFor({ skills, ownTools }: Question["access"]): string[] {
+  #skillsFor({ skills, ownTools }: Turn["access"]): string[] {
     const { config } = this.options;
     return skills.map(({ folder }) => folder).filter((folder) => ownTools === "off" || !isInside(folder, config));
   }
@@ -136,19 +164,19 @@ class PiSession implements HarnessSession {
     return [configState(this.options.config), ...skills.map(skillState)].join("\n");
   }
 
-  async #create(cwd: string, about: string, question: Question): Promise<Opened> {
-    const { options, history, definition } = this;
-    const { access, model } = question;
+  async #create(cwd: string, about: string, turn: Turn): Promise<Opened> {
+    const { options, definition } = this;
+    const { access, model } = turn;
     const { config } = options;
-    for (const folder of [history, cwd === this.ownFolder ? cwd : ""]) if (folder) mkdirSync(folder, { recursive: true });
+    if (cwd === this.ownFolder) mkdirSync(cwd, { recursive: true });
     const hasOwnTools = access.ownTools !== "off";
     const skills = this.#skillsFor(access);
     const isChosen = (file: string) => skills.some((folder) => isInside(file, folder));
     // A folder may contain programs for Pi, which nobody has said yes to.
     const settings = SettingsManager.create(cwd, config, { projectTrusted: false });
     const runtime = await ModelRuntime.create({ authPath: join(config, "auth.json"), modelsPath: join(config, "models.json") });
-    runtime.registerProvider(PROVIDER, providerFor(question));
-    // It would tell the model about it in the question, and they are small already.
+    runtime.registerProvider(PROVIDER, providerFor(turn));
+    // It would tell the model about it in the message, and they are small already.
     settings.applyOverrides({ images: { autoResize: false } });
     const ours = access.tools.map(({ name }) => name);
 
@@ -161,7 +189,7 @@ class PiSession implements HarnessSession {
       additionalSkillPaths: skills,
       extensionFactories: [
         ...(hasOwnTools ? [createCodemodeExtension({ mode: "on" }), createToolSearchExtension(), createMcpExtension()] : []),
-        guard({ cwd, config, skills, free: [...ours, CHECK], question: () => this.#question }),
+        guard({ cwd, config, skills, free: [...ours, CHECK], turn: () => this.#turn }),
       ],
       ...promptFor({ definition, config, cwd, hasOwnTools, hasHouse: ours.some((name) => name.startsWith("mixion_")), makesFlows: ours.includes("flow_draft") }),
       // Those that another Pi on this machine uses are not for the house.
@@ -180,6 +208,8 @@ class PiSession implements HarnessSession {
 
     const customTools = access.tools.map((tool) => this.#forPi(tool));
     if (hasOwnTools) customTools.push(checkTool(() => this.#checkConfig(cwd)));
+    const { entries, turns } = readForPi(this.entries(), turn.id, this.pictureOf);
+    const manager = SessionManager.inMemory(cwd, undefined, entries);
     const { session } = await createAgentSession({
       cwd,
       agentDir: config,
@@ -187,7 +217,7 @@ class PiSession implements HarnessSession {
       model: runtime.getModel(PROVIDER, model.name)!,
       resourceLoader: loader,
       settingsManager: settings,
-      sessionManager: SessionManager.continueRecent(cwd, history),
+      sessionManager: manager,
       customTools,
       // The skills are read with Pi's own tool, and the guard refuses everything else.
       ...(!hasOwnTools && { tools: skills.length > 0 ? [...ours, "read"] : ours }),
@@ -196,7 +226,7 @@ class PiSession implements HarnessSession {
     if (hasOwnTools) session.setActiveToolsByName([...new Set([...session.getActiveToolNames(), "ls"])]);
     await session.bindExtensions({
       mode: "rpc",
-      uiContext: dialogs(() => this.#question, (note) => this.#notes.push(note)),
+      uiContext: dialogs(() => this.#turn, (note) => this.#notes.push(note)),
       onError: ({ extensionPath, error }) => options.onWarning?.(`Pi's extension ${extensionPath} failed: ${error}`),
     });
     const missing = ours.filter((name) => !session.getActiveToolNames().includes(name));
@@ -204,7 +234,7 @@ class PiSession implements HarnessSession {
       session.dispose();
       throw new Error(`Pi did not get the tools ${missing.join(", ")}`);
     }
-    const opened = { session, runtime, settings, loader, about, config: this.#stateOf(skills) };
+    const opened = { session, runtime, settings, loader, about, config: this.#stateOf(skills), saved: entries.length, turns };
     this.#tellProblems(opened, "Read Pi's configuration");
     return opened;
   }
@@ -212,7 +242,7 @@ class PiSession implements HarnessSession {
   /** A mistake in the configuration does not stop a session, so that Pi can repair it. */
   #tellProblems({ loader, settings }: Opened, title: string): void {
     const problems = problemsIn(loader, settings);
-    if (problems.length > 0) this.#question?.answer.tool(title, {}).failed(problems.join("\n"));
+    if (problems.length > 0) this.#turn?.answer.tool(title, {}).failed(problems.join("\n"));
   }
 
   async #checkConfig(cwd: string): Promise<string> {
@@ -238,10 +268,11 @@ class PiSession implements HarnessSession {
       description,
       parameters: parameters as never,
       execute: async (_id, args) => {
-        const question = this.#question;
-        const tool = question?.access.tools.find((tool) => tool.name === name);
-        if (!question || !tool) throw new Error("You may not use this any more");
-        return result(await tool.run(args as Record<string, unknown>, question.allow));
+        const turn = this.#turn;
+        await turn?.saved();
+        const tool = turn?.access.tools.find((tool) => tool.name === name);
+        if (!turn || !tool) throw new Error("You may not use this any more");
+        return result(await tool.run(args as Record<string, unknown>, turn.allow));
       },
     };
   }
@@ -261,7 +292,7 @@ type Level = Parameters<AgentSession["setThinkingLevel"]>[0];
 /** Pi has no name for a model that can only think or not. Without a level, nothing is sent about it. */
 const levelFor = (thinking: string) => (thinking === "on" ? "medium" : thinking || "off") as Level;
 
-function providerFor({ model: { url, format, name, context, images, token }, thinking }: Question) {
+function providerFor({ model: { url, format, name, context, images, token }, thinking }: Turn) {
   const contextWindow = context || UNKNOWN_CONTEXT;
   return {
     baseUrl: format === "anthropic" ? url.replace(/\/v1\/?$/, "") : url,
@@ -298,26 +329,13 @@ function limitCompaction(settings: SettingsManager, context: number): void {
   });
 }
 
-/** Forgets the latest question and what came after it, if Pi has got it. */
-async function goBack(session: AgentSession, text: string, pictures: readonly Picture[]): Promise<void> {
-  const last = session.sessionManager
-    .getBranch()
-    .findLast((entry) => entry.type === "message" && entry.message.role === "user");
-  if (last?.type !== "message" || last.message.role !== "user") return;
-  const { content } = last.message;
-  const asked = typeof content === "string" ? content : content.map((part) => (part.type === "text" ? part.text : "")).join("");
-  const seen = typeof content === "string" ? [] : content.flatMap((part) => (part.type === "image" ? [part.data] : []));
-  const isSame = asked.trim() === text.trim() && seen.join() === pictures.map(({ data }) => data).join();
-  if (isSame) await session.navigateTree(last.id, { summarize: false });
-}
-
 /** Tells MiXion what happens in Pi. */
 class Reporter {
   readonly #uses = new Map<string, ToolUse>();
   #firstAt = 0;
 
   constructor(
-    readonly answer: Question["answer"],
+    readonly answer: Turn["answer"],
     readonly tools: readonly AgentTool[],
   ) {}
 

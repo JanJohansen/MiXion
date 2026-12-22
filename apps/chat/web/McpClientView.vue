@@ -23,8 +23,8 @@ const { value: hasToken } = useValue(() => client.value?.outs.hasToken);
 const { value: program } = useValue(() => client.value?.outs.program);
 const { value: lastUsed } = useValue(() => client.value?.outs.lastUsed);
 const { value: requests } = useValue(() => client.value?.outs.requests);
-const { value: uses } = useValue(() => client.value?.outs.uses);
-const latest = computed(() => Object.entries(uses.value ?? {}).reverse());
+const { value: toolCalls } = useValue(() => client.value?.outs.toolCalls);
+const latest = computed(() => Object.entries(toolCalls.value ?? {}).reverse());
 
 const name = ref("");
 const newAccess = ref<AccessChoice>("read");
@@ -156,9 +156,9 @@ function remove() {
       <button type="button" :disabled="isBusy" @click="remove">Remove</button>
     </div>
 
-    <section class="uses" aria-label="What it has done">
+    <section class="calls" aria-label="What it has done">
       <h2>What it has done</h2>
-      <ToolView v-for="[key, use] in latest" :key="key" :text="use.title" :use />
+      <ToolView v-for="[key, call] in latest" :key="key" v-bind="call" />
       <p v-if="latest.length === 0" class="dim">Nothing yet.</p>
     </section>
   </article>
@@ -173,7 +173,7 @@ function remove() {
   padding: 1.5rem 2rem 4rem;
 }
 label,
-.uses {
+.calls {
   display: grid;
   gap: 0.3rem;
 }

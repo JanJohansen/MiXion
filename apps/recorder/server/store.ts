@@ -8,7 +8,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { type Entry, type Gap, type HistoryPage, type HistoryQuery, type Json, MixionError } from "@mixion/sdk";
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const FLUSH_MS = 500;
 /** How precisely a period ends if this program is killed. */
 const ALIVE_MS = 5000;

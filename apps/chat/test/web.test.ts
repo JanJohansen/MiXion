@@ -2,14 +2,14 @@ import { expect, test } from "bun:test";
 import type { SessionInfo } from "../shared/select";
 import {
   aboutModel,
-  addPiece,
   addressOf,
   describeAge,
   groupSessions,
-  mergeSaved,
-  type Message,
+  keepChoiceOf,
+  keepFrom,
   modelChoices,
   nameOfLevel,
+  nameOfSender,
   parseAddress,
   rulesFor,
   accessOf,
@@ -17,39 +17,38 @@ import {
 } from "../web/logic";
 import { toHtml } from "../web/markdown";
 
-const answer = (text: string, thinking = ""): Message => ({ role: "assistant", text, thinking, time: 1, isStopped: false });
 const info = (part: Partial<SessionInfo>): SessionInfo => ({
-  title: "A question",
+  title: "A message",
   agent: "a/1",
   agentName: "Assistant",
   provider: "",
   model: "",
-  harness: "plugin-basic",
+  harness: "",
+  harnessType: "basic.Harness",
   node: "",
-  state: "idle",
+  status: "idle",
   lastUsed: 0,
   keep: false,
+  keepDays: -1,
   ...part,
 });
 
-test("pieces are added in their place, also when they overlap with what was saved", () => {
-  const piece = (at: number, text: string) => ({ message: "m1", part: "text" as const, at, text });
-  let shown = { m1: answer("Cop") };
-  const add = (at: number, text: string) => (shown = addPiece(shown, piece(at, text)) as typeof shown).m1.text;
-  expect(add(3, "en")).toBe("Copen");
-  expect(add(3, "en")).toBe("Copen"); // It was there already.
-  expect(add(4, "nha")).toBe("Copenha");
-  expect(add(9, "!")).toBe("Copenha"); // Something is missing before it.
-  expect(addPiece({}, piece(0, "x"))).toEqual({});
+test("how long a session is kept is one choice", () => {
+  const choices = [[false, null], [true, null], [true, 7], [false, 0], [false, 7]] as const;
+  expect(choices.map(([keep, days]) => keepChoiceOf(keep, days))).toEqual(["usual", "always", "always", "always", "7"]);
+  expect(["usual", "always", "30"].map(keepFrom)).toEqual([
+    { keep: false, keepDays: null },
+    { keep: true, keepDays: null },
+    { keep: false, keepDays: 30 },
+  ]);
 });
 
-test("what was saved is used, unless the pieces are ahead of it", () => {
-  const shown = { m1: answer("Copenhagen is", "Hm") };
-  expect(mergeSaved(shown, { m1: answer("Copen", "Hmm") })).toEqual({ m1: answer("Copenhagen is", "Hmm") });
-  expect(mergeSaved(shown, { m1: answer("Aarhus", "Oh") })).toEqual({ m1: answer("Aarhus", "Oh") });
-  const retried = { ...answer("Copen"), time: 2 };
-  expect(mergeSaved(shown, { m1: retried })).toEqual({ m1: retried });
-  expect(mergeSaved(shown, { m2: answer("New") })).toEqual({ m2: answer("New") });
+test("a message tells who sent it, unless it was this browser", () => {
+  const nameOf = (id: string) => ({ "flow/ask": "Ask", "chat/a": "Helper" })[id] ?? id;
+  const name = (by: object) => nameOfSender(by, "here", nameOf);
+  expect([{ client: "here", user: "ada" }, { client: "phone", user: "ada" }, { client: "phone" }, { client: "flow", node: "flow/ask" }, { client: "pi", agent: "chat/a" }].map(name)).toEqual([
+    "", "ada", "phone", "Ask", "Helper",
+  ]);
 });
 
 test("what a model can do, also when its server tells less", () => {

@@ -1,22 +1,26 @@
 <script setup lang="ts">
-// Something that an agent did with a tool, so that nobody has to trust what it says about it.
-import type { Use } from "./logic";
-
-defineProps<{ text?: string | undefined; use?: Omit<Use, "title"> | undefined }>();
-const STATES = { running: "…", done: "✓", failed: "✗" };
-const TEXTS = { running: "Not finished", done: "Done", failed: "Failed" };
+// A tool call, so that nobody has to trust what an agent says that it has done.
+const { status = "running", loadAll } = defineProps<{
+  title: string;
+  status?: "running" | "done" | "error";
+  input?: string;
+  output?: string;
+  /** Gets the whole of it. Only given if some of it was left out. */
+  loadAll?: (() => Promise<unknown>) | undefined;
+}>();
+const SIGNS = { running: "…", done: "✓", error: "✗" };
+const TEXTS = { running: "Not finished", done: "Done", error: "Error" };
 </script>
 
 <template>
-  <details class="tool" :class="use?.state">
+  <details class="tool" :class="status">
     <summary>
-      <span v-if="use" :title="TEXTS[use.state]" :aria-label="TEXTS[use.state]">{{ STATES[use.state] }}</span>
-      {{ text }}
+      <span :title="TEXTS[status]" :aria-label="TEXTS[status]">{{ SIGNS[status] }}</span>
+      {{ title }}
     </summary>
-    <template v-if="use">
-      <pre v-if="use.input">{{ use.input }}</pre>
-      <pre v-if="use.output">{{ use.output }}</pre>
-    </template>
+    <pre v-if="input">{{ input }}</pre>
+    <pre v-if="output">{{ output }}</pre>
+    <button v-if="loadAll" type="button" class="quiet" @click="loadAll">Show all of it</button>
   </details>
 </template>
 
@@ -32,7 +36,7 @@ summary {
 .done summary span {
   color: var(--good);
 }
-.failed summary span {
+.error summary span {
   color: var(--bad);
 }
 pre {

@@ -1,8 +1,7 @@
-// The pictures that people send to an agent (DESIGN 14.7). They are files, since the hub refuses
-// values above 1 MB, and each session has a folder of its own.
+// The pictures that people send to an agent (DESIGN 14.7). They are files in the folder of the session.
 
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { MixionError } from "@mixion/core";
 import type { Picture } from "./program";
@@ -14,17 +13,11 @@ const NAME = /^[0-9a-f]{32}\.(jpg|png|webp|gif)$/;
 const TYPES: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif" };
 
 export class Pictures {
-  readonly #folder: string;
-
-  /** Without a folder, none can be kept. */
-  constructor(folder: string, session: string) {
-    this.#folder = folder && join(folder, createHash("sha256").update(session).digest("hex").slice(0, 32));
-  }
+  constructor(readonly folder: string) {}
 
   /** Returns their names. Nothing is saved if one of them cannot be used. */
   save(pictures: readonly { data: string }[]): string[] {
     if (pictures.length === 0) return [];
-    if (!this.#folder) throw new MixionError("denied", "Pictures cannot be sent in this session");
     if (pictures.length > MOST_PICTURES) throw new MixionError("value_too_large", `At most ${MOST_PICTURES} pictures can be sent at a time`);
     const files = pictures.map(({ data }) => {
       const bytes = Buffer.from(data, "base64");
@@ -33,32 +26,17 @@ export class Pictures {
       if (!ending) throw new MixionError("invalid_value", "A picture must be a JPEG, PNG, WebP or GIF");
       return { name: `${createHash("sha256").update(bytes).digest("hex").slice(0, 32)}${ending}`, bytes };
     });
-    mkdirSync(this.#folder, { recursive: true });
-    for (const { name, bytes } of files) writeFileSync(join(this.#folder, name), bytes);
+    mkdirSync(this.folder, { recursive: true });
+    for (const { name, bytes } of files) writeFileSync(join(this.folder, name), bytes);
     return files.map(({ name }) => name);
   }
 
   read(name: string): Picture | null {
-    if (!this.#folder || !NAME.test(name)) return null;
+    if (!NAME.test(name)) return null;
     try {
-      return { type: TYPES[extname(name)]!, data: readFileSync(join(this.#folder, name), "base64") };
+      return { type: TYPES[extname(name)]!, data: readFileSync(join(this.folder, name), "base64") };
     } catch {
       return null;
-    }
-  }
-
-  /** Removes the others. */
-  keepOnly(names: readonly string[]): void {
-    if (!this.#folder) return;
-    if (names.length === 0) return rmSync(this.#folder, { recursive: true, force: true });
-    for (const name of this.#saved()) if (!names.includes(name)) rmSync(join(this.#folder, name), { force: true });
-  }
-
-  #saved(): string[] {
-    try {
-      return readdirSync(this.#folder);
-    } catch {
-      return [];
     }
   }
 }
