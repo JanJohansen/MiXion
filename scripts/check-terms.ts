@@ -51,6 +51,7 @@ export const TERMS: Term[] = [
     now: "session",
     except: [
       { file: /^connectors\/pi\//, line: /"conversations"/, why: "The name of a folder on the disk" },
+      { file: /^scripts\/agentScripts\//, line: /plugins\/pi\/conversations/, why: "The name of a folder on the disk" },
       { file: /^docs\/OVERVIEW\.md$/, line: /learn\.microsoft\.com/, why: "What others call it" },
     ],
   },
@@ -97,7 +98,7 @@ export const TERMS: Term[] = [
       { file: /^packages\/ui\/src\/talk\.ts$/, why: "The ports of Session@1 change in step 5" },
     ],
   },
-  { before: /\bins\.tools\b/, now: "accessRules" },
+  { before: /\bins\.tools\b|\bthings in MiXion\b/i, now: "accessRules, Access rules" },
   { before: /\bins\b|\bouts\b|\b(an|the|its|each) out\b(?! of)/, now: "input, output", isProse: true },
 ];
 

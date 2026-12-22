@@ -1,4 +1,4 @@
-// Groups of things with scenes, such as "Evening" for the lamps in the kitchen (DESIGN 14.17).
+// Groups of objects with scenes, such as "Evening" for the lamps in the kitchen (DESIGN 14.17).
 
 import { isEqual, type Json, MixionError, type ResolvedType } from "@mixion/core";
 import type { DefinitionOf, Hub, OwnedObject } from "@mixion/sdk";

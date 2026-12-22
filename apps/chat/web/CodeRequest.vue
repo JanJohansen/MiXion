@@ -39,8 +39,8 @@ const parts = computed(() => {
       return { name, type: fields.join(", "), about: aboutOf(def) };
     });
   return [
-    { title: "Ins", ports: values(ins) },
-    { title: "Outs", ports: values(outs) },
+    { title: "Inputs", ports: values(ins) },
+    { title: "Outputs", ports: values(outs) },
     { title: "Calls", ports: groups(calls, "args") },
     { title: "Events", ports: groups(events, "data") },
   ].filter(({ ports }) => ports.length > 0);

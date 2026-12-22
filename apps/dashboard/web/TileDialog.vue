@@ -24,7 +24,7 @@ const hasArea = (type: ResolvedType) => controls?.bodies.value.has(type.id) ?? f
 const fits = (type: ResolvedType) => hasArea(type) || canShow(type);
 
 const was = props.tile ? props.content.tiles?.[props.tile] : undefined;
-const KINDS = { object: "One thing", graph: "A graph", button: "A button for flows", text: "A text from a flow", panel: "A panel with other tiles" };
+const KINDS = { object: "One object", graph: "A graph", button: "A button for flows", text: "A text from a flow", panel: "A panel with other tiles" };
 const what = ref(was && (was.kind === "graph" || was.kind === "panel" || isFlowKind(was.kind)) ? was.kind : "object");
 const isFlows = computed(() => isFlowKind(what.value));
 const chosen = ref<string[]>(was?.object ? [was.object] : []);

@@ -953,7 +953,7 @@ export const STANDARD_TYPES = [
   {
     name: "Dashboard",
     version: 1,
-    description: "A page with tiles that show and set things",
+    description: "A page with tiles that show and set objects",
     icon: "squares-four",
     ins: { content: { ...DASHBOARD, setting: true, edit: true, default: {} } },
     calls: {
@@ -999,7 +999,7 @@ export const STANDARD_TYPES = [
   {
     name: "Scenes",
     version: 1,
-    description: 'How a group of things should be, such as "Evening" for the lamps in the kitchen',
+    description: 'A group of objects with scenes, which are saved combinations of settings, such as "Evening" for the lamps in the kitchen',
     icon: "palette",
     ins: {
       brightness: {

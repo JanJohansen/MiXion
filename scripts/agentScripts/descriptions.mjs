@@ -54,8 +54,8 @@ try {
 
   await page.getByRole("button", { name: "New function" }).click();
   await page.getByLabel("Name It starts").fill("Double");
-  await page.getByLabel("What in 1 is for").fill("The number to double");
-  await page.getByLabel("What out 1 is for").fill("Twice as much");
+  await page.getByLabel("What input 1 is for").fill("The number to double");
+  await page.getByLabel("What output 1 is for").fill("Twice as much");
   await page.screenshot({ path: `${here}/descriptions-editor.png` });
   await page.getByRole("button", { name: "Save" }).click();
   await expectTitle(port("Double", "input"), "The number to double\ninput: number");
@@ -70,7 +70,7 @@ try {
   await page.screenshot({ path: `${here}/descriptions-flow.png` });
 
   await page.getByRole("button", { name: /Edit|Change|code/i }).first().click();
-  const kept = await page.getByLabel("What in 1 is for").inputValue();
+  const kept = await page.getByLabel("What input 1 is for").inputValue();
   if (kept !== "The number to double") throw new Error(`The form lost it: "${kept}"`);
   ok("the form has it when it is opened again");
 } catch (error) {

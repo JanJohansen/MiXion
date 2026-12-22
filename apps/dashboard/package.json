@@ -2,7 +2,7 @@
   "name": "@mixion/dashboard",
   "version": "0.1.0",
   "private": true,
-  "description": "Scenes, and pages with tiles that show and set things",
+  "description": "Scenes, and pages with tiles that show and set objects",
   "type": "module",
   "scripts": {
     "dev": "vite web",
