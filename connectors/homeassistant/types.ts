@@ -33,7 +33,7 @@ export const CONNECTION = {
       options: ["connecting", "connected", "refused"],
       description: "When it is refused, it does not try again until the settings have been changed",
     },
-    problem: { type: "string", default: "" },
+    error: { type: "string", default: "" },
     version: { type: "string", default: "", description: "The version of Home Assistant" },
     entities: { type: "integer", default: 0, description: "How many of its entities are objects in MiXion" },
     leftOut: { type: "map", items: "integer", default: {}, description: "How many are not, and what they are" },
@@ -115,7 +115,7 @@ export const TYPES = [
     tags: ["camera", "video"],
     outs: {
       video: { type: "video", formats: ["jpeg"] },
-      problem: { type: "string", default: "", persist: false, description: "Why there are no pictures" },
+      error: { type: "string", default: "", persist: false, description: "Why there are no pictures" },
     },
   },
   {

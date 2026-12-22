@@ -22,7 +22,7 @@ async function start() {
   const output = (id: string) => setup.user.object(id).port("outs.output") as any;
   return { setup, functions, save, output };
 }
-const problemsOf = async (flow: Flow) => (await flow.outs.problems.get()) as Record<string, string>;
+const problemsOf = async (flow: Flow) => (await flow.outs.errors.get()) as Record<string, string>;
 
 test("a function block can be used in a flow, and is there after a restart", async () => {
   const { setup, functions, save, output } = await start();
@@ -99,7 +99,7 @@ test("code that fails is a problem in its flow, until it works again", async () 
   });
   await flow.calls.deploy();
   expect(await problemsOf(flow)).toEqual({ "nodes.sum": "The code failed: too low" });
-  expect(await flow.outs.status.get()).toBe("problem");
+  expect(await flow.outs.status.get()).toBe("error");
   await waitFor(output("flow/math.sum"), null);
   await waitFor(output("flow/math.fine"), 1);
 

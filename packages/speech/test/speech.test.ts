@@ -67,9 +67,9 @@ const problemOf = (work: Promise<unknown>) => work.then(() => "nothing", (error:
 test("a model starts when it is needed, speaks with a voice, and remembers what it has learned", async () => {
   const { serve, list, data } = setUp();
   const { outs } = await serve("one");
-  await waitFor(outs.state, "stopped");
+  await waitFor(outs.status, "stopped");
   const model = await list("TextToSpeechModel@1").use(null);
-  expect(await outs.state.get()).toBe("ready");
+  expect(await outs.status.get()).toBe("ready");
   expect(await textOf(model.speak("Hello", null))).toBe("Hello");
 
   const voice = voiceOf("a b", { "plugin-one/model": { speed: 2, other: 3 }, "plugin-two/model": { speed: 4 } });
@@ -120,7 +120,7 @@ test("the one with the highest priority is used, and another while it starts or 
   const large = await serve("large", { priority: 60, wish: "slow" });
   const models = list("TextToSpeechModel@1");
   expect((await models.use(null)).name).toBe("small"); // It is ready first.
-  await waitFor(large.outs.state, "ready", { withinMs: 4000 });
+  await waitFor(large.outs.status, "ready", { withinMs: 4000 });
   expect((await models.use(null)).name).toBe("large");
   expect((await models.use(null, { except: new Set(["plugin-large/model"]) })).name).toBe("small");
   expect((await models.use("plugin-small/model")).name).toBe("small");
@@ -128,7 +128,7 @@ test("the one with the highest priority is used, and another while it starts or 
   await Bun.sleep(50);
   expect((await models.use(null)).name).toBe("small");
   await small.ins.mode.set("off");
-  await waitFor(small.outs.state, "stopped");
+  await waitFor(small.outs.status, "stopped");
   expect((await models.use(null)).name).toBe("large");
   expect(await problemOf(models.use("plugin-small/model"))).toBe("All models for it have been turned off");
 });
@@ -139,13 +139,13 @@ test("one that cannot start now is left out, and says why", async () => {
   const card = await serve("card", { priority: 60, whyNot: async () => reason });
   const models = list("TextToSpeechModel@1");
   expect(await problemOf(models.use(null))).toBe("card: The graphics card is being used");
-  expect(await card.outs.state.get()).toBe("stopped");
+  expect(await card.outs.status.get()).toBe("stopped");
   await serve("small", { priority: 40 });
   await Bun.sleep(50);
   expect((await models.use(null)).name).toBe("small");
   reason = "";
   await models.use(null);
-  await waitFor(card.outs.state, "ready", { withinMs: 4000 });
+  await waitFor(card.outs.status, "ready", { withinMs: 4000 });
   expect((await models.use(null)).name).toBe("card");
 });
 
@@ -155,26 +155,26 @@ test("a program that stops is told about, and started again by the next question
   const models = list("TextToSpeechModel@1");
   const model = await models.use(null);
   expect(await problemOf(textOf(model.speak("crash", null)))).toContain("one: ");
-  await waitFor(outs.state, "failed");
-  expect(await outs.problem.get()).toBe("Loading"); // The last thing that it wrote.
+  await waitFor(outs.status, "error");
+  expect(await outs.error.get()).toBe("Loading"); // The last thing that it wrote.
   expect(await textOf((await models.use(null)).speak("Back", null))).toBe("Back");
   const broken = await serve("broken", { wish: "broken" });
   expect(await problemOf(models.use("plugin-broken/model"))).toBe("broken: The file is damaged");
-  expect(await broken.outs.state.get()).toBe("failed");
+  expect(await broken.outs.status.get()).toBe("error");
 });
 
 test("it stops when it has not been used for a while, and always runs with `on`", async () => {
   const { serve, list } = setUp();
   const { ins, outs } = await serve("one", { minuteMs: 10 });
   await list("TextToSpeechModel@1").use(null);
-  await waitFor(outs.state, "stopped");
+  await waitFor(outs.status, "stopped");
   await ins.mode.set("on");
-  await waitFor(outs.state, "ready");
+  await waitFor(outs.status, "ready");
   await Bun.sleep(450);
-  expect(await outs.state.get()).toBe("ready");
+  expect(await outs.status.get()).toBe("ready");
   await ins.mode.set("off");
-  await waitFor(outs.state, "stopped");
-  expect(await problemOf(outs.state.get().then(() => list("TextToSpeechModel@1").use(null)))).toBe("All models for it have been turned off");
+  await waitFor(outs.status, "stopped");
+  expect(await problemOf(outs.status.get().then(() => list("TextToSpeechModel@1").use(null)))).toBe("All models for it have been turned off");
 });
 
 test("what is missing is installed by somebody who may, and told about", async () => {
@@ -194,17 +194,17 @@ test("what is missing is installed by somebody who may, and told about", async (
       },
     },
   });
-  await waitFor(outs.state, "missing");
+  await waitFor(outs.status, "missing");
   const models = list("TextToSpeechModel@1");
   expect(await problemOf(models.use(null))).toBe("one must be installed first, in the app Audio");
   expect(await problemOf(connect("guest").object("plugin-one/model", "TextToSpeechModel@1").calls.install())).toContain("system");
   await calls.install();
   await waitFor(outs.progress, "1 MB of 1 MB");
   expect(await problemOf(calls.install())).toContain("being installed already");
-  await waitFor(outs.problem, "It could not be installed: No internet");
+  await waitFor(outs.error, "It could not be installed: No internet");
   problem = "";
   await calls.install();
-  await waitFor(outs.state, "stopped");
+  await waitFor(outs.status, "stopped");
   expect((await models.use(null)).name).toBe("one");
 });
 
@@ -220,5 +220,5 @@ test("requests need the token, and cannot reach other files", async () => {
   expect((await ask(`/samples/${"a".repeat(64)}`, "not a sound", "PUT")).status).toBe(500);
   expect((await ask("/speak", JSON.stringify({ text: "x".repeat(6000) }))).status).toBe(400);
   expect((await ask("/hear", wav)).status).toBe(404);
-  expect(await outs.state.get()).toBe("ready");
+  expect(await outs.status.get()).toBe("ready");
 });

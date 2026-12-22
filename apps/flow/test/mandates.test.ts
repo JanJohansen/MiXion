@@ -122,8 +122,8 @@ test("a flow loses what its deployer loses, also after a restart, and an ended m
   await until(() => lamp.told.at(-1) === true);
 
   setup.permit("user", { ...DEVELOPER, use: ["Flow"] });
-  await statusIs(await flow(), "problem");
-  expect(await (await flow()).outs.problems.get()).toEqual({ "links.l2": "user, who made it, no longer has permission. It works again when somebody who may do it deploys the flow" });
+  await statusIs(await flow(), "error");
+  expect(await (await flow()).outs.errors.get()).toEqual({ "links.l2": "user, who made it, no longer has permission. It works again when somebody who may do it deploys the flow" });
   sensor.outs.on.set(true);
   await Bun.sleep(50);
   expect(lamp.told).toEqual([true]);
@@ -137,11 +137,11 @@ test("a flow loses what its deployer loses, also after a restart, and an ended m
   expect(setup.broker.snapshot().links.every(({ createdBy, mandate }) => createdBy.client === "user" && mandate === "flow/a")).toBeTrue();
 
   setup.broker.endMandate({ client: "admin" }, "flow/a");
-  await statusIs(await flow(), "problem");
+  await statusIs(await flow(), "error");
   // Not even after a restart does it get the permissions of the flow server instead.
   await setup.restart(() => {});
   ({ sensor, lamp } = await begin());
-  await statusIs(await flow(), "problem");
+  await statusIs(await flow(), "error");
   await Bun.sleep(50);
   expect(lamp.told).toEqual([]);
   await (await flow()).calls.deploy();

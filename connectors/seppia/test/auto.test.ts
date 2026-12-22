@@ -35,7 +35,7 @@ test.concurrent.each(["--idle", "--idle --stats"])("starts when somebody asks a 
   }
   await waitFor(server.port("outs.status"), "running");
   await waitFor(server.port("outs.status"), "stopped", LONG);
-  await waitFor(server.port("outs.problem"), "");
+  await waitFor(server.port("outs.error"), "");
   expect(await isGone(port)).toBe(true);
   expect(starts()).toBe(1);
 
@@ -99,7 +99,7 @@ test.concurrent("tells when it is not ready yet, and why it cannot be", async ()
     await expect(broken.port("calls.prepare")()).rejects.toThrow("not enough memory");
     await Bun.sleep(200);
     // It is still shown, and it only tries again when somebody asks.
-    await waitFor(broken.port("outs.status"), "failed");
+    await waitFor(broken.port("outs.status"), "error");
     expect(starts()).toBe(time);
   }
 }, 20_000);

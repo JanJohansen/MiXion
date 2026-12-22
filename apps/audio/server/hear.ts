@@ -62,7 +62,7 @@ class Listener {
     this.#parts = [];
     this.#seconds = 0;
     this.#isListening = true;
-    this.node.outs.problem.set("");
+    this.node.outs.error.set("");
     this.#show();
     this.node.events.began.emit();
     // It can start while somebody speaks.
@@ -97,7 +97,7 @@ class Listener {
   }
 
   #show(): void {
-    this.node.outs.state.set(this.#isListening ? "listening" : this.#working > 0 ? "working" : "idle");
+    this.node.outs.status.set(this.#isListening ? "listening" : this.#working > 0 ? "working" : "idle");
   }
 
   async #write(speech: Sound, ended: number): Promise<void> {
@@ -113,7 +113,7 @@ class Listener {
       outs.text.set(text);
       events.heard.emit({ text });
     } catch (error) {
-      if (!this.#closing.signal.aborted) outs.problem.set((error as Error).message);
+      if (!this.#closing.signal.aborted) outs.error.set((error as Error).message);
     }
   }
 }

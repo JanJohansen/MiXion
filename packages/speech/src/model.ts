@@ -74,11 +74,11 @@ export async function serveModel(hub: Hub, options: ModelOptions): Promise<Speec
   let [active, lastUsed] = [0, Date.now()];
   const mode = () => ins.mode.value ?? "auto";
 
-  function show(state: "missing" | "installing" | "stopped" | "starting" | "ready" | "failed", problem = ""): void {
-    isReady = state === "ready";
-    outs.state.set(state);
-    outs.problem.set(problem);
-    if (state !== "installing") outs.progress.set("");
+  function show(status: "missing" | "installing" | "stopped" | "starting" | "ready" | "error", error = ""): void {
+    isReady = status === "ready";
+    outs.status.set(status);
+    outs.error.set(error);
+    if (status !== "installing") outs.progress.set("");
   }
   const rest = () => show(install.isThere() ? "stopped" : "missing");
 
@@ -105,7 +105,7 @@ export async function serveModel(hub: Hub, options: ModelOptions): Promise<Speec
           worker = null;
           if (!isStopped) {
             log(`${name} stopped: ${problem}`);
-            show("failed", problem);
+            show("error", problem);
           }
         });
         await started.ready;
@@ -308,8 +308,8 @@ export async function serveModel(hub: Hub, options: ModelOptions): Promise<Speec
       void end();
     }
     // Somebody may have put the files there, or removed them.
-    const state = outs.state.value;
-    if ((state === "missing" && install.isThere()) || (state === "stopped" && !install.isThere())) rest();
+    const status = outs.status.value;
+    if ((status === "missing" && install.isThere()) || (status === "stopped" && !install.isThere())) rest();
   }, lookMs);
 
   return {

@@ -89,7 +89,7 @@ function setSecret(name: string, text: string | null) {
       <small v-if="foundNothing(String(name))" class="warn">Nothing was found, so it must be typed.</small>
       <small v-if="field.description" class="dim">{{ field.description }}</small>
     </div>
-    <p v-if="settings.problem" class="problem">It could not look for values: {{ settings.problem }}</p>
+    <p v-if="settings.error" class="problem">It could not look for values: {{ settings.error }}</p>
     <div class="chips">
       <button type="submit" class="main" :disabled="disabled || !changes.isChanged">
         {{ isRunning ? "Save and restart" : "Save" }}

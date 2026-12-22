@@ -72,7 +72,7 @@ export interface PluginSettings {
   /** What it found. A setting that it did not look for is not there. */
   choices: Record<string, Choice[]>;
   /** Why it could not look. */
-  problem: string;
+  error: string;
 }
 export interface Choice {
   value: Json;

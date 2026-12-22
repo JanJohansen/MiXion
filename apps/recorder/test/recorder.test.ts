@@ -274,12 +274,12 @@ test("rules select ports by type and labels, and tell what has become of them", 
   await until(async () => Object.keys((await recorder.outs.rules.get()) ?? {}).length === 6);
   const createdBy = { client: "user", user: "" };
   expect(await recorder.outs.rules.get()).toEqual({
-    hall: { ports: 1, problem: "", createdBy },
-    attic: { ports: 1, problem: "", createdBy },
-    everything: { ports: 0, problem: "The rule must have an object or a type", createdBy },
-    gone: { ports: 0, problem: "sensors/gone is not there", createdBy },
-    wrong: { ports: 0, problem: "sensors/attic has no outs.smell", createdBy },
-    call: { ports: 0, problem: "", createdBy },
+    hall: { ports: 1, error: "", createdBy },
+    attic: { ports: 1, error: "", createdBy },
+    everything: { ports: 0, error: "The rule must have an object or a type", createdBy },
+    gone: { ports: 0, error: "sensors/gone is not there", createdBy },
+    wrong: { ports: 0, error: "sensors/attic has no outs.smell", createdBy },
+    call: { ports: 0, error: "", createdBy },
   });
   expect(await recorder.outs.ports.get()).toBe(2);
 
@@ -342,9 +342,9 @@ test("records of a stream are recorded, and other streams are not", async () => 
     sound: { select: { type: "test.Plug", port: "outs.sound" } },
   });
   const status = user.object("recorder/main", "Recorder@1").outs.rules;
-  await until(async () => (await status.get())?.sound?.problem);
-  expect((await status.get())!.sound!.problem).toBe("outs.sound is a stream of audio, which cannot be recorded");
-  expect((await status.get())!.power).toMatchObject({ ports: 1, problem: "" });
+  await until(async () => (await status.get())?.sound?.error);
+  expect((await status.get())!.sound!.error).toBe("outs.sound is a stream of audio, which cannot be recorded");
+  expect((await status.get())!.power).toMatchObject({ ports: 1, error: "" });
 
   // The Recorder is enough to make it run.
   await until(() => plug.outs.power.isActive);

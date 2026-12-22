@@ -128,7 +128,7 @@ export class Entity {
     })) as OwnedObject;
     this.#object = object;
     if (kind.hasPictures) {
-      this.#pictures = new Pictures(object.outs.video, (problem) => object.outs.problem!.set(problem), this.#options.take);
+      this.#pictures = new Pictures(object.outs.video, (problem) => object.outs.error!.set(problem), this.#options.take);
       this.#pictures.setLive(this.#isLive);
     }
     for (const port of this.#ins.keys()) {

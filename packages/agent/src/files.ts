@@ -210,15 +210,15 @@ export const skillText = (name: string, description: string, text: string) =>
   `---\nname: ${skillName(name)}\ndescription: ${JSON.stringify(description.trim())}\n---\n\n${text.trim()}\n`;
 
 /** When it should be used, which agents must know before they read the rest. */
-export function aboutSkill(text: string): { description: string; problem: string } {
+export function aboutSkill(text: string): { description: string; error: string } {
   const [, head] = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text) ?? [];
-  if (head === undefined) return { description: "", problem: "It must begin with its name and description, between two lines with ---" };
+  if (head === undefined) return { description: "", error: "It must begin with its name and description, between two lines with ---" };
   try {
     const { description } = (Bun.YAML.parse(head) ?? {}) as { description?: unknown };
-    if (typeof description === "string" && description.trim()) return { description: description.trim(), problem: "" };
-    return { description: "", problem: "It has no description, so agents cannot know when to use it" };
+    if (typeof description === "string" && description.trim()) return { description: description.trim(), error: "" };
+    return { description: "", error: "It has no description, so agents cannot know when to use it" };
   } catch (error) {
-    return { description: "", problem: `What is between the lines with --- cannot be read: ${(error as Error).message}` };
+    return { description: "", error: `What is between the lines with --- cannot be read: ${(error as Error).message}` };
   }
 }
 

@@ -27,10 +27,10 @@ const Tool = defineNodeType(
         const [first] = waiting;
         if (!first) return;
         const seconds = ins.seconds.value ?? 60;
-        timer = setTimeout(() => end({ problem: `The flow did not answer within ${seconds} seconds` }), seconds * 1000);
+        timer = setTimeout(() => end({ error: `The flow did not answer within ${seconds} seconds` }), seconds * 1000);
         events.used.emit({ text: first.text });
       };
-      const end = (result: { text?: string; problem?: string }) => {
+      const end = (result: { text?: string; error?: string }) => {
         clearTimeout(timer);
         const first = waiting.shift();
         if (first) events.finished.emit({ use: first.use, ...result });

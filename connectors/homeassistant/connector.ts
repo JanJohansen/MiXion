@@ -221,7 +221,7 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
     let failures = 0;
     let lastProblem = "";
     const tell = (problem: string) => {
-      self.problem.set(problem);
+      self.error.set(problem);
       if (problem && problem !== lastProblem) log(problem);
       lastProblem = problem;
     };

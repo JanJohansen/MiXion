@@ -27,7 +27,7 @@ export interface Kind {
   /** What to do when ins have been set. `isOn` is what it will be when earlier commands are done. */
   plan?(wanted: Values, state: EntityState, isOn: boolean): { commands: Command[]; later?: string[] };
   calls?: Record<string, (state: EntityState) => Command>;
-  /** It has the outs `video` and `problem`, which get the pictures of a camera. */
+  /** It has the outs `video` and `error`, which get the pictures of a camera. */
   hasPictures?: boolean;
   /** For entities whose state is the time when something last happened: which events that was. */
   events?(state: EntityState): { event: string; data?: Values }[];

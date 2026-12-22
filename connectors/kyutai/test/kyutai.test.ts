@@ -82,8 +82,8 @@ test("when the program stops, so does the model, which tells why", async () => {
   const model = await models.use("plugin-kyutai/pocket-18m");
   expect(await problemOf(said(model, "crash"))).not.toBe("nothing");
   const { outs } = hub.object("plugin-kyutai/pocket-18m", "TextToSpeechModel@1");
-  await waitFor(outs.state, "failed");
-  expect(await outs.problem.get()).toContain("out of memory");
+  await waitFor(outs.status, "error");
+  expect(await outs.error.get()).toContain("out of memory");
 });
 
 test("the files come from versions that cannot change", () => {

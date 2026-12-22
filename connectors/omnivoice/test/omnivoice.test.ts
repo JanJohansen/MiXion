@@ -75,6 +75,6 @@ test("without an installation it says what is missing", async () => {
   const connector = await startConnector(hub, { python: "", freeMemory: 6, data, log: () => {} });
   cleanUps.push(() => connector.stop());
   const model = hub.object("plugin-omnivoice/omnivoice", "TextToSpeechModel@1");
-  await waitFor(model.outs.state, "missing");
+  await waitFor(model.outs.status, "missing");
   expect(await model.outs.needs.get()).toContain("may not be used commercially");
 });

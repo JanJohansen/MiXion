@@ -30,7 +30,7 @@ interface StreamOut<T> {
 interface Outs {
   video: StreamOut<Picture>;
   audio: StreamOut<Sound>;
-  problem: { set(value: string): void };
+  error: { set(value: string): void };
 }
 
 export async function startConnector(
@@ -61,9 +61,9 @@ class Camera {
     this.#options = { retryMs, longestWaitMs, silentMs };
     try {
       this.#address = addressOf(settings.address ?? "");
-      outs.problem.set("");
+      outs.error.set("");
     } catch (error) {
-      outs.problem.set(error instanceof TypeError ? `${settings.address || "Nothing"} is not an address` : (error as Error).message);
+      outs.error.set(error instanceof TypeError ? `${settings.address || "Nothing"} is not an address` : (error as Error).message);
     }
     for (const kind of ["video", "audio"] as const) {
       outs[kind].onDemand(({ active }) => {
@@ -94,7 +94,7 @@ class Camera {
         await this.#watch(signal, () => (failures = 0));
       } catch (error) {
         if (signal.aborted) return;
-        this.#outs.problem.set((error as Error).message);
+        this.#outs.error.set((error as Error).message);
         // Trying again could lock the user in the camera.
         if (error instanceof Refused) return;
       }
@@ -142,7 +142,7 @@ class Camera {
         }
       }
       await session.play();
-      this.#outs.problem.set(soundProblem);
+      this.#outs.error.set(soundProblem);
       watchdog = setInterval(() => {
         if (Date.now() - lastAt > this.#options.silentMs) session.close(new Error("The camera sends no pictures"));
       }, Math.min(1000, this.#options.silentMs / 2));

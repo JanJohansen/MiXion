@@ -9,8 +9,8 @@ const { object, descriptor } = defineProps<{
   object: RemoteObject<DefinitionOf<"SpeechToTextModel@1" | "TextToSpeechModel@1" | "SoundCleaner@1">>;
   descriptor: Descriptor;
 }>();
-const { value: state } = useValue(() => object.outs.state);
-const { value: problem } = useValue(() => object.outs.problem);
+const { value: status } = useValue(() => object.outs.status);
+const { value: error } = useValue(() => object.outs.error);
 const { value: progress } = useValue(() => object.outs.progress);
 const { value: needs } = useValue(() => object.outs.needs);
 const { value: runsOn } = useValue(() => object.outs.runsOn);
@@ -18,15 +18,15 @@ const { value: priority } = useValue(() => object.ins.priority);
 const { value: mode } = useValue(() => object.ins.mode);
 const { value: stopAfter } = useValue(() => object.ins.stopAfter);
 
-const STATES: Record<string, string> = {
+const STATUSES: Record<string, string> = {
   missing: "Not installed",
   installing: "Being installed",
   stopped: "Not running",
   starting: "Starting",
   ready: "Ready",
-  failed: "Failed",
+  error: "Failed",
 };
-const text = computed(() => (descriptor.online ? STATES[state.value ?? "stopped"] : "Its plugin is not running"));
+const text = computed(() => (descriptor.online ? STATUSES[status.value ?? "stopped"] : "Its plugin is not running"));
 
 const failure = ref("");
 async function attempt(action: () => Promise<unknown>) {
@@ -45,11 +45,11 @@ const numberIn = (event: Event) => Number((event.target as HTMLInputElement).val
     <header>
       <h3>{{ descriptor.name }}</h3>
       <span class="chip">{{ runsOn === "graphics" ? "graphics card" : "processor" }}</span>
-      <span class="state" :class="{ good: state === 'ready' && descriptor.online }" role="status">{{ text }}</span>
+      <span class="state" :class="{ good: status === 'ready' && descriptor.online }" role="status">{{ text }}</span>
     </header>
-    <p v-if="problem" :class="state === 'stopped' ? 'warn' : 'problem'">{{ problem }}</p>
-    <p v-if="state === 'installing'" class="dim">{{ progress }}</p>
-    <div v-if="state === 'missing' && descriptor.online" class="row">
+    <p v-if="error" :class="status === 'stopped' ? 'warn' : 'problem'">{{ error }}</p>
+    <p v-if="status === 'installing'" class="dim">{{ progress }}</p>
+    <div v-if="status === 'missing' && descriptor.online" class="row">
       <button type="button" class="main" @click="attempt(() => object.calls.install())">Install</button>
       <span class="dim">{{ needs }}</span>
     </div>

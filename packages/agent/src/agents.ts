@@ -79,7 +79,7 @@ export class Agents {
         missing.push({ id, problem: "It is not there any more" });
         continue;
       }
-      const [folder, problem] = await Promise.all([skill.outs.folder.get(), skill.outs.problem.get()]);
+      const [folder, problem] = await Promise.all([skill.outs.folder.get(), skill.outs.error.get()]);
       if (folder && !problem) skills.push({ name: skill.descriptor.name, folder });
       else missing.push({ id: skill.descriptor.name, problem: problem || "It has no folder" });
     }

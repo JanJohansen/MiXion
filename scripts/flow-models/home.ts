@@ -152,12 +152,12 @@ export class Home {
     return { tools: [...house.tools(RULES), ...house.flowAuthor().tools(RULES, "draft")], allow, house };
   }
 
-  async flows(): Promise<{ id: string; name: string; status: string; problems: Record<string, string> }[]> {
+  async flows(): Promise<{ id: string; name: string; status: string; errors: Record<string, string> }[]> {
     const flows = this.#broker.snapshot().objects.filter(({ type }) => type.startsWith("Flow@"));
     return Promise.all(
       flows.map(async ({ id, name }) => {
         const { outs } = this.user.object(id, "Flow@1");
-        return { id, name, status: (await outs.status.get()) ?? "", problems: (await outs.problems.get()) ?? {} };
+        return { id, name, status: (await outs.status.get()) ?? "", errors: (await outs.errors.get()) ?? {} };
       }),
     );
   }

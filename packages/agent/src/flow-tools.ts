@@ -66,12 +66,12 @@ export class FlowTools {
     const object = this.#known.get(id)?.object;
     if (!object) throw new Error("This tool is not there any more");
     const { promise, resolve, reject } = Promise.withResolvers<string>();
-    const early = new Map<string, { text: string; problem: string }>();
+    const early = new Map<string, { text: string; error: string }>();
     let use = "";
-    const finish = ({ text, problem }: { text: string; problem: string }) => (problem ? reject(new Error(problem)) : resolve(text));
-    const stop = object.events.finished.subscribe(({ use: ended, text = "", problem = "" }) => {
-      if (ended === use) finish({ text, problem });
-      else if (!use) early.set(ended, { text, problem });
+    const finish = ({ text, error }: { text: string; error: string }) => (error ? reject(new Error(error)) : resolve(text));
+    const stop = object.events.finished.subscribe(({ use: ended, text = "", error = "" }) => {
+      if (ended === use) finish({ text, error });
+      else if (!use) early.set(ended, { text, error });
     });
     const timer = setInterval(() => {
       if (!this.#known.get(id)?.object.online) reject(new Error("The flow was stopped before it answered"));

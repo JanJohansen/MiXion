@@ -149,10 +149,10 @@ test("new ones are made as files, and never outside the folder", async () => {
 });
 
 test("the description of a skill", () => {
-  expect(aboutSkill(skillText("a", 'Say "hi": always', "x"))).toEqual({ description: 'Say "hi": always', problem: "" });
+  expect(aboutSkill(skillText("a", 'Say "hi": always', "x"))).toEqual({ description: 'Say "hi": always', error: "" });
   expect(aboutSkill("---\r\ndescription: >\r\n  Two\r\n  lines\r\n---\r\nx").description).toBe("Two lines");
-  expect(aboutSkill("# No head").problem).toContain("It must begin");
-  expect(aboutSkill("---\nname: a\n---\n").problem).toContain("no description");
-  expect(aboutSkill("---\n: [\n---\n").problem).not.toBe("");
+  expect(aboutSkill("# No head").error).toContain("It must begin");
+  expect(aboutSkill("---\nname: a\n---\n").error).toContain("no description");
+  expect(aboutSkill("---\n: [\n---\n").error).not.toBe("");
   expect(skillName("Åse's Café!")).toBe("aase-s-cafe");
 });

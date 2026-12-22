@@ -85,13 +85,13 @@ test("each question has a conversation of its own, and they are answered in orde
   // Nothing is lost when one fails.
   asked[1]!.end(new Error("The model is tired"));
   await until(() => asked.length === 3);
-  await waitFor(node.outs.problem, "The model is tired");
+  await waitFor(node.outs.error, "The model is tired");
   // It only knows its own question.
   expect(asked[2]!.question.messages.map(({ text }) => text)).toEqual(["three"]);
   answer(2, "third");
   await until(() => answered.length === 2);
   await until(async () => (await queue()).length === 0);
-  await waitFor(node.outs.problem, "");
+  await waitFor(node.outs.error, "");
   expect(answered.map(({ question, text }) => [question, text])).toEqual([["one", "first"], ["three", "third"]]);
 
   // All of them are one group in Chat.
@@ -111,11 +111,11 @@ test("an answer that is stopped, or whose conversation is removed, does not hold
   await until(() => idOf("one"));
   await user.object((await idOf("one"))!, "Session@1").calls.stop();
   await until(() => asked.length === 2);
-  await waitFor(node.outs.problem, "The answer was stopped");
+  await waitFor(node.outs.error, "The answer was stopped");
   await until(() => idOf("two"));
   await user.removeObject((await idOf("two"))!);
   await until(() => asked.length === 3);
-  await waitFor(node.outs.problem, "The conversation was removed");
+  await waitFor(node.outs.error, "The conversation was removed");
   answer(2, "third");
   await until(() => answered.length === 1);
   expect(answered[0]).toMatchObject({ question: "three", text: "third" });
@@ -124,13 +124,13 @@ test("an answer that is stopped, or whose conversation is removed, does not hold
 test("questions wait while no harness is running", async () => {
   const { node, startHarness, asked, answer, queue } = await setUp({ withHarness: false });
   await node.calls.ask({ text: "one" });
-  await waitFor(node.outs.problem, "No harness is running. The question waits");
+  await waitFor(node.outs.error, "No harness is running. The question waits");
   expect(await queue()).toEqual(["one"]);
   await startHarness();
   await until(() => asked.length === 1);
   answer(0, "first");
   await waitFor(node.outs.answer, "first");
-  await waitFor(node.outs.problem, "");
+  await waitFor(node.outs.error, "");
 });
 
 test("after a restart, it waits for the same conversation and goes on with the others", async () => {
@@ -164,7 +164,7 @@ test("an agent that does not ask before it uses files can only be asked by those
   await agent.calls.trust({ isTrusted: true });
   const child = connect("child").object(node.id, "AskAgent@1");
   await child.calls.ask({ text: "Delete everything" });
-  await waitFor(node.outs.problem, "Only those with the permission `system` may use Helper");
+  await waitFor(node.outs.error, "Only those with the permission `system` may use Helper");
   expect(asked).toHaveLength(0);
   await node.calls.ask({ text: "Hi" });
   await until(() => asked.length === 1);

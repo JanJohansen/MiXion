@@ -87,7 +87,7 @@ test("a node that the hub saves, such as a conversation, is kept until it is rem
   await flow.calls.deploy();
   await waitFor(note().ins.color, "blue");
   notes.close();
-  await until(async () => (await flow.outs.problems.get())?.["nodes.note"] === "It is offline");
+  await until(async () => (await flow.outs.errors.get())?.["nodes.note"] === "It is offline");
   notes = await startNotes();
   await waitFor(flow.outs.status, "running");
   await note().calls.write({ text: "bread" });
@@ -98,7 +98,7 @@ test("a node that the hub saves, such as a conversation, is kept until it is rem
   notes.close();
   await setup.restartAll();
   const again = setup.user.object("flow/hall", "Flow@1");
-  await waitFor(again.outs.status, "problem");
+  await waitFor(again.outs.status, "error");
   await startNotes();
   await waitFor(again.outs.status, "running");
   await waitFor(shown(), "bread");

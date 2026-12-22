@@ -33,7 +33,7 @@ export async function startConnector(
     const fail = (problem: string) => {
       outs.url.set("");
       outs.models.set({});
-      outs.problem.set(problem);
+      outs.error.set(problem);
     };
     outs.format.set("openai");
     let base: string;
@@ -60,7 +60,7 @@ export async function startConnector(
         try {
           outs.models.set(onlyThese(await readModels(base, key), only));
           outs.url.set(key ? gateway.urlOf(id) : base);
-          outs.problem.set("");
+          outs.error.set("");
           readAt = Date.now();
         } catch (error) {
           readAt = 0;
@@ -70,7 +70,7 @@ export async function startConnector(
       })());
     calls.prepare.handle(async () => {
       if (Date.now() - readAt > (isNear ? FRESH_MS : farMs)) await read();
-      if (outs.problem.value) throw new Error(outs.problem.value);
+      if (outs.error.value) throw new Error(outs.error.value);
       return { isReady: true };
     });
     calls.token.handle(() => {

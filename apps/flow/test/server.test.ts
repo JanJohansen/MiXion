@@ -82,14 +82,14 @@ test("deploying an invalid flow lists the problems, and leaves the active one ru
   const error = await flow.calls.deploy().catch((error) => error);
   expect(error.message).toContain("links.l2: number.output does not fit lamp.on");
   expect(error.message).toContain('links.l3: Switchable@1 has no out or event "nothing"');
-  expect(Object.keys((await flow.outs.problems.get())!)).toEqual(["draft.links.l2", "draft.links.l3"]);
+  expect(Object.keys((await flow.outs.errors.get())!)).toEqual(["draft.links.l2", "draft.links.l3"]);
   expect(await flow.outs.status.get()).toBe("running");
   sensor.outs.on.set(true);
   await until(() => lamp.told.at(-1) === true);
 
   // The problems disappear while somebody corrects the draft.
   await flow.ins.draft.patch({ links: { l2: { from: "delay.output" }, l3: null } });
-  await waitFor(flow.outs.problems, {});
+  await waitFor(flow.outs.errors, {});
   await flow.calls.deploy();
 });
 
@@ -142,15 +142,15 @@ test("a missing device gives a problem, and the flow recovers when it appears", 
   const { sensor } = await setup.sensor("hall", true);
   const flow = await setup.newFlow("hall", motionLight(0));
   await flow.calls.deploy();
-  await status(flow, "problem");
-  expect(await flow.outs.problems.get()).toEqual({ "nodes.lamp": "There is no object ceiling/lamp" });
+  await status(flow, "error");
+  expect(await flow.outs.errors.get()).toEqual({ "nodes.lamp": "There is no object ceiling/lamp" });
 
   const lamp = await setup.lamp("ceiling");
   await status(flow, "running");
   await until(() => lamp.told.at(-1) === true);
   lamp.hub.close();
-  await status(flow, "problem");
-  expect(await flow.outs.problems.get()).toEqual({ "nodes.lamp": "It is offline" });
+  await status(flow, "error");
+  expect(await flow.outs.errors.get()).toEqual({ "nodes.lamp": "It is offline" });
   await Bun.sleep(60); // longer than the hub keeps objects without links
   const again = await setup.lamp("ceiling");
   await status(flow, "running");
@@ -169,9 +169,9 @@ test("a device that comes back as something else gives a problem with its link",
   const hub = setup.connect("ceiling");
   await until(() => hub.status === "online");
   await hub.share("TemperatureSensor@1", { key: "lamp" });
-  await until(async () => (await flow.outs.problems.get())?.["links.l2"]);
-  expect((await flow.outs.problems.get())?.["links.l2"]).toBe('TemperatureSensor@1 has no "on"');
-  expect((await flow.outs.problems.get())?.["draft.links.l2"]).toContain("has no in or call");
+  await until(async () => (await flow.outs.errors.get())?.["links.l2"]);
+  expect((await flow.outs.errors.get())?.["links.l2"]).toBe('TemperatureSensor@1 has no "on"');
+  expect((await flow.outs.errors.get())?.["draft.links.l2"]).toContain("has no in or call");
 });
 
 test("stopping a flow removes its nodes and links, and nothing else", async () => {
@@ -271,8 +271,8 @@ test("another link to the same in is a problem, until it has gone", async () => 
   const other = await setup.user.link(`${id}#outs.on`, `${lamp.id}#ins.on`);
   const flow = await setup.newFlow("hall", motionLight(0));
   await flow.calls.deploy();
-  await status(flow, "problem");
-  expect((await flow.outs.problems.get())!["links.l2"]).toContain("already has a link");
+  await status(flow, "error");
+  expect((await flow.outs.errors.get())!["links.l2"]).toContain("already has a link");
   await other.remove();
   await status(flow, "running");
 });
@@ -314,7 +314,7 @@ test("objects that another program creates for a flow are made again when it com
   await flow.calls.deploy();
   expect(first.titles).toEqual(["Alien"]);
   first.hub.close();
-  await status(flow, "problem");
+  await status(flow, "error");
   const second = await offer();
   await status(flow, "running");
   expect(second.titles).toEqual(["Alien"]);
@@ -343,8 +343,8 @@ test("a mistake in one node type does not affect the others", async () => {
     nodes: { bad: { create: "acme.Broken@1" }, good: { create: "logic.Not@1", ins: { input: true } } },
   });
   await flow.calls.deploy();
-  await status(flow, "problem");
-  expect(await flow.outs.problems.get()).toEqual({ "nodes.bad": "It could not be created: on purpose" });
+  await status(flow, "error");
+  expect(await flow.outs.errors.get()).toEqual({ "nodes.bad": "It could not be created: on purpose" });
   await waitFor(setup.user.object("flow/f.good").outs.output!, false);
 });
 
@@ -386,6 +386,6 @@ test("a stream goes through a link of a flow, and its source works only while so
   await until(() => heard.length === 2);
   expect(heard).toEqual(["Hello", "(closed)"]);
   await status(flow, "running");
-  expect(await flow.outs.problems.get()).toEqual({});
+  expect(await flow.outs.errors.get()).toEqual({});
   expect(setup.warnings).toEqual([]);
 });

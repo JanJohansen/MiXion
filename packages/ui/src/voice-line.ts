@@ -52,12 +52,12 @@ export class VoiceLine {
     this.#stops.push(
       watch(soundVolume, (volume) => void station.object.ins.volume.set(volume)),
       ear.events.heard.subscribe(({ text }) => onHeard(text)),
-      ear.outs.state.subscribe((value) => (state.ear = value ?? "idle")),
-      ear.outs.problem.subscribe((problem) => tell("ear", problem)),
+      ear.outs.status.subscribe((value) => (state.ear = value ?? "idle")),
+      ear.outs.error.subscribe((problem) => tell("ear", problem)),
       ear.outs.delay.subscribe((delay) => (state.heardAfter = delay ?? 0)),
       ear.outs.usedModel.subscribe((name) => (state.heardBy = name ?? "")),
-      mouth.outs.state.subscribe((value) => (state.mouth = value ?? "idle")),
-      mouth.outs.problem.subscribe((problem) => tell("mouth", problem)),
+      mouth.outs.status.subscribe((value) => (state.mouth = value ?? "idle")),
+      mouth.outs.error.subscribe((problem) => tell("mouth", problem)),
       mouth.outs.delay.subscribe((delay) => (state.spokeAfter = delay ?? 0)),
       mouth.outs.usedModel.subscribe((name) => (state.spokenBy = name ?? "")),
     );

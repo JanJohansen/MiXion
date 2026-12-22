@@ -463,7 +463,7 @@ export const STANDARD_TYPES = [
                 },
               },
             },
-            problem: { type: "string", default: "", description: "Why it could not look" },
+            error: { type: "string", default: "", description: "Why it could not look" },
           },
         },
       },
@@ -544,8 +544,8 @@ export const STANDARD_TYPES = [
         default: false,
         description: "It has the permissions of whoever deployed it. Otherwise it was deployed by an older version, and has those of the flow server",
       },
-      status: { type: "enum", options: ["stopped", "starting", "running", "problem"], persist: false },
-      problems: {
+      status: { type: "enum", options: ["stopped", "starting", "running", "error"], persist: false },
+      errors: {
         type: "map",
         items: "string",
         persist: false,
@@ -562,7 +562,7 @@ export const STANDARD_TYPES = [
         edit: true,
         description: "Give the draft other nodes and links, if it still has those in `from`. New nodes get a place. The result tells what prevents a deploy",
         args: { from: FLOW, to: FLOW },
-        result: { problems: { type: "map", items: "string" } },
+        result: { errors: { type: "map", items: "string" } },
       },
       deployDraft: {
         detail: true,
@@ -619,7 +619,7 @@ export const STANDARD_TYPES = [
           type: "struct",
           fields: {
             ports: { type: "integer", description: "How many ports it selects" },
-            problem: { type: "string", default: "" },
+            error: { type: "string", default: "" },
             createdBy: { type: "struct", fields: { client: "string", user: { type: "string", default: "" } } },
           },
         },
@@ -668,7 +668,7 @@ export const STANDARD_TYPES = [
         description: "Whose format the requests have",
       },
       url: { type: "string", default: "", description: "Where programs on the same machine can reach it" },
-      problem: { type: "string", default: "", description: "Why it does not work" },
+      error: { type: "string", default: "", description: "Why it does not work" },
       warning: { type: "string", default: "", description: "What people should know although it works, such as why it is slow" },
       needsToken: { type: "boolean", default: false, description: "Requests must have a token from the call `token`" },
     },
@@ -701,14 +701,14 @@ export const STANDARD_TYPES = [
       stopAfter: { type: "number", min: 0, max: 10080, unit: "min", default: 30, description: "With `auto`. With 0, it goes on" },
     },
     outs: {
-      state: {
+      status: {
         type: "enum",
-        options: ["missing", "installing", "stopped", "starting", "ready", "failed"],
+        options: ["missing", "installing", "stopped", "starting", "ready", "error"],
         default: "stopped",
         persist: false,
         description: "Missing is something that must be installed first",
       },
-      problem: { type: "string", default: "", persist: false, description: "Why it does not work" },
+      error: { type: "string", default: "", persist: false, description: "Why it does not work" },
       progress: { type: "string", default: "", persist: false, detail: true, description: "What is being installed" },
       needs: { type: "string", default: "", persist: false, detail: true, description: "What `install` would get, and from where" },
       runsOn: { type: "enum", options: ["processor", "graphics"], default: "processor", persist: false },
@@ -827,8 +827,8 @@ export const STANDARD_TYPES = [
     },
     outs: {
       text: { type: "string", default: "", description: "What was said last" },
-      state: { type: "enum", options: ["idle", "listening", "working"], default: "idle", persist: false },
-      problem: { type: "string", default: "", persist: false, detail: true },
+      status: { type: "enum", options: ["idle", "listening", "working"], default: "idle", persist: false },
+      error: { type: "string", default: "", persist: false, detail: true },
       usedModel: { type: "string", default: "", detail: true, description: "The name of the model that wrote the latest text" },
       delay: { type: "number", default: 0, unit: "s", detail: true, description: "From the end of the latest speech until its text" },
     },
@@ -857,8 +857,8 @@ export const STANDARD_TYPES = [
     },
     outs: {
       audio: { type: "audio", description: "It works only while somebody receives this" },
-      state: { type: "enum", options: ["idle", "working", "speaking"], default: "idle", persist: false },
-      problem: { type: "string", default: "", persist: false, detail: true },
+      status: { type: "enum", options: ["idle", "working", "speaking"], default: "idle", persist: false },
+      error: { type: "string", default: "", persist: false, detail: true },
       usedModel: { type: "string", default: "", detail: true, description: "The name of the model that spoke last" },
       delay: { type: "number", default: 0, unit: "s", detail: true, description: "From the first text until the first sound" },
     },
@@ -917,7 +917,7 @@ export const STANDARD_TYPES = [
         edit: true,
         description: "Make a flow with this draft. Nodes without a place get one. The result tells what prevents a deploy",
         args: { name: "string", draft: FLOW },
-        result: { flow: "string", problems: { type: "map", items: "string" } },
+        result: { flow: "string", errors: { type: "map", items: "string" } },
       },
     },
   },
@@ -1168,7 +1168,7 @@ export const STANDARD_TYPES = [
     outs: {
       description: { type: "string", default: "", description: "When an agent should use it" },
       folder: { type: "string", default: "", detail: true, description: "Where it is, with the other files that it uses" },
-      problem: { type: "string", default: "", description: "Why agents cannot use it" },
+      error: { type: "string", default: "", description: "Why agents cannot use it" },
       ...FILE_OUTS,
     },
     calls: FILE_CALLS,
@@ -1374,7 +1374,7 @@ export const STANDARD_TYPES = [
     },
     outs: {
       answer: { type: "string", default: "", description: "The latest answer" },
-      problem: { type: "string", default: "", detail: true, description: "Why the latest question got no answer, or still waits" },
+      error: { type: "string", default: "", detail: true, description: "Why the latest question got no answer, or still waits" },
       queued: {
         type: "list",
         default: [],
@@ -1424,7 +1424,7 @@ export const STANDARD_TYPES = [
         data: {
           use: "string",
           text: { type: "string", default: "" },
-          problem: { type: "string", default: "", description: "Empty if it worked" },
+          error: { type: "string", default: "", description: "Empty if it worked" },
         },
       },
     },

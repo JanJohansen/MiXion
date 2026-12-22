@@ -133,7 +133,7 @@ test("a plugin finds values for its settings, but only after it has been approve
   await calls.approve({ plugin: "models", asksFor: [], parts: ["server"] });
   await until(() => shown.choices.model && !shown.isDetecting);
   expect(shown.choices.model).toEqual([{ value: "odd", label: "Odd", detail: "", warning: "Too odd" }]);
-  expect(shown).toMatchObject({ values: { program: "run", size: 7 }, missing: ["model"], problem: "" });
+  expect(shown).toMatchObject({ values: { program: "run", size: 7 }, missing: ["model"], error: "" });
   expect(state).toBe("unconfigured");
   expect(log).toContain("[models] looking");
 
@@ -149,7 +149,7 @@ test("a plugin finds values for its settings, but only after it has been approve
 
   // A failure is told, and the program goes on.
   await calls.configure({ plugin: "models", values: { size: 13 } });
-  await until(() => shown.problem === "no luck today");
+  await until(() => shown.error === "no luck today");
   expect(shown).toMatchObject({ choices: {}, isDetecting: false });
   expect(state).toBe("running");
 

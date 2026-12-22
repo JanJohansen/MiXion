@@ -416,7 +416,7 @@ test.concurrent("without a connection, values are stale and calls fail, until it
   home.disconnect();
   await until(() => isStale("light.hall outs.on"));
   await until(() => at("connection outs.status") === "refused");
-  await until(() => at("connection outs.problem")?.includes("Invalid access token"));
+  await until(() => at("connection outs.error")?.includes("Invalid access token"));
   await expect(calls.toggle!()).rejects.toThrow("cannot be reached");
   await ins.on!.set(true);
   const { attempts } = home;
@@ -445,7 +445,7 @@ test.concurrent("a connection that is dead without telling is noticed", async ()
   const { home, at } = await connected({ pingMs: 600 });
   home.isSilent = true;
   await until(() => at("connection outs.status") === "connecting");
-  await until(() => at("connection outs.problem")?.includes("does not answer"));
+  await until(() => at("connection outs.error")?.includes("does not answer"));
   // It has connected again, and nobody heard its first question either.
   await until(() => home.ignored > 1);
   home.isSilent = false;
@@ -545,7 +545,7 @@ async function withCamera(): Promise<Trial> {
 
 test.concurrent("a camera is only asked for pictures while somebody watches", async () => {
   const { home, user, at } = await withCamera();
-  await until(() => at("camera.door outs.problem") === "");
+  await until(() => at("camera.door outs.error") === "");
   await Bun.sleep(50);
   expect(home.pictures).toBe(0);
   const seen: Picture[] = [];
@@ -568,17 +568,17 @@ test.concurrent("it tells why there are no pictures, and goes on when there are"
   home.pictureStatus = 500;
   let count = 0;
   user.object("plugin-homeassistant/camera.door").port("outs.video").listen(() => count++);
-  await until(() => at("camera.door outs.problem")?.includes("500"));
+  await until(() => at("camera.door outs.error")?.includes("500"));
   home.pictureStatus = 200;
-  await until(() => count > 0 && at("camera.door outs.problem") === "");
+  await until(() => count > 0 && at("camera.door outs.error") === "");
   home.set("camera.door", "unavailable");
-  await until(() => at("camera.door outs.problem")?.includes("cannot reach"));
+  await until(() => at("camera.door outs.error")?.includes("cannot reach"));
   await Bun.sleep(50);
   const before = home.pictures;
   await Bun.sleep(300);
   expect(home.pictures).toBe(before);
   home.set("camera.door", "idle");
-  await until(() => home.pictures > before && at("camera.door outs.problem") === "");
+  await until(() => home.pictures > before && at("camera.door outs.error") === "");
 });
 
 test.concurrent("a refused token is not tried again for pictures", async () => {
@@ -586,7 +586,7 @@ test.concurrent("a refused token is not tried again for pictures", async () => {
   home.token = "another";
   const camera = user.object("plugin-homeassistant/camera.door").port("outs.video");
   const stop = camera.listen(() => {});
-  await until(() => at("camera.door outs.problem")?.includes("does not allow"));
+  await until(() => at("camera.door outs.error")?.includes("does not allow"));
   await Bun.sleep(1200);
   expect(home.pictures).toBe(1);
   stop();

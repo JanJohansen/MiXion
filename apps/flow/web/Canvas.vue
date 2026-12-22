@@ -44,7 +44,7 @@ const props = defineProps<{
   draft: FlowContent;
   active: FlowContent | null;
   isRunning: boolean;
-  problems: Record<string, string>;
+  errors: Record<string, string>;
   selection: Selection;
 }>();
 const emit = defineEmits<{
@@ -73,7 +73,7 @@ const linked = computed(
 
 /** Problems of the draft, and of the active flow where the draft is the same. */
 function problemAt(place: string): string | undefined {
-  return props.problems[`draft.${place}`] ?? props.problems[place];
+  return props.errors[`draft.${place}`] ?? props.errors[place];
 }
 
 function kindTextOf({ object, create = "" }: FlowNode, type = object): string {

@@ -39,7 +39,7 @@ class Asker {
     const { outs, calls } = this.node;
     // What the hub has saved is still true.
     outs.answer.set(outs.answer.value ?? "");
-    outs.problem.set(outs.problem.value ?? "");
+    outs.error.set(outs.error.value ?? "");
     outs.queued.set(outs.queued.value ?? []);
     calls.ask.handle(({ text }, { by, may, asker }) => {
       if (!text.trim()) throw new MixionError("invalid_value", "The question is empty");
@@ -78,12 +78,12 @@ class Asker {
         problem = (error as Error).message;
         if (error instanceof MixionError && error.code === "offline") {
           // It keeps its place.
-          outs.problem.set(`${problem}. The question waits`);
+          outs.error.set(`${problem}. The question waits`);
           await pause(this.retryMs, signal);
           continue;
         }
       }
-      outs.problem.set(problem);
+      outs.error.set(problem);
       this.#people.shift()?.end();
       outs.queued.set((outs.queued.value ?? []).slice(1));
     }

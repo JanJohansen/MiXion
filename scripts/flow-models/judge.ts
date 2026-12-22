@@ -11,8 +11,8 @@ export async function judge(task: Task, home: Home): Promise<string | null> {
   if (drafts.length > 0 && drafts.length === flows.length) return "it made a draft, but did not deploy it";
   try {
     await home.beginCheck();
-    for (const { name, status, problems } of await home.flows()) {
-      if (status === "problem") return `${name} has problems: ${JSON.stringify(problems)}`;
+    for (const { name, status, errors } of await home.flows()) {
+      if (status === "error") return `${name} has errors: ${JSON.stringify(errors)}`;
     }
     await task.check(home);
   } catch (error) {

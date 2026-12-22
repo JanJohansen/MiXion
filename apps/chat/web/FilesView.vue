@@ -8,7 +8,7 @@ import { useChat } from "./store";
 const { instructions, skills, files } = useChat();
 
 /** When each skill is used, or what is wrong with it. */
-const about = ref<Record<string, { description?: string; problem?: string }>>({});
+const about = ref<Record<string, { description?: string; error?: string }>>({});
 const stops = new Map<string, () => void>();
 watch(
   skills,
@@ -19,7 +19,7 @@ watch(
       const tell = (part: object) => (about.value = { ...about.value, [id]: { ...about.value[id], ...part } });
       const both = [
         outs.description.subscribe((description) => tell({ description: description ?? "" })),
-        outs.problem.subscribe((problem) => tell({ problem: problem ?? "" })),
+        outs.error.subscribe((error) => tell({ error: error ?? "" })),
       ];
       stops.set(id, () => both.forEach((stop) => stop()));
     }
@@ -73,7 +73,7 @@ async function create() {
       <p class="dim">What an agent reads only when it needs it, such as how to do a certain job.</p>
       <div v-for="{ id, descriptor } in skills" :key="id">
         <a :href="addressOf('file', id)">{{ descriptor.name }}</a>
-        <small v-if="about[id]?.problem" class="warn">{{ about[id]?.problem }}</small>
+        <small v-if="about[id]?.error" class="warn">{{ about[id]?.error }}</small>
         <small v-else class="dim">{{ about[id]?.description }}</small>
       </div>
       <p v-if="skills.length === 0">There are none yet.</p>

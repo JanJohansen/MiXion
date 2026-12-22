@@ -14,7 +14,7 @@ export type FlowMode = NonNullable<ValueOf<DefinitionOf<"Agent@1">["ins"]["flows
 /** What a model must know to make flows. The skill has examples. */
 export const ABOUT_FLOWS = `You can make flows, which run in MiXion by themselves: nodes, and links between them. Make one when somebody wants something to happen later or every time, such as "turn on the lamp when somebody walks by".
 1. Look for the devices and the node types with flow_nodes. Use only ids and ports that it has told you.
-2. Make a draft with flow_draft, and correct it until there are no problems. A draft does nothing.
+2. Make a draft with flow_draft, and correct it until there are no errors. A draft does nothing.
 3. Tell shortly what the flow will do, and use flow_deploy. A person sees what is new and decides.
 To change a flow, read it with flow_read first. Only if no node type fits, write a small one with flow_code.`;
 
@@ -67,7 +67,7 @@ export class FlowAuthor {
     };
     const read: AgentTool = {
       name: "flow_read",
-      description: "Read a flow: its nodes, links and problems. Without an id, it lists all flows.",
+      description: "Read a flow: its nodes, links and errors. Without an id, it lists all flows.",
       parameters: schema({ flow: text('Its id, such as "plugin-flow/hall"') }),
       describe: ({ flow }) => (flow ? `Read the flow ${flow}` : "List the flows"),
       run: ({ flow }) => (flow ? this.#read(right, flow) : this.#list()),
@@ -154,7 +154,7 @@ export class FlowAuthor {
 
   async #read(right: Right, id: unknown): Promise<string> {
     const flow = await this.#flow(id);
-    const [draft, active, status, problems] = await Promise.all([
+    const [draft, active, status, errors] = await Promise.all([
       flow.ins.draft.get(),
       flow.outs.active.get(),
       flow.outs.status.get(),
@@ -175,13 +175,13 @@ export class FlowAuthor {
       isDeployed: active !== null && isEqual(content as unknown as Json, contentOf(active) as unknown as Json),
       nodes: Object.fromEntries(nodes),
       links: Object.values(content.links).map(({ from, to }) => ({ from, to })),
-      ...(problems && { problems }),
+      ...(errors && { errors }),
     });
   }
 
   /** In what runs, and in the draft if the place begins with "draft.". Undefined if there are none. */
   async #problemsOf(flow: FlowObject, isWanted = (_place: string) => true): Promise<Record<string, string> | undefined> {
-    const all = Object.entries((await flow.outs.problems.get()) ?? {}).filter(([place]) => isWanted(place));
+    const all = Object.entries((await flow.outs.errors.get()) ?? {}).filter(([place]) => isWanted(place));
     return all.length > 0 ? Object.fromEntries(all) : undefined;
   }
 
@@ -197,24 +197,24 @@ export class FlowAuthor {
 
     const name = String(args.name ?? "").trim() || "New flow";
     const made = await actingOn(await this.catalog.maker(), right).calls.make({ name, draft: after });
-    return this.#saved(made.flow, after, made.problems);
+    return this.#saved(made.flow, after, made.errors);
   }
 
   async #save(right: Right, flow: FlowObject, from: Content, to: Content): Promise<string> {
-    const { problems } = await actingOn(flow, right).calls.changeDraft({ from, to }).catch((error: Error) => {
+    const { errors } = await actingOn(flow, right).calls.changeDraft({ from, to }).catch((error: Error) => {
       this.#seen.delete(flow.id);
       throw new Error(`${error.message}. Read the flow again`);
     });
-    return this.#saved(flow.id, to, problems);
+    return this.#saved(flow.id, to, errors);
   }
 
-  #saved(flow: string, content: Content, problems: Record<string, string>): string {
+  #saved(flow: string, content: Content, errors: Record<string, string>): string {
     this.#seen.set(flow, content);
-    const hasProblems = Object.keys(problems).length > 0;
+    const hasErrors = Object.keys(errors).length > 0;
     return JSON.stringify({
       flow,
-      ...(hasProblems && { problems }),
-      next: hasProblems ? "Correct the problems with flow_draft, with this id" : "The draft has no problems. Nothing runs before flow_deploy",
+      ...(hasErrors && { errors }),
+      next: hasErrors ? "Correct the errors with flow_draft, with this id" : "The draft has no errors. Nothing runs before flow_deploy",
     });
   }
 
@@ -330,9 +330,9 @@ export class FlowAuthor {
     const flow = actingOn(await this.#flow(id), right);
     const { name } = flow.descriptor;
     const [draft, active] = [contentOf(await flow.ins.draft.get()), await flow.outs.active.get()];
-    const { problems } = await flow.calls.changeDraft({ from: draft, to: draft });
-    if (Object.keys(problems).length > 0) {
-      throw new Error(`The draft has problems, so it cannot be deployed: ${JSON.stringify(problems)}`);
+    const { errors } = await flow.calls.changeDraft({ from: draft, to: draft });
+    if (Object.keys(errors).length > 0) {
+      throw new Error(`The draft has errors, so it cannot be deployed: ${JSON.stringify(errors)}`);
     }
     const before = active && contentOf(active);
     const isSame = before !== null && isEqual(before as unknown as Json, draft as unknown as Json);

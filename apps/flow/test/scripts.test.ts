@@ -43,7 +43,7 @@ async function start() {
   return { setup, save, node };
 }
 const flowWith = (create: string, ins = {}): FlowContent => ({ nodes: { light: { create, ins } }, links: {} });
-const problemsOf = async (flow: Flow) => (await flow.outs.problems.get()) as Record<string, string>;
+const problemsOf = async (flow: Flow) => (await flow.outs.errors.get()) as Record<string, string>;
 
 test("a script remembers, waits, and stops completely together with its node", async () => {
   const { setup, save, node } = await start();

@@ -43,7 +43,7 @@ test("tells how fast it is, and warns when the model is too large", async () => 
   await full.port("ins.mode").set("on");
   await waitFor(full.port("outs.speed"), 1.5, LONG);
   expect(await full.port("outs.warning").get()).toContain("1.5 tokens per second, and the graphics card is full");
-  await waitFor(full.port("outs.problem"), ""); // It does work.
+  await waitFor(full.port("outs.error"), ""); // It does work.
   await full.port("ins.mode").set("off");
   await waitFor(full.port("outs.warning"), "", LONG);
 
@@ -77,15 +77,15 @@ test("says why it does not start, and does not try for ever", async () => {
   const lines: string[] = [];
   server.port("events.line").subscribe(({ text }: { text: string }) => lines.push(text));
   await server.port("ins.mode").set("on");
-  await waitFor(server.port("outs.problem"), "Seppia stopped with code 3: error: not enough memory on the graphics card", LONG);
-  await waitFor(server.port("outs.status"), "failed");
+  await waitFor(server.port("outs.error"), "Seppia stopped with code 3: error: not enough memory on the graphics card", LONG);
+  await waitFor(server.port("outs.status"), "error");
   await Bun.sleep(500);
   // Without the colours.
   expect(lines.filter((line) => line === "reading qwen.gguf")).toHaveLength(1);
   // Turned off, there is nothing wrong any more.
   await server.port("ins.mode").set("off");
   await waitFor(server.port("outs.status"), "stopped");
-  await waitFor(server.port("outs.problem"), "");
+  await waitFor(server.port("outs.error"), "");
 });
 
 test("uses one that somebody else has started, but does not stop it", async () => {
@@ -94,13 +94,13 @@ test("uses one that somebody else has started, but does not stop it", async () =
   const { server, ask, connector } = await start({ port });
   await waitFor(server.port("outs.status"), "running");
   await waitFor(server.port("outs.outside"), true);
-  await waitFor(server.port("outs.problem"), "");
+  await waitFor(server.port("outs.error"), "");
   await server.port("ins.mode").set("off");
-  await waitFor(server.port("outs.problem"), "It was started outside MiXion, so it must be stopped there");
+  await waitFor(server.port("outs.error"), "It was started outside MiXion, so it must be stopped there");
 
   // It is what was asked for, and a second one would not fit on the graphics card.
   await server.port("ins.mode").set("on");
-  await waitFor(server.port("outs.problem"), "");
+  await waitFor(server.port("outs.error"), "");
   expect((await ask()).pid).toBe(other.pid);
   await expect(server.port("calls.restart")()).rejects.toThrow("outside MiXion");
 
@@ -119,16 +119,16 @@ test("does not take a port from another program", async () => {
   cleanUps.push(() => other.stop(true));
   const { server } = await start({ port: other.port });
   await server.port("ins.mode").set("on");
-  await waitFor(server.port("outs.problem"), `Port ${other.port} is used by another program`);
+  await waitFor(server.port("outs.error"), `Port ${other.port} is used by another program`);
 });
 
 test("says what is missing", async () => {
   const { server } = await start({ command: undefined, program: "no-such-program" });
   await server.port("ins.mode").set("on");
-  await waitFor(server.port("outs.problem"), "The program no-such-program was not found");
+  await waitFor(server.port("outs.error"), "The program no-such-program was not found");
   const { server: second } = await start({ command: undefined, program: process.execPath, model: "no-such.gguf" });
   await second.port("ins.mode").set("on");
-  await waitFor(second.port("outs.problem"), "The model no-such.gguf was not found");
+  await waitFor(second.port("outs.error"), "The model no-such.gguf was not found");
 });
 
 test("Seppia ends when the connector is killed, and does not get its key", async () => {

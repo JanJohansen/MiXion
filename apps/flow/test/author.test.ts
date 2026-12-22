@@ -81,7 +81,7 @@ test("finds devices and node types, with their ports", async () => {
 describe("the examples in the skill have no problems", () => {
   test.each(examples.filter(({ nodes, flow }) => nodes && !flow).map((example) => [example.name, example]))("%s", async (_, example) => {
     const { use } = await start();
-    expect(await use("draft", example)).toEqual({ flow: expect.any(String), next: expect.stringContaining("no problems") });
+    expect(await use("draft", example)).toEqual({ flow: expect.any(String), next: expect.stringContaining("no errors") });
   });
   test.each(examples.filter(({ kind }) => kind).map((example) => [example.name, example]))("%s", async (_, example) => {
     const { setup, use, asked, answers } = await start();
@@ -135,7 +135,7 @@ test("changes a flow that a person has made, and leaves the rest as it is", asyn
   const read = await use("read", { flow: flow.id });
   expect(read).toMatchObject({ isDeployed: true, nodes: { door: { object: "a device that you may not use" }, lamp: { name: "hall lamp" } } });
 
-  expect(await use("draft", change)).not.toHaveProperty("problems");
+  expect(await use("draft", change)).not.toHaveProperty("errors");
   const after = (await flow.ins.draft.get())!;
   expect(after.layout).toMatchObject(draft.layout);
   expect(Object.keys(after.layout!).sort()).toEqual(["both", "door", "lamp", "motion", "night", "wait"]);
@@ -209,12 +209,12 @@ describe("what the agent may not do", () => {
 test("a draft with problems is kept, told about and not deployed", async () => {
   const { use, asked } = await start();
   const wrong = { ...LIGHT, links: [{ from: "motion.active", to: "wait.input" }, "wait.output -> lamp.on"] };
-  const { flow, problems } = await use("draft", wrong);
-  expect(problems).toEqual({ "links.l1": expect.stringContaining('no out or event "active"') });
-  await expect(use("deploy", { flow })).rejects.toThrow("has problems");
+  const { flow, errors } = await use("draft", wrong);
+  expect(errors).toEqual({ "links.l1": expect.stringContaining('no out or event "active"') });
+  await expect(use("deploy", { flow })).rejects.toThrow("has errors");
   expect(asked).toEqual([]);
   const correct = { flow, removeLinks: [{ from: "motion.active", to: "wait.input" }], links: [{ from: "motion.outs.motion", to: "wait.input" }] };
-  expect(await use("draft", correct)).not.toHaveProperty("problems");
+  expect(await use("draft", correct)).not.toHaveProperty("errors");
 });
 
 test("nodes that the agent adds do not cover each other, and go from left to right", async () => {
@@ -272,6 +272,6 @@ describe("code", () => {
     person.before = async () => void answers.push((await setup.user.object("flow/Functions", "Functions@1").calls.save(double)).type);
     await use("code", all);
     const nodes = { four: { create: "Constant", ins: { value: 4 } }, double: { create: "function.Double" } };
-    expect(await use("draft", { nodes, links: ["four.value -> double.input"] })).not.toHaveProperty("problems");
+    expect(await use("draft", { nodes, links: ["four.value -> double.input"] })).not.toHaveProperty("errors");
   });
 });

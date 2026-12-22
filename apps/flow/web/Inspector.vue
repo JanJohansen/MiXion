@@ -19,7 +19,7 @@ import { type FlowObject, objectOf, titleOf, useStore } from "./store";
 const props = defineProps<{
   flow: FlowObject;
   draft: FlowContent;
-  problems: Record<string, string>;
+  errors: Record<string, string>;
   selection: Selection;
 }>();
 const emit = defineEmits<{ change: [change: Change]; remove: []; update: [type: string, node?: string] }>();
@@ -28,8 +28,8 @@ const store = useStore();
 const { around, lists } = store;
 
 const count = computed(() => props.selection.nodes.length + props.selection.links.length);
-const problemsAt = (place: string) => [
-  ...new Set([props.problems[`draft.${place}`], props.problems[place]].filter(Boolean)),
+const errorsAt = (place: string) => [
+  ...new Set([props.errors[`draft.${place}`], props.errors[place]].filter(Boolean)),
 ];
 
 const node = computed(() => {
@@ -111,7 +111,7 @@ const changeLink = (exclusive: boolean) =>
         <code>{{ node.content.object || versionText(node.content.create ?? "") }}</code>{{ " " }}
         <a v-if="node.item" :href="lists.urlOf?.(node.item.descriptor.id)" target="_blank">Show in Explorer</a>
       </p>
-      <p v-for="text in problemsAt(`nodes.${node.id}`)" :key="text" class="problem">{{ text }}</p>
+      <p v-for="text in errorsAt(`nodes.${node.id}`)" :key="text" class="problem">{{ text }}</p>
       <div v-if="newer" class="row" role="group" aria-label="Update">
         <span>Version {{ splitType(newer).version }} is available.</span>
         <button type="button" @click="emit('update', newer, node.id)">Update this node</button>
@@ -212,7 +212,7 @@ const changeLink = (exclusive: boolean) =>
       <p>
         <code>{{ link.from }}</code> → <code>{{ link.to }}</code>
       </p>
-      <p v-for="text in problemsAt(`links.${link.id}`)" :key="text" class="problem">{{ text }}</p>
+      <p v-for="text in errorsAt(`links.${link.id}`)" :key="text" class="problem">{{ text }}</p>
       <label v-if="splitEnd(link.to).node">
         <input
           type="checkbox"

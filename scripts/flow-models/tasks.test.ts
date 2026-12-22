@@ -20,7 +20,7 @@ async function solve(task: Task, change = (args: string) => args): Promise<strin
   for (const [name, args] of task.solution) {
     const given = change(JSON.stringify(args).replaceAll('"object":"Somebody is home"', `"object":"${shared}"`));
     const result = await use(name, JSON.parse(given));
-    expect(result).not.toContain('"problems"');
+    expect(result).not.toContain('"errors"');
   }
   return judge(task, home);
 }

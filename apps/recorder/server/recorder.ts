@@ -97,7 +97,7 @@ export async function startRecorder(hub: Hub, { file }: RecorderOptions = {}) {
           wanted.set(ref, { object, port: select.port, options: rulesFor(rules, object.descriptor, select.port)! });
         }
       });
-      status[name] = { ports, problem, createdBy: creators.get(name) ?? { client: hub.uid, user: "" } };
+      status[name] = { ports, error: problem, createdBy: creators.get(name) ?? { client: hub.uid, user: "" } };
     }
 
     for (const [ref, track] of tracks) {

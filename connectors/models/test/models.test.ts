@@ -129,14 +129,14 @@ test("a server is shared with its models, also when it starts later", async () =
     wrong: { name: "Wrong", address: "box" },
   });
   const box = object("box");
-  await waitFor(box.port("outs.problem"), `Nothing answers at ${gone.address}. It may not be running`);
+  await waitFor(box.port("outs.error"), `Nothing answers at ${gone.address}. It may not be running`);
   await expect(box.port("calls.prepare")()).rejects.toThrow("Nothing answers");
   await expect(object("wrong").port("calls.prepare")()).rejects.toThrow("box is not an address");
 
   const server = serve({ "/v1/models": list("a") }, gone.port);
   await waitFor(box.port("outs.url"), `${gone.address}/v1`);
   await waitFor(box.port("outs.models"), { a: { name: "a", context: 0, images: false, thinking: [] } });
-  await waitFor(box.port("outs.problem"), "");
+  await waitFor(box.port("outs.error"), "");
   await waitFor(box.port("outs.needsToken"), false);
   expect(await box.port("calls.prepare")()).toEqual({ isReady: true });
   await expect(box.port("calls.token")()).rejects.toThrow("no token");
@@ -158,8 +158,8 @@ test("a key is never shown, and only this program uses it", async () => {
     bad: { name: "Bad", address: server.address, key: "wrong" },
     none: { name: "None", address: server.address },
   });
-  await waitFor(object("bad").port("outs.problem"), "It does not accept the key");
-  await waitFor(object("none").port("outs.problem"), "It needs a key");
+  await waitFor(object("bad").port("outs.error"), "It does not accept the key");
+  await waitFor(object("none").port("outs.error"), "It needs a key");
   const good = object("good");
   await waitFor(good.port("outs.models"), { a: { name: "a", context: 0, images: false, thinking: [] } });
   await waitFor(good.port("outs.needsToken"), true);

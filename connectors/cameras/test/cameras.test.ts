@@ -200,7 +200,7 @@ async function start(options: FakeOptions = {}, settings: Partial<CameraSettings
       seen.set(port, undefined);
       user
         .object("plugin-cameras/door")
-        .port(port as "outs.problem")
+        .port(port as "outs.error")
         .subscribe((value) => void seen.set(port, value));
     }
     return seen.get(port);
@@ -213,7 +213,7 @@ const audio = (user: Hub) => user.object("plugin-cameras/door").port("outs.audio
 
 test.concurrent("the camera is only connected while somebody watches, and sends H.264", async () => {
   const { camera, user, at } = await start();
-  await until(() => at("outs.problem") === "");
+  await until(() => at("outs.error") === "");
   await Bun.sleep(100);
   expect(camera.connections).toBe(0);
   const seen: { picture: Picture; start: boolean }[] = [];
@@ -253,7 +253,7 @@ test.concurrent("Basic, G.711 and a camera that needs no password", async () => 
 test.concurrent("a refused password is not tried again until somebody else begins to watch", async () => {
   const { camera, user, at } = await start({}, { password: "wrong" });
   const stop = video(user).listen(() => {});
-  await until(() => at("outs.problem") === "The camera refuses the user or the password");
+  await until(() => at("outs.error") === "The camera refuses the user or the password");
   await Bun.sleep(200);
   expect(camera.connections).toBe(1);
   stop();
@@ -265,19 +265,19 @@ test.concurrent("a refused password is not tried again until somebody else begin
 test.concurrent("without a user, it tells that one is needed", async () => {
   const { user, at } = await start({}, { user: "", password: "" });
   video(user).listen(() => {});
-  await until(() => at("outs.problem") === "The camera needs a user and a password");
+  await until(() => at("outs.error") === "The camera needs a user and a password");
 });
 
 test.concurrent("it connects again when the connection is lost, or when no pictures come", async () => {
   const { camera, user, at } = await start({ stopAfter: 15 });
-  at("outs.problem");
+  at("outs.error");
   let count = 0;
   video(user).listen(() => count++);
   await until(() => count >= 15 && camera.playing === 1);
   // It stops sending, but keeps the connection.
   await until(() => camera.playing === 2, "asked again", 4000);
   // The problem is gone when the first picture comes.
-  await until(() => at("outs.problem") === "");
+  await until(() => at("outs.error") === "");
   camera.cut();
   await until(() => camera.playing === 3);
 });
@@ -285,19 +285,19 @@ test.concurrent("it connects again when the connection is lost, or when no pictu
 test.concurrent("H.265, a wrong path and a wrong address are told", async () => {
   const h265 = await start({ video: "H265" });
   video(h265.user).listen(() => {});
-  await until(() => h265.at("outs.problem")?.startsWith("The camera sends H.265"));
+  await until(() => h265.at("outs.error")?.startsWith("The camera sends H.265"));
 
   const path = await start();
   const wrong = await start({}, { address: `${path.camera.address}x` });
   video(wrong.user).listen(() => {});
-  await until(() => wrong.at("outs.problem")?.includes("does not know this address"));
+  await until(() => wrong.at("outs.error")?.includes("does not know this address"));
 
   const bad = await start({}, { address: "http://camera" });
-  await until(() => bad.at("outs.problem")?.includes("not an RTSP address"));
+  await until(() => bad.at("outs.error")?.includes("not an RTSP address"));
 
   const away = await start({}, { address: "rtsp://127.0.0.1:1/x" });
   video(away.user).listen(() => {});
-  await until(() => away.at("outs.problem")?.startsWith("The camera cannot be reached"));
+  await until(() => away.at("outs.error")?.startsWith("The camera cannot be reached"));
 });
 
 test("an RTP packet with padding and an extension is read", async () => {

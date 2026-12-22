@@ -11,6 +11,6 @@ export const CAMERA = {
   outs: {
     video: { type: "video", formats: ["h264"] },
     audio: { type: "audio", description: "What its microphone hears, if it has one" },
-    problem: { type: "string", default: "", persist: false, description: "Why there are no pictures or no sound" },
+    error: { type: "string", default: "", persist: false, description: "Why there are no pictures or no sound" },
   },
 } as const satisfies TypeDef;

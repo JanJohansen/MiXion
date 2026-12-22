@@ -271,7 +271,7 @@ try {
     await sleep(2500);
     // The speaker can only have one link to it, which the flow of the part before may have.
     const problems = (await page.locator(".problem").allInnerTexts())
-      .filter((problem) => !/Runs with problems|station#ins.audio already has a link/.test(problem))
+      .filter((problem) => !/Runs with errors|station#ins.audio already has a link/.test(problem))
       .join(" | ");
     check("the flow with the camera itself has no problems", problems === "", problems);
     const screen = page.locator('[data-node="screen"]');

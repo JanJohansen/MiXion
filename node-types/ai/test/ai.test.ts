@@ -42,7 +42,7 @@ test("a flow that does not answer ends the use, and the next one begins", async 
   await node.calls.use({ text: "b" });
   await until(() => used.length === 2);
   expect(finished).toHaveLength(1);
-  expect(finished[0].problem).toBe("The flow did not answer within 1 seconds");
+  expect(finished[0].error).toBe("The flow did not answer within 1 seconds");
   stop();
 });
 

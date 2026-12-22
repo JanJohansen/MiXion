@@ -17,8 +17,8 @@ A flow has **nodes** and **links**. A node is a device that exists, or is create
 - **An in takes only one link from an out.** To combine several, use `logic.Or` or `logic.And`. Their `input` takes any number of links.
 - **Settings** are in `ins` of a node that is created. Give them their real type: `120`, not `"120"`.
 - **Two flows that need the same state**, such as "Somebody is home", use a shared value. `flow_nodes` finds those that exist, as devices.
-- If the answer has `problems`, correct them with `flow_draft` and the same `flow` id. Do not make a second flow.
-- When there are no problems, say in one or two sentences what it will do, and use `flow_deploy`.
+- If the answer has `errors`, correct them with `flow_draft` and the same `flow` id. Do not make a second flow.
+- When there are no errors, say in one or two sentences what it will do, and use `flow_deploy`.
 
 The examples have ids from another home. Use those that `flow_nodes` gives you.
 

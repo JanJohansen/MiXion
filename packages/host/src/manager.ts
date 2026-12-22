@@ -37,7 +37,7 @@ interface Entry {
   search?: { stop(): void; done: Promise<void> };
   /** What it found the last time. */
   found?: Found;
-  searchProblem: string;
+  searchError: string;
 }
 
 export class PluginManager {
@@ -148,13 +148,13 @@ export class PluginManager {
 
   /** The settings of a plugin, without what is secret. */
   settingsOf(plugin: Plugin) {
-    const { search, found, searchProblem } = this.#find(plugin.id);
+    const { search, found, searchError } = this.#find(plugin.id);
     return {
       ...this.#settings.describe(plugin),
       canDetect: plugin.detect !== undefined,
       isDetecting: search !== undefined,
       choices: found ?? {},
-      problem: searchProblem,
+      error: searchError,
     };
   }
 
@@ -239,7 +239,7 @@ export class PluginManager {
   }
 
   #add(plugin: Plugin): Entry {
-    const entry: Entry = { plugin, isActive: false, program: "none", restarts: 0, searchProblem: "" };
+    const entry: Entry = { plugin, isActive: false, program: "none", restarts: 0, searchError: "" };
     entry.program = this.#idleStatus(plugin);
     this.#entries.set(plugin.id, entry);
     return entry;
@@ -275,7 +275,7 @@ export class PluginManager {
     entry.isActive = false;
     endSearch(entry);
     delete entry.found;
-    entry.searchProblem = "";
+    entry.searchError = "";
     await entry.supervisor?.stop();
     delete entry.supervisor;
     entry.program = this.#idleStatus(entry.plugin);
@@ -340,7 +340,7 @@ export class PluginManager {
         if (entry.search !== search) return; // It was stopped, or has begun again.
         delete entry.search;
         entry.found = result;
-        entry.searchProblem = problem;
+        entry.searchError = problem;
         if (problem) log(`[${plugin.id}] could not look for settings: ${problem}`);
         try {
           if (this.#settings.fillIn(plugin, result)) await this.#useSettings(entry);

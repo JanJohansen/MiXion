@@ -24,7 +24,7 @@ export const SERVER = {
     },
   },
   outs: {
-    status: { type: "enum", options: ["stopped", "starting", "running", "failed"], default: "stopped" },
+    status: { type: "enum", options: ["stopped", "starting", "running", "error"], default: "stopped" },
     outside: {
       type: "boolean",
       default: false,

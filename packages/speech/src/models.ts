@@ -25,8 +25,8 @@ interface Known {
   object: Remote;
   priority: number;
   mode: string;
-  state: string;
-  problem: string;
+  status: string;
+  error: string;
   stops: (() => void)[];
   preparing: Promise<ReadyModel> | null;
 }
@@ -46,16 +46,16 @@ export class ModelList {
   ) {
     this.#found = hub.discover(kind) as unknown as Discovery<DefinitionOf<"TextToSpeechModel@1">>;
     this.#found.on("added", (object) => {
-      const known: Known = { object, priority: 0, mode: "auto", state: "", problem: "", stops: [], preparing: null };
+      const known: Known = { object, priority: 0, mode: "auto", status: "", error: "", stops: [], preparing: null };
       this.#known.set(object.id, known);
       known.stops.push(
         object.ins.priority.subscribe((priority) => (known.priority = priority ?? 0)),
         object.ins.mode.subscribe((mode) => (known.mode = mode ?? "auto")),
-        object.outs.problem.subscribe((problem) => (known.problem = problem ?? "")),
-        object.outs.state.subscribe((state, { stale }) => {
-          const before = known.state;
-          known.state = stale ? "" : (state ?? "");
-          if (known.state === "ready" && before !== "ready") for (const tell of this.#listeners) tell(object.id);
+        object.outs.error.subscribe((error) => (known.error = error ?? "")),
+        object.outs.status.subscribe((status, { stale }) => {
+          const before = known.status;
+          known.status = stale ? "" : (status ?? "");
+          if (known.status === "ready" && before !== "ready") for (const tell of this.#listeners) tell(object.id);
         }),
       );
     });
@@ -71,7 +71,7 @@ export class ModelList {
   }
 
   get readyIds(): string[] {
-    return [...this.#known.values()].filter(({ state }) => state === "ready").map(({ object }) => object.id);
+    return [...this.#known.values()].filter(({ status }) => status === "ready").map(({ object }) => object.id);
   }
 
   /**
@@ -81,23 +81,23 @@ export class ModelList {
   async use(wanted: string | null, { except = new Set<string>() }: { except?: ReadonlySet<string> } = {}): Promise<ReadyModel> {
     await this.#found.ready;
     // Their values come a moment after they have been found.
-    for (const end = Date.now() + FIRST_MS; [...this.#known.values()].some(({ state, object }) => !state && object.online) && Date.now() < end; ) {
+    for (const end = Date.now() + FIRST_MS; [...this.#known.values()].some(({ status, object }) => !status && object.online) && Date.now() < end; ) {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    const all = [...this.#known.values()].filter(({ object, state }) => state && (!wanted || object.id === wanted));
+    const all = [...this.#known.values()].filter(({ object, status }) => status && (!wanted || object.id === wanted));
     if (all.length === 0) {
       throw new Error(wanted ? "The chosen model is not running" : `No model can ${DOES[this.kind]}. A plugin for it must be approved in Administration`);
     }
     const usable = all
-      .filter(({ mode, state, object }) => mode !== "off" && !["missing", "installing"].includes(state) && !except.has(object.id))
+      .filter(({ mode, status, object }) => mode !== "off" && !["missing", "installing"].includes(status) && !except.has(object.id))
       .sort((a, b) => b.priority - a.priority || a.object.id.localeCompare(b.object.id));
     if (usable.length === 0) {
       const failed = all.find(({ object }) => except.has(object.id));
-      if (failed) throw new Error(failed.problem || `${failed.object.name} failed`);
-      const missing = all.find(({ state }) => ["missing", "installing"].includes(state));
+      if (failed) throw new Error(failed.error || `${failed.object.name} failed`);
+      const missing = all.find(({ status }) => ["missing", "installing"].includes(status));
       throw new Error(missing ? `${missing.object.name} must be installed first, in the app Audio` : "All models for it have been turned off");
     }
-    const ready = usable.findIndex(({ state }) => state === "ready");
+    const ready = usable.findIndex(({ status }) => status === "ready");
     const starting = (ready < 0 ? usable : usable.slice(0, ready)).map((known) => this.#prepare(known));
     if (ready >= 0) {
       for (const attempt of starting) attempt.catch(() => {});
@@ -115,7 +115,7 @@ export class ModelList {
     return (known.preparing ??= (async () => {
       const { object } = known;
       try {
-        for (const end = Date.now() + LONGEST_MS; known.state !== "ready" || !(await object.outs.url.get()); ) {
+        for (const end = Date.now() + LONGEST_MS; known.status !== "ready" || !(await object.outs.url.get()); ) {
           if ((await object.calls.prepare()).isReady) break;
           if (Date.now() > end) throw new Error("It takes too long to start");
         }
@@ -132,7 +132,7 @@ export class ModelList {
   /** One that is ready already, such as to let it learn a voice. */
   get(id: string): Promise<ReadyModel> | null {
     const known = this.#known.get(id);
-    return known?.state === "ready" ? this.#prepare(known) : null;
+    return known?.status === "ready" ? this.#prepare(known) : null;
   }
 
   stop(): void {

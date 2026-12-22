@@ -96,11 +96,11 @@ test("what is said while the button is held becomes a text", async () => {
 
   audio.write(pieceOf(1, 2), {}); // Before the button, it is not a part of anything.
   audio.write(pieceOf(...SECOND.slice(0, 4000)), { start: true });
-  await waitFor(node.outs.state, "listening");
+  await waitFor(node.outs.status, "listening");
   audio.write(pieceOf(...SECOND.slice(0, 100)), { end: true });
   await until(() => events.length === 2);
   expect(events).toEqual(["began", `heard ${"8000".length + 4100 * " 100".length}`]);
-  await waitFor(node.outs.state, "idle");
+  await waitFor(node.outs.status, "idle");
   expect(await node.outs.usedModel.get()).toBe("Ear");
   expect(await node.outs.delay.get()).toBeGreaterThan(0);
 
@@ -108,7 +108,7 @@ test("what is said while the button is held becomes a text", async () => {
   audio.write(pieceOf(100), { start: true, end: true });
   await until(() => events.length === 3);
   audio.write(pieceOf(...SECOND.map(() => 3)), { start: true, end: true });
-  await waitFor(node.outs.problem, "The microphone gives no sound. It may be turned off");
+  await waitFor(node.outs.error, "The microphone gives no sound. It may be turned off");
   expect(events.slice(2)).toEqual(["began", "began"]);
 
   await node.remove();
@@ -121,9 +121,9 @@ test("speech ends by itself when the microphone disappears", async () => {
   const link = await user.link(station.outs.audio, node.ins.audio);
   await until(() => station.outs.audio.isActive);
   station.outs.audio.write(pieceOf(...SECOND), { start: true });
-  await waitFor(node.outs.state, "listening");
+  await waitFor(node.outs.status, "listening");
   await link.remove();
-  await waitFor(node.outs.state, "idle", { withinMs: 5000 });
+  await waitFor(node.outs.status, "idle", { withinMs: 5000 });
   expect((await node.outs.text.get())!.startsWith("8000 100")).toBe(true);
 });
 
@@ -152,7 +152,7 @@ test("text is read aloud while it is written, only if somebody listens", async (
   await node.calls.say({ text: "Two." });
   await until(() => said.length === 3 && isOver());
   expect(said.slice(1)).toEqual(["One.", "Two."]);
-  await waitFor(node.outs.state, "idle");
+  await waitFor(node.outs.status, "idle");
 });
 
 test("it is sent only a little before it is heard, and can be interrupted", async () => {
@@ -248,11 +248,11 @@ test("another model goes on when one fails", async () => {
   expect(await node.outs.usedModel.get()).toBe("Mouth");
   // It cannot be said by any of them, and the rest is not lost for that.
   await node.calls.say({ text: "fail" });
-  await waitFor(node.outs.problem, "Mouth: It cannot say this");
+  await waitFor(node.outs.error, "Mouth: It cannot say this");
   await node.calls.say({ text: "Again." });
   await until(() => said.length === 2 && isOver());
   expect(said[1]).toBe("Again.");
-  await waitFor(node.outs.problem, "");
+  await waitFor(node.outs.error, "");
 });
 
 const sampleOf = (seconds: number) =>
@@ -328,12 +328,12 @@ test("without a model, the nodes say what to do", async () => {
   await user.link(station.outs.audio, ear.ins.audio);
   await until(() => station.outs.audio.isActive);
   station.outs.audio.write(pieceOf(...SECOND), { start: true, end: true });
-  await waitFor(ear.outs.problem, "No model can turn speech into text. A plugin for it must be approved in Administration");
+  await waitFor(ear.outs.error, "No model can turn speech into text. A plugin for it must be approved in Administration");
   const mouth = await user.create("TextToSpeech@1");
   listenTo(mouth.outs.audio);
   await Bun.sleep(50);
   await mouth.calls.say({ text: "Hello" });
-  await waitFor(mouth.outs.problem, "No model can turn text into speech. A plugin for it must be approved in Administration");
+  await waitFor(mouth.outs.error, "No model can turn text into speech. A plugin for it must be approved in Administration");
 });
 
 test("the nodes that a page made for itself are removed when the page is gone", async () => {

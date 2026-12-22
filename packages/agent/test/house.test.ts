@@ -135,7 +135,7 @@ test("flows are tools with their own name, if the rules let the agent use them",
     const tool = await flows.share("Tool@1", { key, name: key, internal: true, ins } as never);
     tool.calls.use.handle(({ text }) => {
       // It can be over before the one who uses it knows the id.
-      tool.events.finished.emit(text === "bad" ? { use: text, problem: "The flow failed" } : { use: text, text: `${text} done` });
+      tool.events.finished.emit(text === "bad" ? { use: text, error: "The flow failed" } : { use: text, text: `${text} done` });
       return { use: text };
     });
     return tool;
@@ -354,7 +354,7 @@ test("an agent gets the skills that were chosen for it, and people see which are
   const { broker, agent, session } = await setUp(act);
   const owner = connect(broker, "files");
   await owner.share("Skill@1", { key: "tea", name: "tea", outs: { folder: "/skills/tea" } });
-  await owner.share("Skill@1", { key: "bad", name: "bad", outs: { folder: "/skills/bad", problem: "It has no description" } });
+  await owner.share("Skill@1", { key: "bad", name: "bad", outs: { folder: "/skills/bad", error: "It has no description" } });
   agent.ins.skills.set(["files/tea", "files/bad", "files/gone", "files/tea"]);
   await session.calls.send({ text: "Tea?" });
   await waitFor(session.outs.answer, "ok");

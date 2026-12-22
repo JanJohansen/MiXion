@@ -92,7 +92,7 @@ function finish(event: Event): void {
   if (name) void change(moveFolder(all.value, path, above + name));
 }
 
-const STATUS = { stopped: "stopped", starting: "starts", running: "runs", problem: "runs with problems" };
+const STATUS = { stopped: "stopped", starting: "starts", running: "runs", error: "runs with errors" };
 </script>
 
 <template>
@@ -201,7 +201,7 @@ const STATUS = { stopped: "stopped", starting: "starts", running: "runs", proble
 .item .state.running {
   color: var(--good);
 }
-.item .state.problem {
+.item .state.error {
   color: var(--bad);
 }
 .selected {

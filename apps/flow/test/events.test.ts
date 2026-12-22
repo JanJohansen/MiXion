@@ -7,7 +7,7 @@ import { cleanUp, Setup, until } from "./helpers";
 
 afterEach(cleanUp);
 
-const problemsOf = async (flow: any) => flow.outs.problems.get();
+const problemsOf = async (flow: any) => flow.outs.errors.get();
 
 test("two buttons switch the same lamp, and a third sets its brightness", async () => {
   const setup = await Setup.start();

@@ -90,7 +90,7 @@ export class Flows {
       const key = newKey(name, (key) => this.#flows.has(key));
       const placed = withPlaces({ ...EMPTY_FLOW, ...draft }, this.world);
       const { id } = await this.hub.create("Flow@1", { key, name, ins: { draft: placed } });
-      return { flow: id, problems: checkFlow(placed, this.world) };
+      return { flow: id, errors: checkFlow(placed, this.world) };
     });
   }
 
@@ -163,7 +163,7 @@ class Flow {
     throw new MixionError("failed", "Somebody has changed the draft since it was read");
   }
 
-  async changeDraft(from: FlowContent, to: FlowContent): Promise<{ problems: Record<string, string> }> {
+  async changeDraft(from: FlowContent, to: FlowContent): Promise<{ errors: Record<string, string> }> {
     this.#requireSame(from);
     const { draft } = this;
     const { world } = this.flows;
@@ -179,18 +179,18 @@ class Flow {
     // As a patch, so that a node that somebody moves meanwhile stays where it was put.
     const change = diff(draft as Json, next as Json);
     if (change !== undefined) await this.object.ins.draft.patch(change as never);
-    return { problems: checkFlow(next, world) };
+    return { errors: checkFlow(next, world) };
   }
 
   async deploy({ by, asker }: { by: Identity; asker?: Asker }): Promise<void> {
     if (!asker) throw new MixionError("denied", "The flow server needs the permission `act`, to run flows for whoever deploys them");
     const draft = structuredClone(this.draft);
-    let problems = checkFlow(draft, this.flows.world);
-    const isRight = Object.keys(problems).length === 0;
-    if (isRight) problems = await findForbidden(draft, this.flows.world, asker);
-    if (Object.keys(problems).length > 0) {
+    let errors = checkFlow(draft, this.flows.world);
+    const isRight = Object.keys(errors).length === 0;
+    if (isRight) errors = await findForbidden(draft, this.flows.world, asker);
+    if (Object.keys(errors).length > 0) {
       this.publish();
-      const list = Object.entries(problems).map(([path, message]) => ({ path, message }));
+      const list = Object.entries(errors).map(([path, message]) => ({ path, message }));
       throw new MixionError(isRight ? "denied" : "invalid_value", "The flow cannot be deployed", list);
     }
     const { active, deployedBy, hasMandate } = this.object.outs;
@@ -224,14 +224,14 @@ class Flow {
     const { engine, world } = this.flows;
     const active = engine.problemsOf(this.key);
     const draft = world.isReady ? checkFlow(this.draft, world) : {};
-    const { status, problems } = this.object.outs;
-    problems.set({
+    const { status, errors } = this.object.outs;
+    errors.set({
       ...active,
       ...Object.fromEntries(Object.entries(draft).map(([place, text]) => [`draft.${place}`, text])),
     });
     if (!this.#isRunning) status.set("stopped");
     else if (!active) status.set("starting");
-    else status.set(Object.keys(active).length > 0 ? "problem" : "running");
+    else status.set(Object.keys(active).length > 0 ? "error" : "running");
   }
 }
 
@@ -252,13 +252,13 @@ async function findForbidden({ nodes = {}, links = {} }: FlowContent, world: Wor
       needs.push({ place: `links.${id}`, action: side === "from" ? "read" : actionFor(type, port), of, name: known.name });
     }
   }
-  const problems: Record<string, string> = {};
+  const errors: Record<string, string> = {};
   for (const action of new Set(needs.map(({ action }) => action))) {
     const wanted = needs.filter((need) => need.action === action);
     const allowed = await asker.may(action, [...new Set(wanted.map(({ of }) => of))]);
     for (const { place, of, name } of wanted) {
-      if (!allowed.has(of)) problems[place] ??= `Whoever deploys it needs the permission to ${action} ${name}`;
+      if (!allowed.has(of)) errors[place] ??= `Whoever deploys it needs the permission to ${action} ${name}`;
     }
   }
-  return problems;
+  return errors;
 }

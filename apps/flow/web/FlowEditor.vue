@@ -18,7 +18,7 @@ const { hub, around, flows, functions, sharedValues, folderOf, hasFolders, hasAg
 const { draft, isLoaded, problem, change, undo, redo, canUndo, canRedo } = useDraft(props.flow);
 const { value: active } = useValue<FlowContent>(props.flow.outs.active);
 const { value: status } = useValue(props.flow.outs.status);
-const { value: problems } = useValue<Record<string, string>>(props.flow.outs.problems);
+const { value: errors } = useValue<Record<string, string>>(props.flow.outs.errors);
 const { value: hasMandate } = useValue<boolean>(props.flow.outs.hasMandate);
 const { value: deployedBy } = useValue<{ client: string; agent?: string }>(props.flow.outs.deployedBy);
 const { value: autostart } = useValue<boolean>(props.flow.ins.autostart);
@@ -26,7 +26,7 @@ const { value: autostart } = useValue<boolean>(props.flow.ins.autostart);
 const isRunning = computed(() => status.value !== null && status.value !== "stopped");
 const isUpToDate = computed(() => isDeployed(draft.value, active.value));
 const isEmpty = computed(() => Object.keys(draft.value.nodes ?? {}).length === 0);
-const STATUS_TEXT = { stopped: "Stopped", starting: "Starting…", running: "Running", problem: "Runs with problems" };
+const STATUS_TEXT = { stopped: "Stopped", starting: "Starting…", running: "Running", error: "Runs with errors" };
 
 // --- What it is called, and where it is in the list ---
 
@@ -225,14 +225,14 @@ function show(place: string) {
       :draft
       :active
       :is-running
-      :problems="problems ?? {}"
+      :errors="errors ?? {}"
       :selection
       @change="edit"
       @select="selection = $event"
       @add="add"
       @message="message = $event"
     />
-    <Inspector class="inspector" :flow :draft :problems="problems ?? {}" :selection @change="edit" @remove="remove" @update="update">
+    <Inspector class="inspector" :flow :draft :errors="errors ?? {}" :selection @change="edit" @remove="remove" @update="update">
       <h2>Flow</h2>
       <label class="field">
         Name
@@ -265,10 +265,10 @@ function show(place: string) {
         {{ deployedBy.agent ? `the agent ${deployedBy.agent}` : deployedBy.client === hub.uid ? "this browser" : deployedBy.client }},
         and may do the same as that.
       </p>
-      <section v-if="problems && Object.keys(problems).length > 0">
+      <section v-if="errors && Object.keys(errors).length > 0">
         <h3>Problems</h3>
         <ul>
-          <li v-for="(text, place) in problems" :key="place">
+          <li v-for="(text, place) in errors" :key="place">
             <button type="button" class="quiet" @click="show(String(place))">
               {{ String(place).replace(/^(draft\.)?(nodes|links)\./, "") }}
             </button>
@@ -334,7 +334,7 @@ function show(place: string) {
 .status.running {
   color: var(--good);
 }
-.status.problem {
+.status.error {
   color: var(--bad);
 }
 .note {

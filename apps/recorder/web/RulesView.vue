@@ -90,7 +90,7 @@ const nameOf = (id: string) => objects.value.get(id)?.descriptor.name;
                 {{ status[name]!.ports === 1 ? "1 port" : `${status[name]!.ports} ports` }}, made by
                 {{ status[name]!.createdBy.client }}</template>
             </p>
-            <p v-if="status[name]?.problem" class="problem small">{{ status[name]!.problem }}</p>
+            <p v-if="status[name]?.error" class="problem small">{{ status[name]!.error }}</p>
           </div>
           <div class="chips">
             <button type="button" class="quiet" :disabled="!isOnline" @click="edit(String(name))">Change</button>

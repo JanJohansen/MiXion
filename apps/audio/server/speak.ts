@@ -144,17 +144,17 @@ class Speaker {
     while (this.#texts.length > 0) {
       const text = this.#texts[0]!;
       const { signal } = this.#control;
-      outs.state.set("working");
-      outs.problem.set("");
+      outs.status.set("working");
+      outs.error.set("");
       try {
         await this.#read(text, signal);
       } catch (error) {
-        if (!signal.aborted) outs.problem.set((error as Error).message);
+        if (!signal.aborted) outs.error.set((error as Error).message);
       }
       // `stop` has emptied the list, and something new may be in it.
       if (this.#texts[0] === text) this.#texts.shift();
     }
-    outs.state.set("idle");
+    outs.status.set("idle");
     events.finished.emit();
     this.#isWorking = false;
   }
@@ -190,7 +190,7 @@ class Speaker {
   /** Makes the speech and sends it at the same time, since making it is faster. */
   async #read(text: Text, signal: AbortSignal): Promise<void> {
     const player = new Player(this.node, signal, () => {
-      this.node.outs.state.set("speaking");
+      this.node.outs.status.set("speaking");
       this.node.outs.delay.set(Math.round(performance.now() - text.begun) / 1000);
     });
     const failed = new Set<string>();

@@ -64,7 +64,7 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
   const isWanted = () => mode() === "on" || (mode() === "auto" && isNeeded);
   const isReady = () => outs.status.value === "running" && !isEnding;
 
-  function show(status: "stopped" | "starting" | "running" | "failed", problem = "", found?: Found, outside = false) {
+  function show(status: "stopped" | "starting" | "running" | "error", problem = "", found?: Found, outside = false) {
     const isRunning = status === "running";
     // What takes long to load has not been idle meanwhile.
     if ((isRunning && outs.status.value !== "running") || found?.isBusy || found?.waiting) lastUsed = Date.now();
@@ -73,7 +73,7 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
     lastRequest = found?.lastRequest ?? null;
     outs.status.set(status);
     outs.outside.set(isRunning && outside);
-    outs.problem.set(problem);
+    outs.error.set(problem);
     outs.url.set(isRunning ? `${url}/v1` : "");
     outs.models.set(found?.models ?? {});
     outs.busy.set(found?.isBusy ?? false);
@@ -86,7 +86,7 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
     log(problem);
     // With "auto", the next question tries again.
     isNeeded = false;
-    show("failed", problem);
+    show("error", problem);
   }
 
   function start(): void {
@@ -182,7 +182,7 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
     }
     if (child) return false;
     // What went wrong is shown until it is tried again, or turned off.
-    if (outs.status.value === "failed" && mode() !== "off") return false;
+    if (outs.status.value === "error" && mode() !== "off") return false;
     if (!isWanted()) show("stopped");
     // It was somebody else's, and is gone.
     else start();
@@ -224,7 +224,7 @@ export async function startConnector(hub: Hub, options: ConnectorOptions): Promi
       lastUsed = Date.now();
       if (mode() === "off") throw new Error(TURNED_OFF);
       if (isReady()) return { isReady: true };
-      if (outs.status.value === "failed") throw new Error(outs.problem.value ?? "");
+      if (outs.status.value === "error") throw new Error(outs.error.value ?? "");
       if (isStopped || Date.now() > until) return { isReady: false };
       await Bun.sleep(50);
     }
