@@ -11,12 +11,12 @@ import FileForm from "./FileForm.vue";
 import FilesView from "./FilesView.vue";
 import { addressOf, describeAge, groupSessions, parseAddress } from "./logic";
 import NewView from "./NewView.vue";
-import OutsideItem from "./OutsideItem.vue";
-import OutsideView from "./OutsideView.vue";
+import McpClientItem from "./McpClientItem.vue";
+import McpClientView from "./McpClientView.vue";
 import { useChat } from "./store";
 import Workbench from "@mixion/ui/Workbench.vue";
 
-const { manager, isOnline, agents, outsideAgents } = useChat();
+const { manager, isOnline, agents, mcpClients } = useChat();
 const status = useStatus();
 const { value: sessions } = useValue(() => manager.value?.outs.sessions);
 
@@ -96,17 +96,17 @@ const BUSY = ["loading", "working"];
           <a :href="addressOf('agent')" class="item" :class="{ selected: isChosen('agent') }">New agent</a>
         </section>
         <section>
-          <h2>Outside agents</h2>
+          <h2>MCP clients</h2>
           <a
-            v-for="{ id, descriptor, object } in outsideAgents"
+            v-for="{ id, descriptor, object } in mcpClients"
             :key="id"
-            :href="addressOf('outside', id)"
+            :href="addressOf('mcp', id)"
             class="item"
-            :class="{ selected: isChosen('outside', id) }"
+            :class="{ selected: isChosen('mcp', id) }"
           >
-            <OutsideItem :name="descriptor.name" :agent="object as never" />
+            <McpClientItem :name="descriptor.name" :client="object as never" />
           </a>
-          <a :href="addressOf('outside')" class="item" :class="{ selected: isChosen('outside') }">New outside agent</a>
+          <a :href="addressOf('mcp')" class="item" :class="{ selected: isChosen('mcp') }">New MCP client</a>
         </section>
         <section>
           <a :href="addressOf('files')" class="item" :class="{ selected: ['files', 'file'].includes(address.page) }">
@@ -118,7 +118,7 @@ const BUSY = ["loading", "working"];
 
       <ConversationView v-if="address.page === 'session'" :id="address.id" :key="address.id" />
       <AgentForm v-else-if="address.page === 'agent'" :id="address.id" :key="`agent ${address.id}`" />
-      <OutsideView v-else-if="address.page === 'outside'" :id="address.id" :key="`outside ${address.id}`" />
+      <McpClientView v-else-if="address.page === 'mcp'" :id="address.id" :key="`mcp ${address.id}`" />
       <FilesView v-else-if="address.page === 'files'" />
       <FileForm v-else-if="address.page === 'file'" :id="address.id" :key="`file ${address.id}`" />
       <CleanUpView v-else-if="address.page === 'clean'" />

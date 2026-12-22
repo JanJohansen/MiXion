@@ -2,7 +2,7 @@
   "name": "@mixion/connector-pi",
   "version": "0.1.0",
   "private": true,
-  "description": "Runs AI agents with Pi, which can use the things in MiXion, files and commands",
+  "description": "Runs AI agents with Pi, which can use the objects in MiXion, files and commands",
   "type": "module",
   "homepage": "https://pi.dev",
   "dependencies": {

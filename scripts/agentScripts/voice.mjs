@@ -340,7 +340,7 @@ try {
     await sleep(500);
     await page.getByRole("button", { name: "Show all" }).click();
     await page.locator('[data-node="agent"] header').click();
-    await page.getByLabel("Selected").getByLabel(/model, provider/).selectOption({ index: 1 });
+    await page.getByLabel("Selected").getByLabel(/languageModel, provider/).selectOption({ index: 1 });
     await sleep(300);
     await page.getByRole("button", { name: "Deploy" }).click();
     await sleep(2500);

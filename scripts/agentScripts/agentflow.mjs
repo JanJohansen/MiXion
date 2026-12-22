@@ -33,7 +33,7 @@ try {
   await page.screenshot({ path: here + "/f1.png" });
   const choose = async (k) => { await page.locator(`[data-node="${k}"] header`).click(); await sleep(200); }, side = page.getByLabel("Selected");
   await choose(A); await page.screenshot({ path: here + "/f2.png" }); ok("agent settings:", (await side.locator(".field > span:first-child").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")).join(" | "));
-  await side.getByLabel("instructions").fill("Be short"); await page.keyboard.press("Tab"); const prov = side.getByLabel(/model, provider/); ok("provider control:", await prov.evaluate((e) => e.tagName + " " + [...(e.options ?? [])].map((o) => o.text).join(" / "))); await prov.selectOption({ index: 1 }); await sleep(200);
+  await side.getByLabel("instructions").fill("Be short"); await page.keyboard.press("Tab"); const prov = side.getByLabel(/languageModel, provider/); ok("provider control:", await prov.evaluate((e) => e.tagName + " " + [...(e.options ?? [])].map((o) => o.text).join(" / "))); await prov.selectOption({ index: 1 }); await sleep(200);
   await choose(T); await side.getByLabel("text").first().fill("Say good morning"); await page.keyboard.press("Tab"); await sleep(200);
   await page.getByRole("button", { name: "Deploy" }).click(); await sleep(2000); ok("problems:", (await page.locator(".problem").allInnerTexts()).join(" | ") || "none");
   await choose(T); await page.screenshot({ path: here + "/f3.png" }); await side.getByRole("button", { name: "Call" }).first().click(); await sleep(2000); ok("asked:", JSON.stringify(asked.at(-1)));

@@ -9,7 +9,7 @@ export type Message = ValueOf<SessionType["outs"]["messages"]["items"]>;
 export type Messages = Record<string, Message>;
 export type Use = ValueOf<SessionType["outs"]["uses"]["items"]>;
 export type Request = ValueOf<SessionType["outs"]["requests"]["items"]>;
-export type Rules = ValueOf<DefinitionOf<"Agent@1">["ins"]["tools"]>;
+export type Rules = ValueOf<DefinitionOf<"Agent@1">["ins"]["accessRules"]>;
 export interface Piece {
   message: string;
   part: "text" | "thinking";
@@ -131,16 +131,16 @@ export function modelChoices(providers: Provider[], current: Model | null): Mode
 export const isSameModel = (a: Model, b: Model) => a.provider === b.provider && (a.name ?? "") === (b.name ?? "");
 
 /** What an agent may do with everything in MiXion. "rules" if it has rules of its own, which are not shown here. */
-export type Things = "none" | "read" | "ask" | "use" | "rules";
+export type AccessChoice = "none" | "read" | "ask" | "use" | "rules";
 const ALL = "all";
-export function thingsOf(rules: Rules): Things {
+export function accessOf(rules: Rules): AccessChoice {
   const names = Object.keys(rules);
   if (names.length === 0) return "none";
   const { select = {}, access } = rules[ALL] ?? { access: "none" };
   const isForAll = !select.object && !select.type && Object.keys(select.labels ?? {}).length === 0;
   return names.length === 1 && rules[ALL] && isForAll ? access : "rules";
 }
-export const rulesFor = (things: Exclude<Things, "rules">): Rules => (things === "none" ? {} : { [ALL]: { access: things } });
+export const rulesFor = (access: Exclude<AccessChoice, "rules">): Rules => (access === "none" ? {} : { [ALL]: { access } });
 
 /** "#/session/plugin-basic/new-1" is the page "session", about an object. */
 export function parseAddress(hash: string): { page: string; id: string } {
@@ -162,7 +162,7 @@ export function describeAge(time: number, now: number): string {
   return days === 1 ? "1 day" : `${days} days`;
 }
 
-/** What to paste into a program, so that it can connect as an outside agent. */
+/** What to paste into a program, so that it can connect as an MCP client. */
 export const connectTexts = (url: string, token: string) => ({
   command: `claude mcp add --transport http mixion ${url} --header "Authorization: Bearer ${token}"`,
   json: JSON.stringify(

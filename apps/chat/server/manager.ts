@@ -9,7 +9,7 @@ const HOUR = 60 * 60 * 1000;
 const TOGETHER_MS = 100;
 
 export type Session = RemoteObject<DefinitionOf<"Session@1">>;
-type Asking = Session | RemoteObject<DefinitionOf<"OutsideAgent@1">>;
+type Asking = Session | RemoteObject<DefinitionOf<"McpClient@1">>;
 
 export interface Manager {
   /** Makes a conversation, without a question. `maySystem` is about whoever wants it. */
@@ -53,7 +53,7 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
   // Programs outside MiXion have no conversation here, but ask people too.
   const outside = new Map<string, () => void>();
   hub
-    .discover("OutsideAgent@1", { internal: true })
+    .discover("McpClient@1", { internal: true })
     .on("added", (agent) => outside.set(agent.id, watchRequests(agent)))
     .on("removed", ({ id }) => {
       outside.get(id)?.();
@@ -115,8 +115,8 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
 
   /** One that can use tools, if the agent may use something. Otherwise, the simplest. */
   const firstFor = async (agent: RemoteObject<DefinitionOf<"Agent@1">>) => {
-    const [tools, skills] = await Promise.all([agent.ins.tools.get(), agent.ins.skills.get()]);
-    const needsTools = Object.keys(tools ?? {}).length > 0 || (skills ?? []).length > 0;
+    const [accessRules, skills] = await Promise.all([agent.ins.accessRules.get(), agent.ins.skills.get()]);
+    const needsTools = Object.keys(accessRules ?? {}).length > 0 || (skills ?? []).length > 0;
     const online = harnesses.objects.filter(({ descriptor }) => descriptor.online);
     const fits = await Promise.all(online.map(async ({ outs }) => (await outs.usesTools.get()) === needsTools));
     return online.find((_, index) => fits[index]) ?? online[0];

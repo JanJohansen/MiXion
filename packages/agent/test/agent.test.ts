@@ -54,7 +54,7 @@ async function setUp({ program, folder, broker = new Broker({ onWarning: () => {
   const agent = await owner.share("Agent@1", {
     key: "agent",
     name: "Helper",
-    ins: { model: { provider: "models/server" }, instructions: "Be kind" },
+    ins: { languageModel: { provider: "models/server" }, instructions: "Be kind" },
   });
   const user = connect(broker, "user");
   const harness = connect(broker, "basic");
@@ -296,7 +296,7 @@ test("a conversation in a flow uses a changed agent from the next question", asy
 test("a model that the server does not have is an error", async () => {
   const { program } = manual();
   const { start, user } = await setUp({ program });
-  const model = user.object("owner/agent", "Agent@1").ins.model;
+  const model = user.object("owner/agent", "Agent@1").ins.languageModel;
   await model.set({ provider: "models/server", name: "huge" });
   const session = await start();
   await session.calls.send({ text: "one" });
@@ -384,7 +384,7 @@ test("pictures are kept as files, and only a model that can see gets them", asyn
   await waitFor(session.outs.state, "failed");
   await waitFor(session.outs.problem, "small cannot see pictures. Choose another model for the agent, or ask without them");
   expect(questions).toHaveLength(0);
-  await agent.ins.model.set({ provider: "models/server", name: "large" });
+  await agent.ins.languageModel.set({ provider: "models/server", name: "large" });
   await waitFor(session.outs.outdated, true);
   await session.calls.update();
   await session.calls.retry();

@@ -1,4 +1,4 @@
-// Asks people, for a conversation or an outside agent, and waits for their answers.
+// Asks people, for a conversation or an MCP client, and waits for their answers.
 
 import { MixionError } from "@mixion/core";
 import type { Caller } from "@mixion/sdk";

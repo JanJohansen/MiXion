@@ -57,7 +57,7 @@ async function setUp({ withHarness = true } = {}) {
   const startHarness = () => offerSessions(connect("one"), { name: "One", type: "one.Session", program });
   if (withHarness) await startHarness();
   const user = connect("user");
-  const agent = await user.create("Agent@1", { key: "helper", name: "Helper", ins: { model: { provider: "models/server" } } });
+  const agent = await user.create("Agent@1", { key: "helper", name: "Helper", ins: { languageModel: { provider: "models/server" } } });
   const node = (await user.create("AskAgent@1", { key: "house.ask", internal: true, ins: { agent: agent.id } })) as any;
   const answered: any[] = [];
   node.events.answered.subscribe((data: any) => answered.push(data));

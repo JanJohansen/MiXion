@@ -40,7 +40,7 @@
         "Harness",
         "Agent",
         "Session",
-        "OutsideAgent"
+        "McpClient"
       ],
       "use": [
         "Session"

@@ -1087,7 +1087,7 @@ export const STANDARD_TYPES = [
     tags: ["ai"],
     ins: {
       harness: { type: "ref", of: "Harness@1", setting: true, edit: true, description: "Without one, the first that fits" },
-      model: { ...MODEL, setting: true, edit: true },
+      languageModel: { ...MODEL, setting: true, edit: true },
       instructions: { type: "string", default: "", setting: true, edit: true, description: "What it is, and how it should answer" },
       thinking: {
         type: "string",
@@ -1104,7 +1104,7 @@ export const STANDARD_TYPES = [
         edit: true,
         description: "Which answers Chat reads aloud: those to what somebody has said, all of them, or none",
       },
-      tools: { ...RULES, default: {}, setting: true, edit: true, description: "What it may do with other objects. Nothing from the start" },
+      accessRules: { ...RULES, default: {}, setting: true, edit: true, description: "What it may do with other objects. Nothing from the start" },
       ownTools: {
         type: "enum",
         options: ["off", "ask"],
@@ -1196,13 +1196,13 @@ export const STANDARD_TYPES = [
     },
   },
   {
-    name: "OutsideAgent",
+    name: "McpClient",
     version: 1,
     description: "A program outside MiXion with an AI agent that may use objects here, such as Claude Code",
     icon: "plugs-connected",
     tags: ["ai"],
     ins: {
-      tools: {
+      accessRules: {
         ...RULES,
         default: { all: { access: "read" } },
         setting: true,
@@ -1499,7 +1499,7 @@ export const STANDARD_TYPES = [
     events: {
       started: { data: { session: "string" } },
       finished: { data: { session: "string", text: "string" } },
-      needsPerson: { description: "A conversation or an outside agent waits for an answer to a request", data: { session: "string", title: "string" } },
+      needsPerson: { description: "A conversation or an MCP client waits for an answer to a request", data: { session: "string", title: "string" } },
     },
     calls: {
       start: {

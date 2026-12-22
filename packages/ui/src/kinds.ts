@@ -27,7 +27,7 @@ const BY_CATEGORY: Record<string, Kind> = {
 };
 
 /** Nobody offers to make these, or only for some of them. */
-const AI = ["ModelProvider@1", "SpeechModel@1", "Voice@1", "Voices@1", "Harness@1", "Agent@1", "Session@1", "Instructions@1", "Skill@1", "AgentFiles@1", "OutsideAgent@1", "SessionManager@1"];
+const AI = ["ModelProvider@1", "SpeechModel@1", "Voice@1", "Voices@1", "Harness@1", "Agent@1", "Session@1", "Instructions@1", "Skill@1", "AgentFiles@1", "McpClient@1", "SessionManager@1"];
 
 /** `category` is that of the offer to make one, if there is such an offer. */
 export function kindOf(type: Pick<ResolvedType, "id" | "lineage"> | undefined, category?: string): Kind {

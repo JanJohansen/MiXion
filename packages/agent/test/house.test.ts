@@ -199,7 +199,7 @@ async function setUp(act: (question: Question) => Promise<void>, { usesTools = t
   const provider = await models.share("ModelProvider@1", { key: "server", outs: { url: "http://x/v1", models: { small: { name: "Small" } } } });
   provider.calls.prepare.handle(() => ({ isReady: true }));
   const owner = connect(broker, "owner");
-  const agent = await owner.share("Agent@1", { key: "agent", name: "Helper", ins: { model: { provider: "models/server" }, ...ins } });
+  const agent = await owner.share("Agent@1", { key: "agent", name: "Helper", ins: { languageModel: { provider: "models/server" }, ...ins } });
   const harness = connect(broker, "pi");
   const forgotten: string[] = [];
   const program = { open: () => ({ ask: act }), forget: (key: string) => void forgotten.push(key) };
@@ -228,7 +228,7 @@ test("uses of tools are shown among the messages", async () => {
       answer.tool("slow", {});
       answer.text("It is on.");
     },
-    { ins: { tools: { all: { access: "use" } } } },
+    { ins: { accessRules: { all: { access: "use" } } } },
   );
   await session.calls.send({ text: "Light, please" });
   await waitFor(session.outs.answer, "It is on.");
@@ -339,9 +339,9 @@ test("an agent that does not ask is only for those who may let it", async () => 
 });
 
 test("a harness without tools does not pretend, and what was saved is forgotten with the conversation", async () => {
-  const { session, user, forgotten } = await setUp(async () => {}, { usesTools: false, ins: { tools: { all: { access: "read" } } } });
+  const { session, user, forgotten } = await setUp(async () => {}, { usesTools: false, ins: { accessRules: { all: { access: "read" } } } });
   await session.calls.send({ text: "Light" });
-  await waitFor(session.outs.problem, "Helper may use things in MiXion, but what runs this conversation cannot. Start a new conversation");
+  await waitFor(session.outs.problem, "Helper may use objects in MiXion, but what runs this conversation cannot. Start a new conversation");
   await user.removeObject(session.id);
   expect(forgotten).toEqual([]);
   await Bun.sleep(2200);
@@ -384,7 +384,7 @@ const trial = (results: string[], name: string, args: Record<string, unknown>) =
   results.push(await tool.run(args, allow).catch((error) => error.message));
   answer.text("ok");
 };
-const USE = { ins: { tools: { all: { access: "use" } } } };
+const USE = { ins: { accessRules: { all: { access: "use" } } } };
 
 test("an agent can change a dashboard for somebody who may, after asking, and for nobody else", async () => {
   const results: string[] = [];

@@ -33,9 +33,9 @@ export function useChat() {
     providers: ofType("ModelProvider@1"),
     instructions: ofType("Instructions@1"),
     skills: ofType("Skill@1"),
-    outsideAgents: ofType("OutsideAgent@1"),
+    mcpClients: ofType("McpClient@1"),
     /** The plugin for them runs. */
-    hasOutside: computed(() => [...offers.value.values()].some(({ type }) => type === "OutsideAgent@1")),
+    hasMcpClients: computed(() => [...offers.value.values()].some(({ type }) => type === "McpClient@1")),
     /** Only somebody with the permission `code` can see it. */
     functions: computed(
       () =>
@@ -69,14 +69,14 @@ export function useAgent(id: () => string | null | undefined) {
   const has = useHas(id);
   const agent = computed(() => objects.value.get(id() ?? "")?.object as RemoteObject<DefinitionOf<"Agent@1">> | undefined);
   return {
-    model: useValue(() => agent.value?.ins.model).value,
+    model: useValue(() => agent.value?.ins.languageModel).value,
     thinking: useValue(() => (has("ins", "thinking") ? agent.value?.ins.thinking : undefined)).value,
     readAloud: useValue(() => (has("ins", "readAloud") ? agent.value?.ins.readAloud : undefined)).value,
   };
 }
 
-/** The token of an outside agent that was just made. It is told only once, so it is shown until the page is left. */
-export const madeToken = shallowRef<{ agent: string; token: string } | null>(null);
+/** The token of an MCP client that was just made. It is told only once, so it is shown until the page is left. */
+export const madeToken = shallowRef<{ client: string; token: string } | null>(null);
 
 const LATEST = "mixion-chat-agent";
 /** The agent that was used last in this browser. */

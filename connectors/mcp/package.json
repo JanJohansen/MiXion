@@ -2,7 +2,7 @@
   "name": "@mixion/connector-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "Lets AI agents outside MiXion, such as Claude Code, use the things in it, within rules for each of them",
+  "description": "Lets AI agents outside MiXion, such as Claude Code, use the objects in it, within access rules for each of them",
   "type": "module",
   "homepage": "https://modelcontextprotocol.io",
   "dependencies": {
@@ -16,11 +16,11 @@
   },
   "mixion": {
     "api": 1,
-    "title": "Outside agents (MCP)",
+    "title": "MCP clients",
     "icon": "./icon.svg",
     "server": "./index.ts",
     "permissions": {
-      "share": ["OutsideAgent"],
+      "share": ["McpClient"],
       "read": ["*"],
       "use": ["*"]
     },

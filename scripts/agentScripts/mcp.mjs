@@ -1,4 +1,4 @@
-// A program outside MiXion that uses the things in it over MCP: Pi, started by itself, as Claude Code would be.
+// A program outside MiXion that uses the objects in it over MCP: Pi, started by itself, as Claude Code would be.
 // Its model is pretended, unless MODEL_URL is given.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -42,7 +42,7 @@ const stage = await import("./stage.mjs");
 const { CHAT, data, play, restart, sleep } = stage;
 const ok = (...texts) => console.log("ok  ", ...texts);
 
-const home = `${data}/outside-pi`;
+const home = `${data}/mcp-pi`;
 const pi = `${root}/connectors/pi/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js`;
 const env = { ...process.env, PI_CODING_AGENT_DIR: home, PI_OFFLINE: "1" };
 let model = "";
@@ -71,14 +71,14 @@ const QUESTION = "Turn on the garden lamp with the tools of mixion. Answer in on
 await play(async () => {
   const { page } = stage;
   page.on("dialog", (dialog) => dialog.accept());
-  const picture = (name) => page.screenshot({ path: `${here}/outside-${name}.png`, fullPage: true });
+  const picture = (name) => page.screenshot({ path: `${here}/mcp-${name}.png`, fullPage: true });
   const open = async (place) => {
     await page.goto(`${CHAT}#/${place}`);
     await sleep(700);
   };
-  const things = page.getByLabel("Things in MiXion");
+  const access = page.getByLabel("Access rules");
 
-  await open("outside");
+  await open("mcp");
   ok("before it is approved:", await page.locator("main .warn").innerText(), "| can create:", await page.getByRole("button", { name: "Create" }).isEnabled());
   await page.goto("http://localhost:7498/");
   await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Administration" }).click();
@@ -91,9 +91,9 @@ await play(async () => {
   await card.getByRole("button", { name: /^Save/ }).click();
   await sleep(4000);
 
-  await open("outside");
-  await page.getByLabel("Name").fill("Pi outside");
-  ok("from the start:", await things.inputValue());
+  await open("mcp");
+  await page.getByLabel("Name").fill("Pi as a client");
+  ok("from the start:", await access.inputValue());
   await page.getByRole("button", { name: "Create" }).click();
   await page.getByRole("heading", { name: "Connect the program" }).waitFor();
   const [command, json] = await page.locator("pre").allInnerTexts();
@@ -105,7 +105,7 @@ await play(async () => {
   // --- It may only read, until somebody says yes ---
   await part("asking", async () => {
     ok("reading only:", await startPi(QUESTION).done, "| lamp:", lamp());
-    await things.selectOption("ask");
+    await access.selectOption("ask");
     await sleep(500);
     const asking = startPi(QUESTION);
     const request = page.locator(".request");
@@ -138,10 +138,10 @@ await play(async () => {
   await part("token", async () => {
     await page.goto(program);
     await sleep(700);
-    await things.selectOption("use");
+    await access.selectOption("use");
     await sleep(2500); // Until the hub has saved it.
     await restart();
-    ok("after a restart:", await startPi(QUESTION).done, "| things:", await things.inputValue());
+    ok("after a restart:", await startPi(QUESTION).done, "| access:", await access.inputValue());
     await page.getByRole("button", { name: "New token" }).click();
     await page.getByRole("heading", { name: "Connect the program" }).waitFor();
     const list = () => spawnSync("node", [pi, "mcp", "list"], { cwd: home, env, encoding: "utf8" }).stdout.replace(/\s+/g, " ").slice(0, 300);

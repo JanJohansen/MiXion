@@ -10,7 +10,7 @@ import { type FlowTool, FlowTools } from "./flow-tools";
 import type { AgentTool, Allow } from "./program";
 
 /** The rules of an agent, by their names. */
-export type Rules = ValueOf<DefinitionOf<"Agent@1">["ins"]["tools"]>;
+export type Rules = ValueOf<DefinitionOf<"Agent@1">["ins"]["accessRules"]>;
 type Access = Rules[string]["access"];
 
 /**

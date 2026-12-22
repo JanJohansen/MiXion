@@ -1,46 +1,46 @@
 <script setup lang="ts">
-// A program outside MiXion that may use the things in it (DESIGN 14.10): what it may do, and what it has done.
+// A program outside MiXion that may use objects in it (DESIGN 14.10): what it may do, and what it has done.
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { useHub, useValue } from "@mixion/sdk/vue";
 import { computed, onScopeDispose, ref } from "vue";
+import AccessSelect from "./AccessSelect.vue";
 import CopyText from "./CopyText.vue";
-import { addressOf, connectTexts, describeAge, rulesFor, type Things, thingsOf } from "./logic";
+import { type AccessChoice, accessOf, addressOf, connectTexts, describeAge, rulesFor } from "./logic";
 import RequestView from "./RequestView.vue";
 import { madeToken, useChat } from "./store";
-import ThingsSelect from "./ThingsSelect.vue";
 import ToolView from "./ToolView.vue";
 
 const { id } = defineProps<{ id: string }>();
-const { objects, hasOutside } = useChat();
+const { objects, hasMcpClients } = useChat();
 const hub = useHub();
 const item = computed(() => objects.value.get(id));
 const isOnline = computed(() => item.value?.descriptor.online ?? false);
-const agent = computed(() => item.value?.object as RemoteObject<DefinitionOf<"OutsideAgent@1">> | undefined);
+const client = computed(() => item.value?.object as RemoteObject<DefinitionOf<"McpClient@1">> | undefined);
 
-const { value: tools } = useValue(() => agent.value?.ins.tools);
-const { value: url } = useValue(() => agent.value?.outs.url);
-const { value: hasToken } = useValue(() => agent.value?.outs.hasToken);
-const { value: program } = useValue(() => agent.value?.outs.program);
-const { value: lastUsed } = useValue(() => agent.value?.outs.lastUsed);
-const { value: requests } = useValue(() => agent.value?.outs.requests);
-const { value: uses } = useValue(() => agent.value?.outs.uses);
+const { value: accessRules } = useValue(() => client.value?.ins.accessRules);
+const { value: url } = useValue(() => client.value?.outs.url);
+const { value: hasToken } = useValue(() => client.value?.outs.hasToken);
+const { value: program } = useValue(() => client.value?.outs.program);
+const { value: lastUsed } = useValue(() => client.value?.outs.lastUsed);
+const { value: requests } = useValue(() => client.value?.outs.requests);
+const { value: uses } = useValue(() => client.value?.outs.uses);
 const latest = computed(() => Object.entries(uses.value ?? {}).reverse());
 
 const name = ref("");
-const newThings = ref<Things>("read");
-const things = computed<Things>({
-  get: () => (id ? thingsOf(tools.value ?? {}) : newThings.value),
+const newAccess = ref<AccessChoice>("read");
+const access = computed<AccessChoice>({
+  get: () => (id ? accessOf(accessRules.value ?? {}) : newAccess.value),
   set: (value) => {
-    if (!id) newThings.value = value;
-    else if (value !== "rules") void attempt(() => agent.value!.ins.tools.set(rulesFor(value)));
+    if (!id) newAccess.value = value;
+    else if (value !== "rules") void attempt(() => client.value!.ins.accessRules.set(rulesFor(value)));
   },
 });
 
 const texts = computed(() =>
-  madeToken.value?.agent === id && url.value ? connectTexts(url.value, madeToken.value.token) : null,
+  madeToken.value?.client === id && url.value ? connectTexts(url.value, madeToken.value.token) : null,
 );
 onScopeDispose(() => {
-  if (madeToken.value?.agent === id) madeToken.value = null;
+  if (madeToken.value?.client === id) madeToken.value = null;
 });
 
 const problem = ref("");
@@ -56,27 +56,27 @@ async function attempt(action: () => Promise<unknown>) {
     isBusy.value = false;
   }
 }
-async function makeToken(made: RemoteObject<DefinitionOf<"OutsideAgent@1">>) {
+async function makeToken(made: RemoteObject<DefinitionOf<"McpClient@1">>) {
   const { token } = await made.calls.newToken();
-  madeToken.value = { agent: made.id, token };
+  madeToken.value = { client: made.id, token };
 }
 const create = () =>
   attempt(async () => {
-    const ins = { tools: newThings.value === "rules" ? {} : rulesFor(newThings.value) };
-    const made = await hub.create("OutsideAgent@1", { name: name.value.trim() || "Outside agent", ins });
+    const ins = { accessRules: newAccess.value === "rules" ? {} : rulesFor(newAccess.value) };
+    const made = await hub.create("McpClient@1", { name: name.value.trim() || "MCP client", ins });
     await makeToken(made);
-    location.hash = addressOf("outside", made.id);
+    location.hash = addressOf("mcp", made.id);
   });
 function renewToken() {
   if (hasToken.value && !confirm("Make a new token? The program cannot connect until it has the new one.")) return;
-  void attempt(() => makeToken(agent.value!));
+  void attempt(() => makeToken(client.value!));
 }
 function rename() {
   const name = prompt("Name", item.value?.descriptor.name)?.trim();
-  if (name) void attempt(() => agent.value!.calls.rename({ name }));
+  if (name) void attempt(() => client.value!.calls.rename({ name }));
 }
 function remove() {
-  if (!confirm("Remove this outside agent? The program can then not connect any more.")) return;
+  if (!confirm("Remove this MCP client? The program can then not connect any more.")) return;
   void attempt(async () => {
     await hub.removeObject(id);
     location.hash = addressOf("new");
@@ -86,28 +86,28 @@ function remove() {
 
 <template>
   <form v-if="!id" class="page" @submit.prevent="create">
-    <h1>New outside agent</h1>
+    <h1>New MCP client</h1>
     <p>
-      A program with an AI agent of its own, such as Claude Code, can use the things in MiXion. It connects with MCP,
+      A program with an AI agent of its own, such as Claude Code, can use the objects in MiXion. It connects with MCP,
       and must run on the same machine as MiXion.
     </p>
-    <p v-if="!hasOutside" class="warn">Approve “Outside agents (MCP)” in Administration first.</p>
+    <p v-if="!hasMcpClients" class="warn">Approve “MCP clients” in Administration first.</p>
     <label>
       <b>Name</b>
       <input v-model="name" type="text" placeholder="Claude Code" />
     </label>
     <label>
-      <b>Things in MiXion</b>
-      <ThingsSelect v-model="things" :has-rules="false" />
+      <b>Access rules</b>
+      <AccessSelect v-model="access" :has-rules="false" />
       <small class="dim">Such as lamps and sensors. You can change it later, while the program is connected.</small>
     </label>
     <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
     <div class="chips">
-      <button type="submit" class="main" :disabled="!hasOutside || isBusy">Create</button>
+      <button type="submit" class="main" :disabled="!hasMcpClients || isBusy">Create</button>
     </div>
   </form>
 
-  <p v-else-if="!item" class="page dim">This outside agent is not there.</p>
+  <p v-else-if="!item" class="page dim">This MCP client is not there.</p>
 
   <article v-else class="page">
     <header>
@@ -125,14 +125,14 @@ function remove() {
         v-for="(request, key) in requests ?? {}"
         :key="key"
         :request
-        :reply="(answer) => agent!.calls.reply({ request: String(key), answer })"
+        :reply="(answer) => client!.calls.reply({ request: String(key), answer })"
       />
     </template>
 
     <section v-if="texts" class="panel" aria-label="Token">
       <h2>Connect the program</h2>
       <p>
-        These have the token, which is shown <b>only now</b>. Whoever has it can do what this agent may, so keep it
+        These have the token, which is shown <b>only now</b>. Whoever has it can do what this MCP client may, so keep it
         secret.
       </p>
       <CopyText label="Claude Code: run this command" :text="texts.command" />
@@ -140,8 +140,8 @@ function remove() {
     </section>
 
     <label>
-      <b>Things in MiXion</b>
-      <ThingsSelect v-model="things" :has-rules="things === 'rules'" :disabled="!isOnline || isBusy" />
+      <b>Access rules</b>
+      <AccessSelect v-model="access" :has-rules="access === 'rules'" :disabled="!isOnline || isBusy" />
       <small class="dim">
         Such as lamps and sensors. It is used at once. It can never use agents, conversations, flows or the
         administration.

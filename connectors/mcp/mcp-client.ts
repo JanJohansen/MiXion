@@ -7,11 +7,11 @@ import { createMcpHandler, type McpHttpHandler, Server } from "@modelcontextprot
 const MOST_USES = 100;
 /** All tools are always listed, since many programs ask for the list only once. The rules decide what they do. Flows can come and go. */
 const EVERYTHING: Rules = { all: { select: {}, access: "use" } };
-const CLIENT = "io.modelcontextprotocol/clientInfo";
+const CLIENT_INFO = "io.modelcontextprotocol/clientInfo";
 
-interface OutsiderOptions {
+interface McpClientOptions {
   hub: Hub;
-  node: OwnedObject<DefinitionOf<"OutsideAgent@1">>;
+  node: OwnedObject<DefinitionOf<"McpClient@1">>;
   house: House;
   progressMs: number;
 }
@@ -25,7 +25,7 @@ interface Call {
   progress(step: number): void;
 }
 
-export class Outsider {
+export class McpClient {
   readonly #people: People;
   readonly #handler: McpHttpHandler;
   /** Ends everything that is being done. */
@@ -34,7 +34,7 @@ export class Outsider {
   readonly #running = new Map<AbortController, unknown>();
   #isClosed = false;
 
-  constructor(readonly options: OutsiderOptions) {
+  constructor(readonly options: McpClientOptions) {
     const { hub, node } = options;
     const { outs, calls } = node;
     this.#people = new People({
@@ -46,7 +46,7 @@ export class Outsider {
       onerror: (error) => hub.onWarning(`${node.id}: ${error.message}`),
     });
     calls.reply.handle((given, caller) => this.#people.reply(given, caller));
-    calls.rename.handle(({ name }) => node.rename({ name: name.trim() || "Outside agent" }));
+    calls.rename.handle(({ name }) => node.rename({ name: name.trim() || "MCP client" }));
     // What was being done when this program ended.
     for (const [id, { state }] of Object.entries(outs.uses.value ?? {})) {
       if (state === "running") outs.uses.patch({ [id]: { state: "failed", output: "MiXion was restarted" } });
@@ -126,10 +126,10 @@ export class Outsider {
     });
     try {
       // The rules may have been changed since the last time.
-      const tool = house.tools((ins.tools.value ?? {}) as Rules).find((tool) => tool.name === name);
+      const tool = house.tools((ins.accessRules.value ?? {}) as Rules).find((tool) => tool.name === name);
       if (!tool) {
         const may = about.isChange ? "You may not change anything" : "You may not use anything";
-        throw new Error(`${may}. A person can allow it in MiXion, in Chat, under Outside agents`);
+        throw new Error(`${may}. A person can allow it in MiXion, in Chat, under MCP clients`);
       }
       const text = await tool.run(args, allow);
       end("done", text);
@@ -177,7 +177,7 @@ export class Outsider {
   /** Programs tell it when they connect, or with each request in the newer version of MCP. */
   #learnName(body: unknown): void {
     const { method, params } = (body ?? {}) as { method?: string; params?: { clientInfo?: unknown; _meta?: Record<string, unknown> } };
-    const about = (method === "initialize" ? params?.clientInfo : params?._meta?.[CLIENT]) as Record<string, unknown> | undefined;
+    const about = (method === "initialize" ? params?.clientInfo : params?._meta?.[CLIENT_INFO]) as Record<string, unknown> | undefined;
     if (typeof about?.name !== "string") return;
     const name = [about.title ?? about.name, about.version].filter((part) => typeof part === "string").join(" ").slice(0, 100);
     if (name !== this.options.node.outs.program.value) this.options.node.outs.program.set(name);

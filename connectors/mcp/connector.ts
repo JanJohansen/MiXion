@@ -3,7 +3,7 @@
 
 import { House } from "@mixion/agent";
 import type { Hub } from "@mixion/sdk";
-import { Outsider } from "./outsider";
+import { McpClient } from "./mcp-client";
 import { Tokens } from "./tokens";
 
 export interface ConnectorOptions {
@@ -29,7 +29,7 @@ const refuse = (status: number, error: string, headers = {}) => Response.json({ 
 
 export async function startConnector(hub: Hub, { folder, port, progressMs = 15_000 }: ConnectorOptions) {
   const tokens = new Tokens(folder);
-  const outsiders = new Map<string, Outsider>();
+  const clients = new Map<string, McpClient>();
   const house = new House(hub);
   await house.ready();
 
@@ -44,9 +44,9 @@ export async function startConnector(hub: Hub, { folder, port, progressMs = 15_0
       if (!isHere(headers.get("host") ?? "") || !isFromHere(headers.get("origin"))) return refuse(403, "Only programs on this machine can connect");
       if (new URL(request.url).pathname !== "/mcp") return refuse(404, "There is nothing here. The address ends with /mcp");
       const token = /^Bearer (.+)$/i.exec(headers.get("authorization") ?? "")?.[1]?.trim() ?? "";
-      const outsider = outsiders.get(tokens.find(token) ?? "");
-      if (!outsider) {
-        const help = "The token is missing or not valid. Make a new one in MiXion, in Chat, under Outside agents";
+      const client = clients.get(tokens.find(token) ?? "");
+      if (!client) {
+        const help = "The token is missing or not valid. Make a new one in MiXion, in Chat, under MCP clients";
         return refuse(401, help, { "www-authenticate": "Bearer" });
       }
       let body: unknown;
@@ -57,38 +57,38 @@ export async function startConnector(hub: Hub, { folder, port, progressMs = 15_0
           return refuse(400, "This is not JSON");
         }
       }
-      return outsider.handle(request, body);
+      return client.handle(request, body);
     },
   });
   const url = `http://127.0.0.1:${server.port}/mcp`;
 
   // The earlier ones have come back when this is done.
-  await hub.offer("OutsideAgent@1", { label: "Outside agent", category: "AI", persist: true }, (node) => {
+  await hub.offer("McpClient@1", { label: "MCP client", category: "AI", persist: true }, (node) => {
     const key = node.id.slice(node.id.indexOf("/") + 1);
-    const outsider = new Outsider({ hub, node, house, progressMs });
-    outsiders.set(key, outsider);
+    const client = new McpClient({ hub, node, house, progressMs });
+    clients.set(key, client);
     node.outs.url.set(url);
     // A new one with the name of one that was removed must not get its token.
     if (!node.outs.hasToken.value) tokens.remove(key);
     node.outs.hasToken.set(tokens.has(key));
     node.calls.newToken.handle(() => {
       const token = tokens.make(key);
-      outsider.stop(); // What began with the old one.
+      client.stop(); // What began with the old one.
       node.outs.hasToken.set(true);
       return { token };
     });
     return () => {
-      outsiders.delete(key);
+      clients.delete(key);
       tokens.remove(key);
-      outsider.close();
+      client.close();
     };
   });
-  tokens.keepOnly([...outsiders.keys()]);
+  tokens.keepOnly([...clients.keys()]);
 
   return {
     url,
     stop() {
-      for (const outsider of outsiders.values()) outsider.close();
+      for (const client of clients.values()) client.close();
       return server.stop(true);
     },
   };

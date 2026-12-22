@@ -12,7 +12,7 @@ import {
   nameOfLevel,
   parseAddress,
   rulesFor,
-  thingsOf,
+  accessOf,
   usualLevel,
 } from "../web/logic";
 import { toHtml } from "../web/markdown";
@@ -98,9 +98,9 @@ test("an answer cannot bring HTML, scripts or pictures", () => {
 });
 
 test("what an agent may do is shown as one choice, unless it has rules of its own", () => {
-  for (const things of ["none", "read", "ask", "use"] as const) expect(thingsOf(rulesFor(things))).toBe(things);
-  expect(thingsOf({ all: { select: {}, access: "ask" } })).toBe("ask");
-  expect(thingsOf({ all: { access: "use" }, locks: { select: { type: "DoorLock" }, access: "none" } })).toBe("rules");
-  expect(thingsOf({ all: { select: { type: "Lamp" }, access: "use" } })).toBe("rules");
-  expect(thingsOf({ lamps: { access: "use" } })).toBe("rules");
+  for (const access of ["none", "read", "ask", "use"] as const) expect(accessOf(rulesFor(access))).toBe(access);
+  expect(accessOf({ all: { select: {}, access: "ask" } })).toBe("ask");
+  expect(accessOf({ all: { access: "use" }, locks: { select: { type: "DoorLock" }, access: "none" } })).toBe("rules");
+  expect(accessOf({ all: { select: { type: "Lamp" }, access: "use" } })).toBe("rules");
+  expect(accessOf({ lamps: { access: "use" } })).toBe("rules");
 });

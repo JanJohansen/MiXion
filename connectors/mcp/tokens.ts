@@ -1,4 +1,4 @@
-// The tokens of outside agents. Only their hashes are kept, so nobody can read a token here.
+// The tokens of MCP clients. Only their hashes are kept, so nobody can read a token here.
 
 import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -9,7 +9,7 @@ const hashOf = (token: string) => createHash("sha256").update(token).digest("hex
 
 export class Tokens {
   readonly #file: string;
-  /** By the key of the agent. */
+  /** By the key of the MCP client. */
   readonly #hashes: Map<string, string>;
 
   constructor(folder: string) {
@@ -18,7 +18,7 @@ export class Tokens {
     this.#hashes = new Map(Object.entries(read(this.#file)));
   }
 
-  /** The key of the agent that has this token. */
+  /** The key of the MCP client that has this token. */
   find(token: string): string | undefined {
     if (!token) return undefined;
     const hash = hashOf(token);

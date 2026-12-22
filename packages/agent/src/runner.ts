@@ -294,11 +294,11 @@ export class SessionRunner {
       const asker = person?.through(agent ?? "");
       const { rules, flows, missing, ...access } = await this.agents.readAccess(agent);
       // An agent that lacks its tools may pretend that it used them.
-      const uses = Object.keys(rules).length > 0 || flows !== "off" ? "things in MiXion" : access.skills.length > 0 ? "skills" : "";
+      const uses = Object.keys(rules).length > 0 || flows !== "off" ? "objects in MiXion" : access.skills.length > 0 ? "skills" : "";
       if (!this.house && uses) {
         throw new Error(`${definition.name} may use ${uses}, but what runs this conversation cannot. Start a new conversation`);
       }
-      if (this.house && uses === "things in MiXion" && !asker) {
+      if (this.house && uses === "objects in MiXion" && !asker) {
         throw new Error("MiXion was restarted before this was answered, and the agent only acts for somebody who asks. Ask again");
       }
       const mode = asker && this.#flows ? await this.#flows.modeFor(flows, asker) : flows;

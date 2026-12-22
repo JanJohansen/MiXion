@@ -111,8 +111,8 @@ class Asker {
 
   async #usesThings(id: string): Promise<boolean> {
     const { ins } = this.hub.object(id, "Agent@1");
-    const [tools, flows] = await Promise.all([ins.tools.get(), ins.flows.get()]);
-    return Object.keys(tools ?? {}).length > 0 || (flows ?? "off") !== "off";
+    const [accessRules, flows] = await Promise.all([ins.accessRules.get(), ins.flows.get()]);
+    return Object.keys(accessRules ?? {}).length > 0 || (flows ?? "off") !== "off";
   }
 
   async #agent(): Promise<string> {

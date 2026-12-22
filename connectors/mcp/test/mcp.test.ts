@@ -43,7 +43,7 @@ async function setUp() {
   lamp.ins.on.onChange((on) => lamp.outs.on.set(on));
   const user = connect("user");
   const make = async (name = "Laptop", ins = {}) => {
-    const agent = await user.create("OutsideAgent@1", { name, ins });
+    const agent = await user.create("McpClient@1", { name, ins });
     const { token } = await agent.calls.newToken();
     return { agent, token };
   };
@@ -77,10 +77,10 @@ for (const mode of ["legacy", "auto"] as const) {
     expect(lamp.outs.on.value).toBe(false);
 
     // Without connecting again.
-    await agent.ins.tools.set({ all: { access: "use" } });
+    await agent.ins.accessRules.set({ all: { access: "use" } });
     expect(await use("mixion_set", SET)).toStartWith("Done.");
     expect(lamp.outs.on.value).toBe(true);
-    await agent.ins.tools.set({});
+    await agent.ins.accessRules.set({});
     expect(await use("mixion_find", {})).toStartWith("ERROR You may not use anything");
 
     expect(await agent.outs.program.get()).toBe("tester 3");
@@ -96,7 +96,7 @@ for (const mode of ["legacy", "auto"] as const) {
 
 test("a person is asked, while the program hears that it must wait", async () => {
   const { connector, make, lamp } = await setUp();
-  const { agent, token } = await make("Laptop", { tools: { all: { access: "ask" } } });
+  const { agent, token } = await make("Laptop", { accessRules: { all: { access: "ask" } } });
   const { use } = await connectTo(connector.url, token);
   const requests = async () => Object.entries((await agent.outs.requests.get()) ?? {});
   let heard = 0;
@@ -122,7 +122,7 @@ test("a person is asked, while the program hears that it must wait", async () =>
 
 test("when a program gives up, nobody is asked any more and nothing is done", async () => {
   const { connector, make, lamp } = await setUp();
-  const { agent, token } = await make("Laptop", { tools: { all: { access: "ask" } } });
+  const { agent, token } = await make("Laptop", { accessRules: { all: { access: "ask" } } });
   const count = async () => Object.keys((await agent.outs.requests.get()) ?? {}).length;
   for (const mode of ["legacy", "auto"] as const) {
     const { use } = await connectTo(connector.url, token, mode);
@@ -167,18 +167,18 @@ test("only the latest token of an agent that is there can be used, and only its 
   expect(readFileSync(join(folder, "tokens.json"), "utf8")).toBe("{}");
 });
 
-test("an outside agent cannot use itself, its rules or other agents", async () => {
+test("an MCP client cannot use itself, its rules or other agents", async () => {
   const { connector, make } = await setUp();
-  const { agent, token } = await make("Laptop", { tools: { all: { access: "ask" } } });
+  const { agent, token } = await make("Laptop", { accessRules: { all: { access: "ask" } } });
   const { use } = await connectTo(connector.url, token);
   expect(await use("mixion_find", { words: "laptop" })).toStartWith("Nothing was found");
-  expect(await use("mixion_set", { object: agent.id, name: "tools", value: { all: { access: "use" } } })).toContain("There is no object");
+  expect(await use("mixion_set", { object: agent.id, name: "accessRules", value: { all: { access: "use" } } })).toContain("There is no object");
   expect(await use("mixion_call", { object: agent.id, name: "newToken" })).toContain("There is no object");
 });
 
 test("what was only read is forgotten before what was changed", async () => {
   const { connector, make } = await setUp();
-  const { agent, token } = await make("Laptop", { tools: { all: { access: "use" } } });
+  const { agent, token } = await make("Laptop", { accessRules: { all: { access: "use" } } });
   const { use } = await connectTo(connector.url, token);
   await use("mixion_set", SET);
   for (let i = 0; i < 105; i++) await use("mixion_read", { object: "house/lamp" });
@@ -189,7 +189,7 @@ test("what was only read is forgotten before what was changed", async () => {
 
 test("the token still works after a restart, and what was being done has failed", async () => {
   const { connector, begin, make, plugin, connect } = await setUp();
-  const { agent, token } = await make("Laptop", { tools: { all: { access: "ask" } } });
+  const { agent, token } = await make("Laptop", { accessRules: { all: { access: "ask" } } });
   const { use } = await connectTo(connector.url, token);
   const setting = use("mixion_set", SET).catch(() => "lost");
   await until(async () => Object.keys((await agent.outs.requests.get()) ?? {}).length === 1);
@@ -210,7 +210,7 @@ test("the token still works after a restart, and what was being done has failed"
 
 test("a flow is a tool with its own name, as long as it runs", async () => {
   const { connector, connect, make } = await setUp();
-  const { agent, token } = await make("Laptop", { tools: { all: { access: "use" } } });
+  const { agent, token } = await make("Laptop", { accessRules: { all: { access: "use" } } });
   const { client, use } = await connectTo(connector.url, token);
   const names = async () => (await client.listTools()).tools.map(({ name }) => name).filter((name) => name.startsWith("flow_"));
   expect(await names()).toEqual([]);
@@ -224,7 +224,7 @@ test("a flow is a tool with its own name, as long as it runs", async () => {
   await until(async () => (await names())[0] === "flow_good_night");
   expect(await use("flow_good_night", { text: "well" })).toBe("Slept well");
   expect(Object.values((await agent.outs.uses.get())!).map(({ title, isChange }) => [title, isChange])).toEqual([['Use Good night: "well"', true]]);
-  await agent.ins.tools.set({ all: { access: "read" } });
+  await agent.ins.accessRules.set({ all: { access: "read" } });
   expect(await use("flow_good_night", {})).toStartWith("ERROR You may not change anything");
   flow.close();
   await until(async () => (await names()).length === 0);

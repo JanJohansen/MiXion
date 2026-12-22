@@ -13,7 +13,7 @@ const hub = createHub({
   key: process.env.MIXION_KEY,
   wants: {
     share: ["Agent", "SessionManager", "Instructions", "Skill", "AgentFiles", "AskAgent"],
-    read: ["Harness", "Agent", "Session", "OutsideAgent"],
+    read: ["Harness", "Agent", "Session", "McpClient"],
     use: ["Session"],
     act: ["Session"],
     create: ["Session"],

@@ -4,7 +4,10 @@ import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { useHub } from "@mixion/sdk/vue";
 import type { ReadAloud } from "@mixion/ui/talk-logic";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
+import AccessSelect from "./AccessSelect.vue";
 import {
+  type AccessChoice,
+  accessOf,
   addressOf,
   isSameModel,
   type Model,
@@ -12,11 +15,8 @@ import {
   type Provider,
   type Rules,
   rulesFor,
-  type Things,
-  thingsOf,
 } from "./logic";
 import { latestAgent, useChat, useModel } from "./store";
-import ThingsSelect from "./ThingsSelect.vue";
 import ThinkingSelect from "./ThinkingSelect.vue";
 
 const { id } = defineProps<{ id: string; isFirst?: boolean }>();
@@ -36,9 +36,9 @@ const readAloud = ref<ReadAloud>("spoken");
 const hasChoices = computed(() => "readAloud" in (types.value.get("Agent@1")?.ins ?? {}));
 const about = useModel(() => model.value);
 const harness = ref<string | null>(null);
-/** What it may do. A new agent may use things, and asks before it uses files and commands. */
+/** What it may do. A new agent may use objects, and asks before it uses files and commands. */
 const rules = shallowRef<Rules>({});
-const things = ref<Things>(id ? "none" : "use");
+const access = ref<AccessChoice>(id ? "none" : "use");
 const own = ref<"off" | "ask" | "on">("ask");
 const flows = ref<"off" | "read" | "draft">("off");
 const folder = ref("");
@@ -68,8 +68,8 @@ const stopWaiting = watch(
     void attempt(async () => {
       const { ins, outs } = agent;
       const [first, about, mayFlows, level, aloud] = await Promise.all([
-        Promise.all([ins.model.get(), ins.instructions.get(), ins.harness.get()]),
-        Promise.all([ins.tools.get(), ins.ownTools.get(), ins.folder.get(), outs.isTrusted.get(), ins.skills.get()]),
+        Promise.all([ins.languageModel.get(), ins.instructions.get(), ins.harness.get()]),
+        Promise.all([ins.accessRules.get(), ins.ownTools.get(), ins.folder.get(), outs.isTrusted.get(), ins.skills.get()]),
         // An agent from an earlier version does not have it before its server has been restarted.
         agent.has("ins.flows") ? ins.flows.get() : null,
         agent.has("ins.thinking") ? ins.thinking.get() : null,
@@ -79,7 +79,7 @@ const stopWaiting = watch(
       instructions.value = first[1] ?? "";
       harness.value = first[2];
       rules.value = about[0] ?? {};
-      things.value = thingsOf(rules.value);
+      access.value = accessOf(rules.value);
       wasTrusted.value = about[3] ?? false;
       own.value = about[1] === "ask" && wasTrusted.value ? "on" : (about[1] ?? "ask");
       flows.value = mayFlows ?? "off";
@@ -173,7 +173,7 @@ const canUse = computed(() =>
 const save = () =>
   attempt(async () => {
     const may = {
-      tools: things.value === "rules" ? rules.value : rulesFor(canUse.value ? things.value : "none"),
+      accessRules: access.value === "rules" ? rules.value : rulesFor(canUse.value ? access.value : "none"),
       ownTools: own.value === "off" ? ("off" as const) : ("ask" as const),
       flows: canUse.value ? flows.value : ("off" as const),
       folder: folder.value.trim(),
@@ -185,10 +185,10 @@ const save = () =>
     if (agent.value) {
       const { ins, calls } = agent.value;
       await Promise.all([
-        ins.model.set(value),
+        ins.languageModel.set(value),
         saveInstructions(agent.value),
         ins.harness.set(harness.value),
-        ins.tools.set(may.tools),
+        ins.accessRules.set(may.accessRules),
         ins.ownTools.set(may.ownTools),
         ins.flows.set(may.flows),
         ...(hasChoices.value ? [ins.thinking.set(thinking.value), ins.readAloud.set(readAloud.value)] : []),
@@ -201,7 +201,7 @@ const save = () =>
     } else {
       const ins = {
         ...may,
-        model: value,
+        languageModel: value,
         instructions: follows.value ? "" : instructions.value,
         ...(harness.value && { harness: harness.value }),
         ...(hasChoices.value && { thinking: thinking.value, readAloud: readAloud.value }),
@@ -297,8 +297,8 @@ function remove() {
     <fieldset v-if="canUse" class="panel" :disabled="!isLoaded">
       <legend><b>What it may do</b></legend>
       <label>
-        Things in MiXion
-        <ThingsSelect v-model="things" :has-rules="things === 'rules' || thingsOf(rules) === 'rules'" />
+        Access rules
+        <AccessSelect v-model="access" :has-rules="access === 'rules' || accessOf(rules) === 'rules'" />
         <small class="dim">Such as lamps and sensors. It can never use agents, conversations or the administration.</small>
       </label>
       <label>

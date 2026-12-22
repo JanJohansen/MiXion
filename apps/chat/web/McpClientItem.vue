@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// An outside agent in the list, which says when it waits for a person.
+// An MCP client in the list, which says when it waits for a person.
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { useValue } from "@mixion/sdk/vue";
 
-const { agent } = defineProps<{ name: string; agent: RemoteObject<DefinitionOf<"OutsideAgent@1">> }>();
-const { value: requests } = useValue(() => agent.outs.requests);
+const { client } = defineProps<{ name: string; client: RemoteObject<DefinitionOf<"McpClient@1">> }>();
+const { value: requests } = useValue(() => client.outs.requests);
 </script>
 
 <template>

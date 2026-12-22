@@ -82,7 +82,7 @@ test("conversations are started in the right harness, listed and removed", async
   const user = connect("user");
   const { calls, outs, events } = user.object("chat/sessions", "SessionManager@1");
   const model = { provider: "models/server", name: "small" };
-  const agent = await user.create("Agent@1", { key: "helper", name: "Helper", ins: { model } });
+  const agent = await user.create("Agent@1", { key: "helper", name: "Helper", ins: { languageModel: model } });
   await expect(calls.start({ agent: agent.id, text: "Hi" })).rejects.toThrow("No harness is running");
 
   for (const name of ["one", "two"]) {
@@ -134,7 +134,7 @@ test("a conversation that a flow starts remembers the node", async () => {
   const manager = await startManager(hub);
   closing.push(() => manager.stop());
   await offerSessions(hub, { name: "One", type: "one.Session", program: { open: () => ({ ask: async () => {} }) } });
-  const agent = await hub.create("Agent@1", { ins: { model: { provider: "all/models" } } });
+  const agent = await hub.create("Agent@1", { ins: { languageModel: { provider: "all/models" } } });
   const type = await hub.defineType({
     name: "test.Clock", version: 1,
     events: { ask: { data: { agent: "string", text: "string" } } },
@@ -154,7 +154,7 @@ test("a conversation that a flow starts remembers the node", async () => {
   await until(async () => Object.values((await sessions.get()) ?? {})[0]?.node === "all/clock");
 });
 
-test("an agent that uses things gets a harness with tools, and others hear that a person is needed", async () => {
+test("an agent that uses objects gets a harness with tools, and others hear that a person is needed", async () => {
   const may: Record<string, Partial<Permissions>> = { child: { read: ["*"], use: ["*"], edit: ["*"] } };
   const gate = {
     permissionsOf: ({ client }: { client: string }) => (may[client] ? { ...NOTHING, ...may[client] } : EVERYTHING),
@@ -188,9 +188,9 @@ test("an agent that uses things gets a harness with tools, and others hear that 
   const needed: string[] = [];
   events.needsPerson.subscribe(({ title }) => needed.push(title));
   const model = { provider: "models/server" };
-  const plain = await user.create("Agent@1", { ins: { model } });
+  const plain = await user.create("Agent@1", { ins: { languageModel: model } });
   expect((await calls.start({ agent: plain.id, text: "hi" })).session).toStartWith("basic/");
-  const agent = await user.create("Agent@1", { ins: { model, tools: { all: { access: "use" } } } });
+  const agent = await user.create("Agent@1", { ins: { languageModel: model, accessRules: { all: { access: "use" } } } });
   const { session } = await calls.start({ agent: agent.id, text: "hi" });
   expect(session).toStartWith("pi/");
   await until(() => needed.length > 0);
@@ -198,7 +198,7 @@ test("an agent that uses things gets a harness with tools, and others hear that 
   await waitFor(user.object(session, "Session@1").outs.answer, "yes");
   expect(needed).toEqual(["Open the door?"]);
   const request = { title: "Turn it off?", time: 1 };
-  const outside = await connect("mcp").share("OutsideAgent@1", { key: "laptop", outs: { requests: { r1: request } } });
+  const outside = await connect("mcp").share("McpClient@1", { key: "laptop", outs: { requests: { r1: request } } });
   await until(() => needed.length > 1);
   outside.outs.requests.set({});
   outside.outs.requests.set({ r2: { ...request, title: "Turn it on?" } });

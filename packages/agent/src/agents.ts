@@ -7,10 +7,10 @@ import type { FlowMode } from "./flow-author";
 import type { Rules } from "./house";
 import type { Access, Definition, SkillFolder } from "./program";
 
-const PORTS = ["harness", "model", "instructions", "thinking"] as const;
+const PORTS = ["harness", "languageModel", "instructions", "thinking"] as const;
 type Listener = (now: Definition) => void;
 
-/** What an agent may do now, before its rules have become tools. */
+/** What an agent may do now, before its access rules have become tools. */
 export interface AgentAccess extends Omit<Access, "tools"> {
   rules: Rules;
   flows: FlowMode;
@@ -35,7 +35,7 @@ export class Agents {
     if (!agent) throw new MixionError("not_found", `There is no agent ${id}`);
     const [harness, model, instructions, thinking] = await Promise.all([
       agent.ins.harness.get(),
-      agent.ins.model.get(),
+      agent.ins.languageModel.get(),
       agent.ins.instructions.get(),
       // An agent that an earlier version shares does not have it.
       agent.has("ins.thinking") ? agent.ins.thinking.get() : "",
@@ -55,7 +55,7 @@ export class Agents {
     if (!agent) return { ownTools: "off", folder: "", rules: {}, flows: "off", skills: [], missing: [] };
     const { ins, outs } = agent;
     const [rules, flows, ownTools, folder, chosen, isTrusted] = await Promise.all([
-      ins.tools.get(),
+      ins.accessRules.get(),
       // An agent that an earlier version shares does not have it.
       agent.has("ins.flows") ? ins.flows.get() : ("off" as const),
       ins.ownTools.get(),
