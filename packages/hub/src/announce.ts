@@ -2,6 +2,7 @@
 // side is `findHubs` in @mixion/sdk/find.
 
 import { isIPv4 } from "node:net";
+import { PROTOCOL_VERSION } from "@mixion/core";
 import createMdns from "multicast-dns";
 
 const SERVICE = "_mixion._tcp.local";
@@ -23,7 +24,7 @@ export function announce(options: {
   const answers = (ttl: number) => [
     { name: SERVICE, type: "PTR" as const, ttl, data: name },
     { name, type: "SRV" as const, ttl, data: { target: hostname, port } },
-    { name, type: "TXT" as const, ttl, data: ["protocol=1"] },
+    { name, type: "TXT" as const, ttl, data: [`protocol=${PROTOCOL_VERSION}`] },
   ];
   const mdns = createMdns();
   // The hub works without this, with a fixed address.
