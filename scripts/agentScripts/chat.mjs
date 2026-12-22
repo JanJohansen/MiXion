@@ -104,11 +104,12 @@ await stage.play(async () => {
   await answered("I see 3. Effort: high.");
 
   // After a restart, the pictures and the level are still there.
-  // MiXion is stopped hard, and the hub saves once a second.
+  // MiXion is stopped hard, and an answer is only certain to be there when it is in the file of its session.
+  const sessions = join(stage.data, "plugins/chat/sessions");
   const isSaved = () =>
-    readdirSync(stage.data).some((name) => /\.(db|sqlite)(-wal)?$/.test(name) && readFileSync(join(stage.data, name)).includes("Question 2."));
+    readdirSync(sessions, { recursive: true }).some((name) => name.endsWith(".jsonl") && readFileSync(join(sessions, name)).includes("Question 2."));
   for (let i = 0; i < 100 && !isSaved(); i++) await stage.sleep(100);
-  check("the hub has saved the answer", isSaved());
+  check("the answer is in the file of the session", isSaved());
   await stage.restart();
   await sent.nth(2).waitFor();
   check("pictures are shown after a restart", (await sent.count()) === 3);
@@ -122,7 +123,7 @@ await stage.play(async () => {
   await page.getByRole("heading", { name: "New agent" }).waitFor();
   await page.getByLabel("Name").fill("Simple");
   await page.getByLabel("Model").selectOption({ label: "Real: Eyes" });
-  await page.getByLabel("Harness").selectOption({ label: "Basic" });
+  await page.getByLabel("Harness type").selectOption({ label: "Basic" });
   await page.getByRole("button", { name: "Create" }).click();
   await page.getByLabel("How much it thinks").selectOption("off");
   await page.getByLabel("Pictures", { exact: true }).setInputFiles({ name: "screen.png", mimeType: "image/png", buffer: screen });
@@ -138,6 +139,7 @@ await stage.play(async () => {
   await page.setViewportSize({ width: 390, height: 780 });
   await stage.sleep(300);
   await picture("phone");
+  check("the title has room on a phone", (await page.locator("article h1").boundingBox()).width > 200);
   check("nothing is outside of a phone", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.setViewportSize({ width: 1200, height: 1000 });
 

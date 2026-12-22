@@ -24,9 +24,9 @@ try {
 
   await page.goto("http://localhost:7498/apps/flow/"); await page.getByRole("button", { name: "New flow" }).click(); await page.getByPlaceholder("Name of the flow").fill("House"); await page.keyboard.press("Enter"); const pal = page.getByLabel("Palette"), find = page.getByLabel("Find a node"); await pal.waitFor(); await sleep(1000);
   const add = async (search, name) => { await find.fill(search); await sleep(200); const b = pal.locator(".item > button:first-child").filter({ hasText: name }).first(); await b.click(); await sleep(250); };
-  await add("Agent", /^\s*Agent/); await add("Session", /Session with Basic/); await add("Text", /^\s*Text/); await add("Log", /^\s*Log/);
+  await add("Agent", /^\s*Agent/); await add("Basic", /^\s*Basic/); await add("Text", /^\s*Text/); await add("Log", /^\s*Log/);
   const nodes = page.locator("section.node"); ok("nodes:", await nodes.evaluateAll((l) => l.map((e) => e.dataset.node).join()));
-  const id = async (k) => (await nodes.evaluateAll((l) => l.map((e) => e.dataset.node))).find((x) => x.toLowerCase().includes(k)) ; const [A, C, T, L] = [await id("agent"), await id("sess") ?? await id("conv"), await id("text"), await id("log")];
+  const id = async (k) => (await nodes.evaluateAll((l) => l.map((e) => e.dataset.node))).find((x) => x.toLowerCase().includes(k)) ; const [A, C, T, L] = [await id("agent"), await id("basic"), await id("text"), await id("log")];
   await page.getByRole("button", { name: "Show all" }).click(); await sleep(300);
   const link = async (from, to) => { await page.locator(`.dot[data-side="from"][data-end="${from}"]`).focus(); await page.keyboard.press("Enter"); await page.locator(`.dot[data-side="to"][data-end="${to}"]`).focus(); await page.keyboard.press("Enter"); await sleep(200); };
   await link(`${A}.agent`, `${C}.agent`); await link(`${T}.sent`, `${C}.send`); await link(`${C}.answer`, `${L}.input`);

@@ -11,7 +11,8 @@ const testsFor = (...files: string[]) => affectedBy(files, workspaces).tests;
 
 test("a change in an app affects only that app", () => {
   const { tests, pages, leftOut } = affectedBy(["apps/home/web/App.vue"], workspaces);
-  expect(tests).toEqual(["apps/home"]);
+  // The test in scripts/ compiles each component.
+  expect(tests).toEqual(["apps/home", "scripts"]);
   expect(pages).toEqual(["apps/home"]);
   expect([...tests, ...leftOut].sort()).toEqual([...all].sort());
 });

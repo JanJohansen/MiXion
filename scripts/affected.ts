@@ -80,6 +80,8 @@ export function affectedBy(files: string[], workspaces: Workspace[]): Affected {
     for (const [folder, read] of Object.entries(ALSO_READ)) {
       if (read.some((path) => file.startsWith(path))) addTests.add(folder);
     }
+    // scripts/vue-templates.test.ts compiles all components.
+    if (file.endsWith(".vue")) addTests.add(SCRIPTS);
     const owner = workspaces.find(({ folder }) => file.startsWith(`${folder}/`));
     if (file.endsWith("package.json") || (!owner && !file.startsWith(`${SCRIPTS}/`))) {
       // Which packages there are, or something that all of them use, such as tsconfig.json.

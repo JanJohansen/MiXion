@@ -169,6 +169,7 @@ const agent = await create("Agent@1", {
   ins: {
     model: { provider: provider.id, name: "tester" },
     instructions: "You are an old assistant",
+    harness: "plugin-pi/harness",
     tools: { worker: { select: { object: worker.id }, access: "ask" }, all: { select: {}, access: "read" } },
   },
 });

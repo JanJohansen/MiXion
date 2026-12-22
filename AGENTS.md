@@ -42,7 +42,7 @@ agree on a change to the document first. Do not quietly build something else.
 - `bun mixion certificate --letsencrypt <name>`: the same with a domain name, without a file. Only the user can run it,
   since it needs their name and router, and accepts terms
 - `bun mixion backup [folder]` and `bun mixion restore <folder>`: everything that is stored
-- `bun mixion convert`: gives data from before 2026-12-22 the new names, after a backup. With `--try <backup>` it only
+- `bun mixion convert`: gives data from an earlier version the names of this one, after a backup. With `--try <backup>` it only
   tells what it would do, and with a file it converts an exported flow (DESIGN 13.7)
 - `bun run demo`: the demo in `examples/demo`
 - `bun scripts/load-test.ts`: many clients, streams and views, with a hub of its own on port 7499

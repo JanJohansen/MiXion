@@ -45,8 +45,7 @@ export const TERMS: Term[] = [
     before: /conversation/i,
     now: "session",
     except: [
-      { file: /^connectors\/pi\//, line: /"conversations"/, why: "The name of a folder on the disk" },
-      { file: /^scripts\/agentScripts\//, line: /plugins\/pi\/conversations/, why: "The name of a folder on the disk" },
+      { file: /^docs\/STARTFROMHERE\.md$/, line: /plugins\/pi\/conversations/, why: "The name of a folder on the disk, from before step 5" },
       { file: /^docs\/OVERVIEW\.md$/, line: /learn\.microsoft\.com/, why: "What others call it" },
     ],
   },

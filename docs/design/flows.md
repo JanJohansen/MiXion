@@ -75,9 +75,9 @@ A node can also have `shown`, a list of what the editor shows on it besides the 
 - Only nodes that have changed are restarted. A timer in an unchanged node continues.
 - A missing device does not stop a flow. The status becomes `error`, and the flow recovers when the device returns.
 - The state of a node, such as a running timer, is lost if the flow server restarts. Version 1 accepts this.
-- **A node that the hub saves (7.3), such as a session, is kept** when the flow server or its plugin restarts, and when the flow is stopped. It is removed when its node is removed and the flow is deployed, or when the flow is removed. If somebody removes the object itself, the node gets a new one.
+- **A node that the hub saves (7.3), such as a harness, is kept** when the flow server or its plugin restarts, and when the flow is stopped. It is removed when its node is removed and the flow is deployed, or when the flow is removed. The session of a harness stays (14.7). If somebody removes the object itself, the node gets a new one.
 
-**Moving flows.** A flow can be exported to a JSON file, and imported as a new flow on the same hub or another one. The file has a version, which is 2 since the names of version 1 have changed. `bun mixion convert <file>` gives an earlier file the new names (13.7). The file also has the draft, the names and types of the devices that it uses, which plugins it needs and, if chosen, the code of its functions and scripts.
+**Moving flows.** A flow can be exported to a JSON file, and imported as a new flow on the same hub or another one. The file has a version, which is 3 since names in versions 1 and 2 have changed. `bun mixion convert <file>` gives an earlier file the new names (13.7). The file also has the draft, the names and types of the devices that it uses, which plugins it needs and, if chosen, the code of its functions and scripts.
 
 - **Code:** exporting and importing it both need the permission `code`. Using what is on the hub already does not. The code is included unless somebody chooses not to, with a reminder to check it for passwords. It is shown before it is imported.
 - **The same name:** if the hub has the same code already, it is used, also if it got another name in an earlier import. If it has other code with that name, the new one gets another name, unless somebody chooses to make it a new version.
@@ -102,7 +102,7 @@ A node type is an ordinary type that somebody offers, so a node of it represents
 
 **Time of day** is on between two times, such as from 22:00 to 6:00, every day, on weekdays or at weekends. A night belongs to the day that it begins on. It uses the clock and time zone of the machine that the flow server runs on.
 
-**Text** puts values into a text, such as "It is {a} degrees outside", and can send it as an event with the field `text`. That is what the call `send` of a session takes (14.7). It has room for four values, `a` to `d`, and gives nothing while one that it uses is missing.
+**Text** puts values into a text, such as "It is {a} degrees outside", and can send it as an event with the field `text`. That is what the call `send` of a harness takes (14.7). It has room for four values, `a` to `d`, and gives nothing while one that it uses is missing.
 
 **Values at startup.** A link does not pass on a value that has never been set, so a lamp keeps its state when a flow starts. Three node types give a value to begin with:
 

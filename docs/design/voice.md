@@ -17,12 +17,12 @@ The app Audio has the voices, and what turns speech into text and text into spee
 
 - **Push to talk:** audio is sent only while somebody holds the button. The first frame has `start` and the last has `end`, so nobody has to guess when a sentence is over.
 - **The microphone is on only when it is used.** It is turned on by the first press, and off 30 seconds after the last one, or at once when nobody receives the audio. Browsers allow it only on `localhost` or with a certificate (12.6).
-- **Pressing the button interrupts.** The speaker is silent at once, and the event `speechStarted` of "Speech to text" can be linked to `stop` of "Text to speech", and to `stop` of the session. Then the agent also stops its answer, and forgets the questions that wait, so that it is ready for what is said now (14.7). Without the second link, it writes the rest of its answer first.
+- **Pressing the button interrupts.** The speaker is silent at once, and the event `speechStarted` of "Speech to text" can be linked to `stop` of "Text to speech", and to `stop` of the harness. Then the agent also stops its answer, and forgets the messages that wait, so that it is ready for what is said now (14.7). Without the second link, it writes the rest of its answer first.
 
 **Two node types** do the work, in flows, in Chat and for the button on every page:
 
-- **Speech to text:** takes audio, and has the event `transcribed` with the text, which fits `send` of a session.
-- **Text to speech:** takes a stream of text, such as `writing` of a session, or the call `say`. It begins with the first sentence while the rest is being written. Code is left out, and signs for headings and bold text are not read. Audio is sent at most 400 ms before it is heard, so `stop` works with any speaker.
+- **Speech to text:** takes audio, and has the event `transcribed` with the text, which fits `send` of a harness.
+- **Text to speech:** takes a stream of text, such as `writing` of a harness, or the call `say`. It begins with the first sentence while the rest is being written. Code is left out, and signs for headings and bold text are not read. Audio is sent at most 400 ms before it is heard, so `stop` works with any speaker.
 
 **What is said in one go** is the choice `divide` of "Text to speech". Models begin anew each time, so a noise that a model puts before its first word comes as often as that. `divide` of the object `Voices@1` is the usual choice, and is made in Audio, under "Voices".
 
@@ -40,7 +40,7 @@ At most about 400 letters are said in one go, since OmniVoice divides a longer t
 
 **On every page,** a button with a microphone is among the icons of the apps, once the microphone has been turned on. Somebody holds it and speaks, and the answer is read aloud and shown beside it. Settings tells what it talks with:
 
-- **An agent,** which is the first one unless another has been chosen. The same session goes on if the last question or answer was less than 10 minutes ago, and otherwise a new one begins. "New session" beside the answer begins one at once. A short press on the microphone shows the answer again, so this can be done before anything is said. All of them are in Chat too, with a link to the one that is shown. When it is opened there, or somebody goes on with it there, the button does not show the answers any more. If the agent asks for something, such as permission to turn on a lamp, the answers are buttons there. A function or a script can only be answered in Chat, where the code can be read.
+- **An agent,** which is the first one unless another has been chosen. The same session goes on if the last message or answer was less than 10 minutes ago, and otherwise a new one begins. "New session" beside the answer begins one at once. A short press on the microphone shows the answer again, so this can be done before anything is said. All of them are in Chat too, with a link to the one that is shown. When it is opened there, or somebody goes on with it there, the button does not show the answers any more. If the agent asks for something, such as permission to turn on a lamp, the answers are buttons there. A function or a script can only be answered in Chat, where the code can be read.
 - **The flows that listen to this browser.** The audio then goes to whatever the station is linked to, and the page starts no session. Only one of the two hears what is said, so that nobody answers twice.
 
 A dashboard can have such a button too, with an agent of its own (14.16). Chat, that tile and the button on every page each make their own two nodes, which are removed when the page is closed.

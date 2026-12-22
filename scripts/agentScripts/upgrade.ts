@@ -94,7 +94,9 @@ await check("the flow runs, with the function and the script", async () => {
   const node = (name: string) => found.objects.find(({ id }) => id.endsWith(`everything.${name}`))?.id ?? "";
   equal("the function", await read(node("double"), "outs.output"), 6);
   equal("what a status is compared with", nodes.isCleanerFailed.ins.b, "error");
-  equal("what the state of a session is compared with", nodes.isFailed.ins.b, "failed");
+  equal("what the status of a harness is compared with", nodes.isFailed.ins.b, "error");
+  equal("what was a session", nodes.conversation.create, "basic.Harness@1");
+  equal("the status of the harness", await read(node("conversation"), "outs.status"), "idle");
   equal("what another state is compared with", nodes.isWorkerFailed.ins.b, "failed");
   await until("the state of the other type reaches its node", async () => (await read(node("isWorkerFailed"), "outs.output")) === true);
   return links;
@@ -121,23 +123,26 @@ await check("the links outside flows work", async () => {
   if (wrong.length > 0) throw new Error(JSON.stringify(wrong.map(({ from, to, problem }) => [from, to, problem.message])));
 });
 await check("the agent has its instructions, language model, access rules and permissions", async () => {
+  equal("harnessType", await read(facts.agent, "ins.harnessType"), "pi.Harness");
   equal("languageModel", (await read(facts.agent, "ins.languageModel")).name, "tester");
   equal("accessRules", Object.values(await read(facts.agent, "ins.accessRules")).map(({ access }: Anything) => access).sort(), ["ask", "read"]);
   const { permissions } = (await read("hub/clients", "outs.agents"))[facts.agent];
   equal("use", permissions.use, ["Lamp"]);
 });
-await check("the old session goes on", async () => {
-  const session = await object(facts.session);
-  await session.calls.send({ text: "Second question" });
-  return until("the model has seen both questions", async () => {
-    const answer = await read(facts.session, "outs.answer");
-    return /2 questions/.test(answer) && answer;
-  });
+await check("the old sessions are gone, and the rules of the session manager are not", async () => {
+  const left = found.objects.filter(({ id }) => [facts.session, facts.broken].includes(id));
+  equal("the old sessions", left.map(({ id }) => id), []);
+  equal("the sessions in the list", Object.keys(await read("plugin-chat/sessions", "outs.sessions")), []);
+  equal("the rules", await read("plugin-chat/sessions", "ins.rules"), { flows: { select: { startedBy: "flow" }, keepDays: 7, keepLast: 2 } });
 });
-await check("the session that failed says so, and can go on", async () => {
-  equal("state", await read(facts.broken, "outs.state"), "failed");
-  await (await object(facts.broken)).calls.send({ text: "Are you there?" });
-  await until("it answers", async () => /questions/.test(await read(facts.broken, "outs.answer")));
+await check("the agent has a new session, and remembers it", async () => {
+  const manager = await object("plugin-chat/sessions");
+  // The plugin runs a little before it offers its harness type.
+  const { session, harness } = await until("Pi offers its harness type", () => manager.calls.start({ agent: facts.agent, text: "First question" }).catch(() => null));
+  await until("it answers", async () => /1 questions/.test(await read(harness, "outs.answer")));
+  await (await object(harness)).calls.send({ text: "Second question" });
+  await until("the model has seen both questions", async () => /2 questions/.test(await read(harness, "outs.answer")));
+  console.log(`session: ${session}`);
 });
 await check("the MCP client uses its old token", async () => {
   const ask = async (method: string, params = {}, session = "") => {

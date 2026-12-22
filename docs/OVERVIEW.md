@@ -6,7 +6,6 @@ This page describes the parts of MiXion, how they relate, and which term is used
 
 | Section | What is not built yet | Step |
 |---|---|---|
-| [AI agents](#ai-agents) | The harness object, and a session that is only a log. The design is agreed, in [design/agents.md](design/agents.md) | 5 |
 | [Links](#links-how-one-object-affects-another) | Call outputs | 6 |
 | [Object UI](#object-ui) | Property editors and the shared code editor | 7 |
 

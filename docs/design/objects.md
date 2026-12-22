@@ -40,7 +40,7 @@ This is all that discovery sends:
 
 ### 7.2 Offers: creating objects on request
 
-Some objects do not exist until somebody needs them: a Delay, a session with an agent, a player for one Plex title. A client **offers** the types it can create:
+Some objects do not exist until somebody needs them: a Delay, a harness for a session, a player for one Plex title. A client **offers** the types it can create:
 
 ```ts
 hub.offer("time.Delay@1", { label: "Delay", category: "Time" }, node => {

@@ -105,6 +105,8 @@ The agent shows a dashboard or a flow before it is used, and you answer yes or n
 
 **In Chat,** there are also buttons to read all answers aloud, to send pictures, and to choose how much the model thinks. The last two are only there if the model can.
 
+**At the top of a session** you can choose another agent, which answers from your next message, and how long the session is kept. A long session shows the latest messages first, and "Show earlier entries" gets more.
+
 **An MCP client** is a program outside MiXion that uses the objects in it, such as Claude Code. Approve "MCP clients", choose "New MCP client" in Chat, and paste the text that it shows into the program. It may only read, until you give it more.
 
 ## Talk with MiXion
@@ -125,4 +127,4 @@ Install the audio models first, see [MODELS.md](MODELS.md).
 - **Take a backup** with `bun mixion backup`. `bun mixion restore <folder>` puts it back.
 - **If the browser of the administrator is lost,** stop MiXion, and run `bun mixion start --setup` for a new code.
 - **If an agent does not answer,** see in Administration that Pi and the model provider are approved and run.
-- **Sessions are removed** after 30 days without use. Choose "Keep" in those that you want to keep, or change it under "Clean up" in Chat.
+- **Sessions are removed** after 30 days without use. Choose another time, or "Always kept", at the top of a session that you want to keep, or change the usual time under "Clean up" in Chat. A session from a flow stays when its node is removed, and is then removed like the others.

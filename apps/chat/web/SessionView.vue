@@ -240,7 +240,7 @@ function remove() {
             :output="entry.output"
             :load-all="entry.isShortened ? () => loadAll(entry.id) : undefined"
           />
-          <details v-else-if="entry.kind === 'request'" class="request">
+          <details v-else-if="entry.kind === 'request'" class="past">
             <summary>
               {{ entry.title }}
               {{ entry.answer === null ? "Nobody answered." : entry.answer || "No answer" }}
@@ -248,7 +248,7 @@ function remove() {
             </summary>
             <pre v-if="entry.text">{{ entry.text }}</pre>
           </details>
-          <details v-else-if="entry.kind === 'text'" class="request">
+          <details v-else-if="entry.kind === 'text'" class="past">
             <summary>{{ entry.title }}</summary>
             <pre>{{ entry.text }}</pre>
             <button v-if="entry.isShortened" type="button" class="quiet" @click="loadAll(entry.id)">Show all of it</button>
@@ -322,14 +322,16 @@ function remove() {
 }
 header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 1rem;
   align-items: center;
   padding: 0.7rem 1.5rem;
   border-bottom: 1px solid var(--line);
 }
+/* When there is no room for the choices beside it, they come below. */
 .title {
-  flex: 1;
+  flex: 1 1 15rem;
   min-width: 0;
 }
 .title input {
@@ -364,11 +366,11 @@ footer {
   display: grid;
   gap: 0.5rem;
 }
-.request {
+.past {
   color: var(--dim);
   font-size: 0.88rem;
 }
-.request summary {
+.past summary {
   cursor: pointer;
 }
 .earlier {

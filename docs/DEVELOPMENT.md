@@ -12,16 +12,16 @@ mixion/
 │   ├── hub/           Bun server, SQLite, gateway
 │   ├── host/          installs and runs plugins, serves web apps, certificates, backup
 │   ├── ui/            Vue components that the web apps share
-│   ├── agent/         what all harnesses have in common
+│   ├── agent/         what all harness types have in common
 │   ├── speech/        what all audio models have in common
 │   └── protocol-tests/  test cases as JSON, for clients in any language
 ├── apps/              each in plugin format, most with `server/` and `web/`
 │   ├── home/          the page around all web apps, with administration and settings
 │   ├── explorer/  flow/  dashboard/  recorder/  audio/
 │   ├── chat/          sessions, agents and the session manager
-│   └── basic/         the smallest harness, without tools
+│   └── basic/         the smallest harness type, without tools
 ├── node-types/        nodes for flows: ai, graph, logic, math, time, video
-├── connectors/        other systems, models and harnesses
+├── connectors/        other systems, models and harness types
 ├── templates/plugin/  example with server, web and node types
 ├── plugins/           ignored by Git: plugins from other repositories
 ├── examples/          objects to look at, a demo page, and flows to import

@@ -1,7 +1,7 @@
 // Pi itself, with a model provider that does what the test says.
 
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Access, type AgentTool, type Content, contextOf, newId, type PersonRequest, type Picture, type SessionEntry, type Turn, type Work } from "@mixion/agent";
@@ -166,7 +166,7 @@ test("an agent uses MiXion's tools, and goes on after a restart", async () => {
   expect(await ask(open(), "What did I ask about?", { tools: [lamp] })).toBe("The lamp.");
   expect(textsIn(requests[2])).toEqual(["Light, please", "What did I ask about?"]);
   // It keeps nothing itself, and gives the model the same as if it had not been restarted.
-  expect(existsSync(join(folder, "conversations"))).toBe(false);
+  expect(readdirSync(folder, { recursive: true }).filter((name) => String(name).endsWith(".jsonl"))).toEqual([]);
   expect(requests[2].messages.slice(1, 5).map(({ role }: any) => role)).toEqual(["user", "assistant", "tool", "assistant"]);
   expect(requests[2].messages.slice(0, 4)).toEqual(requests[1].messages.slice(0, 4));
   expect(prompts[0]).toContain("Be kind");

@@ -2,7 +2,7 @@
 
 This document tells how the terms and the model that were agreed on 2026-12-22 are carried out in the code, the stored data, the tests and the documents. [terms.html](mockups/terms.html) has the terms, and [DECISIONS.md](DECISIONS.md) has what was chosen. When a step is finished, it is marked here. When all steps are finished, this file moves to `archive/`.
 
-**Status:** agreed on 2026-12-22. Steps 0 to 4 are finished. The stored data of the user was converted on the same day.
+**Status:** agreed on 2026-12-22. Steps 0 to 5 are finished, except the measurements with a real model after step 5. The stored data of the user was converted after step 2, and must be converted again after step 5.
 
 ## Rules for every step
 
@@ -82,7 +82,7 @@ The renames are done in this order, one or more commits for each. The number of 
 - **`VideoSource@1` has no `formats`,** since a child type may not change an inherited port (DESIGN 4.3). Each camera tells its format in the description.
 - **Exported flows have version 2.** The editor refuses version 1, and tells which command converts the file.
 - **In the protocol, each value of any stream is sent in a frame** (DESIGN 13.3). Elsewhere, a frame is one value of audio or video.
-- **These names stay, with a reason:** the ports `state`, `problem` and `uses`, and the event `piece`, of `Session@1`, the `state` in the lists of the session manager and in `uses` of `McpClient@1` (step 5), the class `Session` in `packages/core`, the output `clients` of `Hub@1`, `problem` of a link in the protocol, the keys `mixion-sound` and `mixion-sound-name` that browsers have stored, the folder `conversations` of Pi on the disk, and `devices` in the file of a flow, which has the objects that a person must replace.
+- **These names stay, with a reason:** the class `Session` in `packages/core`, the output `clients` of `Hub@1`, `problem` of a link in the protocol, the keys `mixion-sound` and `mixion-sound-name` that browsers have stored, and `devices` in the file of a flow, which has the objects that a person must replace.
 
 `scripts/flow-models` and `scripts/dashboard-models` were run with a real model after step 2 and after step 4, on 2026-12-22. Neither the new terms nor the descriptions made the model worse, see [MEASUREMENTS.md](MEASUREMENTS.md).
 
@@ -142,7 +142,7 @@ The renames are done in this order, one or more commits for each. The number of 
 
 ## Step 5: agents, sessions and harnesses
 
-**The design was agreed on 2026-12-22,** and is in [DESIGN 14.7 and 14.9](design/agents.md). It answers the seven points at the end of "AI agents" in [terms.html](mockups/terms.html). It is built in this order:
+**Finished on 2026-12-22, except the measurements with a real model.** The design is in [DESIGN 14.7 and 14.9](design/agents.md). It answers the seven points at the end of "AI agents" in [terms.html](mockups/terms.html). It was built in this order:
 
 1. The types, and the session manager with the calls that create, extend, read and remove sessions.
 2. The harness object in `packages/agent`, where the shared runner is today, and then Basic.
@@ -153,7 +153,15 @@ The renames are done in this order, one or more commits for each. The number of 
 7. The conversion of flows that have a session as a node, of agents and of approvals, tried on a backup. Sessions are not converted: the user chose to begin without the old ones. The backup that the conversion makes still has them.
 8. The guide, and the measurements with a real model.
 
-**MiXion cannot be used at home between the first and the last of these,** although each commit passes the full check. `bun run dev` uses each commit at once, so it must not run with the real data folder meanwhile.
+**The data must be converted with `bun mixion convert` before MiXion is started again.** The hub refuses to start with data from before.
+
+**What was built differs from the plan in this:**
+
+- **The conversion works on data from before step 2 and from before step 5.** The file of a flow has version 3, the hub's data has version 7, and the history has version 3.
+- **What was a session in a flow keeps its id as a harness,** so links and dashboards that use the node still work.
+- **`uses` of `McpClient@1` became `toolCalls`** too, with `status` instead of `state`.
+- **A person can choose another agent for a session in Chat,** and how long the session is kept.
+- **A new test compiles the template of each Vue component,** since the type check does not notice a tag that is closed twice, and the page could then not be built.
 
 **New tests** cover what did not exist before: only the harness of a session can add entries, a session has at most one harness, also when two clients ask for one at the same time, a forged approval is refused, a restart in the middle of a turn, a session that goes from Pi to Basic and back, a session that is longer than 1 MB, and a change of an agent that applies from the next turn.
 

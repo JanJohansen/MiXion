@@ -171,11 +171,15 @@ It also shares `Clients@1`, which only those with `admin` can see: the approved 
 
 ### 13.7 Data from an earlier version
 
-On 2026-12-22, many names were changed (see the table in [DECISIONS.md](../DECISIONS.md)). Everything that is stored has names in it, so the hub refuses to start with data from before, and tells which command to run:
+On 2026-12-22, many names were changed, and later a session was divided into a session and a harness (see [DECISIONS.md](../DECISIONS.md)). Everything that is stored has names in it, so the hub refuses to start with data from before, and tells which command to run:
 
 - **`bun mixion convert`** gives everything the new names: the data of the hub, the approvals of plugins and the history. MiXion must be stopped. The command makes a backup, converts a copy, and replaces the data folder only when everything has succeeded. The data folder from before is kept beside the new one.
 - **`bun mixion convert --try <backup>`** does the same with a copy of a backup, and only prints the report.
 - **`bun mixion convert <file>`** converts a file with an exported flow, and keeps the earlier file beside it.
 - **A port is converted by the type of its object,** and never by its name alone. An output `problem` of a type from somebody else is left as it is.
+- **Data from before the names were changed, and data from before a session was divided, are converted in the same way.** The hub's data has version 7 now, a file with a flow has version 3, and so has the history.
+- **What was a session in a flow becomes a harness,** and begins a new session. Links and dashboards that use the node keep working. A port that a harness does not have, such as `usage`, is in the report.
+- **Old sessions are left out,** with their pictures and the files that Pi had for them. The backup still has them.
+- **Approved plugins stay approved.** Basic, Pi and Chat get the permissions that they need to use sessions and harnesses, and the report names these plugins.
 - **The report tells what a person must look at,** such as a script that has the text `failed` in its code. The program does not change code.
 - **A backup from before is also refused** after it has been restored, and can be converted then.

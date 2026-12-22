@@ -53,19 +53,6 @@ const html = computed(() => (item.kind === "answer" ? toHtml(item.text) : ""));
     </template>
   </div>
 </template>
-    <small v-if="message.isStopped" class="dim">This answer is not complete.</small>
-    <button
-      v-if="canRead && message.role === 'assistant' && message.text && !isWriting"
-      type="button"
-      class="quiet read"
-      title="Read this answer aloud"
-      aria-label="Read this answer aloud"
-      @click="$emit('read')"
-    >
-      <Icon name="speaker-high" />
-    </button>
-  </div>
-</template>
 
 <style scoped>
 .message {

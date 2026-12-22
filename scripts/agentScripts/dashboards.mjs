@@ -264,7 +264,7 @@ try {
   const address = page.url();
   const board = address.split("#/")[1];
   const flow = {
-    mixion: "flow", version: 2, name: "Good night",
+    mixion: "flow", version: 3, name: "Good night",
     draft: {
       nodes: { board: { object: board }, hall: { object: "example-hall/lamp" }, warm: { object: "example-kitchen/temperature" } },
       links: { press: { from: "board.goodNight", to: "hall.toggle" }, tell: { from: "warm.temperature", to: "board.message" } },

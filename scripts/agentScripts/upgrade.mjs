@@ -1,7 +1,10 @@
 // Data from the version before the refactoring of 2026-12-22, converted with `bun mixion convert` and then used in
 // the version that is here. First: node copy.mjs 7b7407f old
+//
+// With `node upgrade.mjs between`, the data is first converted and used by the version just before sessions and
+// harnesses were divided, as at home. First: node copy.mjs 72d5a0f between
 import { execSync, spawn } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { here, root } from "./place.mjs";
 import { makeOldData, oldData, oldFacts } from "./old-data.mjs";
@@ -19,16 +22,16 @@ const kill = (child) => {
   } catch {}
 };
 /** What a command printed, and how it ended. */
-const run = (args, more = {}) =>
+const run = (args, more = {}, cwd = root) =>
   new Promise((done) => {
-    const child = spawn("bun", args, { cwd: root, env: { ...env, ...more } });
+    const child = spawn("bun", args, { cwd, env: { ...env, ...more } });
     let text = "";
     for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (text += chunk));
     child.on("close", (code) => done({ code, text }));
   });
 const START = ["mixion", "start", "--port", String(HOST), "--hub-port", String(HUB), "--data", oldData];
-const start = async () => {
-  mixion = spawn("bun", [...START, "--setup"], { cwd: root, env });
+const start = async (cwd = root) => {
+  mixion = spawn("bun", [...START, "--setup"], { cwd, env });
   mixion.text = "";
   for (const stream of [mixion.stdout, mixion.stderr]) stream.on("data", (chunk) => (mixion.text += chunk));
   while (!mixion.text.includes("Open http")) {
@@ -37,15 +40,34 @@ const start = async () => {
   }
 };
 
+const CONVERT = ["mixion", "convert", "--data", oldData, "--port", String(HOST), "--hub-port", String(HUB)];
+/** Converts the data folder, and returns where the one from before is. */
+const convert = async (cwd) => {
+  const converted = await run(CONVERT, {}, cwd);
+  if (converted.code !== 0) throw new Error(converted.text);
+  ok("converted:", converted.text.split("\n").slice(1).filter(Boolean).join(" / "));
+  return /data folder from before is in (.+)\. Remove/.exec(converted.text)?.[1];
+};
+const olds = [];
+
 try {
   await makeOldData();
+  if (process.argv.includes("between")) {
+    const between = `${here}/between`;
+    if (!existsSync(`${between}/package.json`)) throw new Error("There is no copy of the version between. Run: node copy.mjs 72d5a0f between");
+    olds.push(await convert(between));
+    model = pretendModel(PROVIDER);
+    await start(between);
+    await sleep(9000); // The plugins start, and the hub writes what they have changed.
+    kill(mixion);
+    model.close();
+    await sleep(1000);
+    ok("the version between has used the data");
+  }
   const refused = await run(START);
   if (refused.code === 0 || !refused.text.includes("bun mixion convert")) throw new Error(`It was not refused: ${refused.text}`);
   ok("data from before is refused:", refused.text.split("\n").find((line) => line.includes("bun mixion convert")).trim());
-  const converted = await run(["mixion", "convert", "--data", oldData, "--port", String(HOST), "--hub-port", String(HUB)]);
-  if (converted.code !== 0) throw new Error(converted.text);
-  ok("converted:", converted.text.split("\n").slice(1).filter(Boolean).join(" / "));
-  const old = /data folder from before is in (.+)\. Remove/.exec(converted.text)?.[1];
+  olds.push(await convert(root));
 
   model = pretendModel(PROVIDER);
   await start();
@@ -72,14 +94,14 @@ try {
     return (await page.locator("body").innerText()).replace(/\s+/g, " ");
   };
   const see = (text) => () => page.getByText(text).first().waitFor();
-  await open("session", `/apps/chat/#/session/${facts.session}`, see("I remember 2 questions"));
-  ok("Chat shows the old session");
+  await open("session", `/apps/chat/#/session/${/^session: (\S+)/m.exec(used.text)[1]}`, see("I remember 2 questions"));
+  ok("Chat shows the new session");
   await open("dashboard", `/apps/dashboard/#/${facts.dashboard}`, see("Old lamp"));
   ok("the dashboard is shown");
   await open("flow", `/apps/flow/#/${facts.flow}`, () => page.locator('[data-node="isWorkerFailed"]').waitFor());
   ok("the flow is shown");
   ok("log:", mixion.text.split("\n").slice(8).filter(Boolean).join(" / "));
-  if (old) rmSync(old, { recursive: true, force: true });
+  for (const old of olds) if (old) rmSync(old, { recursive: true, force: true });
 } catch (error) {
   process.exitCode = 1;
   console.log("FAILED", error.message, mixion?.text.slice(-1800));

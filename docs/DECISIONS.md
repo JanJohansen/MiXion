@@ -192,5 +192,10 @@ What was written before 2026-12-22 has the earlier terms, also in `archive/`. `b
 | models for speech | audio models |
 | the events `began` and `heard` of Speech to text | `speechStarted` and `transcribed` |
 | Screen, `video.Screen@1` | Video player, `video.VideoPlayer@1` |
-
-The ports of `Session@1`, such as `state` and `problem`, keep their names until step 5 of [REFACTORING.md](REFACTORING.md).
+| `Session@1`, for what works with an agent | `Harness@1` for the work, and `Session@1` for the log |
+| `basic.Session@1`, `pi.Session@1` | `basic.Harness@1`, `pi.Harness@1` |
+| the input `harness` of an agent, with the id of a program | `harnessType`, with the name of a type |
+| the output `messages` of a session | the event `entry` and its history |
+| the output `uses` of a session, and of `McpClient@1` | entries with `toolCall` and `toolResult`, and `toolCalls` |
+| the event `piece` | `part` |
+| question, for what a person writes to an agent | message, and turn for the work that follows. `AskAgent` still has questions |

@@ -62,6 +62,8 @@ The model provider (14.6) gets the model requests from the harness. None of thes
 
 - **A change of the agent applies from the next turn,** in all sessions that refer to it. Without its agent, a harness cannot answer.
 - **An answer is never shown as HTML.** A model can be fooled into writing anything, so Chat shows no HTML or pictures from it.
+- **The agent of a session can be changed in Chat,** at the top of the session, where a person also chooses how long the session is kept.
+- **Chat first shows the latest entries of a session,** and "Show earlier entries" gets more. A text that was shortened has "Show all of it".
 - **Chat shows the `warning` of the model provider,** since people notice there that something is slow.
 
 **The file of a session**
@@ -249,7 +251,7 @@ The node type `ai.Tool` has a `name` and a `description`, which the model reads.
 }
 ```
 
-- A `select` can have `startedBy` (`person` or `flow`), `node`, `agent`, `model` (a model or a provider) and `harness`, and all that are given must fit.
+- A `select` can have `startedBy` (`person` or `flow`), `node`, `agent`, `model` (a model or a provider) and `harnessType`, and all that are given must fit.
 - `keepLast` keeps that many of the newest in each group, even if they are older.
 - If several rules fit, the longest time is used, so the questions about heating are kept for 14 days and not 2. `keepDays` of the manager is used only if no rule fits.
 - **`remove`** uses the same `select` to clean up by hand. With `isTrial`, it only counts them.
