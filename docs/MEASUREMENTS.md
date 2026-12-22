@@ -6,8 +6,8 @@ All on one machine, with an i9-10900K and Windows, if nothing else is said. Meas
 |---|---|---|
 | a call through the hub | 0.3 ms, and 99% under 2 ms, also while 5,000 values a second are recorded | |
 | 300 clients, 30 streams, 200 views | no frames lost, see [DESIGN 10](design/streams.md) | `bun scripts/load-test.ts` |
-| flows that a model makes | 62 and 63 of 63 right | `bun scripts/flow-models` |
-| dashboards that a model makes | 17 of 18 right | `bun scripts/dashboard-models` |
+| flows that a model makes | 61 of 63 right, and 62 and 63 before | `bun scripts/flow-models` |
+| dashboards that a model makes | 16 of 18 right, and 17 before | `bun scripts/dashboard-models` |
 | from releasing the button until the first audio | 0.8 s with Pocket by Kyutai, 1.8 s with the older Pocket | `voice.mjs` |
 
 ## Models that make flows and dashboards
@@ -26,6 +26,18 @@ The skill now tells about both, and the node Delay about the first. After that, 
 - **First, 15 of 18 were right.** "A graph of the temperature" in the kitchen was wrong all three times. Twice, `mixion_find` did not find the sensor "Kitchen air" by "kitchen temperature", since only its output has that name, and the model used another room instead.
 - **`mixion_find` now also looks for the whole name of an input or an output** (DESIGN 14.7). After that, 17 of 18 were right, in about 2 seconds each. The last one also had a tile with the temperature now, which nobody had asked for.
 - **Flows did not become worse by it:** 63 of 63 were right.
+
+**The new terms did not make the model worse.** Both were measured again on 2026-12-22, after step 2 of the [refactoring](REFACTORING.md), with `Qwen4-35B-A3B-abliterated-UD-IQ4_XS` on Seppia and a context of 32,768 tokens. Of the flows, 61 of 63 were right, and of the dashboards 16 of 18. None of the four mistakes came from a term that the model had misunderstood. The four sentences were then tried ten times more each:
+
+| Sentence | Wrong with the new terms, of 13 | Wrong with the code from before (`7b7407f`), of 20 |
+|---|---|---|
+| flow `difference` | 1 | not tried |
+| flow `no-garage` | 1 | not tried |
+| dashboard `kitchen` | 2 | 2 |
+| dashboard `no-camera` | 4 | 8 |
+
+- **The model often makes a dashboard although the home has no camera.** It says that there is no camera, and then makes a dashboard with other things near the door. Three tries of each sentence are too few to see this, since all three can be right by chance.
+- **A model may send only the missing part after a refused draft.** In `difference`, `flow_draft` refused a link to a node that was not there. The model then sent a draft with only that node and one link, which replaced the rest. That draft had no errors, and was deployed.
 
 ## Models on the graphics card
 

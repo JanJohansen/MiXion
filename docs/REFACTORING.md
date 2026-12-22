@@ -2,7 +2,7 @@
 
 This document tells how the terms and the model that were agreed on 2026-12-22 are carried out in the code, the stored data, the tests and the documents. [terms.html](mockups/terms.html) has the terms, and [DECISIONS.md](DECISIONS.md) has what was chosen. When a step is finished, it is marked here. When all steps are finished, this file moves to `archive/`.
 
-**Status:** agreed on 2026-12-22. Steps 0, 1 and 2 are finished. Step 3 is next. The stored data of the user has not been converted yet, see [STARTFROMHERE.md](STARTFROMHERE.md).
+**Status:** agreed on 2026-12-22. Steps 0, 1 and 2 are finished. Step 3 is next. The stored data of the user was converted on the same day.
 
 ## Rules for every step
 
@@ -84,7 +84,7 @@ The renames are done in this order, one or more commits for each. The number of 
 - **In the protocol, each value of any stream is sent in a frame** (DESIGN 13.3). Elsewhere, a frame is one value of audio or video.
 - **These names stay, with a reason:** the ports `state`, `problem` and `uses`, and the event `piece`, of `Session@1`, the `state` in the lists of the session manager and in `uses` of `McpClient@1` (step 5), the class `Session` in `packages/core`, the output `clients` of `Hub@1`, `problem` of a link in the protocol, the keys `mixion-sound` and `mixion-sound-name` that browsers have stored, the folder `conversations` of Pi on the disk, and `devices` in the file of a flow, which has the objects that a person must replace.
 
-`scripts/flow-models` and `scripts/dashboard-models` have not been run with the new terms yet, since they need a real model.
+`scripts/flow-models` and `scripts/dashboard-models` were run with a real model after step 2, on 2026-12-22. The new terms did not make the model worse, see [MEASUREMENTS.md](MEASUREMENTS.md).
 
 ## Stored data
 
