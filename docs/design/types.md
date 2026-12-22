@@ -124,6 +124,31 @@ Any approved client can register a type. Sharing *objects* of that type is what 
 
 Types other than the standard ones normally live in the hub's memory only. Clients register them again when they reconnect.
 
+### 4.6 Tags
+
+A tag is a word that belongs to a type. A type has the tags in its definition and those of all its parents, and an object cannot have tags of its own. For something that is only true for one object, such as its room, use a label (7.1).
+
+**Tags are for searching.** Any plugin can use any word:
+
+- `hub.discover("*", { tags: ["light"] })` finds all objects whose type has the tag. With several tags, the type must have all of them.
+- The Explorer shows the tags of a type, and its search and Ctrl+K find types by them.
+- Use a parent type, and not a tag, for something that has ports. `Lamp@1` promises that there is an input `on`, and `light` promises nothing.
+- Use words in English and in lower case, and one that is used already if it fits: `light`, `sensor`, `button`, `camera`, `audio` and `video`.
+
+**These tags are reserved, since MiXion acts on them:**
+
+| Tag | What it does |
+|---|---|
+| `ai` | Agents and MCP clients can never use the objects, and an agent cannot place the type in a flow, unless the type also has the tag `audio`. |
+| `system` | As `ai`, also if the type has the tag `audio`. Dashboards do not offer the objects as tiles. |
+| `audio` | An agent can place a type with the tag `ai` in a flow if it has this tag too, such as Speech to text. |
+| `delay` | A loop in a flow is allowed if it passes through a node of the type (11.4). |
+| `start` | The flow server tells the node when its flow has started. |
+| `shared` | The type is that of a shared value (11.9), which counts as a part of a loop. The flow server makes these types. |
+| `tools` | A harness type can use tools (14.7). |
+
+A plugin can use the reserved tags for its own types, and should give `system` to a type whose objects could give an agent more access than its access rules do. A tag never gives a permission. Changing the tags does not need a new version (4.4).
+
 ## 5. Value types
 
 ### 5.1 Standard types

@@ -154,6 +154,15 @@ The terms, with definitions and drawings in [OVERVIEW.md](OVERVIEW.md). [REFACTO
 - **`SpeechModel@1` becomes `AudioModel@1`,** the parent type of the models for speech and of noise suppression models. The class `Session` in `packages/core` keeps its name.
 - **The refactoring includes all tests and documents,** in the order of [REFACTORING.md](REFACTORING.md).
 
+**Agents, sessions and harnesses (2026-12-22),** which is step 5 of the refactoring:
+
+- **A session is a reference to a file with JSONL,** which can have any size, and nothing in it is cut. This was the idea of the user, instead of limits on the entries. The hub does not store the entries. The session manager writes the file, and a harness on the same machine reads it.
+- **A harness that the session manager has created is removed after 30 minutes without use.**
+- **A session stays when its harness node is removed from a flow.** It has the flag `keep`, and can have a time of its own in `keepDays`.
+- **The old sessions are not converted.** Agents, voices, flows and approvals are.
+- **The tag `tools` tells that a harness type can use tools.** All reserved tags are described in DESIGN 4.6.
+- **A message shows who sent it, and a reply who gave it,** for everybody who may read the session.
+
 ### The terms before and after
 
 What was written before 2026-12-22 has the earlier terms, also in `archive/`. `bun run check:terms` finds the earlier terms where they are not used any more.

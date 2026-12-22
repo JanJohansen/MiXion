@@ -142,12 +142,7 @@ The renames are done in this order, one or more commits for each. The number of 
 
 ## Step 5: agents, sessions and harnesses
 
-**The design is proposed in [design/sessions-proposal.md](design/sessions-proposal.md),** with six questions, and must be agreed on before anything is built. It replaces DESIGN 14.7, 14.9 and a part of 14.10, and answers the seven points at the end of "AI agents" in [terms.html](mockups/terms.html). Two of them decide most of the work:
-
-- Pi saves its own copy of each session. The design decides how the harness wrapper makes that copy from the session.
-- `Harness@1` represents a program today, and will represent the work with one session.
-
-**When it is agreed,** its text goes into [design/agents.md](design/agents.md) and OVERVIEW.md, and the proposal is removed. Then it is built in this order:
+**The design was agreed on 2026-12-22,** and is in [DESIGN 14.7 and 14.9](design/agents.md). It answers the seven points at the end of "AI agents" in [terms.html](mockups/terms.html). It is built in this order:
 
 1. The types, and the session manager with the calls that create, extend, read and remove sessions.
 2. The harness object in `packages/agent`, where the shared runner is today, and then Basic.
@@ -155,7 +150,7 @@ The renames are done in this order, one or more commits for each. The number of 
 4. Chat, the button on every page and the tile on dashboards. They use the harness for calls, and the session for what is shown.
 5. The harness as a node, AskAgent and the example flows.
 6. Approval requests, questions, messages and turns, in names and texts.
-7. The conversion of sessions, and of flows that have a session as a node, tried on a backup.
+7. The conversion of flows that have a session as a node, of agents and of approvals, tried on a backup. Sessions are not converted: the user chose to begin without the old ones. The backup that the conversion makes still has them.
 8. The guide, and the measurements with a real model.
 
 **MiXion cannot be used at home between the first and the last of these,** although each commit passes the full check. `bun run dev` uses each commit at once, so it must not run with the real data folder meanwhile.

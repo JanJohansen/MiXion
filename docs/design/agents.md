@@ -2,70 +2,128 @@
 
 A part of the [design](../DESIGN.md), which tells where each section is.
 
-### 14.7 Sessions with AI models
+### 14.7 Agents, sessions and harnesses
 
-A session is an object. The chat app shows it, but a flow or a program can use it in the same way. Four kinds of objects are involved, each with one owner:
+An agent is configuration, a session is a log, and a harness does the work for one session. [OVERVIEW.md](../OVERVIEW.md#ai-agents) has the model and the terms. A flow, a program and the app Chat use the same objects in the same way.
 
-| Type | What it is | Whose object |
+| Type | What it is | Owner |
 |---|---|---|
-| `Agent@1` | a definition: `languageModel`, `instructions` and perhaps a `harness`. It does nothing by itself | the server of the chat app |
-| `Harness@1` | a program that can run sessions. Its output `sessionType` is the type of its sessions | the plugin for that harness |
-| `Session@1` | one session with an agent. Any number can use the same agent | the harness that runs it |
-| `SessionManager@1` | starts sessions in any harness, lists them, and removes old ones. There is one, `plugin-chat/sessions` | the server of the chat app |
+| `Agent@1` | The configuration: `languageModel`, `instructions`, `accessRules` and more. | The server of Chat, or the flow server for a node |
+| `Session@1` | A reference to the file with the log, and a few settings. | The session manager |
+| `SessionManager@1` | Creates sessions, adds entries to them, lists them, and removes the old ones. There is one, `plugin-chat/sessions`. | The server of Chat |
+| `Harness@1` | The parent type of all harness types. | |
+| `basic.Harness@1`, `pi.Harness@1` | A harness type. Each object is the work with one session. | The plugin that offers the type |
 
-The fifth is the model provider (14.6), which the harness sends its requests to. None of them knows what the others are made of, so the chat app works with every harness and every model provider.
+The model provider (14.6) gets the model requests from the harness. None of these knows how the others are made, so Chat works with every harness type and every model provider.
 
-- **Each harness has its own type of session,** such as `basic.Session@1`, which extends `Session@1`. The hub gives a request for a new object to the first one who offers the type, so with one type for all, nobody could choose the harness.
+**A harness type** is a type that extends `Harness@1` and is offered by a plugin. The list of harness types is therefore the list of such offers.
+
+- **The tag `tools` tells that the harness type can use tools** (4.6).
+- **`harnessType` of an agent** is the name of a harness type, such as `pi.Harness`. Without one, the session manager chooses the first that fits: one with the tag `tools` if the agent has access rules, skills or access to flows, and otherwise one without.
 - **`languageModel` is a value:** a provider, and the name of one of its models. Without a name, the provider's first model is used.
-- **An agent without a `harness`** is run by the first that fits: one that can use tools if the agent may use something, and otherwise the simplest. The harness tells this with its output `usesTools`.
-
-**The harness `basic`** sends the session to the model and shows the answer, without tools. **Pi** can use tools (14.9). `packages/agent` does what is the same for all harnesses: the queue, the messages, making the model ready, the tools for MiXion's objects, asking people, and what happens after a restart.
+- **`packages/agent` does what is the same for all harness types:** the queue, the entries, making the model ready, the tools for MiXion's objects, asking people, and what happens after a restart.
 
 **A session**
 
-| Outputs | Meaning |
+| Port | Kind | Purpose |
+|---|---|---|
+| `agent` | State input | The agent that answers. Another one can be chosen, and applies from the next turn. |
+| `keep` | State input | The session is never removed by itself. |
+| `keepDays` | State input | How many days after its last use this session is removed. Without a value, the session manager decides. |
+| `thinking`, `readAloud` | State inputs | Used instead of those of the agent. |
+| `file` | State output | The path of the file with the log, on the machine that MiXion runs on. |
+| `startedBy` | State output | The client or the node that started the session. |
+| `harness` | State output | The harness that works with the session now. Empty if there is none. |
+| `lastUsed`, `usage` | State outputs | When the session was last used, and its tokens in all. |
+| `entry` | Event output | Reports each new entry. Its history has the earlier ones. |
+
+**A session has no calls.** The title is the name of the object, and the session manager changes it. Everybody with `read` for the session can read it.
+
+**A harness**
+
+| Port | Kind | Purpose |
+|---|---|---|
+| `agent`, `session` | State inputs | What the harness uses. Without an `agent`, it uses that of the session. Without a `session`, it begins a new one. |
+| `send` | Call input | A message, perhaps with pictures. The call returns at once, and the message waits for its turn. |
+| `stop` | Call input | Stops the turn, and forgets the messages that wait. |
+| `reply` | Call input | Answers an approval request or a question. |
+| `retry` | Call input | Does the latest turn again. |
+| `status` | State output | `idle`, `loading` (the model provider is starting), `working`, `waiting` (for a person) or `error`. |
+| `error` | State output | Why it failed. It has a text exactly when `status` is `error`. |
+| `answer` | State output | The latest complete answer, easy to link to a display. |
+| `currentSession` | State output | The session that the harness works with, also when it has begun one itself. |
+| `partial` | State output | The answer that is being written, saved about once a second. |
+| `queued` | State output | The messages that wait for their turn, with the names of their pictures. |
+| `requests` | State output | The approval requests and questions that wait for a person. |
+| `speed` | State output | Tokens per second in the latest answer, measured by the harness. |
+| `writing` | Stream output | The text of the answer without what the model thinks, for something that reads it aloud. It starts anew after each tool call. |
+| `part` | Event output | A part of the answer or of what the model thinks, where in the text it belongs, and the `id` that the entry will get. |
+| `answered` | Event output | The complete answer. |
+
+- **A change of the agent applies from the next turn,** in all sessions that refer to it. Without its agent, a harness cannot answer.
+- **An answer is never shown as HTML.** A model can be fooled into writing anything, so Chat shows no HTML or pictures from it.
+- **Chat shows the `warning` of the model provider,** since people notice there that something is slow.
+
+**The file of a session**
+
+The session manager has a folder for each session in its data folder, `plugins/chat/sessions/<key>/`, with `session.json` (title, agent and settings), `entries.jsonl` and `pictures/`. A backup includes them, and to remove a session is to remove its folder.
+
+- **The log is one file with one JSON object in each line, and the object `Session@1` only refers to it.** The file can have any size, and no text in it is cut. The hub never stores the entries, so its limits do not apply: 1 MB for a message, 4 MB for the values of an object, and 1000 persistent objects for each client.
+- **Programs on the same machine read the file.** A harness does this when it begins to work with a session.
+- **Only the session manager writes to the file.** A harness adds entries with the call `append`, which takes a long entry in parts.
+- **Browsers and other clients read the event `entry` and its history** (6.4): `session.events.entry.follow({ last: 200 })` gives the latest 200 entries, and then each new one. Texts above 20,000 characters are shortened there, and the entry then has `isShortened`. The call `whole` of the session manager returns a part of the whole entry.
+
+| Field of an entry | Meaning |
 |---|---|
-| `state` | `idle`, `loading` (the model provider is starting), `working`, `waiting` (for a person) or `failed` |
-| `answer` | the latest complete answer, easy to link to a display |
-| `messages` | the latest 200 messages, with what the model thought. One with the role `tool` is something that was done |
-| `uses` | for those: what the tool was given, what it returned, and whether it worked. Long texts are cut |
-| `requests` | what it asks a person |
-| `queued` | the questions that wait for their turn. `queuedPictures` has the pictures of each |
-| `definition` | what it got from its agent |
-| `outdated` | its agent has been changed since |
-| `usage`, `lastUsed`, `problem` | tokens in this session, when it was last used, and why it failed |
-| `speed` | tokens per second in the latest complete answer, measured by the harness, so it works with any model provider |
+| `id` | Given by the harness, and used once in a session. |
+| `time` | Given by the session manager. Each entry gets a time of its own, at least a millisecond after the one before, since the history keeps one value for each millisecond. |
+| `turn` | The `id` of the entry that began the turn: a `message` or a `retry`. |
 
-| Calls | Meaning |
+An entry also has exactly one of these fields, which tells what it contains:
+
+| Field | Contains |
 |---|---|
-| `send` | a question, perhaps with pictures. It returns at once, and waits for its turn if an answer is being written |
-| `picture` | a picture that was sent with a message, by its name |
-| `reply` | answers a request |
-| `stop` | stops the answer, and forgets the questions that wait |
-| `retry` | asks the latest question again |
-| `update` | goes on with the agent as it is now |
-| `rename` | gives it another title. The first is made from the first question |
+| `message` | `text`, the names of the `pictures`, and `by`, the identity of whoever sent it. |
+| `answer` | `text`, `thinking`, `model`, and `isStopped` if it was not completed. |
+| `toolCall` | `tool`, `arguments`, and `title`, which is the text that people see. |
+| `toolResult` | `toolCall`, the id of the entry that it belongs to, `text`, and `isError`. |
+| `approvalRequest`, `question` | `title`, `text` and `options`. |
+| `reply` | `request`, the id of the entry that it answers, `answer`, and `by`. A person can thus see later who allowed what. |
+| `systemPrompt` | What was sent to the model, when it differs from the one before. |
+| `summary` | `text`, and `firstKept`, the first entry that is still sent whole. |
+| `retry` | `message`. What came after this message is no longer in the context, but stays in the log. |
+| `usage` | `input`, `output` and `seconds`. |
+| `error` | The text that explains why the turn failed. |
+| `data` | What only one harness type needs, by its name: `{ "pi.Harness": [ … ] }`. The event `entry` leaves out such entries. |
 
-The event `piece` is a part of an answer and where in the text it belongs, and `answered` is the whole of it. The output `writing` is a stream of the text alone, without what the model thought, for something that reads it aloud. It starts anew after each tool, and ends when that text is complete.
+- **Entries are only added, and never changed.** This is why an answer that is being written is not an entry yet, but the output `partial` of the harness.
+- **An unknown field is allowed.** Chat shows an entry that it does not know as one line with the name of the field.
+- **A harness type uses its own `data` for a turn if there is any,** and otherwise the other entries of the turn. A session can thus go on with another harness type.
 
-- **It keeps the definition that it started with,** also when the agent is changed or removed, until somebody calls `update`. A node in a flow does this by itself.
-- **An answer that is being written is also saved in `messages`,** about once a second. Somebody who comes in the middle gets what is there, and adds the parts that follow.
-- **It is saved by the hub,** so it can be read while the harness is not running, and goes on after a restart. An answer that was interrupted is marked as not complete, and can be asked for again.
-- **Everybody with `read` can see a session.**
-- **The chat app shows the `warning` of the model provider,** since people notice there that something is slow.
-- **An answer is never shown as HTML.** A model can be fooled into writing anything, so the chat app shows no HTML or pictures from it.
+**One harness for each session**
 
-**Pictures** can be sent with a question, if the provider says that the model can see. They are chosen, pasted or dropped in the chat app.
+1. **Every harness begins with the call `claim`,** also one that is a node in a flow. The session manager checks that the client that calls owns the harness, and that no other harness has the session. It then sets the output `harness` of the session.
+2. **`append` is only for the client that owns the harness of the session.** The hub tells which client calls. A browser, a flow, an MCP client or a model can therefore not add an approval that nobody has given.
+3. **`open` returns the harness of a session,** and creates one if there is none. Chat calls it before each message. Two browsers get the same harness, since the session manager handles one call for a session at a time.
+4. **The session is free again** when the harness has been removed, or has claimed another session. If its plugin is not running, `open` creates another harness only if the agent now has another harness type that runs. The harness that comes back is then refused, and has the status `error`.
+5. **A harness that the session manager has created is removed after 30 minutes without use.** It must be idle, with nothing in its queue. "Always in this session" is then forgotten, and the person is asked again.
+6. **When the agent gets another harness type,** `open` replaces the harness if it is idle. The new one reads the same session. A node in a flow is never replaced, since the node decides the harness type.
+
+**What this does not prevent:** a plugin with a harness type can add anything to the sessions that its own harnesses work with, and a program on the machine can change the files. To approve a plugin is to trust it.
+
+**After a restart,** a harness adds what was written of an answer as an `answer` with `isStopped`, and gets the status `error`. The turn can be done again. If the session manager is away, the harness waits with its entries, and adds them before the next model request.
+
+**Pictures** can be sent with a message, if the provider says that the model can see. They are chosen, pasted or dropped in Chat.
 
 - **At most 4 at a time.** The browser makes them smaller, since a call can have 1 MB in all. They are sent as JPEG, so what was transparent is white.
-- **They are files,** in the data folder of the harness, and a message only has their names. They are removed together with the last message that has them. What a file is is decided by its first bytes, and only JPEG, PNG, WebP and GIF are taken.
-- **A model that cannot see** never gets them. If the agent was given such a model after the question was asked, the session says so instead of answering as if there were none.
-- **Basic sends the latest 8** of a session again with each question, and tells the model about the others. Pi has its own copy of the session.
+- **They are files in the folder of the session,** and an entry only has their names. The harness gives them to the session manager with `savePictures`, and Chat gets one with `picture`. What a file is is decided by its first bytes, and only JPEG, PNG, WebP and GIF are taken.
+- **A model that cannot see** never gets them. If the agent was given such a model after the message was sent, the harness says so instead of answering as if there were none.
+- **Basic sends the latest 8** of a session again with each message, and tells the model about the others.
 - Somebody who may only read a session cannot see its pictures, since that is a call.
 
 **How much a model thinks** can be chosen for models whose provider tells which levels they have: `off`, `on`, `minimal`, `low`, `medium`, `high`, `xhigh` and `max`.
 
-- **The agent has a level** in its input `thinking`, which is a part of the definition. The input with the same name on a session counts before it, from the next question. Without any, nothing is sent about it, and the model does as it usually does.
+- **The agent has a level** in its input `thinking`. The input with the same name on a session is used instead, from the next turn. Without any, nothing is sent about it, and the model does as it usually does.
 - **A level that the model does not have is not used,** such as after another model was chosen.
 - It is sent as `reasoning_effort`, where `off` is `none`. For a model that can only think or not, `on` is sent as `medium`, which such servers take as a yes.
 
@@ -73,12 +131,12 @@ The event `piece` is a part of an answer and where in the text it belongs, and `
 
 An agent acts for whoever asks it (12.3). It may do what that person may do, within the rules of the agent and the limits of the harness.
 
-- **Each question has its own asker,** also when several people write in the same session. If a question waited while the harness was restarted, nobody is behind it any more. An agent that uses objects then says that it must be asked again.
+- **Each message has its own asker,** also when several people write in the same session. If a message waited while the plugin of the harness was restarted, nobody is behind it any more. An agent that uses objects then says that the message must be sent again.
 - **In a flow nobody asks.** The agent acts for the one who deployed the flow, through the flow's mandate (12.3). Its own rules still count.
 - **An administrator can decide otherwise for an agent,** in Administration. It then has permissions of its own, whoever asks it (12.3).
 - **It asks before it edits,** whatever its rules say. The person can answer "always in this session", but not for a deploy.
 
-Some inputs of the agent also decide what it may do, and also where it works with files and which skills it has. They are not a part of the definition that a session keeps: a change counts in all of its sessions from the next question, so that something can be taken away. Without its agent, a session may do nothing.
+These inputs of the agent decide what it may do, where it works with files, and which skills it has:
 
 | Input | Meaning |
 |---|---|
@@ -110,17 +168,17 @@ Some inputs of the agent also decide what it may do, and also where it works wit
 - **Several objects** are chosen with their type, with a label such as `room: kitchen`, or with one rule for each.
 - **The chat app shows one choice for everything,** which for a new agent is `use`. An agent made in another way may do nothing from the start. Other rules are written in the Explorer for now.
 - **The rules are checked by MiXion, not by the model.** A name or a text from a device could contain instructions that fool a model, but it still cannot do more than the rules allow.
-- **Never allowed:** objects whose types have the tag `ai` or `system`, such as agents, sessions, model providers, flows, the Host and the hub, and nodes in flows. An agent could otherwise answer its own requests, change agents and their rules, or approve devices, plugins and permissions. This counts whoever asks, since a text from a device can fool a model without the person noticing. There are two exceptions: a flow that has been made a tool, which can only be used as that, and the tools that make flows (11.10).
+- **Never allowed:** objects whose types have the tag `ai` or `system`, such as agents, sessions, harnesses, model providers, flows, the Host and the hub, and nodes in flows. An agent could otherwise answer its own requests, change agents and their rules, or approve devices, plugins and permissions. This counts whoever asks, since a text from a device can fool a model without the person noticing. There are two exceptions: a flow that has been made a tool, which can only be used as that, and the tools that make flows (11.10).
 - **Models send values of the wrong type,** such as `"True"`. What is clear is converted, and the rest is refused with an explanation that the model can use.
 - **An answer never begins without the tools that the agent should have.** A model that lacks a tool may pretend that it used it. The chat app therefore also shows what was done, and not only what the model says about it.
 
 **Files and commands** give an agent everything that MiXion's user account on the machine can do, including reading MiXion's keys. The folder is where it starts, and not a fence.
 
-- **It asks each time.** A person can answer yes, no, or "always in this session", which counts for that kind of tool call until the program restarts.
+- **It asks each time.** A person can answer yes, no, or "always in this session", which counts for that kind of tool call until the harness is removed or its plugin restarts.
 - **Only those with the permission `system` can say yes.** Others can use the agent, but a command waits for somebody who may allow it.
 - **An agent can be trusted** with the call `trust`, which also needs `system`. It then does not ask, and can only be used by those with `system`. This is an output, `isTrusted`, and not a setting, so that it does not come along when a flow is copied. If the agent is changed, the trust ends.
 
-**Asking people.** A request in `requests` has a title, a text, and the possible answers, or none if any text will do. While it waits, the state is `waiting`, for as long as it takes. The chat app shows it in the session and in the list. The manager has the event `needsPerson`, such as for a message to a phone, also for MCP clients (14.10). In a flow nobody may be there, so an agent for flows should use rules without `ask`.
+**Asking people.** A request in `requests` has a title, a text, and the possible answers, or none if any text will do. The harness adds it to the session, and has the status `waiting` for as long as it takes. The reply is added too, with who gave it. The chat app shows the request in the session and in the list. The manager has the event `needsPerson`, such as for a message to a phone, also for MCP clients (14.10). In a flow nobody may be there, so an agent for flows should use rules without `ask`.
 
 **Instructions and skills that agents share**
 
@@ -138,20 +196,20 @@ An agent is complete in itself, with its instructions typed on it. What several 
 - **Nothing is deleted.** The call `remove` moves the file to the folder `trash` in the data folder of its owner. Agents that were linked to instructions keep the latest text as their own.
 - **Changing a skill needs the permission `code`,** since it can have programs, and an agent does what it says.
 - **New ones** are made with `plugin-chat/files`, of the type `AgentFiles@1`, or by making the file.
-- **A skill is used from the next question,** like what the agent may do. If one that was chosen is not there any more, this is shown among the messages, and the agent answers without it.
+- **A skill is used from the next turn,** like what the agent may do. If one that was chosen is not there any more, this is shown among the messages, and the agent answers without it.
 - **A skill can be read without asking,** also by an agent that may not use files. To run a program in it is a command like any other.
 - The harness must run on the same machine as the files of the skill.
 
 **In a flow**
 
-- **A session is a node,** such as "Session with Basic", and keeps one session. Its agent is a node too, whose output `agent` is linked to the session, or one from the chat app, chosen as a setting.
-- **A question** comes from an event with a `text`, such as from Text or Text box (11.4, 11.7). The output `answer`, or the event `answered`, goes on to the rest of the flow.
-- **It may begin without an agent,** since the link gives it one a moment later. It then takes the definition.
-- **It follows its agent.** Nobody is there to call `update`, so a change of the agent is used from the next question. The session goes on with what was said before.
+- **The node is a harness,** such as "Basic" or "Pi" in the palette. Its agent is a node too, whose output `agent` is linked to the harness, or one from the chat app, chosen as a setting. The node decides the harness type, so `harnessType` of its agent is not used.
+- **A message** comes from an event with a `text`, such as from Text or Text box (11.4, 11.7). The output `answer`, or the event `answered`, goes on to the rest of the flow.
+- **It begins a session of its own** with the first message, and goes on with it. A session can also be chosen in its setting `session`.
+- **When the node is removed, its session stays,** since a log is what somebody may want to read afterwards. It is removed like other old ones, unless its `keep` is on.
 - **`AskAgent` has a new session for each question,** where the agent knows nothing from before. Its call `ask` takes a text, its output `answer` has the latest answer, and its event `answered` has the `question`, the answer as `text`, and the `session`. Questions wait for each other, at most 200, and the output `queued` shows them. They also go on after a restart. If one fails, the output `error` says why, its session is kept, and the next one begins. While no harness is running, they wait. Each node has a queue of its own, and all sessions from one node are one group in the chat app. They are cleaned up like other old ones. Both the node and the manager belong to the server of the chat app.
 - **`ai.Tool` makes the flow a tool that agents can use,** see below.
-- **The chat app shows a session that is a node** with the others, marked "in a flow", and people can take part in it. The agents of flows are not listed there, since they are changed in the flow.
-- **It is not cleaned up,** since it belongs to its node.
+- **The chat app shows the session of a node** with the others, marked "in a flow", and people can take part in it. The agents of flows are not listed there, since they are changed in the flow.
+- **A session is not removed while a node works with it.**
 
 **A flow as a tool**
 
@@ -165,10 +223,21 @@ The node type `ai.Tool` has a `name` and a `description`, which the model reads.
 
 **The session manager**
 
-- **`start`** takes an agent and a first question, perhaps with pictures, a level of thinking and whether to read aloud, and returns the session. If the question cannot be sent, no session is left behind. `sessions` has the title, agent, model, harness, state and last use of each.
+| Call | Who uses it | What it does |
+|---|---|---|
+| `start` | Chat, the button on every page | Creates a session, gets a harness, sends the first message, and returns the ids of both. If the message cannot be sent, no session is left behind. |
+| `open` | Chat | Returns the harness of a session, and creates one if there is none. |
+| `claim` | A harness | Takes a session, or a new one, for this harness. Returns the session and its folder. |
+| `append` | A harness | Adds entries to the session that it has claimed. |
+| `savePictures` | A harness | Saves pictures in the session that it has claimed, and returns their names. |
+| `picture`, `whole` | Chat | Returns a picture, or a part of an entry that was shortened. |
+| `rename`, `remove`, `cleanUp` | Chat | Changes the title of a session, removes those that fit, or removes the old ones now. |
+
+- **The output `sessions`** has the title, agent, model, harness type, status and last use of each.
 - **What started a session is remembered:** a person, or a node in a flow. Nobody has to mark the recurring ones. All from the same node are one group, which the chat app shows as one line, such as "Should the heating be on? (212)".
 - **Old sessions are removed** when they have not been used for `keepDays`, which is 30 from the start. 0 means never.
-- **Never removed by itself:** a session with its input `keep` on, and one that is working or waiting for a person.
+- **A session can have a time of its own** in its input `keepDays`, which is used instead of the rules and the usual time. 0 means never here too.
+- **Never removed by itself:** a session with its input `keep` on, one that a node in a flow works with, and one that is working or waiting for a person.
 
 `rules` gives some of them another time, in the same way as in the Recorder:
 
@@ -187,12 +256,14 @@ The node type `ai.Tool` has a `name` and a `description`, which the model reads.
 
 ### 14.9 Pi
 
-The connector `pi` runs sessions with [Pi](https://pi.dev), a harness made by others. It is approved like any other plugin, and asks for `read` and `use` of everything, since the access rules of each agent decide the rest. Pi runs in the connector's own process.
+The connector `pi` offers the harness type `pi.Harness@1`, which works with [Pi](https://pi.dev), a harness made by others. It is approved like any other plugin, and asks for `read` and `use` of everything, since the access rules of each agent decide the rest. Pi runs in the connector's own process.
 
 - **It has its own fixed version of Pi.** An update of Pi cannot change what the house does. A new version comes with a new version of MiXion, when it has been tested.
 - **The agent's instructions replace Pi's own,** which are for writing programs. Pi is also told about the home, its folder and its configuration.
 - **It asks** before it changes files, runs commands, or uses what an extension or an MCP server has added. It may read in its own folder, in its skills, in Pi's manual and in its configuration without asking, but not the files that can have keys.
-- **Pi saves its own session,** so it goes on after a restart with all that it knew, and makes a long one shorter before the model's limit. It is removed together with the session in MiXion.
+- **Pi keeps no copy of the session in files of its own.** When a harness begins, the harness wrapper reads the file of the session and gives Pi the entries. A turn that Pi has done is given to Pi as Pi made it, from the field `data`. Other turns, such as those of Basic, are made from the common fields.
+- **After each message and tool result,** the wrapper adds what Pi has added since. A picture in Pi's entries is replaced by its name, and is put back when the session is read.
+- **Pi makes a long session shorter** before the limit of the model. The summary is an entry in the session, and what it replaces stays in the log.
 - **What it runs does not get MiXion's key.** The environment of commands does not have it. A command that somebody says yes to can still find it in the data folder.
 
 **It is configured like any other Pi.** The connector has a folder with Pi's normal files, `plugins/pi/config` in the data folder: `settings.json`, `mcp.json`, `AGENTS.md`, `SYSTEM.md`, `extensions/`, `skills/`, `prompts/`. They count for all agents that use Pi. A setting can choose another folder, such as that of a Pi that somebody uses in a terminal. Without that, nothing from outside MiXion is used, so agents behave in the same way on every machine. The model always comes from the agent.
@@ -200,7 +271,7 @@ The connector `pi` runs sessions with [Pi](https://pi.dev), a harness made by ot
 **It can extend itself.** When somebody asks for it, Pi reads its own manual and writes an extension, a skill or a setting, after somebody has said yes to each file. `pi install` in a command installs a package for this Pi.
 
 - **The skills in its configuration are objects too,** such as `plugin-pi/skill-weather`. All of Pi's agents that may use files have them already, and others can be given them. They can be changed in MiXion, but only if the configuration is MiXion's own.
-- **A change is used from the next question,** in all sessions. The files are looked at before each question, so this is also true when a person edits them.
+- **A change is used from the next turn,** in all sessions. The files are looked at before each turn, so this is also true when a person edits them.
 - **A mistake is shown among the messages** and does not stop the session, so that Pi can repair it. The tool `pi_check_config` finds mistakes before they are used.
 - **An extension runs in the connector, with everything that the machine's user may do.** To say yes to one is to trust it completely, in the same way as a plugin.
 - **Questions from extensions** are shown in the chat as requests. What only makes sense in a terminal, such as colours and keys, is left out.

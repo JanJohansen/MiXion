@@ -6,7 +6,7 @@ This page describes the parts of MiXion, how they relate, and which term is used
 
 | Section | What is not built yet | Step |
 |---|---|---|
-| [AI agents](#ai-agents) | The harness object, and a session that is only a log. The section describes what is agreed, and the design comes first | 5 |
+| [AI agents](#ai-agents) | The harness object, and a session that is only a log. The design is agreed, in [design/agents.md](design/agents.md) | 5 |
 | [Links](#links-how-one-object-affects-another) | Call outputs | 6 |
 | [Object UI](#object-ui) | Property editors and the shared code editor | 7 |
 
@@ -226,7 +226,7 @@ A plugin can provide UI for each of its types. The **object UI** of a type has t
 A language model only answers one model request at a time, and remembers nothing between them. Three kinds of objects are therefore needed around the model:
 
 - An **agent** is an object that contains configuration: a language model, instructions, a harness type, skills and access rules. An agent does nothing by itself.
-- A **session** is an object that stores the messages, the tool calls and the other entries of the work with an agent, so that the work can continue later. A session is only a log. It has no calls, and does nothing by itself.
+- A **session** is an object that stores the messages, the tool calls and the other entries of the work with an agent, so that the work can continue later. A session is only a log: the entries are in a file of any size, and the object refers to that file. A session has no calls, and does nothing by itself.
 - A **harness** is an object that does the work for one session. The harness builds the context from the agent and the session, sends model requests, enforces the access rules, performs the tool calls, and adds each step to the session.
 
 The terms “agent definition” and “agent instance” are not used. The configuration is the agent, and what runs is the harness.
@@ -288,9 +288,9 @@ The harness type Basic has neither tools nor skills, and Pi does everything in t
 
 A session is a list of JSON entries. The field name tells what the entry contains, for example:
 
-`{ "user": "Turn off the light in the kitchen" }`
+`{ "message": { "text": "Turn off the light in the kitchen" } }`
 
-Other examples are `systemPrompt`, `instructions`, a tool call, its result, an answer, an approval request and an error. The schema is deliberately open, so that it can be extended later, and the harness or the harness wrapper interprets the entries. An entry with a system prompt records what was sent to the model. The harness still takes the current instructions from the agent.
+Other examples are `systemPrompt`, `answer`, `toolCall`, `toolResult`, `approvalRequest`, `reply` and `error`. [DESIGN 14.7](design/agents.md) has them all. The schema is deliberately open, so that it can be extended later, and the harness or the harness wrapper interprets the entries. An entry with a system prompt records what was sent to the model. The harness still takes the current instructions from the agent.
 
 ### Tools
 
@@ -416,7 +416,7 @@ The last column has the names in the code, where they are shorter than the term.
 | Recorder | The app that stores the history of chosen ports. |  |
 | Scene | A saved combination of settings for a group of objects. |  |
 | Script | A node type, written in the flow editor, that runs for as long as its node, and can remember, wait and react. |  |
-| Session | An object that stores the messages, the tool calls and the other entries of the work with an agent, so that the work can continue later. A session is only a log. |  |
+| Session | An object that stores the messages, the tool calls and the other entries of the work with an agent, so that the work can continue later. A session is only a log, and its object refers to the file with the entries. |  |
 | Session manager | The object that owns the sessions. It creates them, adds entries to them, lists them, and removes the old ones. |  |
 | Setting | An input that a person usually fills in, and that is seldom linked. |  |
 | Shared value | An object with one value that flows, dashboards and harnesses can share. |  |
@@ -427,7 +427,7 @@ The last column has the names in the code, where they are shorter than the term.
 | State | What an input or an output holds: a value that stays until the value is replaced. The state of an object is all of these values together. |  |
 | Status | A state output that tells the operational condition of an object as one of a few words, such as `idle` or `error`. | `status` |
 | Stream | A continuous sequence of values that are not kept. |  |
-| Tag | A word that belongs to a type. Most tags are for searching. Four tags are reserved, and affect what MiXion does: `ai`, `system`, `delay` and `start`. |  |
+| Tag | A word that belongs to a type. Most tags are for searching. Some tags are reserved, and affect what MiXion does, see [DESIGN 4.6](design/types.md). |  |
 | Text to speech | A node type that receives text, and delivers audio. |  |
 | Text-to-speech model | An object that converts text to speech, used by Text to speech. |  |
 | Tool | A named action that the model can request, such as the call input of an object. |  |

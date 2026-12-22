@@ -126,6 +126,7 @@ hub.share("TemperatureSensor@1", {
 
 - The moments are in order, and a gap is `{ gap: true, from, to }`. `undefined` means that there is no history of the port.
 - `to` is always there. Without `from`, the owner chooses how far back it looks, and `last` tells how many are wanted. With `last: 1`, that is the value that was true at `to`.
+- **A page has at most 500 entries, and about 500 kB.** The hub refuses a message above 1 MB, also from the owner, so entries with long texts come in more pages. A page has at least one entry.
 - These entries have a `run` of their own, since the live ones are numbered by the program. `follow` may therefore give the last value twice.
 
 A client that fills the role tells the hub which ports it has history for (`history.provide`, 13.2). If it answers `no_history`, the owner is asked. Discovery shows these ports as `recorded` (7.1), so an editor knows where there is a graph to show.

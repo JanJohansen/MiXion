@@ -8,7 +8,6 @@ Each thing is told in one place. The others refer to it.
 | how to use MiXion | [userguides/GUIDE.md](userguides/GUIDE.md) |
 | where the work stopped, and what is next | [STARTFROMHERE.md](STARTFROMHERE.md) |
 | what MiXion is, and how a part of it works | [DESIGN.md](DESIGN.md), and the file in [design/](design/) that it names |
-| what is proposed for sessions and harnesses, and not agreed yet | [design/sessions-proposal.md](design/sessions-proposal.md) |
 | what is not built yet, and what nobody has tried | [PLAN.md](PLAN.md) |
 | how the terms and the model of 2026-12-22 are carried out | [REFACTORING.md](REFACTORING.md) |
 | what was chosen, when and why | [DECISIONS.md](DECISIONS.md) |
