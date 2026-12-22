@@ -61,16 +61,18 @@ test("a flow can be written to a file and read again", () => {
   expect(readFlowFile(writeFlowFile(FILE))).toEqual(FILE);
   expect(codeTypesIn(DRAFT)).toEqual(["function.Sum@2"]);
   expect(devicesIn(DRAFT)).toEqual(["theirs"]);
-  // Files that were made before there was more than a draft.
-  const old = '{"mixion":"flow","version":1,"name":"Old","draft":{"nodes":{}}}';
-  expect(readFlowFile(old)).toEqual({ name: "Old", draft: { nodes: {} }, devices: {}, plugins: [], code: {} });
+  // Everything but the draft may be left out.
+  const short = '{"mixion":"flow","version":2,"name":"Short","draft":{"nodes":{}}}';
+  expect(readFlowFile(short)).toEqual({ name: "Short", draft: { nodes: {} }, devices: {}, plugins: [], code: {} });
 });
 
 test("a file that is something else, or that has been changed, is refused", () => {
   for (const text of ["", "null", "[]", "{}", '{"mixion":"flow"}']) {
     expect(() => readFlowFile(text)).toThrow("does not contain a flow");
   }
-  expect(() => readFlowFile('{"mixion":"flow","version":2,"draft":{}}')).toThrow("newer version");
+  expect(() => readFlowFile('{"mixion":"flow","version":3,"draft":{}}')).toThrow("newer version");
+  // Its names are the old ones, and the command gives it the new ones.
+  expect(() => readFlowFile('{"mixion":"flow","version":1,"draft":{}}')).toThrow("bun mixion convert <file>");
   for (const change of [
     { draft: { nodes: [] } },
     { draft: { nodes: { a: null } } },
@@ -82,7 +84,7 @@ test("a file that is something else, or that has been changed, is refused", () =
     { code: { "function.A@1": { code: 7 } } },
     { code: { "function.A@1": { code: "", ins: [] } } },
   ]) {
-    expect(() => readFlowFile(JSON.stringify({ mixion: "flow", version: 1, name: "x", draft: {}, ...change }))).toThrow(
+    expect(() => readFlowFile(JSON.stringify({ mixion: "flow", version: 2, name: "x", draft: {}, ...change }))).toThrow(
       "damaged",
     );
   }

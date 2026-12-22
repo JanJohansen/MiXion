@@ -694,7 +694,7 @@ describe("a program that acts for whoever asks", () => {
   });
 });
 
-test("permissions from before `edit` was one of its own can still be read", () => {
+test("permissions that were stored without one that is new do not give it", () => {
   const { edit, act, ...old } = { ...NOTHING, read: ["*"], use: ["Lamp"] };
-  expect(completePermissions(old)).toEqual({ ...NOTHING, read: ["*"], use: ["Lamp"], edit: ["Lamp"] });
+  expect(completePermissions(old)).toEqual({ ...NOTHING, read: ["*"], use: ["Lamp"] });
 });

@@ -69,27 +69,16 @@ export interface RestoreOptions {
 
 export async function restore({ root, data, folder, replace, ports = [] }: RestoreOptions): Promise<string[]> {
   const about = readAbout(folder);
-  for (const port of ports) {
-    if (await isAnswering(port)) throw new Error(`MiXion seems to be running, since port ${port} is in use. Stop it first`);
-  }
+  await refuseIfRunning(ports);
   const notes: string[] = [];
   const waiting = `${resolve(data)}.unfinished`;
   rmSync(waiting, { recursive: true, force: true });
   const hasData = existsSync(data) && readdirSync(data).length > 0;
   if (hasData && !replace) throw new Error(`${data} is not empty. Use --replace to keep it under another name, and continue`);
   try {
-    await copyFolder(join(folder, DATA), waiting, async (from, to) => {
-      copyFileSync(from, to);
-      chmodSync(to, 0o600);
-    });
-    if (hasData) {
-      const old = `${resolve(data)}-before-${timeText()}`;
-      renameSync(data, old);
-      notes.push(`What was there before is in ${old}`);
-    } else {
-      rmSync(data, { recursive: true, force: true });
-    }
-    renameSync(waiting, data);
+    await copyStored(join(folder, DATA), waiting);
+    const old = replaceData(data, waiting);
+    if (old) notes.push(`What was there before is in ${old}`);
   } finally {
     rmSync(waiting, { recursive: true, force: true });
   }
@@ -102,6 +91,43 @@ export async function restore({ root, data, folder, replace, ports = [] }: Resto
     );
   }
   return notes;
+}
+
+/** Copies the data folder of a backup, or another one that nothing uses. */
+export async function copyStored(from: string, to: string): Promise<void> {
+  await copyFolder(from, to, async (source, target) => {
+    copyFileSync(source, target);
+    chmodSync(target, 0o600);
+  });
+}
+
+/** Uses another folder as the data folder. What was there before is kept, and the answer is where. */
+export function replaceData(data: string, by: string): string | null {
+  const hasData = existsSync(data) && readdirSync(data).length > 0;
+  const name = `${resolve(data)}-before-${timeText()}`;
+  let old = hasData ? name : null;
+  for (let number = 2; old && existsSync(old); number++) old = `${name}-${number}`;
+  if (old) renameSync(data, old);
+  else rmSync(data, { recursive: true, force: true });
+  try {
+    renameSync(by, data);
+  } catch (error) {
+    if (old) renameSync(old, data);
+    throw error;
+  }
+  return old;
+}
+
+export async function refuseIfRunning(ports: number[]): Promise<void> {
+  for (const port of ports) {
+    if (await isAnswering(port)) throw new Error(`MiXion seems to be running, since port ${port} is in use. Stop it first`);
+  }
+}
+
+/** The data folder in a backup, if that is complete. */
+export function dataIn(folder: string): string {
+  readAbout(folder);
+  return join(folder, DATA);
 }
 
 /** "2026-12-13-1405", for names of folders. */

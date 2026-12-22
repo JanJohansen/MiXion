@@ -7,8 +7,10 @@
 //   --letsencrypt <name>              with a certificate that every device trusts
 // bun mixion backup [folder]          copies everything that is stored
 // bun mixion restore <folder>         puts it back
+// bun mixion convert                  gives the data from an earlier version the names of this one
 
 import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -17,6 +19,7 @@ import { addPlugin } from "./add-plugin";
 import { Approvals, describePlugin } from "./approvals";
 import { backUp, restore, timeText } from "./backup";
 import { lostAddresses, makeCertificate, ownCertificate, ownNames } from "./certificate";
+import { convert, convertFlowFile, tryConvert } from "./convert";
 import { getCertificate, leaveLetsEncrypt, renewCertificate } from "./letsencrypt";
 import { certificateIn, letsEncryptFolder, ownFolder } from "./network";
 import { createPlugin } from "./new-plugin";
@@ -35,6 +38,12 @@ bun mixion certificate [name or address]... [--new] [--data data]
 bun mixion certificate --letsencrypt <name on the internet>... [--test] [--check-port 7480]
 bun mixion backup [folder] [--data data]
 bun mixion restore <folder> [--data data] [--replace]
+bun mixion convert [--data data]
+bun mixion convert --try <backup>
+bun mixion convert <file with a flow.json>
+
+convert is for data from before the names of version 6 of the hub's data. It makes a backup first. With
+--try, it only tells what it would do with the data in a backup, and what you must look at yourself.
 
 --setup gives a new setup code, for example if the administrator's browser has been lost.
 --dev uses new commits while MiXion runs: it builds web apps, and restarts the plugins that have
@@ -57,6 +66,7 @@ const { values, positionals } = parseArgs({
     dev: { type: "boolean", default: false },
     "every-save": { type: "boolean", default: false },
     replace: { type: "boolean", default: false },
+    try: { type: "string" },
     new: { type: "boolean", default: false },
     letsencrypt: { type: "boolean", default: false },
     test: { type: "boolean", default: false },
@@ -79,6 +89,8 @@ try {
   else if (command === "certificate") await (values.letsencrypt ? fromLetsEncrypt(rest) : certificate(rest));
   else if (command === "backup") await makeBackup(rest[0]);
   else if (command === "restore" && rest[0]) await restoreBackup(rest[0]);
+  else if (command === "convert" && rest[0]) convertFile(rest[0]);
+  else if (command === "convert") await convertData();
   else {
     console.log(USAGE);
     process.exit(command ? 1 : 0);
@@ -288,6 +300,52 @@ async function restoreBackup(folder: string): Promise<void> {
   console.log(`Restored in ${resolve(values.data)}. Start MiXion with: bun mixion start`);
   console.log("On another machine, add --setup the first time, since this browser is not known there.");
   for (const note of notes) console.log(`Note: ${note}`);
+}
+
+async function convertData(): Promise<void> {
+  const folder = join(ROOT, "backups", `${timeText()}-before-convert`);
+  const ports = [Number(values.port), Number(values["hub-port"])];
+  const trial = values.try === undefined ? undefined : resolve(values.try);
+  const { isChanged, notes, old } = trial
+    ? await tryConvert(trial)
+    : await convert({ root: ROOT, data: values.data, backup: folder, ports });
+  if (!isChanged) return console.log("Everything has the new names already, so nothing was changed.");
+  if (trial) console.log(`The data in ${trial} can be converted. Nothing was changed.`);
+  else {
+    console.log(`Converted ${resolve(values.data)}. Start MiXion with: bun mixion start`);
+    console.log(`The backup from before is in ${folder}`);
+    if (old) {
+      console.log(`The data folder from before is in ${old}. Remove it when MiXion works as it should.`);
+      console.log("Both have keys and passwords. Keep them where nobody else can read them.");
+    }
+  }
+  tellNotes(notes);
+}
+
+/** The file from before is kept beside the new one. */
+function convertFile(path: string): void {
+  const text = readFileSync(path, "utf8");
+  const { file, notes } = convertFlowFile(parseJson(path, text));
+  const kept = `${path}.before-convert`;
+  if (existsSync(kept)) throw new Error(`${kept} exists already. Move it first`);
+  writeFileSync(kept, text);
+  writeFileSync(path, `${JSON.stringify(file, null, 2)}\n`);
+  console.log(`Converted ${path}. The file from before is ${kept}`);
+  tellNotes(notes);
+}
+
+function parseJson(path: string, text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`${path} is not a file with a flow`);
+  }
+}
+
+function tellNotes(notes: string[]): void {
+  if (notes.length === 0) return console.log("\nThere is nothing that you must look at yourself.");
+  console.log(`\nLook at ${notes.length === 1 ? "this" : `these ${notes.length} things`} yourself:`);
+  for (const note of notes) console.log(`- ${note}`);
 }
 
 function askAbout(plugin: Plugin): boolean {

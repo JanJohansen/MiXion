@@ -1,6 +1,6 @@
 {
   "mixion": "flow",
-  "version": 1,
+  "version": 2,
   "name": "Talk with an agent",
   "draft": {
     "nodes": {

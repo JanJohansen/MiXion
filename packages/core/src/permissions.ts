@@ -185,9 +185,9 @@ export function joinPermissions(a: Permissions, b: Permissions): Permissions {
   };
 }
 
-/** Permissions as they were stored, perhaps by an older version. `edit` was a part of `use` then. */
+/** Permissions as they were stored, perhaps before there was one that is new. That is then not given. */
 export function completePermissions(stored: Wants = {}): Permissions {
-  return { ...NOTHING, edit: stored.use ?? [], ...stored };
+  return { ...NOTHING, ...stored };
 }
 
 /** What `wanted` has that `given` does not mention. It compares texts, and not their meaning. */
