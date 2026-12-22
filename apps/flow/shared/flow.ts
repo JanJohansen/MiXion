@@ -3,6 +3,7 @@
 
 import { checkValue, type IsA, LinkTypes, type ResolvedType } from "@mixion/core";
 import type { DefinitionOf, ValueOf } from "@mixion/sdk";
+import { explainRefusal, FOLLOWS_ALREADY } from "./refusals";
 
 type FlowType = DefinitionOf<"Flow@1">;
 export type FlowContent = ValueOf<FlowType["ins"]["draft"]>;
@@ -95,6 +96,8 @@ function isEvent(flow: FlowContent, from: string, around: Surroundings): boolean
   return end !== null && typeof end !== "string" && end.port.startsWith("events.");
 }
 
+export const refusalText = ({ from, to }: FlowLink, reason: string): string => `${from} cannot be linked to ${to}. ${reason}`;
+
 /** Everything that prevents a flow from being deployed, by place: { "links.l1": "…" }. */
 export function checkFlow(flow: FlowContent, around: Surroundings): Record<string, string> {
   const problems: Record<string, string> = {};
@@ -143,18 +146,17 @@ export function checkFlow(flow: FlowContent, around: Surroundings): Record<strin
     if (others.some((other) => other.from === link.from)) return `${link.from} is linked to ${link.to} already`;
     if (!from || !to || typeof from === "string" || typeof to === "string") return null;
 
+    const refused = (reason: string) => refusalText(link, reason);
     const isIn = to.port.startsWith("ins.");
     const isFollowing = others.some((other) => !isEvent(flow, other.from, around));
     if (isIn && isFollowing && !from.port.startsWith("events.") && !to.type.ins[name]?.multi) {
-      return `${link.to} follows another value already`;
+      return refused(FOLLOWS_ALREADY);
     }
     if (isIn && others.length > 0 && [link, ...others].some(({ exclusive }) => exclusive)) {
       return `${link.to} has an exclusive link, which must be the only one`;
     }
     const problem = types.link(id, from, to);
-    if (!problem) return null;
-    const detail = [problem.path, problem.message].filter(Boolean).join(" ");
-    return `${link.from} does not fit ${link.to}: ${detail}`;
+    return problem && refused(explainRefusal(from, to, problem));
   }
 }
 

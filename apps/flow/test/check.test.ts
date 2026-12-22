@@ -3,6 +3,7 @@ import { TypeRegistry } from "@mixion/core";
 import logic from "@mixion/node-types-logic";
 import math from "@mixion/node-types-math";
 import time from "@mixion/node-types-time";
+import { FOLLOWS_ALREADY } from "../shared/refusals";
 import { checkFlow, type FlowContent, type Surroundings } from "../shared/flow";
 
 const types = new TypeRegistry();
@@ -55,9 +56,10 @@ const CASES: [string, FlowContent, Record<string, string>][] = [
     "an event that cannot set an input",
     flow({ a: "lamp", s: "logic.Start", t: "logic.Send", and: "logic.And" }, "s.started > a.on", "t.sent > and.input"),
     {
-      "links.l1": "s.started does not fit a.on: an event must carry exactly one value to set an input",
+      "links.l1":
+        "s.started cannot be linked to a.on. The input needs exactly one value to hold, and the event has none. Put the node Send between them, which holds the value that the input should get",
       "links.l2":
-        "t.sent does not fit and.input: this input combines values that it follows, and an event is over at once",
+        "t.sent cannot be linked to and.input. The input combines states that all hold at the same time, and an event is already over. Use an output that holds the state, such as the output of Timer, or a call, if there is one",
     },
   ],
   [
@@ -78,7 +80,9 @@ const CASES: [string, FlowContent, Record<string, string>][] = [
   [
     "types that differ",
     flow({ a: "lamp", b: "logic.Not" }, "a.brightness > b.input"),
-    { "links.l1": "a.brightness does not fit b.input: number cannot be used as boolean" },
+    { "links.l1": 
+        "a.brightness cannot be linked to b.input. The types do not fit: number cannot be used as boolean. Put the node Compare or Convert between them",
+    },
   ],
   [
     "a port that does not exist",
@@ -90,7 +94,7 @@ const CASES: [string, FlowContent, Record<string, string>][] = [
     "two links to one input",
     flow({ a: "lamp", b: "logic.Not" }, "a.on > b.input", "b.output > b.input"),
     {
-      "links.l2": "b.input follows another value already",
+      "links.l2": `b.output cannot be linked to b.input. ${FOLLOWS_ALREADY}`,
       "nodes.b": "It is part of a loop. Put a Delay in the loop",
     },
   ],

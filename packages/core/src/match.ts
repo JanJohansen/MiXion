@@ -83,9 +83,5 @@ export function matchTypes(from: PortType, to: PortType, isA: IsA, path = ""): P
       // Audio and video formats are agreed when the stream opens.
       if (from.type === to.type) return null;
   }
-  return problem(
-    from.type === "any"
-      ? `any cannot be used as ${to.type}; use a Convert node`
-      : `${from.type} cannot be used as ${to.type}`,
-  );
+  return problem(`${from.type} cannot be used as ${to.type}`);
 }

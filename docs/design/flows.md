@@ -71,6 +71,7 @@ A node can also have `shown`, a list of what the editor shows on it besides the 
 - Editors change the **draft**. Nothing happens in the real world until someone calls **deploy**.
 - Deploying first checks the whole flow. If something does not match, the active flow keeps running and the errors are listed. Deploying a stopped flow also starts it.
 - **Errors are listed by place** in the output `errors`, such as `nodes.lamp` or `links.l1`. The draft is checked all the time, and its errors have `draft.` in front.
+- **A refused link tells why, and what to do instead,** such as "Put the node On change between them". The texts are in `apps/flow/shared/refusals.ts`, and both the flow server and the editor use them, so an agent gets the same answer as a person. The hub refuses the same links, but only tells what does not fit, since it knows nothing about nodes. [OVERVIEW.md](../OVERVIEW.md#links-how-one-object-affects-another) has the table.
 - Only nodes that have changed are restarted. A timer in an unchanged node continues.
 - A missing device does not stop a flow. The status becomes `error`, and the flow recovers when the device returns.
 - The state of a node, such as a running timer, is lost if the flow server restarts. Version 1 accepts this.

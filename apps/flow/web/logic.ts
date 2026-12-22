@@ -11,6 +11,7 @@ import {
   type Surroundings,
   typeOfNode,
 } from "../shared/flow";
+import { explainRefusal } from "../shared/refusals";
 import { freePlace, HEADER_HEIGHT, isSameNode, NODE_WIDTH, type NodePorts, type Point, ROW_HEIGHT, type Side } from "../shared/layout";
 
 export * from "../shared/layout";
@@ -126,7 +127,7 @@ export function obstacle(flow: FlowContent, from: string, to: string, around: Su
   const kept = Object.entries(flow.links ?? {}).filter(([id]) => links?.[id] !== null);
   const types = linkTypesOf({ ...flow, links: Object.fromEntries(kept) }, around);
   const problem = types.link("new", source, target);
-  return problem && [problem.path, problem.message].filter(Boolean).join(" ");
+  return problem && explainRefusal(source, target, problem);
 }
 
 function portAt(flow: FlowContent, end: string, side: Side, around: Surroundings) {

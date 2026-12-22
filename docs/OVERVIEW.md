@@ -148,9 +148,11 @@ The other combinations are refused. This is why, and what to do instead:
 |---|---|---|
 | State output → call input | A call happens at a certain moment. A state has no such moment, since it just holds. | Put the node On change between them. On change sends an event each time the state gets a new value. |
 | Stream output → state input | A stream has no current value that the input could hold. This is also true for inputs that accept every type of value, such as the input of Log. | Use a state or an event of the same object, if there is one. A harness has the stream `writing`, and also the event `answered`. |
+| Stream output → call input | A call happens at a certain moment, and a stream goes on. | Use an event of the same object, if there is one. |
 | State or event output → stream input | The input expects a continuous sequence of values, and gets a single value. | Use a call, if there is one. Text to speech has the call `say` for a complete text. |
 | Event output with no value, or with several → state input | The input needs exactly one value to hold. | Put the node Send between them. Send holds the value that the input should get. |
-| Event output → state input that combines several outputs | Such an input compares states that all hold at the same time. An event is already over. | Use an output that holds the state, such as the output of Timer. |
+| Event output → state input that combines several outputs | Such an input compares states that all hold at the same time. An event is already over. | Use an output that holds the state, such as the output of Timer, or a call, if there is one. |
+| Two ports whose value types differ, such as `number` and `boolean` | The input could not use the value. | Put a node between them that gives the right type, such as Convert or Compare. |
 
 ## Events and calls are not a pair
 

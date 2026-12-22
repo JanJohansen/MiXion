@@ -2,7 +2,8 @@
 // The diagram: moving nodes, drawing links, and looking around.
 import type { Json } from "@mixion/core";
 import { computed, onMounted, onScopeDispose, reactive, ref, shallowRef, watch } from "vue";
-import { type FlowContent, type FlowNode, isShared, splitEnd, typeOfNode } from "../shared/flow";
+import { type FlowContent, type FlowNode, isShared, refusalText, splitEnd, typeOfNode } from "../shared/flow";
+import { SAME_SIDE } from "../shared/refusals";
 import {
   anchor,
   type Change,
@@ -331,10 +332,10 @@ const targets = computed(() => {
 function finish(side: Side, end: string) {
   const start = drawing.value!;
   drawing.value = null;
-  if (start.side === side) return;
+  if (start.side === side) return emit("message", SAME_SIDE);
   const [from, to] = side === "to" ? [start.end, end] : [end, start.end];
   const reason = obstacle(props.draft, from, to, around);
-  if (reason) return emit("message", `${from} cannot be linked to ${to}: ${reason}`);
+  if (reason) return emit("message", refusalText({ from, to }, reason));
   const change = connect(props.draft, from, to, around);
   if (change) emit("change", change);
 }
