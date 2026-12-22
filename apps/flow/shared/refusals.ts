@@ -13,7 +13,7 @@ export function portKind(port: string, type: PortType | undefined): PortKind | u
 }
 
 /** The definition of an input or an output. Undefined for events and calls. */
-function valuePort({ type, port }: PortRef): Port | undefined {
+export function valuePort({ type, port }: PortRef): Port | undefined {
   const [kind, name = ""] = port.split(".") as [keyof ResolvedType, string?];
   return kind === "ins" || kind === "outs" ? own(type[kind], name) : undefined;
 }

@@ -2,7 +2,7 @@
 
 This document tells how the terms and the model that were agreed on 2026-12-22 are carried out in the code, the stored data, the tests and the documents. [terms.html](mockups/terms.html) has the terms, and [DECISIONS.md](DECISIONS.md) has what was chosen. When a step is finished, it is marked here. When all steps are finished, this file moves to `archive/`.
 
-**Status:** agreed on 2026-12-22. Steps 0, 1 and 2 are finished. Step 3 is next. The stored data of the user was converted on the same day.
+**Status:** agreed on 2026-12-22. Steps 0 to 3 are finished. Step 4 is next. The stored data of the user was converted on the same day.
 
 ## Rules for every step
 
@@ -119,6 +119,13 @@ The renames are done in this order, one or more commits for each. The number of 
 - Each port shows its type with the name from the code.
 - A refused link tells why, and what to do instead. The texts are in one place, which the flow server uses too.
 - The palette gets the groups Logic, Values, Events, Time and Display.
+
+**Finished on 2026-12-22,** with the colour of a linked input too. [DESIGN 11.11](design/flows.md) tells how ports and links look, and `ports.mjs` tests it in a browser. These choices were not in the plan, and were made while it was built:
+
+- **A port shows either its value or its type,** since there is not room for both. While a link is drawn, all ports show their types.
+- **The line of a state that is `true` is no longer green.** It is stronger, since the colour now tells the kind of the port.
+- **The category and the kind "show" are called "display",** also in the code, so that the palette and the code use the same term.
+- **Two more refused links have a text:** a stream output to a call input, and ports whose value types differ.
 
 ## Step 4: descriptions, and access rules for ports
 

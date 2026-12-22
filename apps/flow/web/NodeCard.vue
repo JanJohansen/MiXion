@@ -10,7 +10,7 @@ import { shortText } from "@mixion/ui/text";
 import TypeIcon from "@mixion/ui/TypeIcon.vue";
 import type { FlowNode } from "../shared/flow";
 import { computed } from "vue";
-import { type Controls, type Detail, HEADER_HEIGHT, heightOf, type Limits, type NodePorts, portKey, type PortPlace, ROW_HEIGHT, type Side, type Size, splitType } from "./logic";
+import { colorOf, type Controls, type Detail, HEADER_HEIGHT, heightOf, type Limits, type NodePorts, portKey, type PortKind, portKind, type PortPlace, ROW_HEIGHT, type Side, type Size, splitType, symbolOf } from "./logic";
 import NodeControls from "./NodeControls.vue";
 import PortValue from "./PortValue.vue";
 
@@ -38,12 +38,15 @@ const props = defineProps<{
   isSelected: boolean;
   isChanged: boolean;
   problem: string | undefined;
-  /** The ports with a link, see `portKey`. */
-  linked: ReadonlySet<string>;
+  /** The name of the type of a port, see `typeNameOf`. */
+  typeName: (port: string) => string;
+  /** The ports with a link, see `linkedPorts`. */
+  linked: ReadonlyMap<string, PortKind | undefined>;
   /** While a link is being drawn: the ports that it can go to. */
   targets: ReadonlySet<string> | null;
-  /** Where the link that is being drawn starts. */
+  /** Where the link that is being drawn starts, and the kind of that port. */
   start: string | null;
+  startKind: PortKind | undefined;
 }>();
 const emit = defineEmits<{
   grab: [event: PointerEvent];
@@ -87,9 +90,25 @@ const SIDES: Side[] = ["to", "from"];
 const endOf = (port: PortPlace) => `${props.id}.${port.name}`;
 const keyOf = (side: Side, port: PortPlace) => portKey(side, endOf(port));
 
+const kindOfPort = ({ port, type }: PortPlace) => portKind(port, type);
+/** An input has the colour of what is linked to it, or could be. An output always has its own. */
+function colorAt(side: Side, port: PortPlace): string {
+  const key = keyOf(side, port);
+  if (side === "to" && props.start && props.targets?.has(key)) return colorOf(props.startKind);
+  return colorOf((side === "to" ? props.linked.get(key) : undefined) ?? kindOfPort(port));
+}
+function stateOf(side: Side, port: PortPlace) {
+  const key = keyOf(side, port);
+  const [isStart, fits] = [props.start === key, props.targets?.has(key) ?? false];
+  return { linked: props.linked.has(key), fits, start: isStart, faded: props.targets !== null && !fits && !isStart };
+}
+const labelOf = (side: Side, port: PortPlace) =>
+  `${side === "from" ? "Link from" : "Link to"} ${props.title}, ${port.name}, ${kindOfPort(port) ?? "unknown"} ${side === "from" ? "output" : "input"}`;
+
 /** The setting of an input without a link, for while the flow does not run. */
-function setting({ name, type }: PortPlace): Json | undefined {
-  return (props.node.ins?.[name] as Json | undefined) ?? (type as { default?: Json } | undefined)?.default;
+function setting(side: Side, port: PortPlace): Json | undefined {
+  if (side === "from" || !props.node.create || !port.type || props.linked.has(keyOf(side, port))) return undefined;
+  return (props.node.ins?.[port.name] as Json | undefined) ?? (port.type as { default?: Json }).default;
 }
 </script>
 
@@ -121,26 +140,22 @@ function setting({ name, type }: PortPlace): Json | undefined {
         <button
           type="button"
           class="dot"
-          :class="{
-            linked: linked.has(keyOf(side, port)),
-            action: port.port.startsWith('events.') || port.port.startsWith('calls.'),
-            fits: targets?.has(keyOf(side, port)),
-            faded: targets && !targets.has(keyOf(side, port)) && start !== keyOf(side, port),
-            start: start === keyOf(side, port),
-          }"
+          :class="stateOf(side, port)"
+          :style="{ '--port': colorAt(side, port) }"
+          :data-kind="kindOfPort(port)"
           :data-end="endOf(port)"
           :data-side="side"
-          :aria-label="`${side === 'from' ? 'Link from' : 'Link to'} ${title}, ${port.name}`"
+          :aria-label="labelOf(side, port)"
           @pointerdown.stop="$emit('port', side, endOf(port), $event)"
           @keydown.enter.stop.prevent="$emit('port', side, endOf(port), $event)"
-        />
+        >
+          <svg viewBox="-12 -12 24 24" aria-hidden="true"><path :d="symbolOf(side, port)" /></svg>
+        </button>
         <span class="name">{{ port.name }}</span>
-        <template v-if="port.type">
-          <PortValue v-if="item?.descriptor.online" :object="item.object" :port />
-          <span v-else-if="side === 'to' && node.create && !linked.has(keyOf(side, port))" class="value">
-            {{ shortText(port.type, setting(port)) }}
-          </span>
-        </template>
+        <!-- There is only room for one of them, and the types are what matters while a link is drawn. -->
+        <PortValue v-if="port.type && item?.descriptor.online" :object="item.object" :port :type-name="typeName(port.port)" :only-type="start !== null" />
+        <span v-else-if="!start && (setting(side, port) ?? null) !== null" class="value">{{ shortText(port.type, setting(side, port)) }}</span>
+        <span v-else class="type-name">{{ typeName(port.port) }}</span>
       </div>
     </div>
     <div class="below" :style="{ top: `${heightOf(ports)}px` }">
@@ -327,7 +342,8 @@ header small {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.port :deep(.value) {
+.port :deep(.value),
+.port :deep(.type-name) {
   flex: none;
   max-width: 62px;
   overflow: hidden;
@@ -337,44 +353,59 @@ header small {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+.port :deep(.type-name) {
+  /* The name of the port matters more, so the type is the one that is cut off. */
+  flex: 0 1000 auto;
+  min-width: 0;
+  font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+  font-size: 10px;
+}
+/* The button of a symbol, whose middle is where links end. */
 .dot {
   position: absolute;
-  left: -7px;
-  width: 14px;
-  height: 14px;
+  left: -12px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  border: 2px solid var(--dim);
-  border-radius: 50%;
-  background: var(--panel);
+  border: 0;
+  background: none;
   cursor: crosshair;
   touch-action: none;
 }
+/* Other buttons get a surface. */
+.dot:hover:enabled {
+  background: none;
+}
 .from .dot {
   left: auto;
-  right: -7px;
+  right: -12px;
+}
+.dot svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+.dot path {
+  fill: var(--panel);
+  stroke: var(--port);
+  stroke-width: 2;
+  stroke-linejoin: round;
 }
 /* A larger area to hit, also with a finger. */
 .dot::after {
   content: "";
   position: absolute;
-  inset: -8px;
+  inset: -3px;
 }
-.dot.action {
-  border-radius: 3px;
+.dot.linked path,
+.dot.fits path,
+.dot.start path {
+  fill: var(--port);
 }
-.dot.linked {
-  background: var(--dim);
-}
-.dot:hover,
-.dot.fits,
-.dot.start {
-  border-color: var(--accent);
-}
-.dot.fits,
-.dot.start {
-  background: var(--accent);
+.dot:hover path {
+  stroke-width: 3.5;
 }
 .dot.faded {
-  opacity: 0.25;
+  opacity: 0.3;
 }
 </style>

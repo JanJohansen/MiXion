@@ -1,6 +1,6 @@
 // The parts of the editor that can be tested without a browser.
 
-import { checkValue, isEqual, isPlainObject, type Json, own, type Port, type PortType, type ResolvedType } from "@mixion/core";
+import { checkValue, isEqual, isPlainObject, type Json, type LinkTypes, own, type Port, type PortRef, type PortType, type ResolvedType } from "@mixion/core";
 import { describeType, newId } from "@mixion/ui/text";
 import {
   findPort,
@@ -11,11 +11,12 @@ import {
   type Surroundings,
   typeOfNode,
 } from "../shared/flow";
-import { explainRefusal } from "../shared/refusals";
-import { freePlace, HEADER_HEIGHT, isSameNode, NODE_WIDTH, type NodePorts, type Point, ROW_HEIGHT, type Side } from "../shared/layout";
+import { explainRefusal, portKind, type PortKind, valuePort } from "../shared/refusals";
+import { freePlace, HEADER_HEIGHT, isSameNode, NODE_WIDTH, type NodePorts, portKey, type PortPlace, type Point, ROW_HEIGHT, type Side } from "../shared/layout";
 
 export * from "../shared/layout";
 export { newKey } from "../shared/flow";
+export { portKind, type PortKind } from "../shared/refusals";
 
 /** What a port is for, and what fits it, such as "How long it runs" and "number". */
 export function hintOf(type: ResolvedType | undefined, port: string): string {
@@ -24,8 +25,63 @@ export function hintOf(type: ResolvedType | undefined, port: string): string {
   if (!type || !["ins", "outs", "events", "calls"].includes(kind)) return "";
   const found = own(type[kind as "ins"] as Record<string, Port>, name);
   if (!found) return "";
-  const fits = kind === "events" ? "event" : kind === "calls" ? "call" : describeType(found);
-  return [found.description, `${found.label ?? name}: ${fits}`].filter(Boolean).join("\n");
+  // Events and calls have a struct with their values.
+  const fields = kind === "events" ? (type.events[name]!.data ?? {}) : kind === "calls" ? type.calls[name]!.args : undefined;
+  const isEmpty = fields && Object.keys(fields).length === 0;
+  const values = isEmpty ? "" : describeType(fields ? { type: "struct", fields } : found);
+  const what = `${portKind(port, found)} ${kind === "outs" || kind === "events" ? "output" : "input"}`;
+  const isCombining = kind === "ins" && found.multi;
+  const text = [`${what}${isCombining ? " that combines several outputs" : ""}`, values].filter(Boolean).join(", ");
+  return [found.description, `${found.label ?? name}: ${text}`].filter(Boolean).join("\n");
+}
+
+/** The name of the type of a port as in the code, with what the links have decided (DESIGN 11.11). */
+export function typeNameOf(types: LinkTypes, ref: PortRef): string {
+  const type = types.typeOf(ref);
+  if (!type || ref.port.startsWith("ins.") || ref.port.startsWith("outs.")) return type?.type ?? "";
+  const values = type.type === "struct" ? Object.values(type.fields) : [];
+  return values.length > 1 ? "struct" : (values[0]?.type ?? "");
+}
+
+/** The outline of the symbol of a port, around the point where links end. */
+export function symbolOf(side: Side, { port, type }: PortPlace): string {
+  switch (portKind(port, type)) {
+    case "stream":
+      return "M-2-9H2a3 3 0 0 1 3 3V6a3 3 0 0 1-3 3H-2a3 3 0 0 1-3-3V-6a3 3 0 0 1 3-3z";
+    case "event":
+      return "M0-9 9 0 0 9-9 0z";
+    case "call":
+      return "M-2-7H7V7H-2L-10 0z";
+    default: {
+      // The tip is half of the symbol of an event, which such an input accepts.
+      const acceptsEvents = side === "to" && type && !(type as Port).multi;
+      return acceptsEvents ? "M0-7A7 7 0 0 1 0 7L-10 0z" : "M0-7A7 7 0 0 1 0 7 7 7 0 0 1 0-7z";
+    }
+  }
+}
+
+export const colorOf = (kind: PortKind | undefined): string => (kind ? `var(--port-${kind})` : "var(--dim)");
+
+/** The kind of the port at one end of a link. */
+export function kindOfEnd(flow: FlowContent, end: string, side: Side, around: Surroundings): PortKind | undefined {
+  const found = portAt(flow, end, side, around);
+  return found && portKind(found.port, valuePort(found));
+}
+
+/**
+ * The ports with links, see `portKey`, and the kind whose colour they have. An input has that of its links,
+ * unless they are of different kinds.
+ */
+export function linkedPorts(flow: FlowContent, around: Surroundings): Map<string, PortKind | undefined> {
+  const result = new Map<string, PortKind | undefined>();
+  for (const { from, to } of Object.values(flow.links ?? {})) {
+    const kind = kindOfEnd(flow, from, "from", around);
+    result.set(portKey("from", from), kind);
+    const key = portKey("to", to);
+    const isSame = !result.has(key) || result.get(key) === kind;
+    result.set(key, isSame ? kind : kindOfEnd(flow, to, "to", around));
+  }
+  return result;
 }
 
 export function showSetting({ nodes }: FlowContent, id: string, name: string, isShown: boolean): Change {

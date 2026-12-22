@@ -50,5 +50,5 @@ try {
   await page.getByLabel("Message").fill("And again"); await page.keyboard.press("Enter"); await sleep(1500); ok("messages sent the second time:", asked.at(-1).length);
   kill(); await sleep(1500); await start(); await sleep(5000); await page.goto("http://localhost:7498/apps/flow/"); await sleep(500); const fl = page.getByRole("link", { name: /House/ }); if (await fl.count()) await fl.first().click(); await nodes.first().waitFor(); await sleep(1500); ok("after a restart, problems:", (await page.locator(".problem").allInnerTexts()).join(" | ") || "none");
   await choose(T); await side.getByRole("button", { name: "Call" }).first().click(); await sleep(2000); ok("after a restart the model got", asked.at(-1).length, "messages"); await page.screenshot({ path: here + "/f7.png" });
-} catch (e) { console.log("FAILED", e.message, out.slice(-1200)); await page?.screenshot({ path: here + "/failed.png" }); }
+} catch (e) { process.exitCode = 1; console.log("FAILED", e.message, out.slice(-1200)); await page?.screenshot({ path: here + "/failed.png" }); }
 finally { console.log("page errors:", errors); await browser?.close(); kill(); await sleep(1000); rmSync(data, { recursive: true, force: true }); process.exit(); }

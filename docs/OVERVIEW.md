@@ -6,7 +6,6 @@ This page describes the parts of MiXion, how they relate, and which term is used
 
 | Section | What is not built yet | Step |
 |---|---|---|
-| [Port symbols](#port-symbols-in-the-flow-editor) | The shapes and the colours in the flow editor | 3 |
 | [Tools](#tools) | An access rule that names single ports | 4 |
 | [AI agents](#ai-agents) | The harness object, and a session that is only a log. The section describes what is agreed, and the design comes first | 5 |
 | [Links](#links-how-one-object-affects-another) | Call outputs | 6 |

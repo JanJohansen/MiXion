@@ -2,17 +2,20 @@
 // The diagram: moving nodes, drawing links, and looking around.
 import type { Json } from "@mixion/core";
 import { computed, onMounted, onScopeDispose, reactive, ref, shallowRef, watch } from "vue";
-import { type FlowContent, type FlowNode, isShared, refusalText, splitEnd, typeOfNode } from "../shared/flow";
+import { type FlowContent, type FlowNode, isShared, linkTypesOf, refusalText, splitEnd, typeOfNode } from "../shared/flow";
 import { SAME_SIDE } from "../shared/refusals";
 import {
   anchor,
   type Change,
+  colorOf,
   connect,
   controlsOf,
   curve,
   detailsOf,
   hintOf,
   isSameNode,
+  kindOfEnd,
+  linkedPorts,
   newerType,
   limitsOf,
   NODE_WIDTH,
@@ -27,6 +30,7 @@ import {
   type Size,
   sizeOf,
   toGrid,
+  typeNameOf,
   versionText,
   withPosition,
 } from "./logic";
@@ -66,11 +70,9 @@ const moved = shallowRef<Record<string, Point>>({});
 const resized = shallowRef<{ id: string; entry: number[] } | null>(null);
 const placeOf = (id: string) => moved.value[id] ?? positionOf(props.draft, id);
 
-const linked = computed(
-  () => new Set(
-    Object.values(props.draft.links ?? {}).flatMap(({ from, to }) => [portKey("from", from), portKey("to", to)]),
-  ),
-);
+const linked = computed(() => linkedPorts(props.draft, around));
+/** What the links have decided about the types. */
+const linkTypes = computed(() => linkTypesOf(props.draft, around));
 
 /** Problems of the draft, and of the active flow where the draft is the same. */
 function problemAt(place: string): string | undefined {
@@ -92,6 +94,7 @@ const nodes = computed(() =>
       size: sizeOf(id, resized.value?.id === id ? { ...props.draft, layout: { [id]: resized.value.entry } } : props.draft, around),
       least: limitsOf(id, props.draft, around),
       hint: (port: string) => hintOf(type, port),
+      typeName: (port: string) => (type && port ? typeNameOf(linkTypes.value, { object: id, type, port }) : ""),
       controls: controlsOf(type),
       body: type && store.controls.bodies.value.get(type.id),
       details: type ? detailsOf(id, props.draft, type) : [],
@@ -136,6 +139,7 @@ const links = computed(() =>
       from,
       to,
       label: `${source?.title ?? "?"}, ${splitEnd(from).name} → ${target?.title ?? "?"}, ${splitEnd(to).name}`,
+      kind: kindOfEnd(props.draft, from, "from", around),
       source: real ? start : undefined,
       isOverridden: real?.overridden ?? false,
       problem: problemAt(`links.${id}`),
@@ -367,6 +371,7 @@ const drawnPath = computed(() => {
   const start = placeOfEnd(end, side);
   return side === "from" ? curve(start, at) : curve(at, start);
 });
+const drawnKind = computed(() => drawing.value && kindOfEnd(props.draft, drawing.value.end, drawing.value.side, around));
 watch(
   () => props.draft.nodes,
   (nodes) => {
@@ -413,7 +418,7 @@ function drop(event: DragEvent) {
           :is-selected="selection.links.includes(link.id)"
           @select="selectLink(link.id, $event)"
         />
-        <path v-if="drawnPath" :d="drawnPath" class="drawn" />
+        <path v-if="drawnPath" :d="drawnPath" class="drawn" :data-kind="drawnKind" :style="{ stroke: colorOf(drawnKind ?? undefined) }" />
       </svg>
       <NodeCard
         v-for="node in nodes"
@@ -424,6 +429,7 @@ function drop(event: DragEvent) {
         :linked
         :targets
         :start="drawing && portKey(drawing.side, drawing.end)"
+        :start-kind="drawnKind ?? undefined"
         @grab="grabNode(node.id, $event)"
         @port="usePort"
         @move="(x, y) => moveSelected(node.id, x, y)"
@@ -471,10 +477,14 @@ svg {
 }
 .drawn {
   fill: none;
-  stroke: var(--accent);
-  stroke-width: 2.5;
-  stroke-dasharray: 6 4;
+  stroke-width: 2;
   pointer-events: none;
+}
+.drawn[data-kind="event"] {
+  stroke-dasharray: 6 4;
+}
+.drawn[data-kind="stream"] {
+  stroke-width: 5;
 }
 .hint {
   position: absolute;

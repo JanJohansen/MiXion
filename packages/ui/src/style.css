@@ -54,11 +54,13 @@
   --shared: light-dark(#15803d, #4cd98b);
   --own: light-dark(#475569, #9aa7bc);
 
-  /* --- Port direction badges --- */
+  /* --- Ports: the direction in badges, and the kind (DESIGN 11.11) --- */
   --port-in: light-dark(#2563eb, #6ca0ff);
   --port-out: light-dark(#15803d, #3dd68c);
+  --port-state: light-dark(#2563eb, #5890ff);
+  --port-stream: light-dark(#0f766e, #3ecfb8);
   --port-event: light-dark(#b45309, #f5b942);
-  --port-call: light-dark(#7c3aed, #b088ff);
+  --port-call: light-dark(#7e22ce, #c08cff);
 
   /* --- Geometry & elevation --- */
   --radius-sm: 4px;

@@ -13,7 +13,7 @@ What MiXion is, and how it works. This file has the purpose and the parts. The r
 | 6 | values and changes, stale values, long lists, history, the Recorder | [values.md](design/values.md) |
 | 7, 8, 9 | objects, offers, persistent objects, the API of the SDK, links | [objects.md](design/objects.md) |
 | 10 | streams of text, records, audio and video | [streams.md](design/streams.md) |
-| 11.1 to 11.6, 11.9, 11.10 | flows, node types, shared values, flows that an agent makes | [flows.md](design/flows.md) |
+| 11.1 to 11.6, 11.9 to 11.11 | flows, node types, shared values, flows that an agent makes, how ports and links look | [flows.md](design/flows.md) |
 | 11.7, 11.8 | controls on nodes, and how a plugin shows its own nodes | [controls.md](design/controls.md) |
 | 12.1 to 12.5 | identities, approval, permissions, profiles, users, the internet gateway | [permissions.md](design/permissions.md) |
 | 12.6 | certificates | [certificates.md](design/certificates.md) |

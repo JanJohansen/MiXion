@@ -33,8 +33,10 @@ for (const { name, parts, file } of tests) {
     for (const stream of [test.stdout, test.stderr]) stream.on("data", (chunk) => output.write(chunk));
     test.on("close", (code) => output.end(() => done(code)));
   });
-  if (code !== 0) process.exitCode = 1;
-  console.log(`${code === 0 ? "ok    " : "FAILED"} ${name}, ${((Date.now() - begin) / 1000).toFixed(0)} s, ${log}`);
-  const lines = readFileSync(log, "utf8").split("\n");
-  for (const line of lines) if (/^(WRONG|FAILED|Not true)|^page errors: \[.*[^\]\s]/.test(line)) console.log(`       ${line.slice(0, 300)}`);
+  // A test can print that something is wrong, and still end as if nothing were.
+  const wrong = readFileSync(log, "utf8").split("\n").filter((line) => /^(WRONG|FAILED|Not true)|^page errors: \[.*[^\]\s]/.test(line));
+  const isOk = code === 0 && wrong.length === 0;
+  if (!isOk) process.exitCode = 1;
+  console.log(`${isOk ? "ok    " : "FAILED"} ${name}, ${((Date.now() - begin) / 1000).toFixed(0)} s, ${log}`);
+  for (const line of wrong) console.log(`       ${line.slice(0, 300)}`);
 }

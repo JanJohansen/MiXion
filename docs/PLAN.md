@@ -118,7 +118,6 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 
 **Flows**
 - The tasks here that were agreed on 2026-12-22 are carried out in the order that [REFACTORING.md](REFACTORING.md) has
-- **Port symbols** (agreed on 2026-12-22): each kind of port and link has a shape and a colour, as in [terms.html](mockups/terms.html). While a link is drawn, compatible inputs take the colour of the output, and the others fade. Later, a linked input takes the colour of its link
 - **Functions and scripts are refactored** (agreed on 2026-12-22), and need a design first:
   - "New function" and "New script" are node types in the palette, instead of two buttons. Each function or script stays a node type of its own, which is then offered in the palette
   - An interface through which the flow editor asks a plugin to create, change and remove node types from source code, such as for Python. The flow server implements it for TypeScript

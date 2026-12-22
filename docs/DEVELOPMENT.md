@@ -48,6 +48,7 @@ Tools: Bun, `bun test`, TypeScript in strict mode, and Vue 3 with Vite for the w
 - **A pretended server that was silent must stay silent on that connection.** The one for Home Assistant lost a question and then answered the next, which no network does, so a test failed now and then when the computer was busy.
 - **Hooks in a file that tests share only work in the first file that uses it,** when `bun test` runs without `--parallel`. So `afterEach(cleanUp)` is written in each test file.
 - **Run browser tests with `node scripts/agentScripts/run.mjs <names>`.** It makes a copy of the repository, since the test would otherwise build the web apps that the MiXion in use is showing. It runs them one after the other on 6 threads. Do not run the full check at the same time. See the [README](../scripts/agentScripts/README.md).
+- **Look for `svg` in a part of a node, and not in the whole node.** The symbols of the ports are SVG too. The area of a plugin has the class `own`.
 - **Windows may remove old files from that copy,** so `copy.mjs` installs everything again when some are missing.
 - **A browser test must choose its pretended model provider by name.** LM Studio is found by itself, and a question to it loads a real model.
 - **`voice.mjs` needs audio models.** Without `SPEECH_MODELS` it installs them, about 880 MB. Its part `voices` needs `VOICE_SAMPLE`, of at most 12 seconds. Pocket by Kyutai is only tried if `KYUTAI` tells where its files are, and OmniVoice if `OMNIVOICE` tells where a Python that has it is.

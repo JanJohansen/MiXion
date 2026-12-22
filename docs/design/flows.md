@@ -229,3 +229,26 @@ Somebody writes "Help me make a flow that …" or "Help me make a function that 
 **The object `Flows@1`** of the flow server has the output `nodeTypes`, which are the types that nodes can have, and the call `make` for a new flow. The hub only shows offers to those who may create objects, and a harness may not. It has the tag `system`, so agents cannot use it without the tools.
 
 MCP clients (14.10) do not have these tools yet.
+
+### 11.11 How ports and links look
+
+[OVERVIEW.md](../OVERVIEW.md#port-symbols-in-the-flow-editor) has the symbols and their rules. The shape and the colour of a symbol tell the kind of the port, and a tip on an input tells that it accepts events. This section has what the drawings do not tell.
+
+| Kind | Symbol | Link that begins there |
+|---|---|---|
+| State | circle | a thin line |
+| Stream | upright bar | a thick line |
+| Event | diamond | a dashed line |
+| Call | square with a tip | none, until there are call outputs |
+
+- **A link has the colour of the output that it begins at.** The line of a state is stronger while its value is `true`, such as from a motion sensor. The colour does not change, since the colour always tells the kind.
+- **A link that is overridden** (9) is dotted. A link with an error is red, and a selected link has a wide edge.
+- **A linked output is filled,** and keeps the colour of its own kind.
+- **While a link is drawn from an input,** the outputs that fit are filled with their own colours, and the others fade.
+- **A port of a device that is not known** is a grey circle, since its kind is not known either.
+- **Each port shows the name of its type as in the code,** such as `string` for a state and `text` for a stream. There is not room for both the type and the value, so a port shows its value when it has one, and otherwise its type. While a link is drawn, all ports show their types.
+- **A type that links decide** is `$T` until a link has decided it, and is then the type itself (5.3).
+- **An event or a call** shows nothing if it has no values, the type of the value if there is one, and `struct` if there are several.
+- **The text when the mouse is over a port** has the description, the kind and direction such as "state input", and the whole type with its range and unit.
+
+The colours are `--port-state`, `--port-stream`, `--port-event` and `--port-call` in [look.md](look.md).

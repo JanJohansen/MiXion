@@ -41,7 +41,7 @@ try {
   await page.getByLabel("Find a node").fill("Off delay");
   await palette.locator(".item > button:first-child").filter({ hasText: "Off delay" }).click();
   const port = (node, name) => page.locator("section.node", { hasText: node }).locator(".port").filter({ has: page.getByText(name, { exact: true }) });
-  await expectTitle(port("OffDelay", "input"), "Such as a motion sensor\ninput: boolean");
+  await expectTitle(port("OffDelay", "input"), "Such as a motion sensor\ninput: state input, boolean");
   await expectTitle(port("OffDelay", "output"), "for a while after it");
 
   // A whole day, so that the result does not depend on when this runs.
@@ -58,7 +58,7 @@ try {
   await page.getByLabel("What output 1 is for").fill("Twice as much");
   await page.screenshot({ path: `${here}/descriptions-editor.png` });
   await page.getByRole("button", { name: "Save" }).click();
-  await expectTitle(port("Double", "input"), "The number to double\ninput: number");
+  await expectTitle(port("Double", "input"), "The number to double\ninput: state input, number");
   await expectTitle(port("Double", "output"), "Twice as much");
 
   await page.getByRole("button", { name: "Deploy" }).click();

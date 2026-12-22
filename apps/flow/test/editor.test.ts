@@ -4,7 +4,7 @@ import logic from "@mixion/node-types-logic";
 import math from "@mixion/node-types-math";
 import time from "@mixion/node-types-time";
 import { newId } from "@mixion/ui/text";
-import type { FlowContent, Surroundings } from "../shared/flow";
+import { type FlowContent, linkTypesOf, type Surroundings, typeOfNode } from "../shared/flow";
 import {
   addNode,
   anchor,
@@ -18,6 +18,7 @@ import {
   heightOf,
   isDeployed,
   isShownSetting,
+  linkedPorts,
   newerType,
   newestOnly,
   newKey,
@@ -30,6 +31,8 @@ import {
   showDetails,
   showSetting,
   sizeOf,
+  symbolOf,
+  typeNameOf,
   withPosition,
   updateNodes,
   versionText,
@@ -224,10 +227,63 @@ test("controls have room on the node", () => {
 
 test("a port says what it is for, and what fits it", () => {
   const type = types.get("time.OffDelay@1");
-  expect(hintOf(type, "ins.seconds")).toBe("How long it stays on after the input has been turned off\nseconds: number 0–2000000 s");
-  expect(hintOf(types.get("time.Timer@1"), "events.finished")).toContain("finished: event");
+  expect(hintOf(type, "ins.seconds")).toBe("How long it stays on after the input has been turned off\nseconds: state input, number 0–2000000 s");
+  expect(hintOf(types.get("time.Timer@1"), "events.finished")).toEndWith("finished: event output");
+  expect(hintOf(types.get("logic.TextBox@1"), "calls.enter")).toEndWith("enter: call input, { text: string }");
+  expect(hintOf(types.get("logic.And@1"), "ins.input")).toEndWith("input: state input that combines several outputs, boolean");
   // A device that is not known, and a port that its type does not have.
   expect([hintOf(undefined, ""), hintOf(type, "ins.gone"), hintOf(type, "name.x")]).toEqual(["", "", ""]);
+});
+
+test("a port shows the name of its type, with what the links have decided", () => {
+  const content: FlowContent = {
+    nodes: { lamp: { object: "lamp" }, select: { create: "logic.Select@1" }, send: { create: "logic.Send@1" }, start: { create: "logic.Start@1" } },
+    links: {},
+  };
+  const nameOf = (node: string, port: string, flow = content) =>
+    typeNameOf(linkTypesOf(flow, around), { object: node, type: typeOfNode(flow.nodes![node]!, around)!, port });
+  expect([nameOf("lamp", "outs.on"), nameOf("select", "ins.yes")]).toEqual(["boolean", "$T"]);
+  expect([nameOf("send", "events.sent"), nameOf("start", "events.started"), nameOf("start", "calls.start")]).toEqual(["$T", "", ""]);
+  const linked = { ...content, links: { l: { from: "lamp.brightness", to: "select.yes" } } };
+  expect(["ins.yes", "ins.no", "outs.output"].map((port) => nameOf("select", port, linked))).toEqual(["number", "number", "number"]);
+});
+
+test("an input has the colour of its links, unless they are of different kinds", () => {
+  const content: FlowContent = {
+    nodes: { lamp: { object: "lamp" }, not: { create: "logic.Not@1" }, send: { create: "logic.Send@1" }, start: { create: "logic.Start@1" }, ghost: { object: "gone" } },
+    links: {
+      a: { from: "start.started", to: "send.send" },
+      b: { from: "send.sent", to: "lamp.on" },
+      c: { from: "lamp.on", to: "not.input" },
+      d: { from: "ghost.x", to: "lamp.brightness" },
+    },
+  };
+  const kinds = Object.fromEntries(linkedPorts(content, around));
+  expect(kinds).toMatchObject({ "from start.started": "event", "to send.send": "event", "to lamp.on": "event", "to not.input": "state" });
+  expect(Object.keys(kinds)).toContain("to lamp.brightness");
+  expect([kinds["from ghost.x"], kinds["to lamp.brightness"]]).toEqual([undefined, undefined]);
+  // It also follows a state, so it keeps its own colour, in any order.
+  for (const links of [{ ...content.links, e: { from: "not.output", to: "lamp.on" } }, { e: { from: "not.output", to: "lamp.on" }, ...content.links }]) {
+    expect(linkedPorts({ ...content, links }, around).get("to lamp.on")).toBe("state");
+  }
+  expect(linkedPorts(content, around).has("to not.output")).toBe(false);
+});
+
+test("the symbol of an input has a tip if it accepts events", () => {
+  const place = (create: string, port: string) => {
+    const { from, to } = portsOf("x", { nodes: { x: { create } } }, around);
+    return [...from, ...to].find((found) => found.port === port)!;
+  };
+  const input = symbolOf("to", place("logic.Not@1", "ins.input"));
+  const combining = symbolOf("to", place("logic.And@1", "ins.input"));
+  const call = symbolOf("to", place("logic.Send@1", "calls.send"));
+  const event = symbolOf("from", place("logic.Send@1", "events.sent"));
+  const stream = symbolOf("to", place("TextToSpeech@1", "ins.text"));
+  expect(new Set([input, combining, call, event, stream]).size).toBe(5);
+  for (const tipped of [input, call]) expect(tipped).toContain("L-10 0z");
+  // An output is never set, so a state output is the same circle. So is a port that nobody knows.
+  expect(symbolOf("from", place("logic.Not@1", "outs.output"))).toBe(combining);
+  expect(symbolOf("to", { name: "x", port: "" })).toBe(combining);
 });
 
 test("ports of functions keep their descriptions, and can get new ones", () => {

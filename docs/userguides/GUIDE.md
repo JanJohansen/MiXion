@@ -60,18 +60,24 @@ Use a computer, since flows are hard to draw on a phone.
 
 1. In **Flows**, press "New flow" and give it a name.
 2. Find devices and other nodes to the left, and press them to add them. For example a motion sensor, "Off delay" and a lamp.
-3. Drag from a port on the right side of one node to a port on the left side of the next. Hold the mouse over a port to see what it is for.
+3. Drag from an output on the right side of one node to an input on the left side of the next. While you drag, the inputs that fit are filled with the colour of the output, and the others fade. Hold the mouse over a port to see what it is for.
 4. Choose a node to change its settings to the right, such as how many seconds it waits.
 5. Press **Deploy**. Nothing happens in the house before that.
 
-**What a link does** depends on the output that it begins at:
+**What a link does** depends on the output that it begins at. Each kind has a symbol and a colour:
 
-- **A state** is a value that stays until it is replaced, such as a temperature. The input follows it.
-- **An event** happens once, such as a press on a button. It can make a call, such as `toggle` of a lamp, or set an input once.
-- **A stream** is audio, video or text that goes on, such as from a microphone. Nothing of it is kept.
+| Output | Symbol | Line | What the link does |
+|---|---|---|---|
+| **State,** a value that stays until it is replaced, such as a temperature | blue circle | thin | The input follows the value. |
+| **Event,** which happens once, such as a press on a button | orange diamond | dashed | The event makes a call, such as `toggle` of a lamp, or sets an input once. |
+| **Stream,** which goes on, such as audio from a microphone | green bar | thick | The input receives each value, and nothing is kept. |
+
+- **An input with a tip** on its left side accepts events. A purple input is a call. An input that is a circle without a tip combines several states, such as the input of And.
+- **If two ports cannot be linked,** the editor tells why, and what to do instead. [How MiXion fits together](../OVERVIEW.md#links-how-one-object-affects-another) has the whole list.
+- **A port shows its value,** or its type while there is no value, such as `boolean`.
 - **A stale value** is the last one that was known, such as when a sensor has lost its connection. The node Fallback can replace it.
 
-If no node does what you need, "New function" and "New script" let you write one.
+If no node does what you need, "New function" and "New script" let you write one. A function computes its outputs each time an input changes. A script can also remember, wait, send events and handle calls.
 
 - **Folders:** drag a flow into a folder in the list. Drag the corner of a node to change its size.
 - **A shared value,** such as "House mode", can be used in many flows, and on dashboards. Press "New shared value". The latest change counts.

@@ -63,7 +63,10 @@ Keep legacy CSS variable names (`--back`, `--panel`, `--bar`, `--text`, `--dim`,
 | `--display` | `#f47ab3` | `#be185d` |
 | `--shared` | `#4cd98b` | `#15803d` |
 | `--own` | `#9aa7bc` | `#475569` |
-| `--port-in` / `--port-out` / `--port-event` / `--port-call` | `#6ca0ff` / `#3dd68c` / `#f5b942` / `#b088ff` | `#2563eb` / `#15803d` / `#b45309` / `#7c3aed` |
+| `--port-in` / `--port-out` | `#6ca0ff` / `#3dd68c` | `#2563eb` / `#15803d` |
+| `--port-state` / `--port-stream` / `--port-event` / `--port-call` | `#5890ff` / `#3ecfb8` / `#f5b942` / `#c08cff` | `#2563eb` / `#0f766e` / `#b45309` / `#7e22ce` |
+
+`--port-in` and `--port-out` are for the badges in the Explorer, which tell the direction of a port. The other four tell its kind, and are also the colours of ports and links in the flow editor (11.11).
 
 #### PWA manifest color parity rule
 
