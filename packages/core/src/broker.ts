@@ -41,6 +41,7 @@ import { TypeRegistry } from "./registry";
 import { typeId } from "./resolve";
 import {
   type Definition,
+  type Field,
   isStream,
   type Json,
   PORT_KINDS,
@@ -414,15 +415,17 @@ export class Broker {
     owner: Session,
     { by, through, mandate: _, ...message }: Actor & { object: string; call: string; args: Json; source?: string },
   ): Promise<PlainObject> {
-    const own = this.permissionsOf(owner.identity);
-    const pass = own.act.length > 0 ? randomId() : null;
+    const { act } = this.permissionsOf(owner.identity);
+    const pass = act.length > 0 ? randomId() : null;
     if (pass) this.#passes.set(pass, { by, holder: owner });
     // What nobody may do through a client, it cannot pass on either.
     const limit = through && this.#flagsOf(through);
     const may = this.#flagsOf(by).filter((flag) => !limit || limit.includes(flag));
     let isKept = false;
+    const type = this.types.get(this.#object(message.object).descriptor.type);
+    const { seconds } = (type && own(type.calls, message.call)) ?? {};
     try {
-      const result = await owner.request({ op: "call", ...message, by, may, ...(through && { through }), ...(pass && { pass }) });
+      const result = await owner.request({ op: "call", ...message, by, may, ...(through && { through }), ...(pass && { pass }) }, seconds && seconds * 1000);
       isKept = result.keep === true;
       return result;
     } finally {
@@ -1071,17 +1074,41 @@ export class Broker {
     const given = message.args ?? {};
     if (!isPlainObject(given)) invalid("args", "must be an object");
     refuse(checkValue({ type: "struct", fields: call.args }, given), "args");
-    const defaults = Object.entries(call.args).filter(([, field]) => field.default !== undefined);
-    const args = {
-      ...Object.fromEntries(defaults.map(([key, field]) => [key, field.default])),
-      ...given,
-    } as Record<string, Json>;
+    const args = { ...defaultsOf(call.args), ...given } as Record<string, Json>;
 
     this.audit(actor.by, "call", `${object}#calls.${name}`, undefined, actor.through);
     const result = await this.#callOwner(owner, { object, call: name, args, ...actor });
-    const value = isPlainObject(result.value) ? (result.value as Json) : {};
-    refuse(checkValue({ type: "struct", fields: call.result }, value), "result");
-    return value;
+    return resultFrom(result, call.result);
+  }
+
+  /** Makes the call that a call output is linked to. Whoever made the link is behind the call (DESIGN 9). */
+  async callLinked(session: Session, message: PlainObject): Promise<Json> {
+    const object = text(message, "object");
+    const name = text(message, "caller");
+    const { descriptor, session: owner } = this.#object(object);
+    if (owner !== session) throw new MixionError("denied", `Only the owner of ${object} can use its call outputs`);
+    const caller = own(this.types.get(descriptor.type)!.callers, name);
+    if (!caller) throw new MixionError("not_found", `${descriptor.type} has no callers.${name}`);
+    const ref = `${object}#callers.${name}`;
+    const given = message.args ?? {};
+    if (!isPlainObject(given)) invalid("args", "must be an object");
+    refuse(checkValue(this.#typeOf(ref)!, given), "args");
+    const link = [...this.#links.values()].find(({ from }) => from === ref);
+    if (!link) throw new MixionError("not_linked", `${ref} is not linked to a call`);
+    if (!link.isActive) throw new MixionError(link.info.problem?.code ?? "link_mismatch", link.info.problem?.message ?? "The link does not fit");
+
+    const args = { ...defaultsOf(caller.args), ...given } as Json;
+    const make = async () => {
+      const call = link.callWith(args);
+      const result = await this.#callOwner(this.#owner(call.object), call);
+      const type = this.types.get(this.#object(call.object).descriptor.type)!;
+      const value = resultFrom(result, own(type.calls, call.call)?.result ?? {});
+      // Only what the call output has. The rest is of no use to its owner.
+      const fields = this.#linkTypes.resultOf(this.#portRef(ref)!) ?? {};
+      const wanted = Object.fromEntries(Object.entries(value).filter(([key]) => Object.hasOwn(fields, key)));
+      return resultFrom({ value: wanted }, fields);
+    };
+    return link.watchCall(make());
   }
 
   async history(session: Session, message: PlainObject): Promise<PlainObject> {
@@ -1278,6 +1305,9 @@ export class Broker {
     if (existing.some((link) => link.from === from)) {
       throw new MixionError("port_linked", `${from} is already linked to ${to}`);
     }
+    if (from.includes("#callers.") && [...this.#links.values()].some((link) => link.from === from)) {
+      throw new MixionError("port_linked", `${from} already has a link, and two calls would give two results`);
+    }
     const isEvent = from.includes("#events.");
     const isIn = to.includes("#ins.");
     if (isIn && !isEvent && existing.some((link) => !link.isEvent) && !this.#isMulti(to)) {
@@ -1347,12 +1377,15 @@ export class Broker {
   #activate(link: Link): void {
     const { object, port } = splitPortRef(link.from);
     const from = this.#portRef(link.from);
+    link.isActive = true;
+    if (link.isCaller) return;
     // A stream runs only while the one that has the input receives it.
     if (from && isStreamPort(from.type, port)) this.#refreshStream(link);
     else link.feed = this.#attach(object, port, link);
   }
 
   #deactivate(link: Link): void {
+    link.isActive = false;
     if (link.feed) this.#detach(link.feed, link);
     link.feed = null;
   }
@@ -1370,7 +1403,7 @@ export class Broker {
         this.#deactivate(link);
         link.setProblem(problem.code, problem.message);
         this.#refreshStream(link);
-      } else if (!link.feed) {
+      } else if (!link.feed && !(link.isCaller && link.isActive)) {
         link.setProblem(null);
         this.#activate(link);
       }
@@ -1594,14 +1627,14 @@ export class Session implements Outlet, Target {
     if (!this.#isClosed) this.connection.send(message);
   }
 
-  request(message: Unnumbered<HubMessage>): Promise<PlainObject> {
+  request(message: Unnumbered<HubMessage>, timeoutMs = this.broker.requestTimeoutMs): Promise<PlainObject> {
     return new Promise((resolve, reject) => {
       if (this.#isClosed) return reject(new MixionError("offline", `${this.uid} is offline`));
       const id = this.nextId();
       const timer = setTimeout(() => {
         this.#requests.delete(id);
         reject(new MixionError("timeout", `${this.uid} did not answer in time`));
-      }, this.broker.requestTimeoutMs);
+      }, timeoutMs);
       this.#requests.set(id, { resolve, reject, timer });
       this.send({ ...message, id } as HubMessage);
     });
@@ -1795,6 +1828,8 @@ export class Session implements Outlet, Target {
         return broker.set(this, message).then(() => ({}));
       case "call":
         return broker.call(this, message).then((value) => ({ value }));
+      case "call.linked":
+        return broker.callLinked(this, message).then((value) => ({ value }));
       case "pass.end":
         return broker.endPass(this, text(message, "pass"));
       case "mandate":
@@ -1908,6 +1943,18 @@ function isStreamPort(type: ResolvedType, port: string): boolean {
   const [kind, name] = [port.slice(0, port.indexOf(".")), port.slice(port.indexOf(".") + 1)];
   const found = (kind === "ins" || kind === "outs") && own(type[kind], name);
   return found ? isStream(found) : false;
+}
+
+function defaultsOf(fields: Record<string, Field>): Record<string, Json> {
+  const defaults = Object.entries(fields).filter(([, field]) => field.default !== undefined);
+  return Object.fromEntries(defaults.map(([name, field]) => [name, field.default!]));
+}
+
+/** What a call has returned. An older program can lack a value that was added later, which then has its default. */
+function resultFrom(result: PlainObject, fields: Record<string, Field>): Record<string, Json> {
+  const value = isPlainObject(result.value) ? (result.value as Record<string, Json>) : {};
+  refuse(checkValue({ type: "struct", fields }, value), "result");
+  return { ...defaultsOf(fields), ...value };
 }
 
 function invalid(path: string, message: string): never {

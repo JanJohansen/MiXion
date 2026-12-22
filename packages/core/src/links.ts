@@ -1,4 +1,5 @@
-// A link carries values from an output to an input, or lets an event set an input or make a call (DESIGN 9).
+// A link carries values from an output to an input, lets an event set an input or make a call, or tells which
+// call a call output makes (DESIGN 9).
 
 import { type ErrorCode, MixionError, type Problem } from "./errors";
 import type { Feed, Receiver } from "./feeds";
@@ -29,8 +30,18 @@ export interface LinkContext {
   /** Sets an input once, as if somebody had done it by hand. */
   setOnce(link: Link, target: Target, value: Json): Promise<unknown>;
   /** Makes a call on an object of this owner. */
-  call(target: Target, message: { object: string; call: string; args: Json; by: Identity; through?: Identity; source: string }): Promise<unknown>;
+  call(target: Target, message: Linked): Promise<unknown>;
   onChange(link: Link): void;
+}
+
+/** A call that a link makes. */
+export interface Linked {
+  object: string;
+  call: string;
+  args: Json;
+  by: Identity;
+  through?: Identity;
+  source: string;
 }
 
 export class Link implements Receiver {
@@ -41,6 +52,10 @@ export class Link implements Receiver {
   readonly target: { object: string; port: string };
   /** It sets the target now and then, instead of following a value. */
   readonly isEvent: boolean;
+  /** It begins at a call output, whose owner makes the call. It has no feed. */
+  readonly isCaller: boolean;
+  /** It fits, and whoever made it may still do this. */
+  isActive = false;
   #isOverridden = false;
   #problem: LinkInfo["problem"] = null;
   /** The value that the target has from this link, if nobody has changed it since. */
@@ -54,7 +69,9 @@ export class Link implements Receiver {
     this.from = stored.from;
     this.to = stored.to;
     this.target = splitPortRef(stored.to);
-    this.isEvent = splitPortRef(stored.from).port.startsWith("events.");
+    const { port } = splitPortRef(stored.from);
+    this.isEvent = port.startsWith("events.");
+    this.isCaller = port.startsWith("callers.");
   }
 
   /** Who is behind what it does. */
@@ -119,6 +136,12 @@ export class Link implements Receiver {
       return this.#watch(this.context.setOnce(this, target, value));
     }
 
+    this.#watch(this.context.call(target, this.callWith(data)));
+  }
+
+  /** The call that this link makes with the data of an event, or the arguments of a call output. */
+  callWith(data: Json): Linked {
+    const { object, port } = this.target;
     // Pass on what fits. Matching has ensured that this covers all required arguments.
     const args: Record<string, Json> = {};
     for (const [name, field] of Object.entries(this.context.fieldsOf(this.to) ?? {})) {
@@ -126,8 +149,13 @@ export class Link implements Receiver {
       if (value !== undefined && !checkValue(field, value)) args[name] = value;
       else if (field.default !== undefined) args[name] = field.default;
     }
-    const call = port.slice("calls.".length);
-    this.#watch(this.context.call(target, { object, call, args, ...this.behind, source: this.from }));
+    return { object, call: port.slice("calls.".length), args, ...this.behind, source: this.from };
+  }
+
+  /** Waits for a call that a call output has made, and shows a problem with it. */
+  async watchCall<T>(call: Promise<T>): Promise<T> {
+    this.#watch(call);
+    return call;
   }
 
   /** The target is back, and needs to know what the source has. */
@@ -159,7 +187,7 @@ export class Link implements Receiver {
   /** `isRepeated` tells that the target gets the value again when it comes back. */
   #watch(sent: Promise<unknown>, isRepeated = false): void {
     sent.then(
-      () => this.feed && this.setProblem(null),
+      () => this.isActive && this.setProblem(null),
       (error) => {
         if (error instanceof MixionError && error.code === "offline" && isRepeated) return;
         this.#delivered = undefined;

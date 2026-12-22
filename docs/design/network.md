@@ -70,6 +70,7 @@ One message per line here:
 {"op":"in.stale","object":"esp32-a1b2c3/ceiling","port":"ins.on","source":"knob-1/main#outs.on","stale":true}
 {"op":"in.unlinked","object":"esp32-a1b2c3/ceiling","port":"ins.on","source":"knob-1/main#outs.on"}
 {"op":"call","id":9,"object":"esp32-a1b2c3/ceiling","call":"identify","args":{}}
+{"op":"call.linked","id":23,"object":"plugin-flow/evening.tool","caller":"run","args":{"text":"tomorrow"}}
 {"op":"link","id":10,"from":"knob-1/main#outs.value","to":"esp32-a1b2c3/ceiling#ins.brightness"}
 {"op":"unlink","id":19,"link":"link-4f9a"}
 {"op":"streams","id":22}
@@ -84,6 +85,7 @@ One message per line here:
 - `subscribe`, `discover` and `watch` start a subscription. Messages that belong to it have the `id` of that request as `sub`, and `stop` ends it.
 - `history.provide` tells that the client answers for the history of these ports, which needs `record`. It replaces what the client said before about the object, and an empty list ends it. The hub remembers it, so that the object stays listed when both are offline.
 - The hub passes `subscribe`, `stop`, `set`, `call`, `create`, `history` and `remove` on to the owner of the object. `set`, `call` and `create` then also have `by`, which tells who is behind them, and `source` if a link did it. `by` has the `client`, and can have a `user` and an `agent`. `call` also has `may` (12.3).
+- `call.linked` makes the call that a call output is linked to, and is only for the owner of the object that has the call output. The hub finds the link, checks the arguments, and sends an ordinary `call` to the owner of the callee, with `source`. The result has the `value` that the type of the call output defines.
 - A `call` to a client with `act` has a `pass`. The client can send it with `set`, `call`, `create` and `remove`, and they then have `through` when they reach the owner. `"keep":true` in the result of the call keeps the pass until `{"op":"pass.end","pass":"..."}`. The op `may` with a `pass`, an `action` and a list of `objects` gives those of them that are permitted. For `create`, the list has types instead.
 - `{"op":"mandate","object":"plugin-flow/evening","pass":"..."}` gives a mandate to one of the client's own objects (12.3). It can then send `"mandate":"plugin-flow/evening"` wherever it could send a `pass`, and with `link`. A link has `mandate` and `through` if it was made that way.
 - With a `pass`, a harness also sends `agent`, the id of the agent that does it. It only makes a difference if an administrator has given that agent permissions of its own.
@@ -151,9 +153,9 @@ The cases in `packages/protocol-tests/frames.json`, `audio.json` and `pictures.j
 
 ### 13.4 Error codes
 
-`type_unknown`, `type_conflict`, `object_exists`, `not_found`, `offline`, `not_implemented`, `invalid_value`, `value_too_large`, `port_linked`, `link_mismatch`, `no_common_format`, `no_history`, `denied`, `awaiting_approval`, `too_slow`, `timeout`, `failed`.
+`type_unknown`, `type_conflict`, `object_exists`, `not_found`, `offline`, `not_implemented`, `invalid_value`, `value_too_large`, `port_linked`, `link_mismatch`, `no_common_format`, `no_history`, `not_linked`, `denied`, `awaiting_approval`, `too_slow`, `timeout`, `failed`.
 
-`failed` means that the owner could not do what a call asked for. The message says why. The other codes mean that the request did not get that far.
+`not_linked` means that a call output has no link, so there is nothing to call. `failed` means that the owner could not do what a call asked for. The message says why. The other codes mean that the request did not get that far.
 
 ### 13.5 The hub as an object
 

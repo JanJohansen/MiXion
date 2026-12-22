@@ -2,7 +2,7 @@
 
 This document tells how the terms and the model that were agreed on 2026-12-22 are carried out in the code, the stored data, the tests and the documents. [terms.html](mockups/terms.html) has the terms, and [DECISIONS.md](DECISIONS.md) has what was chosen. When a step is finished, it is marked here. When all steps are finished, this file moves to `archive/`.
 
-**Status:** agreed on 2026-12-22. Steps 0 to 5 are finished. The stored data of the user was converted after step 2, and again after step 5.
+**Status:** agreed on 2026-12-22. Steps 0 to 6 are finished. The stored data of the user was converted after step 2, and again after step 5. Step 6 needs no conversion.
 
 ## Rules for every step
 
@@ -23,7 +23,7 @@ This document tells how the terms and the model that were agreed on 2026-12-22 a
 | 3 | The flow editor | no | no |
 | 4 | Descriptions | small | no, only additions |
 | 5 | Agents, sessions and harnesses | yes | yes |
-| 6 | Call outputs | yes | perhaps |
+| 6 | Call outputs | yes | no |
 | 7 | Functions, scripts and property editors | yes | no |
 
 MiXion cannot be used from when step 2 begins until it is finished. Each later step can be used at home before the next one begins.
@@ -167,7 +167,14 @@ The renames are done in this order, one or more commits for each. The number of 
 
 ## Step 6: call outputs
 
-The design covers the type definition, the rules for links, the protocol, the SDK and the flow editor. The node for a flow that is a tool is the first user, and the type `Tool` is then no longer needed for anything else.
+**Finished on 2026-12-22.** [DECISIONS.md](DECISIONS.md) has what was agreed, under "Call outputs". The design is in DESIGN [4.1 to 4.5](design/types.md), [8 and 9](design/objects.md), [11.3, 11.4 and 11.11](design/flows.md) and [14.7](design/agents.md).
+
+- **A type has a fifth section of ports, `callers`,** and a call can have a time limit, `seconds`.
+- **Three calls return a result that they did not return before:** `send` of Text, `ask` of `AskAgent`, and `use` of `Tool`.
+- **`Tool` and `ai.Tool` have version 2,** and version 1 is gone. A flow with `ai.Tool@1` shows an error on that node until a person updates the node, removes the link to `answer`, and links `run` to what gives the answer.
+- **Scripts have call outputs and results** in the present form. Step 7 replaces the form.
+- **`Tool` stays as a standard type,** since other plugins can offer tools too, and agents find tools by it.
+- **An agent cannot create the node Tool in a flow.** The tag `ai` has always prevented that, so that an agent cannot give itself more tools.
 
 ## Step 7: functions, scripts and property editors
 
@@ -180,7 +187,7 @@ The design covers the interface for plugins that add other languages, property e
 | Tests | What happens to them |
 |---|---|
 | 99 test files, about 16,000 lines | They are renamed together with the code in step 2. New behaviour gets new tests from step 4. |
-| JSON cases in `packages/protocol-tests` | They are changed to protocol 2, and `sounds.json` becomes `audio.json`. Cases for call outputs come in step 6. |
+| JSON cases in `packages/protocol-tests` | They are changed to protocol 2, and `sounds.json` becomes `audio.json`. Cases for call outputs came in step 6. |
 | Browser tests in `scripts/agentScripts` | They find elements by the texts of the UI, so nearly all of them change in step 2. `outside.mjs` becomes `mcp.mjs`. New ones test the port symbols and refused links in step 3. |
 | `upgrade.mjs` | It converts the data folder from step 0, and then uses it. |
 | Tests of the conversion | They are written before the program. Each row of "Stored data" has at least one, and one test runs the conversion twice, where the second run changes nothing. |

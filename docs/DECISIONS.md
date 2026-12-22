@@ -163,6 +163,16 @@ The terms, with definitions and drawings in [OVERVIEW.md](OVERVIEW.md). [REFACTO
 - **The tag `tools` tells that a harness type can use tools.** All reserved tags are described in DESIGN 4.6.
 - **A message shows who sent it, and a reply who gave it,** for everybody who may read the session.
 
+**Call outputs,** agreed before step 6 of the refactoring:
+
+- **A call output is called `callers` in the code,** next to `ins`, `outs`, `events` and `calls`. The interface `Caller` of the SDK became `CallCause`, so that "caller" does not get two meanings.
+- **The type of the callee defines how long a call may take,** and not the caller, since only the callee knows how long its work takes. The limit then also applies to events, programs and agents. A caller can give up earlier.
+- **A value with a default can be added to the result of a call without a new version,** as an argument can. The caller gets the default if an older program does not return the value.
+- **`ask` of `AskAgent` returns the answer,** and the event `answered` stays, since an event that is linked to `ask` gets no result.
+- **`ai.Tool` keeps the event `used`,** which can start any number of things, and gets the call output `run`, which fetches the answer. The call `answer` and the event `finished` are removed, with version 2 of `ai.Tool` and `Tool`.
+- **Scripts get call outputs, and results for their calls,** with simple fields in the present editor.
+- **How values are transported is discussed after step 6,** since call outputs do not change it.
+
 ### The terms before and after
 
 What was written before 2026-12-22 has the earlier terms, also in `archive/`. `bun run check:terms` finds the earlier terms where they are not used any more.

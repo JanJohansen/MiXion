@@ -189,6 +189,8 @@ export type ClientMessage =
   | { op: "watch"; id: number; topic: WatchTopic }
   | ({ op: "set"; id: number; object: string; port: string } & Update & OnBehalf)
   | ({ op: "call"; id: number; object: string; call: string; args?: Json } & OnBehalf)
+  /** Makes the call that a call output of an own object is linked to. */
+  | { op: "call.linked"; id: number; object: string; caller: string; args?: Json }
   /** Nothing more is done for the one who asked. */
   | { op: "pass.end"; pass: string }
   /** Which of these objects may the one who asked read, or something else? For `create`, these are types. */

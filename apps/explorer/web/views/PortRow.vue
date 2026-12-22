@@ -4,6 +4,7 @@ import type { PortKind, ResolvedType } from "@mixion/core";
 import HistoryButton from "@mixion/ui/HistoryButton.vue";
 import Icon from "@mixion/ui/Icon.vue";
 import { computed, ref } from "vue";
+import { isSourceKind } from "../logic";
 import { useStore } from "../store";
 import LinkDialog from "./LinkDialog.vue";
 import LinkLine from "./LinkLine.vue";
@@ -42,7 +43,7 @@ const links = computed(() => linksByPort.value.get(`${props.object}#${port.value
           v-for="link in links"
           :key="link.id"
           :link
-          :side="kind === 'outs' || kind === 'events' ? 'from' : 'to'"
+          :side="isSourceKind(kind) ? 'from' : 'to'"
         />
       </div>
     </div>

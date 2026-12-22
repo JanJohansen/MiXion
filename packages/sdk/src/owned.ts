@@ -409,11 +409,19 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
 
   protected override createPort(name: string): unknown {
     if (this.#isStream(name)) return this.#stream(name);
+    if (name.startsWith("callers.")) return this.#caller(name);
     if (!name.startsWith("calls.")) return this.#source(name);
     const call = name.slice("calls.".length);
     if (!own(this.definition.calls, call)) throw this.#unknown(name);
     const handle = (handler: CallHandler) => void this.#handlers.set(call, handler);
     return Object.assign(callHandle(this.client, this.id, name), { handle });
+  }
+
+  #caller(port: string) {
+    const caller = port.slice("callers.".length);
+    if (!own(this.definition.callers, caller)) throw this.#unknown(port);
+    const make = async (args: Json = {}) => (await this.client.request({ op: "call.linked", object: this.id, caller, args })).value;
+    return Object.assign(make, { ref: `${this.id}#${port}` });
   }
 
   /** Answers a request from the hub about this object. */

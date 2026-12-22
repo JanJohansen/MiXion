@@ -20,7 +20,7 @@ export interface Trial {
  */
 export function withoutDescription(nodeTypes: readonly NodeType[]): string[] {
   return nodeTypes.flatMap(({ type }) => {
-    const ports = (["ins", "outs", "events", "calls"] as const).flatMap((kind) =>
+    const ports = (["ins", "outs", "events", "calls", "callers"] as const).flatMap((kind) =>
       Object.entries(type[kind] ?? {}).map(([name, port]) => ({ name: `${type.name} ${kind}.${name}`, port })),
     );
     return [{ name: type.name, port: type }, ...ports]

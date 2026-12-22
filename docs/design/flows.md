@@ -71,6 +71,7 @@ A node can also have `shown`, a list of what the editor shows on it besides the 
 - Editors change the **draft**. Nothing happens in the real world until someone calls **deploy**.
 - Deploying first checks the whole flow. If something does not match, the active flow keeps running and the errors are listed. Deploying a stopped flow also starts it.
 - **Errors are listed by place** in the output `errors`, such as `nodes.lamp` or `links.l1`. The draft is checked all the time, and its errors have `draft.` in front.
+- **A call output can have one link** (9). In the editor, a new link from it replaces the one before, as a new link to an input that follows an output does.
 - **A refused link tells why, and what to do instead,** such as "Put the node On change between them". The texts are in `apps/flow/shared/refusals.ts`, and both the flow server and the editor use them, so an agent gets the same answer as a person. The hub refuses the same links, but only tells what does not fit, since it knows nothing about nodes. [OVERVIEW.md](../OVERVIEW.md#links-how-one-object-affects-another) has the table.
 - Only nodes that have changed are restarted. A timer in an unchanged node continues.
 - A missing device does not stop a flow. The status becomes `error`, and the flow recovers when the device returns.
@@ -86,7 +87,7 @@ A node can also have `shown`, a list of what the editor shows on it besides the 
 
 ### 11.4 Node types
 
-A node type is an ordinary type that somebody offers, so a node of it represents an ordinary object. The flow server offers the ones that come in packages, such as logic, math, time and ai, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, Time of day, OnChange, Scale, Convert, Fallback, Initial, Start, Send, Text, Text box, Show, Collect and Log. `ai.Tool` came later (14.7).
+A node type is an ordinary type that somebody offers, so a node of it represents an ordinary object. The flow server offers the ones that come in packages, such as logic, math, time and ai, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set was: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, Time of day, OnChange, Scale, Convert, Fallback, Initial, Start, Send, Text, Text box, Show, Collect and Log. `ai.Tool` came later (14.7).
 
 **The palette shows node types in groups,** which are the categories that the types are offered with. Shared values (11.9) come first, and then the built-in groups in the order below. Other groups, such as AI and those of plugins, come after them by name. The objects that exist come last.
 
@@ -102,7 +103,7 @@ A node type is an ordinary type that somebody offers, so a node of it represents
 
 **Time of day** is on between two times, such as from 22:00 to 6:00, every day, on weekdays or at weekends. A night belongs to the day that it begins on. It uses the clock and time zone of the machine that the flow server runs on.
 
-**Text** puts values into a text, such as "It is {a} degrees outside", and can send it as an event with the field `text`. That is what the call `send` of a harness takes (14.7). It has room for four values, `a` to `d`, and gives nothing while one that it uses is missing.
+**Text** puts values into a text, such as "It is {a} degrees outside", and can send it as an event with the field `text`. That is what the call `send` of a harness takes (14.7). Its call `send` also returns the text, so that a call output can get it, such as `run` of Tool. It has room for four values, `a` to `d`, and gives nothing while one that it uses is missing.
 
 **Values at startup.** A link does not pass on a value that has never been set, so a lamp keeps its state when a flow starts. Three node types give a value to begin with:
 
@@ -122,14 +123,14 @@ Start and Send together set an input once at startup. If the input also follows 
 
 - A node computes again when any of its inputs changes.
 - If an input it needs is `null`, the output is `null`.
-- A loop is refused when deploying, unless it passes through a node type with the tag `delay`, such as Delay. `ai.Tool` has it too: a flow begins and ends there, and an answer never starts the flow again. Nodes that the flow has created and shared values (11.9) count as a part of a loop. A device can be linked to itself, as in a thermostat.
+- A loop is refused when deploying, unless it passes through a node type with the tag `delay`, such as Delay. A link from a call output counts in the direction of the call. The result that comes back does not make a loop. Nodes that the flow has created and shared values (11.9) count as a part of a loop. A device can be linked to itself, as in a thermostat.
 - Log uses `follow`, so it shows earlier entries first and then live ones.
 
 **Functions and scripts** contain code written by the user. Their ports and their code are written in the editor, and each registers its own type, such as `function.Average` or `script.HallLight`. They are in the palette, and all flows can use them, like any other node. TypeScript comes first. Python comes later, with a runner of its own.
 
 - Each port can say what it is for. People see it when the mouse is over the port of a node, as for all other nodes.
 - A **function** computes its outputs from its inputs, like most node types.
-- A **script** runs once, when the node starts, and says what the node does: it listens to inputs and calls, sets outputs and sends events. It can remember values and use timers, which end together with the node.
+- A **script** runs once, when the node starts, and says what the node does: it listens to inputs and calls, returns the results of calls, sets outputs, sends events, and makes calls through its call outputs. It can remember values and use timers, which end together with the node.
 
 ```ts
 let timer;
@@ -139,13 +140,17 @@ ins.motion.onChange((motion) => {
   else timer = setTimeout(() => outs.on.set(false), ins.seconds.value * 1000);
 });
 calls.fade.handle(({ level, seconds }) => events.fading.emit({ level, seconds }));
+calls.tell.handle(async ({ text }) => {
+  const { text: forecast } = await callers.weather({ text });
+  return { text: `${forecast} It is ${ins.temperature.value} degrees now.` };
+});
 ```
 
-- The code has `ins`, `outs`, `events` and `calls`, which work as in the SDK. `setTimeout` and `setInterval` belong to the node, and `onStop` is told when it ends. After that, using a port fails, which also ends a loop that waits.
+- The code has `ins`, `outs`, `events`, `calls` and `callers`, which work as in the SDK. `setTimeout` and `setInterval` belong to the node, and `onStop` is told when it ends. After that, using a port fails, which also ends a loop that waits.
 - The value of a state is read with `value`, such as `ins.power.value`. Calculating or comparing with the port itself, such as `ins.power < 5`, is an error that says so. Without the error, the comparison would always be false. `===` and `if (ins.motion)` cannot be noticed, since JavaScript does not ask the port for a value there.
 - Names start with a capital letter. A function and a script cannot have the same name.
 - A new one is placed in the open flow at once.
-- Calls and events can have any number of named values.
+- Calls, call outputs and events can have any number of named values, and so can the results of calls and call outputs. A call of a script may take 30 seconds, or the `seconds` that are written in the editor.
 - If a part of the code fails, it is an error of the node until the same part succeeds. The outputs of a function are then `null`.
 - A function or script can only be removed when no flow uses it.
 
@@ -240,12 +245,13 @@ MCP clients (14.10) do not have these tools yet.
 | State | circle | a thin line |
 | Stream | upright bar | a thick line |
 | Event | diamond | a dashed line |
-| Call | square with a tip | none, until there are call outputs |
+| Call | square, with a tip on a call input | a double line |
 
 - **A link has the colour of the output that it begins at.** A link looks the same whatever value it carries. A boolean is only one special case of a value, so a look for `true` could not become a general rule.
 - **A link that is overridden** (9) is dotted. A link with an error is red, and a selected link has a wide edge.
 - **A linked output is filled,** and keeps the colour of its own kind.
 - **While a link is drawn from an input,** the outputs that fit are filled with their own colours, and the others fade.
+- **The popup of a call input and of a call output** has the arguments and the result.
 - **A port of a device that is not known** is a grey circle, since its kind is not known either.
 - **A node shows the values of its state ports.** Streams, events and calls show no value.
 - **The popup of a port,** which is shown when the mouse is over the port, has the description, the kind and direction such as "state input", and the whole type with its range and unit. For a state whose value is received, the popup also has the value. The node itself does not show types.

@@ -14,7 +14,7 @@ import type { OwnedObject } from "@mixion/sdk";
 import { compile, failureText } from "./compile";
 
 const SCOPE = [
-  ...["ins", "outs", "events", "calls", "onStop"],
+  ...["ins", "outs", "events", "calls", "callers", "onStop"],
   ...["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
 ] as const;
 
@@ -30,7 +30,7 @@ export function runScript(
   node: OwnedObject<any>,
   report: (text: string | null) => void,
 ): () => void {
-  const { ins, outs, events, calls } = (node as unknown as { definition: Record<string, object> }).definition;
+  const { ins, outs, events, calls, callers } = (node as unknown as { definition: Record<string, object> }).definition;
   /** By the text of the function that failed. It is shown until the same function succeeds. */
   const failures = new Map<string, string>();
   const timers = new Set<Timer>();
@@ -110,6 +110,12 @@ export function runScript(
     calls: handles(calls!, (name) => ({
       handle: (handler: Listener) => node.port(`calls.${name}`).handle((args, cause) => run(handler, args, cause) as any),
     })),
+    callers: handles(callers!, (name) => async (args: object = {}) => {
+      requireNode();
+      const result = await node.port(`callers.${name}`)(args);
+      requireNode();
+      return result;
+    }),
     onStop: (cleanUp: Listener) => void cleanUps.push(cleanUp),
     setTimeout: timer(setTimeout, true),
     clearTimeout: clear,

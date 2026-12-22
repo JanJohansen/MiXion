@@ -1,6 +1,6 @@
 // Texts and first values that are worked out from types.
 
-import { isStream, isVariable, type Json, type PortType, type ResolvedType } from "@mixion/core";
+import { type CallPort, type Field, isStream, isVariable, type Json, type PortType, type ResolvedType } from "@mixion/core";
 
 /** A short text for a type, such as "number 0–100 %" or "list of Lamp@1". */
 export function describeType(type: PortType): string {
@@ -38,7 +38,14 @@ export function describeType(type: PortType): string {
   }
 }
 
-/** The type of what an input, output or event gives. Nothing for calls, and for ports that are not there. */
+export const describeFields = (fields: Record<string, Field>): string =>
+  Object.keys(fields).length > 0 ? describeType({ type: "struct", fields }) : "nothing";
+
+/** What a call or a call output sends and gets, such as "{ text: string } → nothing". */
+export const describeCall = ({ args, result }: Pick<CallPort, "args" | "result">): string =>
+  `${describeFields(args)} → ${describeFields(result)}`;
+
+/** The type of what an input, output or event gives. Nothing for calls and call outputs, and for ports that are not there. */
 export function portTypeOf(type: ResolvedType, port: string): PortType | undefined {
   const at = port.indexOf(".");
   const [kind, name] = [port.slice(0, at), port.slice(at + 1)];

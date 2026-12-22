@@ -11,6 +11,7 @@ export interface CodeContent {
   outs: Record<string, Json>;
   events: Record<string, Json>;
   calls: Record<string, Json>;
+  callers: Record<string, Json>;
   code: string;
   /** The name of an icon, if it has one of its own. */
   icon?: string;
@@ -51,9 +52,9 @@ export const devicesIn = ({ nodes = {} }: FlowContent): string[] => [
   ...new Set(Object.values(nodes).flatMap(({ object }) => (object ? [object] : []))),
 ];
 
-export function contentOf({ ins, outs, events = {}, calls = {}, code, icon }: Partial<CodeContent>): CodeContent {
+export function contentOf({ ins, outs, events = {}, calls = {}, callers = {}, code, icon }: Partial<CodeContent>): CodeContent {
   const hasIcon = typeof icon === "string" && /^[a-z][a-z0-9-]*$/.test(icon);
-  return { ins: ins ?? {}, outs: outs ?? {}, events, calls, code: code ?? "", ...(hasIcon && { icon }) };
+  return { ins: ins ?? {}, outs: outs ?? {}, events, calls, callers, code: code ?? "", ...(hasIcon && { icon }) };
 }
 
 // --- The file ---
@@ -91,7 +92,7 @@ export function readFlowFile(text: string): FlowFile {
   const { name, draft, devices = {}, plugins = [], code = {} } = file;
   const isCode = (type: string, content: unknown) =>
     codeType(type) && isPlainObject(content) && typeof content.code === "string" &&
-    ["ins", "outs", "events", "calls"].every((ports) => isPlainObject(content[ports] ?? {}));
+    ["ins", "outs", "events", "calls", "callers"].every((ports) => isPlainObject(content[ports] ?? {}));
   const isDevice = (device: unknown) =>
     isPlainObject(device) && typeof device.name === "string" && typeof device.type === "string";
   const isPlugin = (plugin: unknown) =>

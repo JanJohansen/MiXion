@@ -2,7 +2,7 @@
 // Chooses the other end of a link, among the ports that fit.
 import { computed, onMounted, ref } from "vue";
 import { matchesText } from "@mixion/ui/text";
-import { type Candidate, candidates, type LinkEnd } from "../logic";
+import { type Candidate, candidates, isSourceKind, type LinkEnd } from "../logic";
 import { useStore } from "../store";
 
 const props = defineProps<{ end: LinkEnd }>();
@@ -13,7 +13,7 @@ const dialog = ref<HTMLDialogElement>();
 const search = ref("");
 const exclusive = ref(false);
 const problem = ref("");
-const isSource = computed(() => /^(outs|events)\./.test(props.end.port));
+const isSource = computed(() => isSourceKind(props.end.port.split(".")[0]!));
 const ownRef = computed(() => `${props.end.object}#${props.end.port}`);
 
 onMounted(() => dialog.value!.showModal());

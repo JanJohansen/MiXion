@@ -141,7 +141,7 @@ test("a forged approval is refused", async () => {
 
 test("some things are asked about each time, and only those who may write code can save it", async () => {
   const results: unknown[] = [];
-  const code = { kind: "function" as const, name: "Double", ins: {}, outs: {}, events: {}, calls: {}, code: "return {};" };
+  const code = { kind: "function" as const, name: "Double", ins: {}, outs: {}, events: {}, calls: {}, callers: {}, code: "return {};" };
   const { harness, child } = await setUp(async ({ text, answer, allow }) => {
     const about = { title: `${text}?`, text, kind: "flow", needsSystem: false, isOnce: true, ...(text === "save" && { code }) };
     results.push(await allow(about).catch((error) => error.message));

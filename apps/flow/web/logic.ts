@@ -1,7 +1,7 @@
 // The parts of the editor that can be tested without a browser.
 
-import { checkValue, isEqual, isPlainObject, type Json, own, type Port, type PortType, type ResolvedType } from "@mixion/core";
-import { describeType, newId } from "@mixion/ui/text";
+import { checkValue, type Field, isEqual, isPlainObject, type Json, own, type Port, type PortType, type ResolvedType } from "@mixion/core";
+import { describeCall, describeType, newId } from "@mixion/ui/text";
 import {
   findPort,
   type FlowContent,
@@ -20,19 +20,28 @@ export { portKind, type PortKind } from "../shared/refusals";
 
 /**
  * What a port is for, its kind and its type, such as "How long it runs" and "seconds: state input, number".
- * `decided` is the type that the links have given it.
+ * `decided` is the type that the links have given it, and `result` the same for the result of a call.
  */
-export function hintOf(type: ResolvedType | undefined, port: string, decided?: PortType): string {
+export function hintOf(type: ResolvedType | undefined, port: string, decided?: PortType, result?: Record<string, Field>): string {
   const at = port.indexOf(".");
   const [kind, name] = [port.slice(0, at), port.slice(at + 1)];
-  if (!type || !["ins", "outs", "events", "calls"].includes(kind)) return "";
+  if (!type || !["ins", "outs", "events", "calls", "callers"].includes(kind)) return "";
   const found = own(type[kind as "ins"] as Record<string, Port>, name);
   if (!found) return "";
-  // Events and calls have a struct with their values.
-  const fields = kind === "events" ? (type.events[name]!.data ?? {}) : kind === "calls" ? type.calls[name]!.args : undefined;
-  const isEmpty = fields && Object.keys(fields).length === 0;
-  const values = isEmpty ? "" : describeType(decided ?? (fields ? { type: "struct", fields } : found));
-  const what = `${portKind(port, found)} ${kind === "outs" || kind === "events" ? "output" : "input"}`;
+  const textOf = () => {
+    if (kind === "ins" || kind === "outs") return describeType(decided ?? found);
+    if (kind === "calls" || kind === "callers") {
+      const call = type[kind][name]!;
+      const args = decided?.type === "struct" ? decided.fields : call.args;
+      const isEmpty = Object.keys(call.args).length + Object.keys(call.result).length === 0;
+      return isEmpty ? "" : describeCall({ args, result: result ?? call.result });
+    }
+    // An event has a struct with its values.
+    const fields = type.events[name]!.data ?? {};
+    return Object.keys(fields).length === 0 ? "" : describeType(decided ?? { type: "struct", fields });
+  };
+  const values = textOf();
+  const what = `${portKind(port, found)} ${kind === "ins" || kind === "calls" ? "input" : "output"}`;
   const isCombining = kind === "ins" && found.multi;
   const text = [`${what}${isCombining ? " that combines several outputs" : ""}`, values].filter(Boolean).join(", ");
   return [found.description, `${found.label ?? name}: ${text}`].filter(Boolean).join("\n");
@@ -46,7 +55,7 @@ export function symbolOf(side: Side, { port, type }: PortPlace): string {
     case "event":
       return "M0-9 9 0 0 9-9 0z";
     case "call":
-      return "M-2-7H7V7H-2L-10 0z";
+      return side === "from" ? "M-7-7H7V7H-7z" : "M-2-7H7V7H-2L-10 0z";
     default: {
       // The tip is half of the symbol of an event, which such an input accepts.
       const acceptsEvents = side === "to" && type && !(type as Port).multi;
@@ -159,7 +168,10 @@ export function removeItems(flow: FlowContent, nodes: readonly string[], links: 
   };
 }
 
-/** Makes a link. An input that follows a value follows the new one instead. Events are added. */
+/**
+ * Makes a link. An input that follows a value follows the new one instead, and a call output makes the new call
+ * instead. Events are added.
+ */
 export function connect(flow: FlowContent, from: string, to: string, around: Surroundings): Change | null {
   const links = Object.entries(flow.links ?? {});
   if (links.some(([, link]) => link.from === from && link.to === to)) return null;
@@ -167,7 +179,10 @@ export function connect(flow: FlowContent, from: string, to: string, around: Sur
   const type = flow.nodes?.[node] && typeOfNode(flow.nodes[node], around);
   const isSingle = type?.ins[name] !== undefined && !type.ins[name].multi;
   const isEvent = (end: string) => portAt(flow, end, "from", around)?.port.startsWith("events.");
-  const replaced = isSingle && !isEvent(from) ? links.filter(([, link]) => link.to === to && !isEvent(link.from)) : [];
+  const isCalling = portAt(flow, from, "from", around)?.port.startsWith("callers.");
+  const isReplaced = (link: { from: string; to: string }) =>
+    isCalling ? link.from === from : isSingle && !isEvent(from) && link.to === to && !isEvent(link.from);
+  const replaced = links.filter(([, link]) => isReplaced(link));
   let number = links.length + 1;
   while (Object.hasOwn(flow.links ?? {}, `l${number}`)) number++;
   return {
@@ -307,34 +322,52 @@ function defOf({ kind, def, description = "" }: PortRow): Json {
   return { ...(isPlainObject(type) ? type : { type }), description: description.trim() } as Json;
 }
 
-/** An event or a call. Both have any number of named values. */
+/** An event, a call or a call output. All have any number of named values. */
 export interface GroupRow {
   name: string;
+  /** The data of an event, or the arguments of a call. */
   values: PortRow[];
+  /** What a call or a call output returns. An event has none. */
+  results: PortRow[];
+  /** How long a call may take, if that is not the usual time. */
+  seconds?: number | "";
   description?: string;
   /** What the form does not show, such as a label. */
   others: Record<string, unknown>;
 }
 
-/** The values of an event are in "data", and those of a call in "args". */
+/** The values of an event are in "data", and those of a call or a call output in "args". */
 export function groupRowsOf(ports: Record<string, unknown>, values: "data" | "args"): GroupRow[] {
   return Object.entries(ports).map(([name, def]) => {
-    const { [values]: fields = {}, description, ...others } = def as Record<string, unknown>;
-    const text = typeof description === "string" && { description };
-    return { name, values: rowsOf(fields as Record<string, unknown>), ...text, others };
+    const { [values]: fields = {}, result = {}, seconds, description, ...others } = def as Record<string, unknown>;
+    return {
+      name,
+      values: rowsOf(fields as Record<string, unknown>),
+      results: rowsOf(result as Record<string, unknown>),
+      ...(typeof seconds === "number" && { seconds }),
+      ...(typeof description === "string" && { description }),
+      others,
+    };
   });
 }
 
 export function portsOfGroups(rows: readonly GroupRow[], values: "data" | "args"): Record<string, Json> | string {
   const result: Record<string, Json> = {};
-  for (const { name: given, values: fields, description = "", others } of rows) {
+  for (const { name: given, values: fields, results, seconds, description = "", others } of rows) {
     const name = given.trim();
     if (!name) continue;
     if (Object.hasOwn(result, name)) return doubleText(name);
-    const ports = portsOfRows(fields);
+    const [ports, returned] = [portsOfRows(fields), portsOfRows(results)];
     if (typeof ports === "string") return `${name}: ${ports}`;
+    if (typeof returned === "string") return `${name}: ${returned}`;
     const text = description.trim();
-    result[name] = { ...others, ...(text && { description: text }), ...(Object.keys(ports).length > 0 && { [values]: ports }) } as Json;
+    result[name] = {
+      ...others,
+      ...(text && { description: text }),
+      ...(seconds && { seconds }),
+      ...(Object.keys(ports).length > 0 && { [values]: ports }),
+      ...(Object.keys(returned).length > 0 && { result: returned }),
+    } as Json;
   }
   return result;
 }

@@ -349,7 +349,8 @@ a.chip:hover {
   color: var(--port-event);
   background: color-mix(in srgb, var(--port-event) 14%, transparent);
 }
-.port-badge.calls {
+.port-badge.calls,
+.port-badge.callers {
   color: var(--port-call);
   background: color-mix(in srgb, var(--port-call) 14%, transparent);
 }

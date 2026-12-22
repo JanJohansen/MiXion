@@ -1,9 +1,10 @@
 // Flows that agents can use as tools (DESIGN 14.7). Each is an object of the type `Tool`, such as the
 // node "Tool", with a name and a description that the model reads.
 
+import type { MixionError } from "@mixion/core";
 import type { Asker, DefinitionOf, Discovery, Hub, RemoteObject } from "@mixion/sdk";
 
-type ToolObject = RemoteObject<DefinitionOf<"Tool@1">>;
+type ToolObject = RemoteObject<DefinitionOf<"Tool@2">>;
 
 export interface FlowTool {
   /** What the model calls it, such as "flow_good_night". */
@@ -13,20 +14,17 @@ export interface FlowTool {
   object: RemoteObject;
 }
 
-/** How often it looks whether the flow is still there. */
-const CHECK_MS = 500;
-
 export class FlowTools {
   readonly #known = new Map<string, { object: ToolObject; name: string; description: string; stop: () => void }>();
-  #found: Discovery | null = null;
+  #found: Discovery<DefinitionOf<"Tool@2">> | null = null;
 
   constructor(readonly hub: Hub) {}
 
   /** Returns when it knows those that are there now. */
   async ready(): Promise<void> {
     this.#found ??= this.hub
-      .discover("Tool@1", { internal: true })
-      .on("added", (object) => this.#add(object as unknown as ToolObject))
+      .discover("Tool@2", { internal: true })
+      .on("added", (object) => this.#add(object))
       .on("removed", ({ id }) => {
         this.#known.get(id)?.stop();
         this.#known.delete(id);
@@ -65,25 +63,12 @@ export class FlowTools {
   async use(id: string, text: string, asker?: Asker): Promise<string> {
     const object = this.#known.get(id)?.object;
     if (!object) throw new Error("This tool is not there any more");
-    const { promise, resolve, reject } = Promise.withResolvers<string>();
-    const early = new Map<string, { text: string; error: string }>();
-    let use = "";
-    const finish = ({ text, error }: { text: string; error: string }) => (error ? reject(new Error(error)) : resolve(text));
-    const stop = object.events.finished.subscribe(({ use: ended, text = "", error = "" }) => {
-      if (ended === use) finish({ text, error });
-      else if (!use) early.set(ended, { text, error });
-    });
-    const timer = setInterval(() => {
-      if (!this.#known.get(id)?.object.online) reject(new Error("The flow was stopped before it answered"));
-    }, CHECK_MS);
     try {
-      ({ use } = await (asker ? object.as(asker) : object).calls.use({ text }));
-      const result = early.get(use);
-      if (result) finish(result);
-      return await promise;
-    } finally {
-      stop();
-      clearInterval(timer);
+      return (await (asker ? object.as(asker) : object).calls.use({ text })).text;
+    } catch (error) {
+      // The object is removed together with its flow, and is offline if its program has ended.
+      if (["not_found", "offline"].includes((error as MixionError).code)) throw new Error("The flow was stopped before it answered");
+      throw error;
     }
   }
 }

@@ -6,6 +6,8 @@
 
 import type { Problem } from "./errors";
 import {
+  CALL_SECONDS,
+  type CallerPort,
   type CallPort,
   type Definition,
   type EventPort,
@@ -18,7 +20,7 @@ import {
 } from "./types";
 import { isEqual, isPlainObject, join, own, type PlainObject } from "./util";
 
-export type AnyPort = Port | EventPort | CallPort;
+export type AnyPort = Port | EventPort | CallPort | CallerPort;
 
 /** The keys under which a port or a field holds named fields. */
 const FIELD_KEYS = ["fields", "data", "args", "result"];
@@ -64,7 +66,7 @@ function mergePorts(a: Ports, b: Ports, problems: Problem[]): Ports {
   const merged: Partial<Record<PortKind, Record<string, AnyPort>>> = {};
   for (const kind of PORT_KINDS) {
     merged[kind] = mergeRecords<AnyPort>(a[kind], b[kind], kind, problems, (port) =>
-      kind === "events" || kind === "calls" || isStream(port as Port) || hasDefault(port as Port),
+      (kind !== "ins" && kind !== "outs") || isStream(port as Port) || hasDefault(port as Port),
     );
   }
   return merged as Ports;
@@ -88,6 +90,11 @@ export function mergePort<T extends AnyPort | Field>(
       merged[key] = x ?? y;
     } else if ((HINTS as readonly string[]).includes(key)) {
       merged[key] = x ?? y; // Each has only one possible value, so the order does not matter.
+    } else if (key === "seconds") {
+      // The longest time, so that the order does not matter.
+      const longest = Math.max(...[x, y].map((seconds) => (seconds as number | undefined) ?? CALL_SECONDS));
+      if (longest === CALL_SECONDS && (x === undefined || y === undefined)) delete merged[key];
+      else merged[key] = longest;
     } else if (key === "items" && x && y) {
       merged[key] = mergePort(x as Field, y as Field, at, problems);
     } else if (FIELD_KEYS.includes(key) && x && y) {
@@ -96,7 +103,7 @@ export function mergePort<T extends AnyPort | Field>(
         y as Record<string, Field>,
         at,
         problems,
-        (field) => key === "args" && hasDefault(field),
+        (field) => (key === "args" || key === "result") && hasDefault(field),
       );
     } else if (!isEqual(x, y)) {
       problems.push({ path: at, message: `is ${show(x)}, but the new definition has ${show(y)}` });
@@ -145,11 +152,12 @@ function hasDefault(item: { default?: unknown }): boolean {
   return item.default !== undefined;
 }
 
-/** Removes labels, descriptions and hints, also from fields. A field may itself be named "label". */
+/** Removes labels, descriptions, hints and the time of a call, also from fields. A field may itself be named "label". */
 function withoutTexts(port: AnyPort | Field): PlainObject {
   const rest: PlainObject = { ...port };
   delete rest.label;
   delete rest.description;
+  delete rest.seconds;
   for (const key of HINTS) delete rest[key];
   for (const key of FIELD_KEYS) {
     const fields = rest[key];

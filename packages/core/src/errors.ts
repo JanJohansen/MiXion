@@ -12,6 +12,8 @@ export type ErrorCode =
   | "link_mismatch"
   | "no_common_format"
   | "no_history"
+  /** A call output has no link, so there is nothing to call. */
+  | "not_linked"
   | "denied"
   | "awaiting_approval"
   | "too_slow"

@@ -135,11 +135,10 @@ test("flows are tools with their own name, if the rules let the agent use them",
   await house.ready();
   const flows = connect(broker, "flow");
   const add = async (key: string, ins: object) => {
-    const tool = await flows.share("Tool@1", { key, name: key, internal: true, ins } as never);
+    const tool = await flows.share("Tool@2", { key, name: key, internal: true, ins } as never);
     tool.calls.use.handle(({ text }) => {
-      // It can be over before the one who uses it knows the id.
-      tool.events.finished.emit(text === "bad" ? { use: text, error: "The flow failed" } : { use: text, text: `${text} done` });
-      return { use: text };
+      if (text === "bad") throw new Error("The flow failed");
+      return { text: `${text} done` };
     });
     return tool;
   };
@@ -165,7 +164,7 @@ test("flows are tools with their own name, if the rules let the agent use them",
   await expect(asking!.run({ text: "now" }, refuse)).rejects.toThrow("no");
 
   // A flow that is stopped takes its tools with it, also from somebody who waits.
-  good.calls.use.handle(() => ({ use: "never" }));
+  good.calls.use.handle(() => new Promise(() => {}));
   const waiting = tools[0]!.run({ text: "now" }, refuse);
   waiting.catch(() => {});
   await Bun.sleep(50);

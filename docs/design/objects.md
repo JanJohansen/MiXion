@@ -155,13 +155,24 @@ speaker.ins.audio.listen(play);                            // what the input is 
 
 `text` gives strings, `records` gives values of their type, and `audio` gives samples as an `Int16Array` with their rate and channels. `video` gives pictures as `{ format, data }`, and `bytes` gives bytes. An object whose type is not known has its streams in `object.port("outs.audio")`.
 
+**Call outputs**
+
+```ts
+await hub.link(tool.callers.run, weather.calls.tell);
+
+const { text } = await tool.callers.run({ text: "tomorrow" });   // only the owner of `tool` can do this
+```
+
+The object that is called, and its answer, are those of the link. Without a link, the call fails with `not_linked`.
+
 **Lists and history:** see 6.3 and 6.4.
 
 **When something goes wrong**
 
 - A call is delivered at most once. If the connection breaks, the caller gets an error and the SDK does **not** try again, since repeating "open the garage door" could be harmful.
 - Setting an input on an offline object fails with `offline`. It is not saved for later, so a lamp does not suddenly react to something from yesterday.
-- Work that takes a long time should not be one long call. The call returns a reference to an object that shows progress in its outputs, and has a `cancel` call.
+- **A call ends with `timeout` after 30 seconds,** or after the `seconds` that the type of the callee defines (4.1). The owner is not told that the caller has stopped waiting.
+- Work that takes a long time should not be one long call. The call returns a reference to an object that shows progress in its outputs, and has a `cancel` call. The exception is a call whose caller can do nothing without the result, such as an agent that uses a tool. Such a call has `seconds`. If the connection breaks, the result is lost, so the callee should also have an event or an output with the result, if others need it.
 
 `defineType` infers the port types in TypeScript, so known types get completion and compile-time checks. Types discovered at run time use the same handles and are checked when used.
 
@@ -171,10 +182,15 @@ speaker.ins.audio.listen(play);                            // what the input is 
 |---|---|---|
 | output → input | the input **follows** the value | one for each input, unless it is `multi` |
 | event → input | the input is **set once**, as if by hand | any number |
-| event → call | the call is made | any number |
+| event → call | the call is made, and the result is discarded | any number |
+| call output → call | the call is made, and the call output gets the result | one for each call output, and any number for each call |
 
 - The types must match as described in 5.2.
 - **Event to call:** the event's data must match the call's arguments. A call without required arguments accepts any event. Two buttons can thus be linked to the `toggle` of one lamp.
+- **Call output to call:** the arguments are matched as the data of an event is. The result must match in the opposite direction: each value in the result of the call output that has no default must be in the result of the call, and the types of all values that both have must match. Values that the call output does not have are left out.
+- **A call output has one link,** since two calls would give two results. A call can be linked to any number of call outputs and events, since each caller gets a result of its own.
+- **A call through a link is made by whoever made the link,** also from a call output. The one who made the link needs `read` for the object with the call output, and `use` or `edit` for the call (12.3).
+- **If a call through a link fails,** the link shows the problem until the next call succeeds. A call output also gets the error.
 - **Event to input:** the event's data must have exactly one field, and the type of that field must match. An input with `multi` combines values that it follows, so events cannot set it. A button without data needs a Send in between, which holds the value to send.
 - An event happens once and is not repeated after a restart, so the latest one wins. With several *values* for one input, the result would depend on which client answered first. That is why an input follows only one.
 - **An input keeps the value of an event.** When an event sets an input, the value of the event becomes the state of the input. The event is then over, but the input keeps the value until something else sets the input.

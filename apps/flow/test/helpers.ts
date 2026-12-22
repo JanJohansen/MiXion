@@ -59,13 +59,15 @@ export class Setup {
     this.server = await startFlowServer(this.flowHub, { folder: this.folder, nodeTypes });
   }
 
-  /** The hub and the flow server end, and start with what the hub has saved. */
-  async restartAll(): Promise<void> {
+  /** The hub and the flow server end, and start with what the hub has saved. `change` can make it older. */
+  async restartAll(change: (values: Record<string, Record<string, any>>) => void = () => {}): Promise<void> {
     this.stopServer();
     const stored = this.broker.snapshot();
     const values = Object.fromEntries(stored.objects.map(({ id }) => [id, this.broker.storedValues(id) ?? {}]));
     this.broker.close();
-    this.broker = this.#broker(JSON.parse(JSON.stringify({ ...stored, values })));
+    const copy = JSON.parse(JSON.stringify({ ...stored, values }));
+    change(copy.values);
+    this.broker = this.#broker(copy);
     this.user = this.connect("user");
     await this.startServer();
   }

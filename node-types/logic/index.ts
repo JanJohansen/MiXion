@@ -195,7 +195,14 @@ const Text = defineNodeType(
     },
     outs: { text: { type: "string", description: "Not set while a value in it is missing" } },
     events: { sent: { description: "Sent each time that `send` is called, such as to an agent", data: { text: { type: "string", description: "The text, with the values in it" } } } },
-    calls: { send: { label: "Send", control: true, description: "Send the text now. Fails while a value in it is missing" } },
+    calls: {
+      send: {
+        label: "Send",
+        control: true,
+        description: "Send the text now, and return it to a call output that is linked to this. Fails while a value in it is missing",
+        result: { text: { type: "string", default: "", description: "The text, with the values in it" } },
+      },
+    },
   },
   {
     label: "Text",
@@ -209,6 +216,7 @@ const Text = defineNodeType(
         const text = node.outs.text.value;
         if (text === null) throw new Error("A value in the text is not known yet");
         node.events.sent.emit({ text });
+        return { text };
       });
     },
   },

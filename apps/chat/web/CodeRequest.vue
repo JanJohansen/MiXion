@@ -19,6 +19,7 @@ interface Code {
   outs: Record<string, Json>;
   events: Record<string, Json>;
   calls: Record<string, Json>;
+  callers?: Record<string, Json>;
   code: string;
 }
 const written = computed(() => request.code as unknown as Code);
@@ -30,19 +31,21 @@ const asPort = (def: Json) => parsePortType(def) as Port;
 const aboutOf = (def: Json) => (typeof def === "object" ? ((def as Record<string, Json>).description as string | undefined) : undefined);
 /** Each kind of ports that it has, with what each of them is. */
 const parts = computed(() => {
-  const { ins, outs, events, calls } = written.value;
+  const { ins, outs, events, calls, callers = {} } = written.value;
   const values = (ports: Record<string, Json>) =>
     Object.entries(ports).map(([name, def]) => ({ name, type: describeType(asPort(def)), about: aboutOf(def) }));
   const groups = (ports: Record<string, Json>, part: "data" | "args") =>
     Object.entries(ports).map(([name, def]) => {
-      const fields = Object.keys((def as Record<string, Record<string, Json>>)[part] ?? {});
-      return { name, type: fields.join(", "), about: aboutOf(def) };
+      const { [part]: fields = {}, result = {} } = def as Record<string, Record<string, Json>>;
+      const [given, returned] = [fields, result].map((values) => Object.keys(values).join(", "));
+      return { name, type: `${given}${returned ? ` → ${returned}` : ""}`.trim(), about: aboutOf(def) };
     });
   return [
     { title: "Inputs", ports: values(ins) },
     { title: "Outputs", ports: values(outs) },
     { title: "Calls", ports: groups(calls, "args") },
     { title: "Events", ports: groups(events, "data") },
+    { title: "Call outputs", ports: groups(callers, "args") },
   ].filter(({ ports }) => ports.length > 0);
 });
 
@@ -72,10 +75,10 @@ async function save() {
   isSaving.value = true;
   problem.value = "";
   const { calls } = functions.value as RemoteObject<DefinitionOf<"Functions@1">>;
-  const { kind, name, ins, outs, events, calls: own, code } = written.value;
+  const { kind, name, ins, outs, events, calls: own, callers = {}, code } = written.value;
   try {
     const { type } = await (kind === "script"
-      ? calls.saveScript({ name, ins, outs, events, calls: own, code } as never)
+      ? calls.saveScript({ name, ins, outs, events, calls: own, callers, code } as never)
       : calls.save({ name, ins, outs, code } as never));
     emit("answer", type);
   } catch (error) {

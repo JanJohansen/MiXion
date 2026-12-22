@@ -1,5 +1,5 @@
 // The node "AskAgent" in flows: each question has a session of its own, and they are
-// answered one after another.
+// answered one after another. The call `ask` returns when its question has been answered.
 
 import { isMessage, latestAnswer } from "@mixion/agent";
 import { MixionError } from "@mixion/core";
@@ -11,6 +11,13 @@ const MOST_QUEUED = 200;
 const LONGEST_QUESTION = 4000;
 /** In a flow, the link that gives the agent may come after the first question. */
 const AGENT_MS = 5000;
+
+/** Who asked a question, and waits for the answer. */
+interface Waiting {
+  person: Person | undefined;
+  resolve(result: { text: string }): void;
+  reject(error: Error): void;
+}
 
 type Node = OwnedObject<DefinitionOf<"AskAgent@1">>;
 
@@ -25,8 +32,8 @@ export async function offerAsk(hub: Hub, manager: Manager, { retryMs = 5000 } = 
 
 class Asker {
   #isWorking = false;
-  /** Who asked the questions that wait, in the same order, as far as this program has not been restarted since. */
-  #people: (Person | undefined)[] = [];
+  /** For the questions in the queue, in the same order. Those from before this program was restarted have none. */
+  #waiting: (Waiting | undefined)[] = [];
   readonly #closing = new AbortController();
 
   constructor(
@@ -49,16 +56,21 @@ class Asker {
       }
       const queued = outs.queued.value ?? [];
       if (queued.length >= MOST_QUEUED) throw new MixionError("denied", `${MOST_QUEUED} questions wait already`);
-      this.#people = [...queued.map((_, index) => this.#people[index]), asker?.keep()];
+      const { promise, resolve, reject } = Promise.withResolvers<{ text: string }>();
+      this.#waiting = [...queued.map((_, index) => this.#waiting[index]), { person: asker?.keep(), resolve, reject }];
       outs.queued.set([...queued, { text, session: "", client: by.client, maySystem: may.includes("system") }]);
       void this.#work();
+      return promise;
     });
     void this.#work();
   }
 
   close(): void {
     this.#closing.abort();
-    for (const person of this.#people) person?.end();
+    for (const waiting of this.#waiting) {
+      waiting?.reject(new Error("It was stopped before the agent had answered"));
+      waiting?.person?.end();
+    }
   }
 
   async #work(): Promise<void> {
@@ -69,8 +81,10 @@ class Asker {
     while (!signal.aborted && outs.queued.value?.length) {
       const { text: question } = outs.queued.value[0]!;
       let problem = "";
+      let answer = "";
       try {
         const { session, text } = await this.#answer();
+        answer = text;
         if (signal.aborted) break;
         outs.answer.set(text);
         events.answered.emit({ question, text, session });
@@ -85,7 +99,10 @@ class Asker {
         }
       }
       outs.error.set(problem);
-      this.#people.shift()?.end();
+      const waiting = this.#waiting.shift();
+      if (problem) waiting?.reject(new Error(problem));
+      else waiting?.resolve({ text: answer });
+      waiting?.person?.end();
       outs.queued.set((outs.queued.value ?? []).slice(1));
     }
     this.#isWorking = false;
@@ -101,7 +118,7 @@ class Asker {
       return { session: earlier, text: await this.#follow(earlier, harness, hasBegun ? null : text) };
     }
     const agent = await this.#agent();
-    if (!this.#people[0] && (await this.#usesThings(agent))) {
+    if (!this.#waiting[0]?.person && (await this.#usesThings(agent))) {
       throw new MixionError("denied", "MiXion was restarted before this was answered, and the agent only acts for somebody who asks. Ask again");
     }
     const { session, harness } = await this.manager.create({ agent, startedBy: { client, node: id }, maySystem });
@@ -151,7 +168,7 @@ class Asker {
     const found = this.hub.discover("Session@1", { id: session });
     found.on("removed", () => fail("The session was removed"));
     stops.push(() => found.stop());
-    const [person] = this.#people;
+    const person = this.#waiting[0]?.person;
     if (question !== null) (person ? harness.as(person) : harness).calls.send({ text: question }).catch(reject);
     return promise.finally(() => stops.forEach((stop) => stop()));
   }

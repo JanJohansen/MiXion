@@ -43,6 +43,18 @@ test("only ports that fit are candidates for a link, and taken ones cannot be ch
   ]);
 });
 
+test("a call output is linked to one call", () => {
+  const registry = new TypeRegistry();
+  const define = (def: object) => registry.define({ version: 1, ...def } as never).type;
+  const asker = define({ name: "acme.Asker", callers: { run: { args: { text: "string" }, result: { text: "string" } } } });
+  const echo = define({ name: "acme.Echo", calls: { say: { args: { text: "string" }, result: { text: "string" } }, mute: {} }, ins: { text: "string" } });
+  const find = (links = new Map<string, LinkInfo[]>()) => candidates({ object: "a/asker", type: asker, port: "callers.run" }, "b/echo", echo, links, registry.isA);
+  expect(find()).toEqual([{ ref: "b/echo#calls.say", port: "calls.say", obstacle: null }]);
+  const taken = new Map([["a/asker#callers.run", [{ from: "a/asker#callers.run", to: "c/echo#calls.say" } as LinkInfo]]]);
+  expect(find(taken)[0]!.obstacle).toBe("the call output has a link");
+  expect(candidates({ object: "b/echo", type: echo, port: "calls.say" }, "a/asker", asker, new Map(), registry.isA)).toHaveLength(1);
+});
+
 test("a form begins with valid values", () => {
   for (const input of [
     "boolean",

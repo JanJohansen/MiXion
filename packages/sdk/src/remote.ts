@@ -302,6 +302,7 @@ export class RemoteObjectHandle {
   readonly outs = named((name) => this.port(`outs.${name}`));
   readonly events = named((name) => this.port(`events.${name}`));
   readonly calls = named((name) => this.port(`calls.${name}`));
+  readonly callers = named((name) => this.port(`callers.${name}`));
   readonly #ports = new Map<string, unknown>();
 
   constructor(
@@ -347,6 +348,7 @@ export class RemoteObjectHandle {
   }
 
   protected createPort(name: string): unknown {
+    if (name.startsWith("callers.")) return { ref: `${this.id}#${name}` }; // Only its owner can use it.
     return name.startsWith("calls.")
       ? callHandle(this.client, this.id, name, this.behalf)
       : new RemotePort(this.client, this.id, name, this.behalf);

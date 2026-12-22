@@ -208,7 +208,7 @@ An agent is complete in itself, with its instructions typed on it. What several 
 - **A message** comes from an event with a `text`, such as from Text or Text box (11.4, 11.7). The output `answer`, or the event `answered`, goes on to the rest of the flow.
 - **It begins a session of its own** with the first message, and goes on with it. A session can also be chosen in its setting `session`.
 - **When the node is removed, its session stays,** since a log is what somebody may want to read afterwards. It is removed like other old ones, unless its `keep` is on.
-- **`AskAgent` has a new session for each question,** where the agent knows nothing from before. Its call `ask` takes a text, its output `answer` has the latest answer, and its event `answered` has the `question`, the answer as `text`, and the `session`. Questions wait for each other, at most 200, and the output `queued` shows them. They also go on after a restart. If one fails, the output `error` says why, its session is kept, and the next one begins. While no harness is running, they wait. Each node has a queue of its own, and all sessions from one node are one group in the chat app. They are cleaned up like other old ones. Both the node and the manager belong to the server of the chat app.
+- **`AskAgent` has a new session for each question,** where the agent knows nothing from before. Its call `ask` takes a text, and returns the answer as `text` when the agent has answered, which may take an hour. Its output `answer` has the latest answer, and its event `answered` has the `question`, the answer as `text`, and the `session`. An event that is linked to `ask` gets no result, so the flow then uses `answered`. Questions wait for each other, at most 200, and the output `queued` shows them. They also go on after a restart, but whoever waited for the result of `ask` then gets an error, and only `answered` has the answer. If one fails, the output `error` says why, its session is kept, and the next one begins. While no harness is running, they wait. Each node has a queue of its own, and all sessions from one node are one group in the chat app. They are cleaned up like other old ones. Both the node and the manager belong to the server of the chat app.
 - **`ai.Tool` makes the flow a tool that agents can use,** see below.
 - **The chat app shows the session of a node** with the others, marked "in a flow", and people can take part in it. The agents of flows are not listed there, since they are changed in the flow.
 - **A session is not removed while a node works with it.**
@@ -217,11 +217,15 @@ An agent is complete in itself, with its instructions typed on it. What several 
 
 The node type `ai.Tool` has a `name` and a `description`, which the model reads. An agent that is asked about the weather can thus use the tool `flow_weather`, next to the four for MiXion's objects.
 
-- **When an agent uses it,** the event `used` has the text that the agent wrote. The flow sends its result to the call `answer`, and the agent goes on with that text.
-- **One at a time.** An answer does not tell which use it belongs to, so the others wait. Without an answer within `seconds`, which is 60 from the start, the agent is told that the flow did not answer. An answer that comes later than that could be taken for the next one, so `seconds` should be long enough.
+- **When an agent uses it,** two things happen, and both get the `text` that the agent wrote:
+  - The event `used` is sent. It can be linked to any number of calls and inputs, such as to turn off several lamps.
+  - The call output `run` calls the one call that it is linked to, and the agent goes on with the `text` of the result. The call can be `send` of Text, `ask` of AskAgent, or a call of a script.
+- **Without a link from `run`,** the agent is told at once that the tool was used. The agent is then not told whether what `used` started has succeeded.
+- **Several can use it at once,** at most 50, since each call has a result of its own. Without a result within `seconds`, which is 60 from the start, the agent is told that the flow did not answer. If the call fails, or the flow is stopped meanwhile, the agent is told why.
 - **The rules of the agent decide,** as for any object, with the type `Tool`. It needs `use`, or `ask`. To `read` is not enough, since a flow can do anything, also what the agent itself may not.
 - **The tools are there while the flow runs,** also for MCP clients (14.10).
-- **Other plugins can offer tools too.** Any object that extends `Tool@1` is one. Its call `use` returns at once with an id, and the event `finished` with the same id has the `text` or the `error`.
+- **Other plugins can offer tools too.** Any object that extends `Tool@2` is one. Its call `use` returns the `text` for the agent, and may take an hour (4.1). The object itself ends the call after its setting `seconds`.
+- **Version 1 of `Tool` and of `ai.Tool` is not there any more.** It had the event `finished` and the call `answer`, and could only handle one use at a time. A flow with a node of version 1 shows an error, until a person has updated the node and linked `run` instead of `answer`.
 
 **The session manager**
 

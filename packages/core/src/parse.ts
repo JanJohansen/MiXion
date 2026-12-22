@@ -3,11 +3,13 @@
 
 import { MixionError, type Problem } from "./errors";
 import {
+  type CallerPort,
   type CallPort,
   type Definition,
   type EventPort,
   type Field,
   type Hints,
+  MOST_CALL_SECONDS,
   type Port,
   PORT_KINDS,
   type PortType,
@@ -89,14 +91,24 @@ export function parseDefinition(input: unknown, warnings: Problem[] = []): Defin
       return { ...textsOf(event, path), ...hintsOf(event, path), data: fields(event.data, join(path, "data"), context) };
     }),
     calls: record(def.calls, "calls", (port, path): CallPort => {
-      const known = ["label", "description", "control", "detail", "edit", "args", "result"];
+      const known = ["label", "description", "control", "detail", "edit", "seconds", "args", "result"];
       const call = keepKnown(object(port, path), path, known, context);
       return {
         ...textsOf(call, path),
         ...hintsOf(call, path),
         ...editOf(call, path),
+        ...(call.seconds !== undefined && { seconds: callSeconds(call.seconds, join(path, "seconds")) }),
         args: fields(call.args, join(path, "args"), context),
         result: fields(call.result, join(path, "result"), context),
+      };
+    }),
+    callers: record(def.callers, "callers", (port, path): CallerPort => {
+      const caller = keepKnown(object(port, path), path, ["label", "description", "detail", "args", "result"], context);
+      return {
+        ...textsOf(caller, path),
+        ...hintsOf(caller, path),
+        args: fields(caller.args, join(path, "args"), context),
+        result: fields(caller.result, join(path, "result"), context),
       };
     }),
   };
@@ -257,6 +269,11 @@ function count(input: unknown, path: string): number {
   return Number.isSafeInteger(input) && (input as number) > 0
     ? (input as number)
     : fail(path, "must be a whole number from 1");
+}
+
+function callSeconds(input: unknown, path: string): number {
+  const seconds = number(input, path);
+  return seconds >= 1 && seconds <= MOST_CALL_SECONDS ? seconds : fail(path, `must be from 1 to ${MOST_CALL_SECONDS}`);
 }
 
 /** Leaves out unknown options and warns about them, since they can be spelling mistakes. */

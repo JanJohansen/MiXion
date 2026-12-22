@@ -136,7 +136,6 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
   - A property editor for a type, as an optional part of a plugin's `controls` next to `body`. It is shown in the right pane of the flow editor and in the Explorer, together with the standard form for the settings that it does not handle
   - A shared code editor with IntelliSense, based on Monaco and served once by the Host. Python also needs a language server, which the plugin runs
   - Scripts can mark their outputs as stale. Today a script can see that an input is stale, but its outputs look as if they were new. A function does this by itself
-- **Call outputs** (agreed on 2026-12-22): a port that calls another object and receives the result. It is linked to exactly one call. Today the result of a linked call is discarded. `ai.Tool` is the first user, and can then handle several uses at once. It changes the types, the link rules, the protocol, the SDK and the flow editor, so it needs a design first
 - Finding where an object is used: the Explorer shows the flows in which the object is represented by a node, and jumps to that node in the flow editor
 - Drawing flows on a phone. A computer needs a proper place to work first, and maybe a tablet
 - Flows as nodes in other flows, and several flows open as tabs

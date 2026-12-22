@@ -8,11 +8,11 @@ export type PortKind = "state" | "stream" | "event" | "call";
 /** The kind of a port such as "outs.on". Undefined for a port of a device that is not known. */
 export function portKind(port: string, type: PortType | undefined): PortKind | undefined {
   if (port.startsWith("events.")) return "event";
-  if (port.startsWith("calls.")) return "call";
+  if (port.startsWith("calls.") || port.startsWith("callers.")) return "call";
   return type && (isStream(type) ? "stream" : "state");
 }
 
-/** The definition of an input or an output. Undefined for events and calls. */
+/** The definition of an input or an output. Undefined for events, calls and call outputs. */
 export function valuePort({ type, port }: PortRef): Port | undefined {
   const [kind, name = ""] = port.split(".") as [keyof ResolvedType, string?];
   return kind === "ins" || kind === "outs" ? own(type[kind], name) : undefined;
@@ -21,6 +21,8 @@ export function valuePort({ type, port }: PortRef): Port | undefined {
 export const SAME_SIDE = "A link goes from an output to an input. Choose a port on the other side of a node";
 export const FOLLOWS_ALREADY =
   "The input follows another output already, and two outputs could disagree. Remove one of the links, or combine the outputs, such as with the node Or";
+export const CALLS_ALREADY =
+  "The call output has a link already, and two calls would give two results. Remove the other link, or put a script between, which makes both calls and returns one result";
 const USE_SEND = "Put the node Send between them, which holds the value that the input should get";
 
 /** Why `LinkTypes` has refused a link, and what to do instead. */
@@ -28,6 +30,14 @@ export function explainRefusal(from: PortRef, to: PortRef, { path, message }: Pr
   const [output, input] = [valuePort(from), valuePort(to)];
   const [source, target] = [portKind(from.port, output), portKind(to.port, input)];
 
+  if (source === "call") {
+    if (target !== "call") {
+      return "A call output makes a call and waits for its result, and an input cannot return a result. Link the call output to a call, if the object has one";
+    }
+    const isResult = path.split(".")[0] === "result";
+    const advice = isResult ? "returns the values that the call output needs" : "makes the other call with the arguments that it needs";
+    return `The types do not fit: ${[path, message].filter(Boolean).join(" ")}. Put a script between them, which ${advice}`;
+  }
   if (target === "call" && source === "state") {
     return "A call happens at a certain moment, and a state has no such moment. Put the node On change between them, which sends an event each time the state gets a new value";
   }

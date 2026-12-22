@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { type Field, PORT_KINDS, type PortKind } from "@mixion/core";
-import { describeType } from "@mixion/ui/text";
+import { PORT_KINDS, type PortKind } from "@mixion/core";
+import { describeCall, describeFields, describeType } from "@mixion/ui/text";
 import TypeIcon from "@mixion/ui/TypeIcon.vue";
 import { computed } from "vue";
 import { routeTo } from "../route";
@@ -18,9 +18,7 @@ const childTypes = computed(() =>
 );
 const typeOffers = computed(() => [...offers.value.values()].filter((offer) => offer.type === props.id));
 
-const BADGES: Record<PortKind, string> = { ins: "IN", outs: "OUT", events: "EVT", calls: "CALL" };
-const describeFields = (fields: Record<string, Field>) =>
-  Object.keys(fields).length > 0 ? describeType({ type: "struct", fields }) : "nothing";
+const BADGES: Record<PortKind, string> = { ins: "IN", outs: "OUT", events: "EVT", calls: "CALL", callers: "CALL OUT" };
 const ports = computed(() => {
   const { value } = type;
   if (!value) return [];
@@ -34,7 +32,7 @@ const ports = computed(() => {
         "data" in port
           ? describeFields(port.data)
           : "args" in port
-            ? `${describeFields(port.args)} → ${describeFields(port.result)}`
+            ? describeCall(port)
             : describeType(port),
       default: "default" in port && port.default !== undefined ? JSON.stringify(port.default) : "",
     })),

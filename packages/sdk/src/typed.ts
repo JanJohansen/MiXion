@@ -167,7 +167,14 @@ export interface RemoteEvent<T> extends Recorded<T> {
 }
 
 export interface RemoteCall<A, R> {
-  (...args: {} extends A ? [args?: A] : [args: A]): Promise<R>;
+  /** The hub fills in the values with a default that an older program does not return. */
+  (...args: {} extends A ? [args?: A] : [args: A]): Promise<Required<R>>;
+  readonly ref: string;
+}
+
+/** A call output. Only the owner of the object can make the call. */
+export interface RemoteCaller {
+  /** "object#port", as used by `hub.link`. */
   readonly ref: string;
 }
 
@@ -256,6 +263,11 @@ export interface OwnedCall<A, R> extends RemoteCall<A, R> {
   ): void;
 }
 
+/** Makes the call that a link has chosen. Fails with "not_linked" if there is no link. */
+export interface OwnedCaller<A, R> extends RemoteCaller {
+  (...args: {} extends A ? [args?: A] : [args: A]): Promise<Required<R>>;
+}
+
 type HandlerResult<R> = {} extends R ? R | void : R;
 
 // --- Objects ---
@@ -291,11 +303,13 @@ export interface RemoteObject<D = Unknown> extends ObjectInfo {
   readonly calls: IsUnknown<D> extends true ? AnyPorts<RemoteCall<any, any>>
     : { readonly [K in keyof Section<D, "calls">]:
         RemoteCall<FieldsIn<Section<D, "calls">[K], "args">, FieldsIn<Section<D, "calls">[K], "result">> };
+  readonly callers: IsUnknown<D> extends true ? AnyPorts<RemoteCaller> : { readonly [K in keyof Section<D, "callers">]: RemoteCaller };
   /** An input or output by its full name, such as "outs.on". */
   port(name: `ins.${string}`): RemoteIn<any> & RemoteStream<any>;
   port(name: `outs.${string}`): RemoteOut<any> & RemoteStream<any>;
   port(name: `events.${string}`): RemoteEvent<any>;
   port(name: `calls.${string}`): RemoteCall<any, any>;
+  port(name: `callers.${string}`): RemoteCaller;
   /** The same object, where everything is done for somebody else. */
   as(behalf: Behalf): RemoteObject<D>;
 }
@@ -312,6 +326,9 @@ export interface OwnedObject<D = Unknown> extends ObjectInfo {
   readonly calls: IsUnknown<D> extends true ? AnyPorts<OwnedCall<any, any>>
     : { readonly [K in keyof Section<D, "calls">]:
         OwnedCall<FieldsIn<Section<D, "calls">[K], "args">, FieldsIn<Section<D, "calls">[K], "result">> };
+  readonly callers: IsUnknown<D> extends true ? AnyPorts<OwnedCaller<any, any>>
+    : { readonly [K in keyof Section<D, "callers">]:
+        OwnedCaller<FieldsIn<Section<D, "callers">[K], "args">, FieldsIn<Section<D, "callers">[K], "result">> };
   /** Gives it another name, description or labels. What is linked to it stays linked. An empty description removes it. */
   rename(change: { name?: string; description?: string; labels?: Record<string, string> }): Promise<void>;
   /** Gives it another type. The ports that both have go on as before (DESIGN 7.4). */
@@ -322,4 +339,5 @@ export interface OwnedObject<D = Unknown> extends ObjectInfo {
   port(name: `outs.${string}`): OwnedOut<any> & OwnedStream<any>;
   port(name: `events.${string}`): OwnedEvent<any>;
   port(name: `calls.${string}`): OwnedCall<any, any>;
+  port(name: `callers.${string}`): OwnedCaller<any, any>;
 }

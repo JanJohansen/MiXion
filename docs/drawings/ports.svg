@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 984 324" role="img" aria-label="State and stream have inputs and outputs. Event has only outputs. Call has inputs today, and call outputs are planned.">
-<title>State and stream have inputs and outputs. Event has only outputs. Call has inputs today, and call outputs are planned.</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 984 324" role="img" aria-label="State, stream and call have inputs and outputs. Event has only outputs.">
+<title>State, stream and call have inputs and outputs. Event has only outputs.</title>
 <style>
   svg { --surface: #ffffff; --raised: #eef1f6; --line: #d5dbe5; --text: #141923; --dim: #525e72; --value: #2563eb; --event: #b45309; --stream: #0f766e; --call: #7e22ce; font: 13px "Inter", "Segoe UI", system-ui, sans-serif; }
   @media (prefers-color-scheme: dark) { svg { --surface: #171b23; --raised: #1d222c; --line: #303745; --text: #e6eaf2; --dim: #98a2b3; --value: #5890ff; --event: #f5b942; --stream: #3ecfb8; --call: #c08cff; } }
@@ -43,9 +43,9 @@
 <path d="M248 239H257V253H248L240 246z" stroke-linejoin="round" style="fill:var(--call);stroke:var(--call);stroke-width:2"/>
 <text x="270" y="243">Call input</text>
 <text class="s" x="270" y="260">performs something, and returns a result</text>
-<g opacity=".6">
+<g>
 <rect class="fk" x="613" y="239" width="14" height="14"/>
-<text x="640" y="243">Call output (planned)</text>
+<text x="640" y="243">Call output</text>
 <text class="s" x="640" y="260">asks another object, and receives the result</text>
 </g>
 </svg>

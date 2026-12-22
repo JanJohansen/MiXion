@@ -17,13 +17,20 @@ async function setUp({ withHarness = true } = {}) {
   node.events.answered.subscribe((data: any) => answered.push(data));
   const sessions = async () => (await house.sessions.outs.sessions.get()) ?? {};
   const queue = async () => ((await node.outs.queued.get()) ?? []).map(({ text }: any) => text);
-  return { ...house, startHarness, agent, node, turns, ends, answer, answered, sessions, queue };
+  /** What each question got: the answer, or what went wrong. */
+  const results: Record<string, string> = {};
+  const ask = (...questions: string[]) => {
+    for (const text of questions) {
+      node.calls.ask({ text }).then((result: any) => (results[text] = result.text), (error: Error) => (results[text] = `Error: ${error.message}`));
+    }
+  };
+  return { ...house, startHarness, agent, node, turns, ends, answer, answered, sessions, queue, ask, results };
 }
 
 test("each question has a session of its own, and they are answered in order", async () => {
-  const { node, turns, ends, answer, answered, sessions, queue } = await setUp();
+  const { node, turns, ends, answer, answered, sessions, queue, ask, results } = await setUp();
   await expect(node.calls.ask({ text: " " })).rejects.toThrow("empty");
-  for (const text of ["one", "two", "three"]) await node.calls.ask({ text });
+  ask("one", "two", "three");
   await until(() => turns.length === 1);
   await Bun.sleep(50);
   expect(turns).toHaveLength(1);
@@ -43,6 +50,9 @@ test("each question has a session of its own, and they are answered in order", a
   await until(async () => (await queue()).length === 0);
   await waitFor(node.outs.error, "");
   expect(answered.map(({ question, text }) => [question, text])).toEqual([["one", "first"], ["three", "third"]]);
+  // Whoever asked has got the same.
+  await until(() => results.three);
+  expect(results).toEqual({ one: "first", two: "Error: The model is tired", three: "third" });
 
   // All of them are one group in Chat.
   await until(async () => Object.keys(await sessions()).length === 3);
@@ -54,8 +64,8 @@ test("each question has a session of its own, and they are answered in order", a
 });
 
 test("an answer that is stopped, or whose session is removed, does not hold back the others", async () => {
-  const { node, user, turns, answer, answered, sessions } = await setUp();
-  for (const text of ["one", "two", "three"]) await node.calls.ask({ text });
+  const { node, user, turns, answer, answered, sessions, ask } = await setUp();
+  ask("one", "two", "three");
   await until(() => turns.length === 1);
   const idOf = async (text: string) => Object.entries(await sessions()).find(([, { title }]: any) => title === text)?.[0];
   await until(() => idOf("one"));
@@ -73,8 +83,8 @@ test("an answer that is stopped, or whose session is removed, does not hold back
 });
 
 test("questions wait while no harness type is running", async () => {
-  const { node, startHarness, turns, answer, queue } = await setUp({ withHarness: false });
-  await node.calls.ask({ text: "one" });
+  const { node, startHarness, turns, answer, queue, ask, results } = await setUp({ withHarness: false });
+  ask("one");
   await waitFor(node.outs.error, "No plugin with a harness type is running, such as Basic or Pi. The question waits");
   expect(await queue()).toEqual(["one"]);
   await startHarness();
@@ -82,17 +92,21 @@ test("questions wait while no harness type is running", async () => {
   await answer(0, "first");
   await waitFor(node.outs.answer, "first");
   await waitFor(node.outs.error, "");
+  await until(() => results.one === "first");
 });
 
 test("after a restart, it waits for the same session and goes on with the others", async () => {
-  const { stopChat, startChat, node, turns, answer, queue, sessions } = await setUp();
-  for (const text of ["one", "two"]) await node.calls.ask({ text });
+  const { stopChat, startChat, node, turns, answer, queue, sessions, ask, results } = await setUp();
+  ask("one", "two");
   await until(() => turns.length === 1);
   await until(async () => (await node.outs.queued.get())[0].session);
   stopChat();
   await Bun.sleep(30);
   await startChat();
   await Bun.sleep(50);
+  // Whoever waited has been told, and only the event has the answer now.
+  expect(Object.values(results).every((text) => text.startsWith("Error: "))).toBe(true);
+  expect(Object.keys(results).sort()).toEqual(["one", "two"]);
   expect(turns).toHaveLength(1);
   await answer(0, "first");
   await waitFor(node.outs.answer, "first");
@@ -111,12 +125,12 @@ test("after a restart, it waits for the same session and goes on with the others
 });
 
 test("an agent that does not ask before it uses files can only be turns by those who may do that", async () => {
-  const { agent, node, connect, turns } = await setUp();
+  const { agent, node, connect, turns, ask } = await setUp();
   await agent.calls.trust({ isTrusted: true });
   const child = connect("child").object(node.id, "AskAgent@1");
-  await child.calls.ask({ text: "Delete everything" });
+  await expect(child.calls.ask({ text: "Delete everything" })).rejects.toThrow("Only those with the permission `system` may use Helper");
   await waitFor(node.outs.error, "Only those with the permission `system` may use Helper");
   expect(turns).toHaveLength(0);
-  await node.calls.ask({ text: "Hi" });
+  ask("Hi");
   await until(() => turns.length === 1);
 });

@@ -6,6 +6,7 @@ const types = new TypeRegistry();
 const define = (name: string, definition: object) => types.define({ name, version: 1, ...definition } as never).type;
 const source = define("test.Source", {
   outs: { number: "number", celsius: { type: "number", unit: "°C" }, any: "any", list: { type: "list", items: "number" }, audio: "audio" },
+  callers: { ask: { args: { text: "string" }, result: { text: "string" } } },
   events: { pressed: {}, turned: { data: { by: "number", at: "time" } }, dialed: { data: { by: "number" } } },
 });
 const target = define("test.Target", {
@@ -18,7 +19,7 @@ const target = define("test.Target", {
     all: { type: "boolean", multi: true },
     text: "text",
   },
-  calls: { toggle: {}, move: { args: { to: "number" } }, send: { args: { text: "string" } } },
+  calls: { toggle: {}, move: { args: { to: "number" } }, send: { args: { text: "string" } }, tell: { result: { text: "string" } } },
 });
 
 /** Each row is a link that `LinkTypes` refuses, why, and what to do instead. */
@@ -42,6 +43,10 @@ const REFUSED: [from: string, to: string, why: string, instead: string][] = [
   ["outs.audio", "ins.text", "audio cannot be used as text", "same stream type"],
   ["events.pressed", "calls.move", "to is required", "a script"],
   ["events.pressed", "calls.send", "text is required", "node Text"],
+  ["callers.ask", "ins.string", "an input cannot return a result", "to a call"],
+  ["callers.ask", "calls.move", "to is required", "a script between them, which makes the other call"],
+  ["callers.ask", "calls.send", "result.text is required", "a script between them, which returns the values"],
+  ["outs.number", "calls.tell", "a state has no such moment", "node On change"],
 ];
 
 test.each(REFUSED)("%s to %s tells why, and what to do instead", (from, to, why, instead) => {
@@ -56,6 +61,6 @@ test.each(REFUSED)("%s to %s tells why, and what to do instead", (from, to, why,
 test("a port has one of four kinds, unless its device is not known", () => {
   expect(portKind("outs.audio", source.outs.audio)).toBe("stream");
   expect(portKind("ins.any", target.ins.any)).toBe("state");
-  expect([portKind("events.pressed", undefined), portKind("calls.move", undefined)]).toEqual(["event", "call"]);
+  expect([portKind("events.pressed", undefined), portKind("calls.move", undefined), portKind("callers.ask", undefined)]).toEqual(["event", "call", "call"]);
   expect(portKind("", undefined)).toBeUndefined();
 });

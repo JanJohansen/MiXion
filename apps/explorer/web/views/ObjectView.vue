@@ -7,7 +7,7 @@ import Icon from "@mixion/ui/Icon.vue";
 import InPort from "@mixion/ui/InPort.vue";
 import PluginArea from "@mixion/ui/PluginArea.vue";
 import StreamView from "@mixion/ui/StreamView.vue";
-import { describeType, formatTime } from "@mixion/ui/text";
+import { describeCall, describeType, formatTime } from "@mixion/ui/text";
 import TypeIcon from "@mixion/ui/TypeIcon.vue";
 import { computed, ref, shallowRef, watch } from "vue";
 import { route, routeTo } from "../route";
@@ -61,6 +61,7 @@ const TITLES: Record<PortKind, { title: string; badge: string }> = {
   outs: { title: "Outputs", badge: "OUT" },
   events: { title: "Events", badge: "EVT" },
   calls: { title: "Calls", badge: "CALL" },
+  callers: { title: "Call outputs", badge: "CALL OUT" },
 };
 const sections = computed(() => {
   const { value } = type;
@@ -72,7 +73,7 @@ const sections = computed(() => {
       return {
         name,
         isMissing: missing.includes(`${kind}.${name}`),
-        typeText: port ? describeType(port) : undefined,
+        typeText: port ? describeType(port) : kind === "callers" ? describeCall(value.callers[name]!) : undefined,
         stream: port !== null && isStream(port) ? (port as StreamType) : null,
       };
     });
@@ -229,7 +230,7 @@ async function remove() {
                   :type="type.events[row.name]!"
                 />
                 <CallPort
-                  v-else
+                  v-else-if="kind === 'calls'"
                   :object="item.object"
                   :name="row.name"
                   :type="type.calls[row.name]!"

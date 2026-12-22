@@ -86,8 +86,9 @@ await check("all plugins are still approved, and run", async () => {
   return Object.fromEntries(await programs());
 });
 await check("the flow runs, with the function and the script", async () => {
-  await until("the flow runs", async () => (await read(facts.flow, "outs.status")) === "running");
-  await until("the flow has no errors", async () => Object.keys(await read(facts.flow, "outs.errors")).length === 0).catch(async () => {
+  // Version 1 of the node Tool is gone, and a person must choose the new one (DESIGN 14.7). The rest of the flow runs.
+  await until("the flow runs, and has an error", async () => (await read(facts.flow, "outs.status")) === "error");
+  await until("only the tool has an error", async () => Object.keys(await read(facts.flow, "outs.errors")).sort().join() === "draft.nodes.tool,nodes.tool").catch(async () => {
     throw new Error(`errors: ${JSON.stringify(await read(facts.flow, "outs.errors"))}`);
   });
   const { nodes, links } = await read(facts.flow, "outs.active");
@@ -103,6 +104,7 @@ await check("the flow runs, with the function and the script", async () => {
 });
 await check("the draft and the earlier versions can be used", async () => {
   const flow = await object(facts.flow);
+  await flow.ins.draft.patch({ nodes: { tool: { create: "ai.Tool@2" } } });
   await flow.calls.deploy({});
   await until("the flow runs again", async () => (await read(facts.flow, "outs.status")) === "running");
   equal("errors", await read(facts.flow, "outs.errors"), {});

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { applyPatch, type Json, type PortType, TypeRegistry } from "@mixion/core";
+import ai from "@mixion/node-types-ai";
 import logic from "@mixion/node-types-logic";
 import math from "@mixion/node-types-math";
 import time from "@mixion/node-types-time";
@@ -40,7 +41,7 @@ import {
 } from "../web/logic";
 
 const types = new TypeRegistry();
-for (const { type } of [...logic, ...time]) types.define(type);
+for (const { type } of [...ai, ...logic, ...time]) types.define(type);
 const around: Surroundings = {
   type: (id) => types.get(id),
   typeOfObject: (id) => (id === "lamp" ? "Lamp@1" : undefined),
@@ -230,7 +231,9 @@ test("a port says what it is for, and what fits it", () => {
   const type = types.get("time.OffDelay@1");
   expect(hintOf(type, "ins.seconds")).toBe("How long it stays on after the input has been turned off\nseconds: state input, number 0–2000000 s");
   expect(hintOf(types.get("time.Timer@1"), "events.finished")).toEndWith("finished: event output");
-  expect(hintOf(types.get("logic.TextBox@1"), "calls.enter")).toEndWith("enter: call input, { text: string }");
+  expect(hintOf(types.get("logic.TextBox@1"), "calls.enter")).toEndWith("enter: call input, { text: string } → nothing");
+  expect(hintOf(types.get("logic.Text@1"), "calls.send")).toEndWith("Send: call input, nothing → { text?: string }");
+  expect(hintOf(types.get("ai.Tool@2"), "callers.run")).toEndWith("run: call output, { text: string } → { text?: string }");
   expect(hintOf(types.get("logic.And@1"), "ins.input")).toEndWith("input: state input that combines several outputs, boolean");
   // A device that is not known, and a port that its type does not have.
   expect([hintOf(undefined, ""), hintOf(type, "ins.gone"), hintOf(type, "name.x")]).toEqual(["", "", ""]);
@@ -284,10 +287,12 @@ test("the symbol of an input has a tip if it accepts events", () => {
   const input = symbolOf("to", place("logic.Not@1", "ins.input"));
   const combining = symbolOf("to", place("logic.And@1", "ins.input"));
   const call = symbolOf("to", place("logic.Send@1", "calls.send"));
+  const caller = symbolOf("from", place("ai.Tool@2", "callers.run"));
   const event = symbolOf("from", place("logic.Send@1", "events.sent"));
   const stream = symbolOf("to", place("TextToSpeech@1", "ins.text"));
-  expect(new Set([input, combining, call, event, stream]).size).toBe(5);
+  expect(new Set([input, combining, call, caller, event, stream]).size).toBe(6);
   for (const tipped of [input, call]) expect(tipped).toContain("L-10 0z");
+  expect(caller).not.toContain("-10");
   // An output is never set, so a state output is the same circle. So is a port that nobody knows.
   expect(symbolOf("from", place("logic.Not@1", "outs.output"))).toBe(combining);
   expect(symbolOf("to", { name: "x", port: "" })).toBe(combining);
@@ -318,11 +323,36 @@ test("calls and events can have any number of named values", () => {
   expect(portsOfGroups(groupRowsOf(described, "args"), "args")).toEqual(described);
 
   const row = (name: string, ...values: string[]) => {
-    return { name, values: values.map((value) => ({ name: value, kind: "number" })), others: {} };
+    return { name, values: values.map((value) => ({ name: value, kind: "number" })), results: [], others: {} };
   };
   expect(portsOfGroups([row(" x ", "a", ""), row("", "b")], "args")).toEqual({ x: { args: { a: "number" } } });
   expect(portsOfGroups([row("x"), row("x")], "args")).toContain('"x"');
   expect(portsOfGroups([row("x", "a", "a")], "args")).toBe('x: There are two with the name "a"');
+});
+
+test("a call has a result and a time limit, and a call output only a result", () => {
+  const calls = { tell: { args: { text: "string" }, result: { text: { type: "string", default: "" }, ms: "number" }, seconds: 60 }, reset: {} };
+  const rows = groupRowsOf(calls, "args");
+  expect(rows[0]).toMatchObject({ seconds: 60, results: [{ name: "text", kind: "other" }, { name: "ms", kind: "number" }] });
+  expect(portsOfGroups(rows, "args")).toEqual(calls);
+  // Without a time, it has the usual one.
+  rows[0]!.seconds = "";
+  rows[0]!.results = [{ name: "a", kind: "string" }];
+  expect(portsOfGroups(rows, "args")).toEqual({ tell: { args: { text: "string" }, result: { a: "string" } }, reset: {} });
+  rows[0]!.results.push({ name: "a", kind: "number" });
+  expect(portsOfGroups(rows, "args")).toBe('tell: There are two with the name "a"');
+});
+
+test("a call output has one link, and a new one replaces it", () => {
+  const nodes = { tool: { create: "ai.Tool@2" }, a: { create: "logic.Text@1" }, b: { create: "logic.Text@1" }, not: { create: "logic.Not@1" } };
+  const content: FlowContent = { nodes, links: { l1: { from: "tool.run", to: "a.send" }, l2: { from: "tool.used", to: "b.send" } } };
+  expect(obstacle(content, "tool.run", "b.send", around)).toBeNull();
+  expect(connect(content, "tool.run", "b.send", around)).toEqual({ links: { l1: null, l3: { from: "tool.run", to: "b.send" } } });
+  expect(obstacle(content, "tool.run", "not.input", around)).toContain("an input cannot return a result");
+  expect(portsOf("tool", content, around).from.map(({ port }) => port)).toEqual(["events.used", "callers.run"]);
+  // A call input that both events and calls are linked to has its own colour.
+  const linked = linkedPorts({ ...content, links: { ...content.links, l3: { from: "tool.used", to: "a.send" } } }, around);
+  expect([linked.get("from tool.run"), linked.get("to a.send"), linked.get("to b.send")]).toEqual(["call", "call", "event"]);
 });
 
 test("nodes keep their version until somebody updates them", () => {

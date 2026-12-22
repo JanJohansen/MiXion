@@ -71,15 +71,17 @@ Use a computer, since flows are hard to draw on a phone.
 | **State,** a value that stays until it is replaced, such as a temperature | blue circle | thin | The input follows the value. |
 | **Event,** which happens once, such as a press on a button | orange diamond | dashed | The event makes a call, such as `toggle` of a lamp, or sets an input once. |
 | **Stream,** which goes on, such as audio from a microphone | green bar | thick | The input receives each value, and nothing is kept. |
+| **Call output,** which needs a result from another node, such as `run` of the node Tool | purple square | double | The call is made, and the result comes back. A call output has only one link. |
 
 - **An input with a tip** on its left side accepts events. A purple input is a call. An input that is a circle without a tip combines several states, such as the input of And.
 - **If two ports cannot be linked,** the editor tells why, and what to do instead. [How MiXion fits together](../OVERVIEW.md#links-how-one-object-affects-another) has the whole list.
 - **A node shows the values of its states.** Put the mouse over a port to see what the port is for, its type, and the whole value. A port with a large value shows "…" until then.
 - **A stale value** is the last one that was known, such as when a sensor has lost its connection. The node Fallback can replace it.
 
-If no node does what you need, "New function" and "New script" let you write one. A function computes its outputs each time an input changes. A script can also remember, wait, send events and handle calls.
+If no node does what you need, "New function" and "New script" let you write one. A function computes its outputs each time an input changes. A script can also remember, wait, send events, handle calls and return their results, and make calls through a call output.
 
 - **Folders:** drag a flow into a folder in the list. Drag the corner of a node to change its size.
+- **A flow can be a tool for your agents,** such as one that tells the temperature outside. Add the node Tool, and write its name and what it is for. Link its call output `run` to what gives the answer, such as `send` of the node Text, and link its event `used` to what should happen besides, such as a lamp that turns off. [An example](../../examples/flows/temperature-for-an-agent.json) can be imported. The agent needs "Read and change" at "Access rules", or the one that asks first.
 - **A shared value,** such as "House mode", can be used in many flows, and on dashboards. Press "New shared value". The latest change counts.
 - **Flows to import** are in [examples/flows](../../examples/flows), such as [one that talks with an agent](../../examples/flows/talk-with-an-agent.json).
 - **A flow may do what the one who deployed it may do.** Administration shows them under "Flows and agents", and can end that.

@@ -169,3 +169,58 @@ test("a loop that waits ends when the node has gone", async () => {
   await Bun.sleep(20);
   expect((globalThis as any).rounds).toBe(rounds);
 });
+
+/** Asks others through its call output, and answers whoever calls it. */
+const TELL = {
+  name: "Tell",
+  ins: { place: { type: "string", default: "Hall" } },
+  outs: {},
+  calls: { tell: { args: { text: "string" }, result: { text: "string" }, seconds: 60 } },
+  callers: { ask: { args: { text: "string" }, result: { text: "string" } } },
+  code: `
+    calls.tell.handle(async ({ text }) => {
+      const { text: answer } = await callers.ask({ text: text.toUpperCase() });
+      return { text: ins.place.value + ": " + answer };
+    });`,
+};
+
+test("a script gets results through its call outputs, and returns results", async () => {
+  const { setup, save, node } = await start();
+  const type = await save(TELL);
+  expect((await setup.user.describe(type)).calls.tell!.seconds).toBe(60);
+  const echo = await save({ ...TELL, name: "Echo", callers: {}, code: `calls.tell.handle(({ text }) => ({ text: text + "!" }));` });
+  const links = { l1: { from: "a.ask", to: "b.tell" } };
+  const nodes = { a: { create: type }, b: { create: echo }, c: { create: echo, ins: { place: "Cellar" } } };
+  const flow = await setup.newFlow("hall", { nodes, links });
+  await flow.calls.deploy();
+  const tell = (text: string) => node("flow/hall.a").port("calls.tell")({ text });
+  expect(await tell("hi")).toEqual({ text: "Hall: HI!" });
+
+  // Another link takes its place.
+  await flow.ins.draft.set({ nodes, links: { l2: { from: "a.ask", to: "c.tell" } } });
+  await flow.calls.deploy();
+  expect(await tell("you")).toEqual({ text: "Hall: YOU!" });
+  expect(await problemsOf(flow)).toEqual({});
+
+  // Without a link, it fails, and the node tells why.
+  await flow.ins.draft.set({ nodes, links: {} });
+  await flow.calls.deploy();
+  await expect(tell("nobody")).rejects.toThrow();
+  await until(async () => (await problemsOf(flow))["nodes.a"], "the problem");
+  expect(setup.warnings).toEqual([]);
+});
+
+test("a script that was saved before there were call outputs is still the same version", async () => {
+  const { setup, save } = await start();
+  await save();
+  await save({ code: "" });
+  await setup.restartAll((values) => {
+    const { Light } = values["flow/Functions"]!["outs.scripts"];
+    expect(Light.callers).toEqual({});
+    delete Light.callers;
+    delete Light.old[1].callers;
+  });
+  const functions = setup.user.object("flow/Functions", "Functions@1") as Functions;
+  expect((await functions.calls.saveScript({ ...LIGHT, code: "" })).type).toBe("script.Light@2");
+  expect(setup.warnings).toEqual([]);
+});

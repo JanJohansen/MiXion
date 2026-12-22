@@ -15,8 +15,8 @@ import type { OldFiles } from "./old-files";
 import { compileScript, runScript } from "./script";
 import type { World } from "./world";
 
-/** A function has no events and calls. */
-type Content = Pick<TypeDef, "events" | "calls"> & Required<Pick<TypeDef, "ins" | "outs">> & { code: string; icon?: string };
+/** A function has no events, calls and call outputs. */
+type Content = Pick<TypeDef, "events" | "calls" | "callers"> & Required<Pick<TypeDef, "ins" | "outs">> & { code: string; icon?: string };
 
 /**
  * Each change makes a new version, also when only the code is different. Nodes keep the version
@@ -34,6 +34,8 @@ type Offered = Awaited<ReturnType<Hub["offer"]>>;
 const FUNCTION = "function.";
 const SCRIPT = "script.";
 const NAME = /^[A-Z][A-Za-z0-9]{0,63}$/;
+/** Scripts that were saved before there were call outputs do not have the field. */
+const NO_CALLERS = { callers: {} };
 const isScript = (key: string) => key.startsWith(SCRIPT);
 const nameOf = (type: string) => type.slice(0, type.lastIndexOf("@"));
 const labelOf = (key: string) => key.slice(key.indexOf(".") + 1);
@@ -61,7 +63,9 @@ export class Functions {
     const { functions, scripts } = this.#object.outs;
     for (const { type, old, ...newest } of Object.values({ ...functions.value, ...scripts.value })) {
       const version = Number(type.split("@")[1]);
-      this.#functions.set(nameOf(type), { version, versions: { ...old, [version]: newest } as Versions["versions"] });
+      const key = nameOf(type);
+      const versions = Object.entries({ ...old, [version]: newest }).map(([number, content]) => [number, isScript(key) ? { ...NO_CALLERS, ...(content as Content) } : content]);
+      this.#functions.set(key, { version, versions: Object.fromEntries(versions) });
     }
     this.#publish();
     old.finish();

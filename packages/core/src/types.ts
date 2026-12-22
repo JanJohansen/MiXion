@@ -67,23 +67,35 @@ export type StreamType =
 
 export type PortType = ValueType | StreamType;
 
-/** A named value inside a struct, an event or a call. It may be left out if it has a default. */
+/** A named value inside a struct, an event, a call or a call output. It may be left out if it has a default. */
 export type Field = ValueType & Texts & { default?: Json };
 
 /** An input or an output. `multi` and `setting` are for inputs only, and `detail` is not for inputs. */
 export type Port = PortType & Texts & Hints & { default?: Json; multi?: true };
 export type EventPort = Texts & Pick<Hints, "detail"> & { data: Record<string, Field> };
-export type CallPort = Texts & Pick<Hints, "control" | "detail" | "edit"> & { args: Record<string, Field>; result: Record<string, Field> };
+export type CallPort = Texts &
+  Pick<Hints, "control" | "detail" | "edit"> & {
+    /** How long the call may take. Without it, `CALL_SECONDS`. */
+    seconds?: number;
+    args: Record<string, Field>;
+    result: Record<string, Field>;
+  };
+/** A call output: the object makes the call, and a link decides which one it is. */
+export type CallerPort = Texts & Pick<Hints, "detail"> & { args: Record<string, Field>; result: Record<string, Field> };
+
+export const CALL_SECONDS = 30;
+export const MOST_CALL_SECONDS = 3600;
 
 export interface Ports {
   ins: Record<string, Port>;
   outs: Record<string, Port>;
   events: Record<string, EventPort>;
   calls: Record<string, CallPort>;
+  callers: Record<string, CallerPort>;
 }
 
 export type PortKind = keyof Ports;
-export const PORT_KINDS: readonly PortKind[] = ["ins", "outs", "events", "calls"];
+export const PORT_KINDS: readonly PortKind[] = ["ins", "outs", "events", "calls", "callers"];
 
 /** One parsed definition, without what it inherits. */
 export interface Definition extends Ports {
@@ -158,8 +170,9 @@ export interface TypeDef {
   events?: Record<string, Texts & { detail?: boolean; data?: Record<string, FieldInput> }>;
   calls?: Record<
     string,
-    Texts & { control?: boolean; detail?: boolean; edit?: boolean; args?: Record<string, FieldInput>; result?: Record<string, FieldInput> }
+    Texts & { control?: boolean; detail?: boolean; edit?: boolean; seconds?: number; args?: Record<string, FieldInput>; result?: Record<string, FieldInput> }
   >;
+  callers?: Record<string, Texts & { detail?: boolean; args?: Record<string, FieldInput>; result?: Record<string, FieldInput> }>;
 }
 
 // --- Helpers ---

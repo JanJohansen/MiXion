@@ -81,7 +81,7 @@ test("deploying an invalid flow lists the problems, and leaves the active one ru
   });
   const error = await flow.calls.deploy().catch((error) => error);
   expect(error.message).toContain("links.l2: number.output cannot be linked to lamp.on. The types do not fit");
-  expect(error.message).toContain('links.l3: Switchable@1 has no output or event "nothing"');
+  expect(error.message).toContain('links.l3: Switchable@1 has no output, event or call output "nothing"');
   expect(Object.keys((await flow.outs.errors.get())!)).toEqual(["draft.links.l2", "draft.links.l3"]);
   expect(await flow.outs.status.get()).toBe("running");
   sensor.outs.on.set(true);

@@ -147,6 +147,61 @@ try {
   await link("textBox.text", "show.input");
   await expect("with links of two kinds, an input keeps its own colour", () => lookOf("to", "show.input"), "state filled");
 
+  // --- Call outputs ---
+  const add = async (name) => {
+    await page.getByLabel("Find a node").fill(name);
+    await palette.locator(".item > button:first-child").filter({ has: page.getByText(name, { exact: true }) }).first().click();
+    await sleep(250);
+  };
+  for (const name of ["Tool", "Text"]) await add(name);
+  await page.getByLabel("Find a node").fill("");
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
+  await expect("a call output is a square without a tip", async () => {
+    const shapes = await Promise.all([dot("from", "tool.run"), dot("to", "text.send")].map((place) => place.locator("path").getAttribute("d")));
+    return shapes.map((shape) => /-10/.test(shape));
+  }, [false, true]);
+  await expect("the popup has the arguments and the result", async () => [await popupOf("from", "tool.run"), await popupOf("to", "text.send")], [
+    "run: call output, { text: string } → { text?: string }", "Send: call input, nothing → { text?: string }",
+  ]);
+  await press("from", "tool.run");
+  await expect("what fits a call output are calls, and no other inputs", looks("text.send", "send.send", "show.input", "and.input"), {
+    "text.send": "call filled", "send.send": "call filled", "show.input": "state faded", "and.input": "state faded",
+  });
+  await page.keyboard.press("Escape");
+  await link("tool.run", "text.send");
+  await expect("a call has a double line", () => lineOf("Tool, run → Text, send"), "call 6px none");
+  await expect("with the background in the middle", () => page.locator('g[aria-label="Tool, run → Text, send"] .gap').evaluate((gap) => getComputedStyle(gap).strokeWidth), "2.5px");
+  await link("tool.used", "text.send");
+  await expect("with an event too, a call keeps its own colour", () => lookOf("to", "text.send"), "call filled");
+  await link("tool.run", "not.input");
+  await expect("a call output cannot be linked to an input", async () => (await refused.innerText()).includes("an input cannot return a result"), true);
+
+  // A script with both, in the form.
+  await page.getByRole("button", { name: "New script" }).click();
+  const form = page.getByRole("dialog");
+  await form.getByPlaceholder("Average").fill("Forecast");
+  await form.getByRole("button", { name: "Add a call", exact: true }).click();
+  await form.getByLabel("Name of call 1", { exact: true }).fill("tell");
+  await form.getByRole("button", { name: "Add an argument" }).first().click();
+  await form.getByLabel("Name of argument 1 of call 1", { exact: true }).fill("text");
+  await form.getByLabel("Type of argument 1 of call 1", { exact: true }).selectOption("string");
+  await form.getByRole("button", { name: "Add a result" }).first().click();
+  await form.getByLabel("Name of result 1 of call 1", { exact: true }).fill("text");
+  await form.getByLabel("Type of result 1 of call 1", { exact: true }).selectOption("string");
+  await form.getByLabel("Time limit of call 1, in seconds").fill("90");
+  await form.getByRole("button", { name: "Add a call output" }).click();
+  await form.getByLabel("Name of call output 1", { exact: true }).fill("ask");
+  await form.getByRole("button", { name: "Add a result" }).last().click();
+  await form.getByLabel("Name of result 1 of call output 1", { exact: true }).fill("count");
+  await page.screenshot({ path: `${here}/ports-script.png` });
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect("a script has the call with its result", () => popupOf("to", "forecast.tell"), "tell: call input, { text: string } → { text: string }");
+  await expect("and the call output", () => popupOf("from", "forecast.ask"), "ask: call output, nothing → { count: number }");
+  await link("tool.run", "forecast.tell");
+  await expect("a new link from a call output replaces the one before", async () => [
+    await page.locator('g[aria-label="Tool, run → Text, send"]').count(), await page.locator('g[aria-label^="Tool, run → "]').count(),
+  ], [0, 1]);
+
   // With the pointer, and not only with the keyboard.
   await page.getByRole("button", { name: "Show all", exact: true }).click();
   const middle = async (place) => {

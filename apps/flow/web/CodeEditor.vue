@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Makes or changes a function or a script: its name, its ports and its code.
-import type { Json } from "@mixion/core";
+import { CALL_SECONDS, type Json, MOST_CALL_SECONDS } from "@mixion/core";
 import { computed, ref } from "vue";
 import type { CodeKind } from "./files";
 import FormDialog from "@mixion/ui/FormDialog.vue";
@@ -55,10 +55,11 @@ ins.input.onChange((isOn) => {
 });`,
   },
 }[props.kind];
-const first = { events: {}, calls: {}, ...(before ?? EXAMPLE) };
+const first = { events: {}, calls: {}, callers: {}, ...(before ?? EXAMPLE) };
 const ins = ref<PortRow[]>(rowsOf(first.ins));
 const outs = ref<PortRow[]>(rowsOf(first.outs));
 const calls = ref<GroupRow[]>(groupRowsOf(first.calls, "args"));
+const callers = ref<GroupRow[]>(groupRowsOf(first.callers, "args"));
 const events = ref<GroupRow[]>(groupRowsOf(first.events, "data"));
 const code = ref(first.code);
 const PLAIN = isScript ? "code" : "function";
@@ -68,13 +69,20 @@ const sides = [
   { title: "Inputs", one: "input", add: "Add an input", rows: ins },
   { title: "Outputs", one: "output", add: "Add an output", rows: outs },
 ];
+/** Only a call has a time limit, since the one that is called decides how long it may take (DESIGN 4.1). */
 const groups = [
-  { title: "Calls", one: "call", add: "Add a call", rows: calls },
-  { title: "Events", one: "event", add: "Add an event", rows: events },
+  { title: "Calls", one: "call", add: "Add a call", rows: calls, value: "argument", hasResult: true, hasSeconds: true },
+  { title: "Events", one: "event", add: "Add an event", rows: events, value: "value", hasResult: false, hasSeconds: false },
+  { title: "Call outputs", one: "call output", add: "Add a call output", rows: callers, value: "argument", hasResult: true, hasSeconds: false },
 ];
+const partsOf = (group: GroupRow, value: string, hasResult: boolean) => [
+  { one: value, rows: group.values },
+  ...(hasResult ? [{ one: "result", rows: group.results }] : []),
+];
+const withArticle = (word: string) => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
 const newRow = (): PortRow => ({ name: "", kind: "number" });
 
-const contents = () => JSON.stringify([name.value, ins.value, outs.value, events.value, calls.value, code.value, icon.value]);
+const contents = () => JSON.stringify([name.value, ins.value, outs.value, events.value, calls.value, callers.value, code.value, icon.value]);
 const unchanged = contents();
 const isChanged = computed(() => contents() !== unchanged);
 const mayClose = () => !isChanged.value || confirm("Close without saving?");
@@ -95,6 +103,7 @@ async function save() {
   const others = () => ({
     events: valid(portsOfGroups(events.value, "data")),
     calls: valid(portsOfGroups(calls.value, "args")),
+    callers: valid(portsOfGroups(callers.value, "args")),
   });
   const { type } = await (isScript ? saveScript({ ...content, ...others() }) : save(content));
   emit("saved", { type, name: content.name, isEverywhere: isEverywhere.value });
@@ -144,12 +153,11 @@ async function remove() {
         <button type="button" @click="rows.value.push(newRow())">{{ add }}</button>
       </fieldset>
       <template v-if="isScript">
-        <fieldset v-for="{ title, one, add, rows } in groups" :key="title">
+        <fieldset v-for="{ title, one, add, rows, value, hasResult, hasSeconds } in groups" :key="title">
           <legend>{{ title }}</legend>
           <div v-for="(group, index) in rows.value" :key="index" class="group">
-            <div class="row">
+            <div class="row head">
               <input v-model="group.name" type="text" :aria-label="`Name of ${one} ${index + 1}`" />
-              <button type="button" class="quiet" @click="group.values.push(newRow())">Add a value</button>
               <button
                 type="button"
                 class="quiet"
@@ -160,23 +168,36 @@ async function remove() {
               </button>
               <input v-model="group.description" type="text" class="about" placeholder="What it is for" :aria-label="`What ${one} ${index + 1} is for`" />
             </div>
-            <div v-for="(row, place) in group.values" :key="place" class="row value">
-              <input v-model="row.name" type="text" :aria-label="`Name of value ${place + 1} of ${one} ${index + 1}`" />
-              <select v-model="row.kind" :aria-label="`Type of value ${place + 1} of ${one} ${index + 1}`">
-                <option v-for="(label, value) in PORT_KINDS" :key="value" :value="value">{{ label }}</option>
-                <option v-if="row.def !== undefined" :value="OTHER">as it was</option>
-              </select>
-              <button
-                type="button"
-                class="quiet"
-                :aria-label="`Remove value ${row.name}`"
-                @click="group.values.splice(place, 1)"
-              >
-                ×
+            <template v-for="part in partsOf(group, value, hasResult)" :key="part.one">
+              <small v-if="hasResult && part.rows.length > 0" class="dim part">{{ part.one === "result" ? "Results" : "Arguments" }}</small>
+              <div v-for="(row, place) in part.rows" :key="place" class="row value">
+                <input v-model="row.name" type="text" :aria-label="`Name of ${part.one} ${place + 1} of ${one} ${index + 1}`" />
+                <select v-model="row.kind" :aria-label="`Type of ${part.one} ${place + 1} of ${one} ${index + 1}`">
+                  <option v-for="(label, kind) in PORT_KINDS" :key="kind" :value="kind">{{ label }}</option>
+                  <option v-if="row.def !== undefined" :value="OTHER">as it was</option>
+                </select>
+                <button
+                  type="button"
+                  class="quiet"
+                  :aria-label="`Remove ${part.one} ${row.name}`"
+                  @click="part.rows.splice(place, 1)"
+                >
+                  ×
+                </button>
+              </div>
+            </template>
+            <div class="more">
+              <button v-for="part in partsOf(group, value, hasResult)" :key="part.one" type="button" class="quiet" @click="part.rows.push(newRow())">
+                Add {{ withArticle(part.one) }}
               </button>
+              <label v-if="hasSeconds" title="Whoever makes the call gets an error after this time. Without a number, it is 30 seconds">
+                Time limit
+                <input v-model.number="group.seconds" type="number" min="1" :max="MOST_CALL_SECONDS" step="any" :placeholder="`${CALL_SECONDS}`" :aria-label="`Time limit of ${one} ${index + 1}, in seconds`" />
+                s
+              </label>
             </div>
           </div>
-          <button type="button" @click="rows.value.push({ name: '', values: [], others: {} })">{{ add }}</button>
+          <button type="button" @click="rows.value.push({ name: '', values: [], results: [], others: {} })">{{ add }}</button>
         </fieldset>
       </template>
     </div>
@@ -193,8 +214,15 @@ async function remove() {
       <ul>
         <li><code>ins.name.value</code>, and <code>ins.name.onChange((value) =&gt; …)</code></li>
         <li><code>outs.name.set(value)</code></li>
-        <li><code>calls.name.handle(({ level, seconds }) =&gt; …)</code>, with the names of its values</li>
+        <li>
+          <code>calls.name.handle(({ level, seconds }) =&gt; …)</code>, with the names of its arguments. The function can be
+          <code>async</code>, and returns the results, such as <code>return { text }</code>
+        </li>
         <li><code>events.name.emit({ level, seconds })</code>, or <code>emit()</code> without values</li>
+        <li>
+          <code>const { text } = await callers.name({ level })</code>, which makes the call that the call output is linked to. It fails
+          without a link
+        </li>
         <li>
           <code>setTimeout</code> and <code>setInterval</code>, which end together with the node, and
           <code>onStop(() =&gt; …)</code> to end anything else
@@ -254,6 +282,23 @@ legend {
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 0.4rem;
   width: 100%;
+}
+.head {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.part {
+  padding-left: 1.2rem;
+}
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  padding-left: 1.2rem;
+  font-size: 0.85rem;
+}
+.more input {
+  width: 5rem;
 }
 .about {
   grid-column: 1 / -1;

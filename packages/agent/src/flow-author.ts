@@ -29,7 +29,7 @@ const LINKS = {
   type: "array",
   items: schema(
     {
-      from: text('A node and its output or event, such as "motion.active"'),
+      from: text('A node and its output, event or call output, such as "motion.active"'),
       to: text('A node and its input or call, such as "delay.input"'),
     },
     ["from", "to"],
@@ -107,7 +107,8 @@ export class FlowAuthor {
       description:
         "Write a new node type in TypeScript, when no other fits. A person reads it and saves it. " +
         "A function computes its outputs each time an input changes: `return { output: ins.a + ins.b };`. " +
-        "A script runs once when the node starts, and can wait and remember: `ins.input.onChange((value) => outs.output.set(value));`.",
+        "A script runs once when the node starts, and can wait and remember: `ins.input.onChange((value) => outs.output.set(value));`. " +
+        "Its calls return their results: `calls.ask.handle(async ({ text }) => ({ text: (await callers.ask({ text })).text }));`.",
       parameters: schema(
         {
           kind: { type: "string", enum: ["function", "script"] },
@@ -116,7 +117,8 @@ export class FlowAuthor {
           ins: PORTS,
           outs: PORTS,
           events: { type: "object", description: 'Only for a script: { "rang": { "data": { "text": "string" } } }' },
-          calls: { type: "object", description: 'Only for a script: { "reset": { "args": {} } }' },
+          calls: { type: "object", description: 'Only for a script: { "ask": { "args": { "text": "string" }, "result": { "text": "string" }, "seconds": 60 } }. A call without a result only has "args"' },
+          callers: { type: "object", description: 'Only for a script, the calls that it makes itself through a link: { "ask": { "args": { "text": "string" }, "result": { "text": "string" } } }' },
           code: text("The body, without a function around it"),
         },
         ["kind", "name", "description", "outs", "code"],
@@ -380,12 +382,13 @@ export class FlowAuthor {
       outs: ports(args.outs),
       events: isScript ? ports(args.events) : {},
       calls: isScript ? ports(args.calls) : {},
+      callers: isScript ? ports(args.callers) : {},
       code: String(args.code ?? ""),
     };
-    const { ins, outs, events, calls } = written;
+    const { ins, outs, events, calls, callers } = written;
     if (!isScript && Object.keys(outs).length === 0) throw new Error("A function needs at least one output");
     try {
-      parseDefinition({ name: `${kind}.${name}`, version: 1, ins, outs, events, calls });
+      parseDefinition({ name: `${kind}.${name}`, version: 1, ins, outs, events, calls, callers });
     } catch (error) {
       throw new Error(`The ports are not right: ${explain(error)}`);
     }

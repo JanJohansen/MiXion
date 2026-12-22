@@ -3,7 +3,7 @@
 
 import { checkValue, type IsA, LinkTypes, type ResolvedType } from "@mixion/core";
 import type { DefinitionOf, ValueOf } from "@mixion/sdk";
-import { explainRefusal, FOLLOWS_ALREADY } from "./refusals";
+import { CALLS_ALREADY, explainRefusal, FOLLOWS_ALREADY } from "./refusals";
 
 type FlowType = DefinitionOf<"Flow@1">;
 export type FlowContent = ValueOf<FlowType["ins"]["draft"]>;
@@ -52,9 +52,9 @@ export function typeOfNode(node: FlowNode, around: Surroundings): ResolvedType |
   return around.type(node.object ? (around.typeOfObject(node.object) ?? "") : (node.create ?? ""));
 }
 
-/** "active" becomes "outs.active" or "events.active". An output and an event never share a name. */
+/** "active" becomes "outs.active" or "events.active". An output, an event and a call output never share a name. */
 export function findPort(type: ResolvedType, name: string, side: "from" | "to"): string | undefined {
-  const kinds = side === "from" ? (["outs", "events"] as const) : (["ins", "calls"] as const);
+  const kinds = side === "from" ? (["outs", "events", "callers"] as const) : (["ins", "calls"] as const);
   const kind = kinds.find((kind) => Object.hasOwn(type[kind], name));
   return kind && `${kind}.${name}`;
 }
@@ -67,7 +67,7 @@ function endOf(flow: FlowContent, end: string, side: "from" | "to", around: Surr
   const type = typeOfNode(node, around);
   if (!type) return null;
   const port = findPort(type, name, side);
-  if (!port) return `${type.id} has no ${side === "from" ? "output or event" : "input or call"} "${name}"`;
+  if (!port) return `${type.id} has no ${side === "from" ? "output, event or call output" : "input or call"} "${name}"`;
   return { object: id, type, port };
 }
 
@@ -110,6 +110,8 @@ export function checkFlow(flow: FlowContent, around: Surroundings): Record<strin
   const types = new LinkTypes(around.isA);
   /** The links to each input or call so far, by its place. */
   const linked = new Map<string, FlowLink[]>();
+  /** The call outputs that have a link, by their places. */
+  const calling = new Set<string>();
   const following = followingIns(flow, around);
   for (const [id, link] of Object.entries(links)) {
     const found = problemWithLink(id, link);
@@ -138,15 +140,24 @@ export function checkFlow(flow: FlowContent, around: Surroundings): Record<strin
     const to = endOf(flow, link.to, "to", around);
     for (const end of [from, to]) if (typeof end === "string") return end;
 
-    // Two nodes can show the same device.
-    const { node, name } = splitEnd(link.to);
-    const target = `${nodes[node]!.object || node}.${name}`;
+    // Two nodes can represent the same device.
+    const placeOf = (end: string) => {
+      const { node, name } = splitEnd(end);
+      return `${nodes[node]!.object || node}.${name}`;
+    };
+    const { name } = splitEnd(link.to);
+    const target = placeOf(link.to);
     const others = linked.get(target) ?? [];
     linked.set(target, [...others, link]);
     if (others.some((other) => other.from === link.from)) return `${link.from} is linked to ${link.to} already`;
     if (!from || !to || typeof from === "string" || typeof to === "string") return null;
 
     const refused = (reason: string) => refusalText(link, reason);
+    if (from.port.startsWith("callers.")) {
+      const source = placeOf(link.from);
+      if (calling.has(source)) return refused(CALLS_ALREADY);
+      calling.add(source);
+    }
     const isIn = to.port.startsWith("ins.");
     const isFollowing = others.some((other) => !isEvent(flow, other.from, around));
     if (isIn && isFollowing && !from.port.startsWith("events.") && !to.type.ins[name]?.multi) {
@@ -172,7 +183,8 @@ function problemWithNode(id: string, node: FlowNode, around: Surroundings): stri
 }
 
 /**
- * Created nodes and shared values count, since they pass on what they get at once. A device with
+ * Created nodes and shared values count, since they pass on what they get at once. A link from a call
+ * output counts in the direction of the call, and its result makes no loop. A device with
  * both a sensor and a switch is often linked to itself, as in a thermostat, and that does not run in
  * circles.
  */

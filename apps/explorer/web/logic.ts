@@ -8,13 +8,15 @@ import {
   type ResolvedType,
 } from "@mixion/core";
 
-/** Inputs and calls receive. Outputs and events send. */
-export const COUNTERPART: Record<PortKind, PortKind> = {
-  ins: "outs",
-  outs: "ins",
-  events: "calls",
-  calls: "events",
+/** What the ports of a section can be linked to. Inputs and calls receive. Outputs, events and call outputs send. */
+const COUNTERPARTS: Record<PortKind, PortKind[]> = {
+  ins: ["outs"],
+  outs: ["ins"],
+  events: ["calls"],
+  calls: ["events", "callers"],
+  callers: ["calls"],
 };
+export const isSourceKind = (kind: string): boolean => ["outs", "events", "callers"].includes(kind);
 
 export interface LinkEnd {
   object: string;
@@ -38,11 +40,11 @@ export function candidates(
   isA: IsA,
 ): Candidate[] {
   const kind = end.port.split(".")[0] as PortKind;
-  const isSource = kind === "outs" || kind === "events";
   const result: Candidate[] = [];
-  for (const name of Object.keys(type[COUNTERPART[kind]])) {
-    const other: LinkEnd = { object, type, port: `${COUNTERPART[kind]}.${name}` };
-    const [from, to] = isSource ? [end, other] : [other, end];
+  const ports = COUNTERPARTS[kind].flatMap((other) => Object.keys(type[other]).map((name) => `${other}.${name}`));
+  for (const port of ports) {
+    const other: LinkEnd = { object, type, port };
+    const [from, to] = isSourceKind(kind) ? [end, other] : [other, end];
     if (from.object === to.object) continue;
     if (new LinkTypes(isA).link("test", from, to) !== null) continue;
     const ref = `${object}#${other.port}`;
@@ -54,6 +56,7 @@ export function candidates(
 function obstacleFor(from: LinkEnd, to: LinkEnd, linksByPort: Map<string, LinkInfo[]>): string | null {
   const links = linksByPort.get(`${to.object}#${to.port}`) ?? [];
   if (links.some((link) => link.from === `${from.object}#${from.port}`)) return "linked already";
+  if (from.port.startsWith("callers.") && linksByPort.get(`${from.object}#${from.port}`)?.length) return "the call output has a link";
   if (!to.port.startsWith("ins.")) return null;
   if (links.some(({ exclusive }) => exclusive)) return "has an exclusive link";
   // Any number of events can set an input, next to the one value that it follows.

@@ -1,0 +1,27 @@
+{
+  "mixion": "flow",
+  "version": 3,
+  "name": "Tell an agent the temperature",
+  "draft": {
+    "nodes": {
+      "outside": { "object": "plugin-homeassistant/sensor.outside" },
+      "tool": {
+        "create": "ai.Tool@2",
+        "ins": { "name": "Temperature outside", "description": "Tells how warm it is outside now. Write nothing to it" }
+      },
+      "text": { "create": "logic.Text@1", "ins": { "text": "It is {a} °C outside" } },
+      "log": { "create": "logic.Log@1" }
+    },
+    "links": {
+      "temperature": { "from": "outside.temperature", "to": "text.a" },
+      "run": { "from": "tool.run", "to": "text.send" },
+      "used": { "from": "text.sent", "to": "log.input" }
+    },
+    "layout": { "outside": [0, 0], "tool": [0, 160], "text": [340, 40], "log": [760, 40] }
+  },
+  "devices": {
+    "plugin-homeassistant/sensor.outside": { "name": "A sensor for the temperature outside", "type": "TemperatureSensor@1" }
+  },
+  "plugins": [],
+  "code": {}
+}

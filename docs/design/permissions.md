@@ -62,7 +62,7 @@ A type definition is only a description and needs no approval. But a type name i
 
 - If a client later wants to share another type, that request waits for approval. Compatible additions to an approved type do not.
 - Patterns such as `homeassistant.*` can be used for connectors with many types.
-- A link needs `read` on the source and `use` on the target. Links are checked again when permissions change.
+- A link needs `read` on the source and `use` on the target, also a link from a call output. Links are checked again when permissions change.
 - Objects without `read` permission do not appear in discovery.
 - `record` is a permission of its own because a client that has it could present false history. It also needs `read` for what it records.
 - Permission for a type includes the types that extend it. If a type has several parents, **every** type in its lineage must be related to a permitted one. Otherwise, a client allowed to share `Lamp` could define a type extending both `Lamp` and `DoorLock`, and get in that way.

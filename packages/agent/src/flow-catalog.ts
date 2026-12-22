@@ -1,6 +1,6 @@
 // What flows can be made of, and how an agent finds it by words (DESIGN 11.10).
 
-import type { PortType, ResolvedType } from "@mixion/core";
+import type { CallPort, PortType, ResolvedType } from "@mixion/core";
 import type { DefinitionOf, RemoteObject, ValueOf } from "@mixion/sdk";
 import { type House, NEVER, typeText } from "./house";
 
@@ -126,7 +126,7 @@ function best<T>(items: readonly T[], words: readonly string[], textsOf: (item: 
 }
 
 const portWords = (type: ResolvedType) =>
-  [type.ins, type.outs, type.events, type.calls]
+  [type.ins, type.outs, type.events, type.calls, type.callers]
     .flatMap((ports) => Object.entries(ports).map(([name, { label = "", description = "" }]) => `${name} ${label} ${description}`))
     .join(" ");
 
@@ -142,18 +142,26 @@ export function portsText(type: ResolvedType, canChange: boolean): object {
         return [name, about(typeText(plain as PortType) + start + many, port)];
       }),
     );
-  const groups = (ports: Record<string, { description?: string }>, part: "data" | "args") =>
+  const listOf = (fields: Record<string, PortType> = {}) => {
+    const list = Object.entries(fields).map(([field, type]) => `${field}: ${typeText(type)}`).join(", ");
+    return list && `{ ${list} }`;
+  };
+  const eventsOf = (ports: ResolvedType["events"]) =>
+    Object.fromEntries(Object.entries(ports).map(([name, port]) => [name, about(listOf(port.data) || "no values", port)]));
+  /** Both calls and call outputs. */
+  const callsOf = (ports: Record<string, Pick<CallPort, "args" | "result" | "seconds" | "description">>) =>
     Object.fromEntries(
       Object.entries(ports).map(([name, port]) => {
-        const fields = Object.entries((port as Record<string, Record<string, PortType>>)[part] ?? {});
-        const list = fields.map(([field, type]) => `${field}: ${typeText(type)}`).join(", ");
-        return [name, about(list ? `{ ${list} }` : "no values", port)];
+        const result = listOf(port.result);
+        const first = (listOf(port.args) || "no values") + (result && `, returns ${result}`) + (port.seconds ? `, within ${port.seconds} seconds` : "");
+        return [name, about(first, port)];
       }),
     );
   const parts = {
     outs: values(type.outs),
-    events: groups(type.events, "data"),
-    ...(canChange && { ins: values(type.ins), calls: groups(type.calls, "args") }),
+    events: eventsOf(type.events),
+    callers: callsOf(type.callers),
+    ...(canChange && { ins: values(type.ins), calls: callsOf(type.calls) }),
   };
   return Object.fromEntries(Object.entries(parts).filter(([, ports]) => Object.keys(ports).length > 0));
 }

@@ -92,7 +92,10 @@ const nodes = computed(() =>
       id,
       size: sizeOf(id, resized.value?.id === id ? { ...props.draft, layout: { [id]: resized.value.entry } } : props.draft, around),
       least: limitsOf(id, props.draft, around),
-      hint: (port: string) => hintOf(type, port, type && port ? linkTypes.value.typeOf({ object: id, type, port }) : undefined),
+      hint: (port: string) => {
+        const end = type && port ? { object: id, type, port } : undefined;
+        return hintOf(type, port, end && linkTypes.value.typeOf(end), end && linkTypes.value.resultOf(end));
+      },
       controls: controlsOf(type),
       body: type && store.controls.bodies.value.get(type.id),
       details: type ? detailsOf(id, props.draft, type) : [],
@@ -418,6 +421,7 @@ function drop(event: DragEvent) {
           @select="selectLink(link.id, $event)"
         />
         <path v-if="drawnPath" :d="drawnPath" class="drawn" :data-kind="drawnKind" :style="{ stroke: colorOf(drawnKind ?? undefined) }" />
+        <path v-if="drawnPath && drawnKind === 'call'" :d="drawnPath" class="drawn gap" />
       </svg>
       <NodeCard
         v-for="node in nodes"
@@ -485,6 +489,14 @@ svg {
 }
 .drawn[data-kind="stream"] {
   stroke-width: 5;
+}
+/* A double line, as in LinkPath. */
+.drawn[data-kind="call"] {
+  stroke-width: 6;
+}
+.drawn.gap {
+  stroke: var(--back);
+  stroke-width: 2.5;
 }
 .hint {
   position: absolute;

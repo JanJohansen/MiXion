@@ -215,11 +215,8 @@ test("a flow is a tool with its own name, as long as it runs", async () => {
   const names = async () => (await client.listTools()).tools.map(({ name }) => name).filter((name) => name.startsWith("flow_"));
   expect(await names()).toEqual([]);
   const flow = connect("flow");
-  const tool = await flow.share("Tool@1", { key: "house.tool", internal: true, ins: { name: "Good night" } });
-  tool.calls.use.handle(({ text }) => {
-    tool.events.finished.emit({ use: "1", text: `Slept ${text}` });
-    return { use: "1" };
-  });
+  const tool = await flow.share("Tool@2", { key: "house.tool", internal: true, ins: { name: "Good night" } });
+  tool.calls.use.handle(({ text }) => ({ text: `Slept ${text}` }));
   await until(async () => (await names()).length === 1);
   await until(async () => (await names())[0] === "flow_good_night");
   expect(await use("flow_good_night", { text: "well" })).toBe("Slept well");

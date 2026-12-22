@@ -19,6 +19,7 @@
     "@mixion/connector-cameras": "workspace:*",
     "@mixion/connector-energinet": "workspace:*",
     "@mixion/connector-homeassistant": "workspace:*",
+    "@mixion/node-types-ai": "workspace:*",
     "@mixion/node-types-graph": "workspace:*",
     "@mixion/node-types-logic": "workspace:*",
     "@mixion/node-types-math": "workspace:*",

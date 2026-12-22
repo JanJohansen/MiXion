@@ -1,4 +1,4 @@
-// Checks links, and works out what type variables stand for (DESIGN 5.3 and 9).
+// Checks links, and works out what type variables represent (DESIGN 5.3 and 9).
 
 import type { Problem } from "./errors";
 import { type IsA, matchTypes } from "./match";
@@ -18,7 +18,7 @@ export interface PortRef {
   port: string;
 }
 
-/** One end of a link. Events and calls carry a struct with their data or arguments. */
+/** One end of a link. Events, calls and call outputs carry a struct with their data or arguments. */
 interface End {
   object: string;
   type: PortType;
@@ -27,6 +27,8 @@ interface End {
 interface Link {
   from: End;
   to: End;
+  /** Where a problem is: "result" for the result of a call, and otherwise empty. */
+  path: string;
 }
 
 /** What each variable stands for, by object and name: "flow/fallback#$T". */
@@ -39,8 +41,11 @@ type Bindings = Map<string, ValueType>;
  * before either has a type, the first boolean linked to one of them decides both.
  */
 export class LinkTypes {
-  /** Only links that involve a type variable, in the order they were made. */
-  #links = new Map<string, Link>();
+  /**
+   * Only links that involve a type variable, in the order they were made. A link from a call output
+   * has two parts: the arguments, and the result in the opposite direction.
+   */
+  #links = new Map<string, Link[]>();
   #bindings: Bindings = new Map();
 
   constructor(readonly isA: IsA) {}
@@ -48,10 +53,11 @@ export class LinkTypes {
   /** Adds a link. Returns null if it fits, otherwise the reason, and then nothing is changed. */
   link(id: string, fromRef: PortRef, toRef: PortRef): Problem | null {
     const isFromEvent = fromRef.port.startsWith("events.");
-    const isEvent = isFromEvent && toRef.port.startsWith("calls.");
+    const isFromCaller = fromRef.port.startsWith("callers.");
+    const isCall = (isFromEvent || isFromCaller) && toRef.port.startsWith("calls.");
     const isToIn = toRef.port.startsWith("ins.") && (isFromEvent || fromRef.port.startsWith("outs."));
-    if (!isEvent && !isToIn) {
-      return { path: "", message: "a link goes from an output to an input, or from an event to an input or a call" };
+    if (!isCall && !isToIn) {
+      return { path: "", message: "a link goes from an output to an input, from an event to an input or a call, or from a call output to a call" };
     }
     const event = endOf(fromRef);
     const to = endOf(toRef);
@@ -65,19 +71,27 @@ export class LinkTypes {
       return { path: "", message: `${missing.type.id} has no ${missing.port}` };
     }
 
-    // A call without required arguments accepts any event. When the call is made, event data
-    // that does not fit an optional argument must be left out.
-    if (isEvent && to.type.type === "struct") {
-      if (Object.values(to.type.fields).every((arg) => arg.default !== undefined)) return null;
+    // A call without required arguments accepts any event and any call output. When the call is made,
+    // a value that does not fit an optional argument must be left out.
+    const takesAny = isCall && to.type.type === "struct" && Object.values(to.type.fields).every((arg) => arg.default !== undefined);
+    const parts: Link[] = takesAny ? [] : [{ from, to, path: "" }];
+    if (isFromCaller) parts.push({ from: resultOf(toRef, true)!, to: resultOf(fromRef)!, path: "result" });
+
+    const open: Link[] = [];
+    for (const part of parts) {
+      if (hasVariable(part.from.type) || hasVariable(part.to.type)) {
+        open.push(part);
+        continue;
+      }
+      const problem = matchTypes(part.from.type, part.to.type, this.isA, part.path);
+      if (problem) return problem;
     }
-    if (!hasVariable(from.type) && !hasVariable(to.type)) {
-      return matchTypes(from.type, to.type, this.isA);
-    }
+    if (open.length === 0) return null;
 
     const bindings = new Map(this.#bindings);
-    const problem = this.#solve([...this.#links.values(), { from, to }], bindings);
+    const problem = this.#solve([...[...this.#links.values()].flat(), ...open], bindings);
     if (problem) return problem;
-    this.#links.set(id, { from, to });
+    this.#links.set(id, open);
     this.#bindings = bindings;
     return null;
   }
@@ -87,7 +101,7 @@ export class LinkTypes {
     if (!this.#links.delete(id)) return;
     const bindings: Bindings = new Map();
     const links: Link[] = [];
-    for (const link of this.#links.values()) {
+    for (const link of [...this.#links.values()].flat()) {
       links.push(link);
       // The remaining links can need a type that only the removed one gave, for example when
       // it came from an `any`. The types they have now still fit, so those are kept.
@@ -102,6 +116,13 @@ export class LinkTypes {
     return end && replace(end, this.#bindings);
   }
 
+  /** The result of a call or a call output, with its variables replaced. */
+  resultOf(ref: PortRef): Record<string, Field> | undefined {
+    const end = resultOf(ref);
+    const type = end && replace(end, this.#bindings);
+    return type?.type === "struct" ? type.fields : undefined;
+  }
+
   /** Fills in `bindings` until every link fits, or returns why one does not. */
   #solve(links: Link[], bindings: Bindings): Problem | null {
     // Ends because a variable changes at most twice: when it gets a type, and when that widens.
@@ -111,8 +132,8 @@ export class LinkTypes {
         bindings.set(variableKey(end), withoutRanges(type as ValueType));
         isDone = false;
       };
-      for (const { from, to } of links) {
-        const problem = this.#fit(from, to, bindings, bind, "");
+      for (const { from, to, path } of links) {
+        const problem = this.#fit(from, to, bindings, bind, path);
         if (problem) return problem;
       }
     }
@@ -175,10 +196,20 @@ function endOf({ object, type, port }: PortRef): End | undefined {
   const fields =
     kind === "events"
       ? own(type.events, name)?.data
-      : kind === "calls"
-        ? own(type.calls, name)?.args
+      : kind === "calls" || kind === "callers"
+        ? own(type[kind], name)?.args
         : undefined;
   return fields && { object, type: { type: "struct", fields } };
+}
+
+/** `isFilled` is for the one that gives the result: the hub fills in the defaults, so every value is there. */
+function resultOf({ object, type, port }: PortRef, isFilled = false): End | undefined {
+  const dot = port.indexOf(".");
+  const [kind, name] = [port.slice(0, dot), port.slice(dot + 1)];
+  const found = kind === "calls" || kind === "callers" ? own(type[kind], name)?.result : undefined;
+  if (!found) return undefined;
+  const fields = isFilled ? mapValues(found, ({ default: _, ...field }) => field as Field) : found;
+  return { object, type: { type: "struct", fields } };
 }
 
 /** The types inside a struct, list, map or records, by name. */

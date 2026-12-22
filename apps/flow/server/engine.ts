@@ -37,6 +37,8 @@ interface Created {
   /** What each input was last set to, as JSON, or LINKED. */
   ins: Map<string, string>;
 }
+/** The level of a link from a call output. Without the link, a call would fail or look as if nobody answers it. */
+const FIRST = -1;
 const LINKED = "linked";
 const UNKNOWN = "unknown";
 /** Node types with this tag have a call `start`, which is made when everything is linked. */
@@ -46,7 +48,7 @@ interface WantedLink {
   from: string;
   to: string;
   exclusive: boolean;
-  /** 0 if the values come from a device, and more for each created node on the way. */
+  /** 0 if the values come from a device, and more for each created node on the way. See FIRST. */
   level: number;
   /** Where it is in the flows. Two flows can want the same link. */
   places: { flow: string; place: string }[];
@@ -373,7 +375,8 @@ export class Engine {
         if (!source || !target) continue;
         const key = `${source} ${target}`;
         const isToDevice = !nodes[splitEnd(to).node]?.create;
-        const level = isToDevice ? Infinity : levelOf(splitEnd(from).node);
+        const isCalling = source.includes("#callers.");
+        const level = isCalling ? FIRST : isToDevice ? Infinity : levelOf(splitEnd(from).node);
         const link = wanted.get(key) ?? { from: source, to: target, exclusive, level, places: [] };
         link.places.push({ flow, place: `links.${id}` });
         wanted.set(key, link);

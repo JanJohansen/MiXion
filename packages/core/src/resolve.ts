@@ -2,13 +2,15 @@
 
 import type { Problem } from "./errors";
 import { type AnyPort, HINTS, isSamePort, mergePort, mergeTags } from "./merge";
-import { type Definition, type Port, PORT_KINDS, type ResolvedType, type TypeId } from "./types";
+import { type CallPort, type Definition, type Port, PORT_KINDS, type ResolvedType, type TypeId } from "./types";
 import { join, own } from "./util";
 
-/** An input and a call may not share a name, and neither may an output and an event (DESIGN 4.1). */
+/** An input and a call may not share a name, and neither may an output, an event and a call output (DESIGN 4.1). */
 const SEPARATE_NAMES = [
   ["ins", "calls"],
   ["outs", "events"],
+  ["outs", "callers"],
+  ["events", "callers"],
 ] as const;
 
 export function typeId(def: { name: string; version: number }): TypeId {
@@ -34,6 +36,7 @@ export function resolve(
     outs: {},
     events: {},
     calls: {},
+    callers: {},
   };
 
   for (const kind of PORT_KINDS) {
@@ -80,7 +83,7 @@ export function resolve(
   return { type, problems };
 }
 
-/** A child may change the default, texts and hints of an inherited port, nothing else. */
+/** A child may change the default, texts, hints and `seconds` of an inherited port, nothing else. */
 function isOverride(parent: AnyPort, child: AnyPort): boolean {
   // Compare as if neither had a default.
   const original = { ...parent, default: undefined };
@@ -94,9 +97,11 @@ function isOverride(parent: AnyPort, child: AnyPort): boolean {
 function override(parent: AnyPort, child: AnyPort): AnyPort {
   const result: Port = { ...(parent as Port) };
   const { label, description, default: value } = child as Port;
+  const { seconds } = child as CallPort;
   if (label !== undefined) result.label = label;
   if (description !== undefined) result.description = description;
   if (value !== undefined) result.default = value;
+  if (seconds !== undefined) (result as unknown as CallPort).seconds = seconds;
   for (const hint of HINTS) {
     if ((child as Port)[hint] !== undefined) Object.assign(result, { [hint]: (child as Port)[hint] });
   }

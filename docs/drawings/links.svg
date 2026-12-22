@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 984 354" role="img" aria-label="State output to state input: The input follows the output. Event output to state input: The event sets the input once. Event output to call input: The event makes the call. Call output to call input: The output makes the call, and gets the result (planned). Stream output to stream input: The input receives each value.">
-<title>State output to state input: The input follows the output. Event output to state input: The event sets the input once. Event output to call input: The event makes the call. Call output to call input: The output makes the call, and gets the result (planned). Stream output to stream input: The input receives each value.</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 984 354" role="img" aria-label="State output to state input: The input follows the output. Event output to state input: The event sets the input once. Event output to call input: The event makes the call. Call output to call input: The output makes the call, and gets the result. Stream output to stream input: The input receives each value.">
+<title>State output to state input: The input follows the output. Event output to state input: The event sets the input once. Event output to call input: The event makes the call. Call output to call input: The output makes the call, and gets the result. Stream output to stream input: The input receives each value.</title>
 <style>
   svg { --surface: #ffffff; --raised: #eef1f6; --line: #d5dbe5; --text: #141923; --dim: #525e72; --value: #2563eb; --event: #b45309; --stream: #0f766e; --call: #7e22ce; font: 13px "Inter", "Segoe UI", system-ui, sans-serif; }
   @media (prefers-color-scheme: dark) { svg { --surface: #171b23; --raised: #1d222c; --line: #303745; --text: #e6eaf2; --dim: #98a2b3; --value: #5890ff; --event: #f5b942; --stream: #3ecfb8; --call: #c08cff; } }
@@ -53,7 +53,7 @@
 <path d="M288 218H297V232H288L280 225z" stroke-linejoin="round" style="fill:var(--call);stroke:var(--call);stroke-width:2"/>
 <text class="t" x="30" y="230">Call output</text>
 <text class="t" x="310" y="230">Call input</text>
-<text class="t" x="480" y="222">The output makes the call, and gets the result (planned)</text>
+<text class="t" x="480" y="222">The output makes the call, and gets the result</text>
 <text class="s" x="480" y="240">A call output is linked to exactly one call input.</text>
 <g class="box">
 <rect x="16" y="266" width="150" height="46" rx="6"/>

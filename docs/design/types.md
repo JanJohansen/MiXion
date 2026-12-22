@@ -18,7 +18,8 @@ interface TypeDef {
   ins?:    Record<string, Port>;      // others may set or feed these
   outs?:   Record<string, Port>;      // the object provides these
   events?: Record<string, EventPort>; // something that happens, with no current value
-  calls?:  Record<string, CallPort>;  // request and reply
+  calls?:  Record<string, CallPort>;  // call inputs: request and reply
+  callers?: Record<string, CallerPort>; // call outputs: calls that the object makes through a link
 }
 ```
 
@@ -43,24 +44,38 @@ Example:
 - **`null` means "not set".** A port without a default is `null` until it gets a value, so a sensor that has not reported yet does not look like it measured 0. Setting an input to `null` gives it its default again.
 - **Short form:** `"on": "boolean"` means `"on": { "type": "boolean" }`.
 - **`description`** tells what a type or a port is for. Each argument and result of a call and each value of an event can have one too, since they are written as value types. People read the descriptions in the flow editor and the Explorer, and an AI model uses them to choose the right port. A type from others may lack descriptions, but `scripts/descriptions.test.ts` fails if a type of MiXion's own does.
-- **Names:** an input and a call may not share a name, and neither may an output and an event. This lets a flow refer to a port simply as `lamp.on`.
+- **Names:** an input and a call may not share a name, and neither may an output, an event and a call output. This lets a flow refer to a port simply as `lamp.on`.
 - **`setting: true`** marks an input that is usually only typed in, such as the time of a Delay. An editor shows it as a setting, and as an input only when somebody chooses that. On a node for an object that exists it is an input, unless it needs `edit` (12.3).
 - **`control: true`** marks an input, an output or a call that a node in a flow has a control for (11.7).
-- **`detail: true`** marks an output, an event or a call that few need. An editor leaves it out of the node until somebody asks for it, or links it.
+- **`seconds`** of a call is how long the call may take, from 1 to 3600. Without it, the limit is 30 seconds. The type of the callee defines the limit, since only the callee knows how long its work can take. The limit is therefore the same for a program, an agent, an event and a call output that makes the call. A caller can give up earlier.
+- **`detail: true`** marks an output, an event, a call or a call output that few need. An editor leaves it out of the node until somebody asks for it, or links it.
 - **`icon`** is what people see a type by, in lists, in flows and on dashboards. A type that extends others has the icon of the first that has one, unless it says something else. Only names are possible, so no type can make a page load something from elsewhere.
 - **`persist: false`** marks an input or output that is not worth saving when its object is persistent (7.3).
 - **Unknown options are ignored with a warning** to the program that registers the type. A program made for a later version of MiXion can then still use an older hub, and a spelling mistake such as `maximum` for `max` is noticed. An unknown *type* is refused.
 
-### 4.2 The four kinds of port
+### 4.2 The five sections of ports
 
-| Kind | Set by | Use for |
+| Section | Set by | Use for |
 |---|---|---|
 | `ins`, the inputs | other clients or a link | settings, and streams to consume |
 | `outs`, the outputs | the object's owner | reported state, and streams produced |
 | `events` | the object's owner | occurrences: button pressed |
-| `calls` | other clients or a linked event | actions that need arguments or a reply |
+| `calls`, the call inputs | other clients, a linked event or a linked call output | actions that need arguments or a reply |
+| `callers`, the call outputs | the object's owner | calls to another object, which a link chooses |
 
-In a flow diagram, inputs and calls are on the left of a node, and outputs and events are on the right.
+In a flow diagram, inputs and calls are on the left of a node, and outputs, events and call outputs are on the right.
+
+**A call output has `args` and `result`, like a call.** They tell what the object sends, and what it needs back. The object does not know which other object it calls, since a link decides that:
+
+```json
+"callers": {
+  "run": {
+    "description": "Gets the answer for the agent",
+    "args":   { "text": { "type": "string" } },
+    "result": { "text": { "type": "string", "default": "" } }
+  }
+}
+```
 
 **Streams are ordinary inputs and outputs.** The type decides how the port behaves: a `number` has a current value, and `audio` is a flow of frames. A microphone has an `audio` output, and a speaker has an `audio` input. Texts for people say input and output, and the code has the shorter `ins` and `outs`.
 
@@ -72,7 +87,7 @@ An input can **follow** one output, unless it is declared `"multi": true`. This 
 
 - `extends` takes one or more types, which must already be registered.
 - A type has all the ports of its parents, and its objects are found when someone searches for a parent. A client that knows `Switchable` can therefore control lamps, sockets and types added later.
-- A child may change an inherited port's `default`, `label` and `description`, and mark it with `setting`, `persist`, `control` or `detail`, but nothing else.
+- A child may change an inherited port's `default`, `label` and `description`, and mark it with `setting`, `persist`, `control` or `detail`, but nothing else. A child may also change the `seconds` of a call.
 - If two parents define the same port differently, the type is rejected. Inheriting the same port twice from one shared ancestor is fine.
 - A type also has the tags of its parents, so a search for `light` finds `acme.Lamp` if it extends `Lamp`.
 - A `Switchable` has the call `toggle`. The SDK handles it by setting `ins.on`, unless the program does something else.
@@ -85,13 +100,17 @@ The version changes only when existing clients would break.
 | Change | Version |
 |---|---|
 | Add an input or output **with a default**, or a stream | same |
-| Add an event or call | same |
-| Add an optional call argument with a default | same |
+| Add an event, a call or a call output | same |
+| Add an argument with a default to a call or a call output | same |
+| Add a value with a default to the result of a call or a call output | same |
+| Change the `seconds` of a call | same |
 | Change a description, label, icon or tag | same |
 | Add an input or output without a default, or a required call argument | new |
 | Rename or remove a port, or change its type, range, default or direction | new |
-| Change the data of an event or the result of a call | new |
+| Change the data of an event, or change the result of a call in another way than above | new |
 | Change `extends` | new |
+
+**A caller gets the default of a value that the result lacks.** An older program does not return a value that was added to the result later, and the hub then fills in the default.
 
 An object can offer `Lamp@1` and `Lamp@2` together while clients move over.
 
@@ -116,6 +135,7 @@ Any approved client can register a type. Sharing *objects* of that type is what 
   - Texts from a client that may not share the type are only used until one that may has registered it. The same is true for the texts of saved objects' types, which the hub has when it starts. A client can thus not change what people and models read about the types of others.
   - A text that only one of the definitions has is used. Tags are combined.
   - The texts of the standard types are always those of the hub, and nobody is warned about others.
+- **If the `seconds` of a call differ, the longest time is used,** whichever client registered the type first.
 - **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
 - **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
 - **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.

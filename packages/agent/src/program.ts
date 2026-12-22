@@ -45,6 +45,8 @@ export interface WrittenCode {
   outs: Record<string, Json>;
   events: Record<string, Json>;
   calls: Record<string, Json>;
+  /** The call outputs. */
+  callers: Record<string, Json>;
   code: string;
 }
 

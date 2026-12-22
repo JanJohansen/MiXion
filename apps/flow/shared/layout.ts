@@ -51,11 +51,11 @@ export function portsOf(id: string, flow: FlowContent, around: Surroundings): No
     Object.entries(type[kind])
       .filter(([name, port]) => isShown(kind, name, port))
       .map(([name, port]) => ({ name, port: `${kind}.${name}`, type: port }));
-  const others = (kind: "events" | "calls"): PortPlace[] =>
+  const others = (kind: "events" | "calls" | "callers"): PortPlace[] =>
     Object.keys(type[kind])
       .map((name) => ({ name, port: `${kind}.${name}` }))
       .filter(({ port }) => !hidden.has(port));
-  return { from: [...values("outs"), ...others("events")], to: [...values("ins"), ...others("calls")] };
+  return { from: [...values("outs"), ...others("events"), ...others("callers")], to: [...values("ins"), ...others("calls")] };
 }
 
 /** A setting is only an input on the node if somebody has chosen that, or has linked it. */
@@ -76,7 +76,7 @@ export interface Detail {
 export function detailsOf(id: string, { nodes, links = {} }: FlowContent, type: ResolvedType): Detail[] {
   const chosen = nodes?.[id]?.shown ?? [];
   const ends = Object.values(links);
-  return (["outs", "events", "calls"] as const).flatMap((kind) =>
+  return (["outs", "events", "callers", "calls"] as const).flatMap((kind) =>
     Object.entries(type[kind])
       .filter(([, { detail }]) => detail)
       .map(([name]) => {

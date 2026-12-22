@@ -51,6 +51,64 @@
     ]
   },
   {
+    "name": "4.1 a call output may not share a name with an output or an event, but with a call",
+    "steps": [
+      { "define": { "name": "A", "version": 1, "outs": { "on": "boolean" }, "callers": { "on": {} } }, "error": "type_conflict", "paths": ["outs.on"] },
+      { "define": { "name": "A", "version": 1, "events": { "on": {} }, "callers": { "on": {} } }, "error": "type_conflict", "paths": ["events.on"] },
+      { "define": { "name": "A", "version": 1, "calls": { "on": {} }, "callers": { "on": {} } }, "status": "stored" }
+    ],
+    "result": { "A@1": { "callers": { "on": { "args": {}, "result": {} } } } }
+  },
+  {
+    "name": "4.4 add a call output, and a value with a default to an argument or a result: same version",
+    "types": [{ "name": "A", "version": 1 }],
+    "anyOrder": true,
+    "steps": [
+      { "define": { "name": "A", "version": 1, "calls": { "c": {} } } },
+      { "define": { "name": "A", "version": 1, "calls": { "c": { "result": { "text": { "type": "string", "default": "" } } } } } },
+      { "define": { "name": "A", "version": 1, "callers": { "run": {} } } },
+      { "define": { "name": "A", "version": 1, "callers": { "run": { "args": { "a": { "type": "number", "default": 1 } }, "result": { "b": { "type": "number", "default": 2 } } } } } }
+    ],
+    "result": {
+      "A@1": {
+        "calls": { "c": { "result": { "text": { "type": "string", "default": "" } } } },
+        "callers": { "run": { "args": { "a": { "type": "number", "default": 1 } }, "result": { "b": { "type": "number", "default": 2 } } } }
+      }
+    }
+  },
+  {
+    "name": "4.4 add a value without a default to a call output: new version",
+    "types": [{ "name": "A", "version": 1, "callers": { "run": {} } }],
+    "steps": [
+      {
+        "define": { "name": "A", "version": 1, "callers": { "run": { "args": { "a": "number" }, "result": { "b": "number" } } } },
+        "error": "type_conflict",
+        "paths": ["callers.run.args.a", "callers.run.result.b"]
+      }
+    ]
+  },
+  {
+    "name": "4.5 the longest time of a call is used, in any order, and 30 seconds is what it has without one",
+    "types": [],
+    "anyOrder": true,
+    "steps": [
+      { "define": { "name": "A", "version": 1, "calls": { "slow": { "seconds": 60 }, "quick": { "seconds": 5 } } } },
+      { "define": { "name": "A", "version": 1, "calls": { "slow": { "seconds": 600 }, "quick": {} } } },
+      { "define": { "name": "A", "version": 1, "calls": { "slow": {}, "quick": { "seconds": 10 } } } }
+    ],
+    "result": { "A@1": { "calls": { "slow": { "seconds": 600 }, "quick": { "seconds": null } } } }
+  },
+  {
+    "name": "4.1 the time of a call is from 1 second to an hour, and a child can change it",
+    "steps": [
+      { "define": { "name": "A", "version": 1, "calls": { "c": { "seconds": 0 } } }, "error": "invalid_value", "paths": ["calls.c.seconds"] },
+      { "define": { "name": "A", "version": 1, "calls": { "c": { "seconds": 3601 } } }, "error": "invalid_value", "paths": ["calls.c.seconds"] },
+      { "define": { "name": "A", "version": 1, "calls": { "c": { "seconds": 60 } } }, "status": "stored" },
+      { "define": { "name": "B", "version": 1, "extends": "A@1", "calls": { "c": { "seconds": 5 } } }, "status": "stored" }
+    ],
+    "result": { "A@1": { "calls": { "c": { "seconds": 60 } } }, "B@1": { "calls": { "c": { "seconds": 5 } } } }
+  },
+  {
     "name": "4.1 malformed definitions are refused",
     "steps": [
       { "define": { "version": 1 }, "error": "invalid_value", "paths": ["name"] },
@@ -574,7 +632,7 @@
           }
         },
         "error": "type_conflict",
-        "paths": ["events.opened.data.by", "calls.blink.result.count"]
+        "paths": ["events.opened.data.by"]
       }
     ]
   },

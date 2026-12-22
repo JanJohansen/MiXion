@@ -6,7 +6,6 @@ This page describes the parts of MiXion, how they relate, and which term is used
 
 | Section | What is not built yet | Step |
 |---|---|---|
-| [Links](#links-how-one-object-affects-another) | Call outputs | 6 |
 | [Object UI](#object-ui) | Property editors and the shared code editor | 7 |
 
 ## The framework
@@ -86,7 +85,7 @@ Events and streams cannot be stale, since they have no current value.
 
 A **port** is a named connection point on an object. Each port has a **direction** and a **kind**. The direction is input or output. The kind is state, stream, event or call. We always say both words when the difference matters, such as “state input” or “event output”.
 
-![State and stream have inputs and outputs. Event has only outputs. Call has inputs today, and call outputs are planned.](drawings/ports.svg)
+![State, stream and call have inputs and outputs. Event has only outputs.](drawings/ports.svg)
 
 **The shape shows what fits.** A link can be made between two ports with the same shape. An input with a pointed tip on its left side also accepts events, since the tip is half of the diamond that is the event symbol. A state input that combines several outputs, such as the input of And, does not accept events, and is a plain circle.
 
@@ -124,7 +123,7 @@ A linked input is filled, and has the colour of its link.
 | Stream output | `outs`, with a stream type |
 | Event output | `events` |
 | Call input | `calls` |
-| Call output | Not built, and has no name yet |
+| Call output | `callers` |
 
 **Why there is no event input:** a call input without a result does the same thing. The lamp has `toggle`, which an event, a program and a button on the screen can all use. With event inputs as well, everybody who writes a type would have to choose between two ways to do the same, and a program would not be told if the event was refused.
 
@@ -133,11 +132,11 @@ A linked input is filled, and has the colour of its link.
 
 ## Links: how one object affects another
 
-A link goes from an output to an input. Five combinations are valid. The link from a call output is not built yet. All inputs in the drawing are linked, so each input has the colour of its link.
+A link goes from an output to an input. Five combinations are valid. All inputs in the drawing are linked, so each input has the colour of its link.
 
-![State output to state input: The input follows the output. Event output to state input: The event sets the input once. Event output to call input: The event makes the call. Call output to call input: The output makes the call, and gets the result (planned). Stream output to stream input: The input receives each value.](drawings/links.svg)
+![State output to state input: The input follows the output. Event output to state input: The event sets the input once. Event output to call input: The event makes the call. Call output to call input: The output makes the call, and gets the result. Stream output to stream input: The input receives each value.](drawings/links.svg)
 
-A state input can follow only one state output, since two outputs could disagree. Some inputs are made to combine several, such as the input of And. Any number of event outputs can be linked to the same state input or call input.
+A state input can follow only one state output, since two outputs could disagree. Some inputs are made to combine several, such as the input of And. Any number of event outputs can be linked to the same state input or call input. A call output is linked to exactly one call input, since two calls would give two results. A call input can be linked to any number of call outputs.
 
 The other combinations are refused. This is why, and what to do instead:
 
@@ -149,6 +148,7 @@ The other combinations are refused. This is why, and what to do instead:
 | State or event output → stream input | The input expects a continuous sequence of values, and gets a single value. | Use a call, if there is one. Text to speech has the call `say` for a complete text. |
 | Event output with no value, or with several → state input | The input needs exactly one value to hold. | Put the node Send between them. Send holds the value that the input should get. |
 | Event output → state input that combines several outputs | Such an input compares states that all hold at the same time. An event is already over. | Use an output that holds the state, such as the output of Timer, or a call, if there is one. |
+| Call output → state input or stream input | A call output needs something that performs the call and returns a result. An input only receives a value. | Use a call of the same object, if there is one. |
 | Two ports whose value types differ, such as `number` and `boolean` | The input could not use the value. | Put a node between them that gives the right type, such as Convert or Compare. |
 
 ## Events and calls are not a pair
@@ -157,13 +157,15 @@ A state output is linked to a state input, and a stream output to a stream input
 
 ![An event goes to any number of receivers, and nothing comes back. A call goes from one caller to one object, and the result comes back to the caller.](drawings/events-and-calls.svg)
 
-**The caller can be a program, a harness, a control on the screen or a link.** A program, a harness or a control gets the result. When an event is linked to a call, the hub is the caller, and **discards the result**. If the call fails, the link shows the problem. The link works like this callback:
+**The caller can be a program, a harness, a control on the screen, a call output or an event link.** All of them get the result, except the event link: when an event is linked to a call, the hub makes the call, and **discards the result**. If the call fails, the link shows the problem. The link works like this callback:
 
 `button.on("single", () => { lamp.toggle(); });`
 
 An object that has something to tell a flow after a call therefore uses an event or an output for it. A harness has the call `send`, and sends the event `answered` when the answer is complete.
 
-**A call output is the port for a caller.** The port says “I need to call something, and I need the result”. Without it, the node type Tool must imitate such a port with the event `used` and the call `answer`. Since nothing tells which answer belongs to which use, only one use can be handled at a time.
+**A call output is the port with which an object is a caller.** The port says “I need to call something, and I need the result”, and a link decides which call that is. The node type Tool has the call output `run`: when an agent uses the tool, `run` calls what it is linked to, and the agent gets the result. Several agents can use the tool at once, since each call has a result of its own.
+
+**A call has a time limit,** which is 30 seconds unless the type with the call input defines another. The caller gets an error if the limit is exceeded, if the call fails, or if the call output has no link.
 
 ## Nodes and node types
 
@@ -180,12 +182,12 @@ The flow server runs the objects of most node types. Others are run by the clien
 
 ### Functions and scripts
 
-A **function** is stateless: its outputs are computed from the current values of its inputs. A **script** is stateful: the script runs for as long as its node, and can keep variables, use timers, send events and handle calls. A script can do much more than a function, but the author must also handle more.
+A **function** is stateless: its outputs are computed from the current values of its inputs. A **script** is stateful: the script runs for as long as its node, and can keep variables, use timers, send events, handle calls, and make calls through its call outputs. A script can do much more than a function, but the author must also handle more.
 
 |  | Function | Script |
 |---|---|---|
 | When the code runs | Each time an input changes | Once, when the node starts. After that, the script reacts to inputs and calls. |
-| Ports | State inputs and state outputs | The same, and also event outputs and call inputs |
+| Ports | State inputs and state outputs | The same, and also event outputs, call inputs and call outputs |
 | Memory and timers | No | Yes, until the node restarts |
 | An input has no value, or a stale one | MiXion handles it: the outputs have no value, or are marked as stale. | The author must handle a missing value. A script can see that an input is stale, but cannot mark its own outputs as stale. |
 | Can be tried before it is saved | Yes, with chosen input values | No, since a script runs for as long as its node |
@@ -307,7 +309,7 @@ A tool for each call of each object would give hundreds of tools in the context.
 The **access rules** of the agent list what is allowed. An access rule applies to one object, or to several that are chosen by their type and labels, such as all lamps in the kitchen. The access is `none`, `read`, `ask` or `use`, and is for the whole object. `ask` and `use` include reading. **One rule decides for each object:** a rule for the object itself comes before a rule for its type, which comes before a rule for all objects.
 
 - **Some objects are never allowed,** whatever the access rules say: agents, sessions, harnesses, the hub, the Host and other objects with the tag `ai` or `system`. A model could otherwise approve its own requests, or change its own access rules.
-- **A flow can provide a tool** through a node that receives the call and returns the result. The node type is `Tool`.
+- **A flow can provide a tool** through a node of the type `Tool`. Its call output `run` gets the result from the flow.
 
 ### Approval requests and questions: a human in the loop
 
@@ -373,6 +375,8 @@ The last column has the names in the code, where they are shorter than the term.
 | Audio source | An object with an audio output, such as a microphone. |  |
 | Audio station | An object that is both an audio source and an audio sink, such as a browser. |  |
 | Call | A port that performs something once when a caller asks for it. A call can take arguments, and returns a result to the caller. | `calls` |
+| Call output | A port with which an object calls another object, and gets the result. A link decides which call. | `callers` |
+| Caller | Whoever makes a call: a program, a harness, a control, an event link, or an object with a call output. | `callers` |
 | Client | A program or a browser that is connected to the hub, with an identity and permissions. | `client` |
 | Connector | A plugin that connects MiXion to another system. |  |
 | Context | Everything that the harness sends to the model in one model request: system prompt, skill descriptions, tool definitions and messages. |  |
@@ -406,7 +410,7 @@ The last column has the names in the code, where they are shorter than the term.
 | Object UI | The UI that a plugin provides for a type: an object view and a property editor. | `controls` |
 | Object view | The part of the object UI that shows and operates a live object. | `body` |
 | Offer | A client’s promise to create objects of a type on request. |  |
-| Output | A port out of an object: a state output, a stream output, an event output or a call output. | `outs`, `events` |
+| Output | A port out of an object: a state output, a stream output, an event output or a call output. | `outs`, `events`, `callers` |
 | Plugin | An installable package that extends MiXion. A plugin can have a background program, node types, object UI and a web app. |  |
 | Port | A named connection point on an object. A port has a direction, input or output, and a kind: state, stream, event or call. |  |
 | Port type | What an input or an output can carry: a value type or a stream type. |  |

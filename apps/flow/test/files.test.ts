@@ -7,6 +7,7 @@ import { CAMERA } from "@mixion/connector-cameras/types";
 import { POWER_SYSTEM, PRICE_AREA } from "@mixion/connector-energinet/types";
 import { TYPES as HOME } from "@mixion/connector-homeassistant/types";
 import { TypeRegistry } from "@mixion/core";
+import ai from "@mixion/node-types-ai";
 import graph from "@mixion/node-types-graph";
 import logic from "@mixion/node-types-logic";
 import time from "@mixion/node-types-time";
@@ -168,7 +169,7 @@ test("a device is replaced by one that fits the links", () => {
 test("the flows in examples can be imported and have no problems", () => {
   const folder = join(import.meta.dir, "../../../examples/flows");
   const standard = new TypeRegistry();
-  for (const { type } of [...graph, ...logic, ...time, ...video]) standard.define(type);
+  for (const { type } of [...ai, ...graph, ...logic, ...time, ...video]) standard.define(type);
   for (const type of [...HOME, CAMERA, PRICE_AREA, POWER_SYSTEM]) standard.define(type);
   standard.define({ name: "basic.Harness", version: 1, extends: "Harness@1" });
   const names = readdirSync(folder);

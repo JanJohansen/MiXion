@@ -28,6 +28,7 @@ defineEmits<{ select: [event: PointerEvent | KeyboardEvent] }>();
     <title>{{ problem ?? (isOverridden ? `${label} (set by hand until the next value)` : label) }}</title>
     <path :d="path" class="area" />
     <path :d="path" class="line" />
+    <path v-if="kind === 'call'" :d="path" class="gap" />
   </g>
 </template>
 
@@ -54,6 +55,15 @@ g {
 }
 [data-kind="stream"] .line {
   stroke-width: 5;
+}
+/* A double line: a wide one, with the colour of the background in the middle. */
+[data-kind="call"] .line {
+  stroke-width: 6;
+}
+.gap {
+  stroke: var(--back);
+  stroke-width: 2.5;
+  pointer-events: none;
 }
 .overridden .line {
   stroke-dasharray: 0.1 6;

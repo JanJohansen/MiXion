@@ -68,6 +68,35 @@
       "name": "test.Setter",
       "version": 1,
       "calls": { "set": { "args": { "value": "integer" } } }
+    },
+    {
+      "name": "test.Asker",
+      "version": 1,
+      "outs": { "answer": "string" },
+      "callers": {
+        "notify": {},
+        "tell": { "args": { "text": "string" }, "result": { "text": { "type": "string", "default": "" } } },
+        "ask": { "args": { "text": "string" }, "result": { "text": "string" } },
+        "count": { "args": { "text": "string" }, "result": { "count": "number" } }
+      }
+    },
+    {
+      "name": "test.Answerer",
+      "version": 1,
+      "calls": {
+        "silent": { "args": { "text": "string" } },
+        "text": { "args": { "text": "string" }, "result": { "text": "string", "extra": "boolean" } },
+        "later": { "args": { "text": "string" }, "result": { "text": { "type": "string", "default": "" } } },
+        "number": { "args": { "number": "number" }, "result": { "text": "string" } },
+        "integer": { "result": { "count": "integer" } },
+        "wrong": { "result": { "text": "number" } }
+      }
+    },
+    {
+      "name": "test.Same",
+      "version": 1,
+      "outs": { "latest": "$T" },
+      "callers": { "get": { "result": { "text": "$T" } } }
     }
   ],
   "objects": {
@@ -77,7 +106,10 @@
     "g": "test.Fallback@1",
     "change": "test.OnChange@1",
     "first": "test.First@1",
-    "setter": "test.Setter@1"
+    "setter": "test.Setter@1",
+    "asker": "test.Asker@1",
+    "answerer": "test.Answerer@1",
+    "same": "test.Same@1"
   },
   "cases": [
     {
@@ -270,6 +302,50 @@
         { "link": "3", "from": "source#outs.string", "to": "f#ins.fallback", "ok": true },
         { "unlink": "1" },
         { "expect": { "f#outs.value": "any" } }
+      ]
+    },
+    {
+      "name": "9 a call output is linked to a call, and to nothing else",
+      "steps": [
+        { "link": "1", "from": "asker#callers.ask", "to": "answerer#calls.text", "ok": true },
+        { "link": "2", "from": "asker#callers.tell", "to": "target#ins.string", "ok": false },
+        { "link": "3", "from": "asker#outs.answer", "to": "asker#callers.tell", "ok": false },
+        { "link": "4", "from": "source#events.pressed", "to": "asker#callers.notify", "ok": false },
+        { "link": "5", "from": "answerer#calls.text", "to": "asker#callers.ask", "ok": false },
+        { "link": "6", "from": "asker#callers.missing", "to": "answerer#calls.text", "ok": false }
+      ]
+    },
+    {
+      "name": "9 the arguments of a call output must match, as the data of an event does",
+      "steps": [
+        { "link": "1", "from": "asker#callers.tell", "to": "answerer#calls.number", "ok": false },
+        { "link": "2", "from": "asker#callers.notify", "to": "answerer#calls.silent", "ok": false },
+        { "link": "3", "from": "asker#callers.tell", "to": "target#calls.identify", "ok": true },
+        { "link": "4", "from": "asker#callers.tell", "to": "target#calls.blink", "ok": true }
+      ]
+    },
+    {
+      "name": "9 the result must match in the opposite direction",
+      "steps": [
+        { "link": "1", "from": "asker#callers.ask", "to": "answerer#calls.silent", "ok": false },
+        { "link": "2", "from": "asker#callers.tell", "to": "answerer#calls.silent", "ok": true },
+        { "link": "3", "from": "asker#callers.tell", "to": "answerer#calls.wrong", "ok": false },
+        { "link": "4", "from": "asker#callers.count", "to": "answerer#calls.integer", "ok": true },
+        { "link": "5", "from": "asker#callers.count", "to": "answerer#calls.text", "ok": false }
+      ]
+    },
+    {
+      "name": "9 a value with a default in the result is always there, since the hub fills it in",
+      "steps": [{ "link": "1", "from": "asker#callers.ask", "to": "answerer#calls.later", "ok": true }]
+    },
+    {
+      "name": "5.3 a result decides a variable",
+      "steps": [
+        { "link": "1", "from": "same#callers.get", "to": "answerer#calls.wrong", "ok": true },
+        { "expect": { "same#outs.latest": "number" } },
+        { "link": "2", "from": "same#outs.latest", "to": "target#ins.string", "ok": false },
+        { "unlink": "1" },
+        { "expect": { "same#outs.latest": "$T" } }
       ]
     }
   ]

@@ -3,7 +3,7 @@
 // Changing one of these affects every client, so types are added when a step in the plan
 // needs them.
 
-import type { TypeDef } from "./types";
+import { MOST_CALL_SECONDS, type TypeDef } from "./types";
 
 const PERMISSIONS = {
   type: "struct",
@@ -51,7 +51,7 @@ const FLOW = {
       items: {
         type: "struct",
         fields: {
-          from: { type: "string", description: 'A node and its output or event, such as "motion.active"' },
+          from: { type: "string", description: 'A node and its output, event or call output, such as "motion.active"' },
           to: { type: "string", description: 'A node and its input or call, such as "delay.input"' },
           exclusive: { type: "boolean", default: false },
         },
@@ -72,6 +72,7 @@ const SCRIPT = {
   ...CODE,
   events: { type: "map", items: "any", default: {}, description: "The events, by name, each written as in a type definition" },
   calls: { type: "map", items: "any", default: {}, description: "The calls, by name, each written as in a type definition" },
+  callers: { type: "map", items: "any", default: {}, description: "The call outputs, by name, each written as in a type definition" },
 } as const;
 
 const RENAME = {
@@ -1484,12 +1485,17 @@ export const STANDARD_TYPES = [
       },
     },
     calls: {
-      ask: { description: "Ask the agent something. The event `answered` has the answer", args: { text: { type: "string", description: "The question" } } },
+      ask: {
+        seconds: MOST_CALL_SECONDS,
+        description: "Ask the agent something. It returns when the agent has answered, and the event `answered` has the answer too",
+        args: { text: { type: "string", description: "The question" } },
+        result: { text: { type: "string", default: "", description: "The answer" } },
+      },
     },
   },
   {
     name: "Tool",
-    version: 1,
+    version: 2,
     description: "Something that AI agents can do, with a name and a description of its own",
     icon: "wrench",
     tags: ["ai"],
@@ -1503,23 +1509,14 @@ export const STANDARD_TYPES = [
       },
       seconds: { type: "number", min: 1, max: 3600, unit: "s", default: 60, setting: true, description: "How long it may take" },
     },
-    events: {
-      finished: {
-        detail: true,
-        description: "A use of it is over",
-        data: {
-          use: { type: "string", description: "The id of the use, as the call `use` returned it" },
-          text: { type: "string", default: "", description: "The result, for the agent" },
-          error: { type: "string", default: "", description: "Empty if it worked" },
-        },
-      },
-    },
     calls: {
       use: {
         detail: true,
-        description: "It returns at once. The event `finished` with the same `use` has the result",
+        // The object itself ends the call after its setting `seconds`.
+        seconds: MOST_CALL_SECONDS,
+        description: "Use the tool. It returns when the tool has a result",
         args: { text: { type: "string", default: "", description: "What the agent writes to the tool" } },
-        result: { use: { type: "string", description: "The id of this use" } },
+        result: { text: { type: "string", default: "", description: "The result, for the agent. Empty if there is nothing to tell" } },
       },
     },
   },

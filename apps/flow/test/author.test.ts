@@ -210,7 +210,7 @@ test("a draft with problems is kept, told about and not deployed", async () => {
   const { use, asked } = await start();
   const wrong = { ...LIGHT, links: [{ from: "motion.active", to: "wait.input" }, "wait.output -> lamp.on"] };
   const { flow, errors } = await use("draft", wrong);
-  expect(errors).toEqual({ "links.l1": expect.stringContaining('no output or event "active"') });
+  expect(errors).toEqual({ "links.l1": expect.stringContaining('no output, event or call output "active"') });
   await expect(use("deploy", { flow })).rejects.toThrow("has errors");
   expect(asked).toEqual([]);
   const correct = { flow, removeLinks: [{ from: "motion.active", to: "wait.input" }], links: [{ from: "motion.outs.motion", to: "wait.input" }] };

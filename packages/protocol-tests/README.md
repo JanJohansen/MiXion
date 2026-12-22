@@ -29,7 +29,7 @@ If `anyOrder` is true, run the case once for every possible order of `steps`. Th
 
 ## types/links.json
 
-Links between objects, including events, calls and type variables. All cases use the same `types` and `objects`, which gives the type of each object. A port is written as in the protocol: `object#outs.name`. The steps are:
+Links between objects, including events, calls, call outputs and type variables. For a call or a call output, `expect` has the arguments. All cases use the same `types` and `objects`, which gives the type of each object. A port is written as in the protocol: `object#outs.name`. The steps are:
 
 - `link` with `from`, `to` and `ok`: try to add a link with this name
 - `unlink`: remove the link with this name

@@ -5,7 +5,7 @@ description: How to make or change a flow in MiXion, with complete examples. Rea
 
 # Make a flow
 
-A flow has **nodes** and **links**. A node is a device that exists, or is created by the flow from a node type. A link goes from an output or an event of one node to an input or a call of another.
+A flow has **nodes** and **links**. A node is a device that exists, or is created by the flow from a node type. A link goes from an output, an event or a call output of one node to an input or a call of another.
 
 ## Rules
 
@@ -15,6 +15,7 @@ A flow has **nodes** and **links**. A node is a device that exists, or is create
 - **An event without a value cannot set an input.** Put a `logic.Send` between: the event goes to its call `send`, its setting `value` is what to send, and its event `sent` goes to the input.
 - **Some time after an event**, such as 30 seconds after a button, use `time.Timer`: the event goes to its call `start`, and its event `finished` to a `logic.Send`. Not `time.Delay`, which is for values that change: the same value a second time is no change, so it would only work once.
 - **An input takes only one link from an output.** To combine several, use `logic.Or` or `logic.And`. Their `input` takes any number of links.
+- **A call output makes a call and gets its result.** `flow_nodes` tells which a node has as `callers`, and few have any. Link it to one call that returns what it needs, such as `send` of `logic.Text`, which returns its text. It takes only one link.
 - **Settings** are in `ins` of a node that is created. Give them their real type: `120`, not `"120"`.
 - **Two flows that need the same state**, such as "Somebody is home", use a shared value. `flow_nodes` finds those that exist, as devices.
 - If the answer has `errors`, correct them with `flow_draft` and the same `flow` id. Do not make a second flow.

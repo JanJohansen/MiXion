@@ -1,21 +1,24 @@
 import { expect, test } from "bun:test";
 import { TypeRegistry } from "@mixion/core";
+import ai from "@mixion/node-types-ai";
 import logic from "@mixion/node-types-logic";
 import math from "@mixion/node-types-math";
 import time from "@mixion/node-types-time";
-import { FOLLOWS_ALREADY } from "../shared/refusals";
+import { CALLS_ALREADY, FOLLOWS_ALREADY } from "../shared/refusals";
 import { checkFlow, type FlowContent, type Surroundings } from "../shared/flow";
 
 const types = new TypeRegistry();
-for (const { type } of [...logic, ...math, ...time]) types.define(type);
+for (const { type } of [...ai, ...logic, ...math, ...time]) types.define(type);
 types.define({ name: "acme.Heater", version: 1, ins: { on: "boolean" }, outs: { temperature: "number" } });
 types.define({ name: "acme.Camera", version: 1, outs: { picture: "video" } });
+types.define({ name: "acme.Bell", version: 1, callers: { ask: { result: { text: "string" } } }, calls: { ring: {} } });
 types.define({ name: "acme.Screen", version: 1, ins: { picture: "video" } });
 const OBJECTS: Record<string, string> = {
   lamp: "Lamp@1",
   heater: "acme.Heater@1",
   camera: "acme.Camera@1",
   screen: "acme.Screen@1",
+  bell: "acme.Bell@1",
 };
 const around: Surroundings = {
   type: (id) => types.get(id),
@@ -30,7 +33,7 @@ function flow(nodes: Record<string, string | [string, object]>, ...links: string
     nodes: Object.fromEntries(
       Object.entries(nodes).map(([id, node]) => {
         const [type, ins] = [node].flat() as [string, Record<string, unknown>?];
-        return [id, type.includes(".") ? { create: `${type}@1`, ...(ins && { ins }) } : { object: type }];
+        return [id, type.includes(".") ? { create: type.includes("@") ? type : `${type}@1`, ...(ins && { ins }) } : { object: type }];
       }),
     ),
     links: Object.fromEntries(
@@ -87,7 +90,7 @@ const CASES: [string, FlowContent, Record<string, string>][] = [
   [
     "a port that does not exist",
     flow({ a: "lamp", b: "logic.Not" }, "a.colour > b.input"),
-    { "links.l1": 'Lamp@1 has no output or event "colour"' },
+    { "links.l1": 'Lamp@1 has no output, event or call output "colour"' },
   ],
   ["a node that does not exist", flow({ a: "lamp" }, "a.on > b.input"), { "links.l1": 'There is no node "b"' }],
   [
@@ -143,6 +146,28 @@ const CASES: [string, FlowContent, Record<string, string>][] = [
     "a thermostat",
     flow({ h: "heater", c: "math.Compare" }, "h.temperature > c.value", "c.output > h.on"),
     {},
+  ],
+  ["a tool whose answer is a text", flow({ t: "ai.Tool@2", a: "logic.Text" }, "t.run > a.send", "t.used > a.send"), {}],
+  [
+    "two links from one call output, through two nodes",
+    flow({ a: "bell", b: "bell", x: "logic.Text", y: "logic.Text" }, "a.ask > x.send", "b.ask > y.send"),
+    { "links.l2": `b.ask cannot be linked to y.send. ${CALLS_ALREADY}` },
+  ],
+  [
+    "a call output whose result is not what the call returns",
+    flow({ a: "bell", s: "logic.Send" }, "a.ask > s.send"),
+    {
+      "links.l1":
+        "a.ask cannot be linked to s.send. The types do not fit: result.text is required, but the source lacks it. Put a script between them, which returns the values that the call output needs",
+    },
+  ],
+  [
+    "a loop with a call",
+    flow({ t: "ai.Tool@2", s: "logic.Text" }, "t.run > s.send", "s.sent > t.use"),
+    {
+      "nodes.t": "It is part of a loop. Put a Delay in the loop",
+      "nodes.s": "It is part of a loop. Put a Delay in the loop",
+    },
   ],
   ["streams", flow({ a: "camera", b: "screen" }, "a.picture > b.picture"), {}],
 ];

@@ -161,8 +161,7 @@ try {
   await choose(text);
   await side.getByLabel("text", { exact: true }).first().fill("It will rain");
   await page.keyboard.press("Tab");
-  await link(`${tool}.used`, `${text}.send`);
-  await link(`${text}.sent`, `${tool}.answer`);
+  await link(`${tool}.run`, `${text}.send`);
   await link(`${agent}.agent`, `${ask}.agent`);
   await link(`${ask}.answer`, `${show}.input`);
   await page.getByRole("button", { name: "Deploy" }).click();
