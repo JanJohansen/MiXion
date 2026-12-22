@@ -2,7 +2,7 @@
 
 This document tells how the terms and the model that were agreed on 2026-12-22 are carried out in the code, the stored data, the tests and the documents. [terms.html](mockups/terms.html) has the terms, and [DECISIONS.md](DECISIONS.md) has what was chosen. When a step is finished, it is marked here. When all steps are finished, this file moves to `archive/`.
 
-**Status:** agreed on 2026-12-22. Steps 0 to 5 are finished, except the measurements with a real model after step 5. The stored data of the user was converted after step 2, and must be converted again after step 5.
+**Status:** agreed on 2026-12-22. Steps 0 to 5 are finished, except the measurements with a real model after step 5. The stored data of the user was converted after step 2, and again after step 5.
 
 ## Rules for every step
 

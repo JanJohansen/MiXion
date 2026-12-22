@@ -15,7 +15,7 @@ Last updated 2026-12-22. [README.md](README.md) tells what is in the other docum
 - **Built and used at home:** devices, flows, the Recorder, agents in Chat, voice, graphs, and the doorbell with video and audio. Since 2026-12-19 also a tablet with Android, with MiXion's own certificate, talking with an agent, and MiXion as an app.
 - **Built in the last days, and hardly used yet:** the new look, shared values, flows and dashboards that an agent makes, dashboards with scenes, permissions that follow the person who asks, and certificates from Let's Encrypt.
 - **Built last:** two looks. The **Workbench v2** is in all apps except the canvas of Flows, with Ctrl+K, an overview in the Explorer, and plugins that are one line each. **Dashboards** have one of their own, for a finger and for reading across a room, with the apps hidden if somebody wants that. See [design/look.md](design/look.md). Both have been tried in browser tests, and not yet used at home. The panels on dashboards, and the slider that turns a lamp on and off, have not been used with real lamps either.
-- **Half finished: the refactoring of terms, sessions and calls.** All terms were agreed on 2026-12-22, and [OVERVIEW.md](OVERVIEW.md) defines them. [REFACTORING.md](REFACTORING.md) is the plan. Steps 0 to 5 are finished: the names everywhere, the stored data, the flow editor, the descriptions, and sessions and harnesses. The real data of the user has the names from step 2, and **must be converted once more before MiXion is started,** see below. The hub refuses to start until then. Steps 6 and 7 are left.
+- **Half finished: the refactoring of terms, sessions and calls.** All terms were agreed on 2026-12-22, and [OVERVIEW.md](OVERVIEW.md) defines them. [REFACTORING.md](REFACTORING.md) is the plan. Steps 0 to 5 are finished: the names everywhere, the stored data, the flow editor, the descriptions, and sessions and harnesses. The real data of the user was converted after step 2 and again after step 5, and MiXion has not been started with it since. Steps 6 and 7 are left.
 - **The code** is committed on `main`. On 2026-12-22, after step 5, the full check passed with 1123 tests, and so did all browser tests except `real-pi` and `skills`, which need a real model. They passed after step 4, and so did the measurements of flows and dashboards, see [MEASUREMENTS.md](MEASUREMENTS.md). The new look of the flow editor, and sessions as they are since step 5, have not been used at home yet.
 
 ## Next tasks, in this order
@@ -27,11 +27,10 @@ Then choose from [PLAN.md](PLAN.md).
 
 ## For the user, once
 
-1. **Convert the stored data before MiXion is started.** Agents, voices, flows, dashboards and approvals are kept, and the old sessions are left out.
-   - **An agent can do it, when you say so,** in the same way as on 2026-12-22. `bun mixion convert` on the whole folder first makes a backup of everything in it, also the audio models and the Python of OmniVoice, which are many GB.
-   - MiXion must be stopped. `hub.sqlite`, `plugins.json` and `plugins/recorder/history.sqlite`, with the files that end with `-wal` and `-shm`, are copied to two folders in `backups/`. One is kept, `bun mixion convert --data <the other>` converts the other, and the result is copied back when it has been checked.
+1. **Start MiXion after the conversion for step 5,** which was done on 2026-12-22. Agents, voices, flows, dashboards and approvals were kept, and the old sessions were left out.
    - Run `bun mixion start`, and load the page again on each tablet and in each browser.
    - Flows that were exported to files before must be converted too, with `bun mixion convert <file>`.
+   - Remove `backups/2026-12-22-before-step-5-files` when everything works, since it has keys and passwords. It has the three files from before this conversion. **The way back** is the commit `72d5a0f` together with these files.
    - `plugins/pi/conversations`, `plugins/pi/pictures` and `plugins/basic/pictures` in the data folder have what is left of the old sessions. They can be removed.
 2. **Clean up after the first conversion:**
    - Remove `backups/2026-12-22-before-convert-files` when everything works, since it has keys and passwords. It has the three files from before the conversion. **The way back** is the commit `7b7407f` together with these files.
