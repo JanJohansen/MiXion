@@ -88,7 +88,7 @@ Some inputs of the agent also decide what it may do, and also where it works wit
 | `skills` | the skills that have been chosen for it, see below |
 | `flows` | whether it can see flows and make drafts of them: `off`, `read` or `draft` (11.10) |
 
-**MiXion's objects.** An agent gets four tools: `mixion_find`, `mixion_read`, `mixion_set` (an input) and `mixion_call`. Those for flows (11.10) and dashboards (14.16) are extra. One tool for each call of each object would be hundreds in a house with Home Assistant. `mixion_find` looks for words in the name, id, type and labels, and for the whole name of an input or an output, so "kitchen temperature" finds "Kitchen air" if that has a `temperature`. Rules say which objects they work on:
+**MiXion's objects.** An agent gets four tools: `mixion_find`, `mixion_read`, `mixion_set` (an input) and `mixion_call`. Those for flows (11.10) and dashboards (14.16) are extra. One tool for each call of each object would be hundreds in a house with Home Assistant. `mixion_find` looks for words in the name, id, type, labels and description of an object, and for the whole name of an input or an output, so "kitchen temperature" finds "Kitchen air" if that has a `temperature`. Rules say which objects they work on:
 
 ```json
 {
@@ -100,7 +100,14 @@ Some inputs of the agent also decide what it may do, and also where it works wit
 ```
 
 - `access` is `none`, `read`, `ask` (read, and ask a person before each change) or `use`. A `select` can have `object`, `type` and `labels`, and all that are given must fit.
-- **The rule that says most about an object counts:** first one for the object itself, then one with a type, then the one with most labels. If two say as much, the strictest counts.
+- **One rule decides for each object, and the rules are not added together.** A rule for one object can therefore give it more or less access than a rule for all lamps. This is the order:
+  1. a rule with the id of the object
+  2. a rule with a type that the object has
+  3. a rule with only labels
+  4. a rule for all objects
+
+  If several are equal, the one with most labels decides, and then the strictest. If no rule fits, the agent has no access.
+- **Several objects** are chosen with their type, with a label such as `room: kitchen`, or with one rule for each.
 - **The chat app shows one choice for everything,** which for a new agent is `use`. An agent made in another way may do nothing from the start. Other rules are written in the Explorer for now.
 - **The rules are checked by MiXion, not by the model.** A name or a text from a device could contain instructions that fool a model, but it still cannot do more than the rules allow.
 - **Never allowed:** objects whose types have the tag `ai` or `system`, such as agents, sessions, model providers, flows, the Host and the hub, and nodes in flows. An agent could otherwise answer its own requests, change agents and their rules, or approve devices, plugins and permissions. This counts whoever asks, since a text from a device can fool a model without the person noticing. There are two exceptions: a flow that has been made a tool, which can only be used as that, and the tools that make flows (11.10).

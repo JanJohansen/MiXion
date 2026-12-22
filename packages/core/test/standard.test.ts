@@ -26,6 +26,11 @@ test("a client can register a standard type as it is, or an older version of it"
   const { calls: _, ...older } = lamp;
   expect(registry.define(lamp).status).toBe("unchanged");
   expect(registry.define(older).status).toBe("unchanged");
+  // Its texts are those of the hub, and an older client cannot do anything about that.
+  for (const description of ["Lit", "A much longer description than the one that the hub has for this type today"]) {
+    expect(registry.define({ ...lamp, description }, "replace")).toMatchObject({ status: "unchanged", warnings: [] });
+  }
+  expect(registry.get("Lamp@1")!.description).toBe(lamp.description!);
 });
 
 test("standard names are reserved", () => {

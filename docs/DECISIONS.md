@@ -140,7 +140,8 @@ The terms, with definitions and drawings in [OVERVIEW.md](OVERVIEW.md). [REFACTO
 - **A session has no calls and no status.** They move to the harness, which is an object that is instantiated for one session. The session manager owns the sessions, and a harness adds entries through it. All harness types use one type of session.
 - **The entries of a session are JSON with an open schema,** which the harness or its wrapper interprets, so that it can be extended later.
 - **A change of an agent applies from the next turn** in all its sessions. A session keeps no copy of the model and the instructions.
-- **The call input of any object can be a tool.** The agent's access rules list the objects and the ports that are allowed, and the harness enforces them. A call that a rule names becomes a tool of its own, and other objects are reached through the four general tools.
+- **Access rules are for whole objects, and one rule decides for each object.** Rules for single ports, and a tool of its own for each call that a rule names, were agreed on first and then left out for now, since they made the rules hard to read. The four general tools reach every object that the rules allow.
+- **The hub keeps the description that it has for a type and version,** while a client that may share the type is connected. A corrected description needs no new version of the type, since access rules, permissions and `extends` can name a version.
 - **A harness needs a person for an approval request or a question.** A person sends a message, and a turn is the work from the message until the answer.
 - **When something is wrong, the status is `error`,** and the output `error` has the text. A flow has the map `errors` instead, since several nodes can have an error at once.
 - **Every type, object and port has a description.**

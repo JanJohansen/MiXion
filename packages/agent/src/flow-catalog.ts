@@ -67,7 +67,7 @@ export async function findNodes(words: string, { house, catalog, seen }: Around)
   const devices = await Promise.all(seen.map(async (item) => ({ ...item, type: await house.describe(item.object.type) })));
   const foundDevices = best(devices, wanted, ({ object: { descriptor }, type }) => [
     [descriptor.name, ...Object.values(descriptor.labels)].join(" "),
-    [descriptor.id, ...type.lineage, type.description].join(" "),
+    [descriptor.id, ...type.lineage, descriptor.description, type.description].join(" "),
     portWords(type),
   ]);
   const foundNodeTypes = best(nodeTypes, wanted, ({ offered, type }) => [
@@ -84,6 +84,7 @@ export async function findNodes(words: string, { house, catalog, seen }: Around)
     devices: foundDevices.slice(0, MOST_DEVICES).map(({ object: { descriptor }, canChange, type }) => ({
       object: descriptor.id,
       name: descriptor.name,
+      ...(descriptor.description && { about: descriptor.description }),
       ...(Object.keys(descriptor.labels).length > 0 && { labels: descriptor.labels }),
       ...(!descriptor.online && { isOffline: true }),
       ...portsText(type, canChange),

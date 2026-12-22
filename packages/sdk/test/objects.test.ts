@@ -186,6 +186,58 @@ describe("values", () => {
     expect(await errorCode(user.request({ op: "rename", object: "owner/lamp", name: "x" }))).toBe("denied");
   });
 
+  test("an object can have a description, which its owner can change and remove", async () => {
+    const broker = createBroker();
+    const owner = connect(broker, "owner");
+    const lamp = await owner.share("Lamp@1", { key: "lamp", description: "Above the table" });
+    await owner.share("Lamp@1", { key: "other", description: "" });
+    const found = connect(broker).discover("Lamp@1");
+    await found.ready;
+    const seen = () => found.objects.map(({ descriptor }) => ("description" in descriptor ? descriptor.description : "none"));
+    expect(seen()).toEqual(["Above the table", "none"]);
+    await lamp.rename({ name: "Ceiling" });
+    await lamp.rename({ description: "Above the sofa" });
+    await until(() => seen()[0] === "Above the sofa");
+    expect([lamp.name, lamp.descriptor.description]).toEqual(["Ceiling", "Above the sofa"]);
+
+    owner.disconnect(); // It is shared again as it was last.
+    await until(() => !found.objects[0]?.online);
+    await until(() => found.objects.length === 2 && found.objects.every(({ online }) => online));
+    expect([seen(), found.objects[0]!.name]).toEqual([["Above the sofa", "none"], "Ceiling"]);
+    await lamp.rename({ description: "" });
+    await until(() => seen()[0] === "none");
+    expect("description" in lamp.descriptor).toBeFalse();
+    expect(await errorCode(owner.request({ op: "rename", object: "owner/lamp", description: 1 } as never))).toBe("invalid_value");
+  });
+
+  test("the texts of a type stay while a client that has registered it is connected (DESIGN 4.5)", async () => {
+    const broker = createBroker();
+    const def = (description: string): TypeDef => ({ name: "acme.Plug", version: 1, description });
+    const text = () => broker.types.get("acme.Plug@1")!.description;
+    const [first, second, user] = [connect(broker, "first"), connect(broker, "second"), connect(broker)];
+    const told: (string | undefined)[] = [];
+    user.types.watch(({ id, description }) => id === "acme.Plug@1" && told.push(description));
+    await first.defineType(def("A plug"));
+    await second.defineType(def("Plug"));
+    expect(text()).toBe("A plug");
+    expect(warnings.splice(0)).toEqual(["acme.Plug@1: is known with other descriptions, labels or icons, which are kept"]);
+    await second.defineType(def("A plug")); // The same text is no problem.
+
+    // The second one has registered it too, so a third changes nothing when the first is gone.
+    first.close();
+    await connect(broker, "third").defineType(def("Something else"));
+    expect(text()).toBe("A plug");
+    expect(warnings.splice(0)).toHaveLength(1);
+
+    // A plugin has been updated, and connects before anybody has noticed that it was gone.
+    const alone = createBroker();
+    await connect(alone, "plugin").defineType(def("Plug"));
+    await connect(alone, "plugin").defineType(def("A plug that measures"));
+    expect(alone.types.get("acme.Plug@1")!.description).toBe("A plug that measures");
+    await until(() => told.length > 0);
+    expect(told).toEqual(["A plug"]);
+  });
+
   test("its owner can give an object another type, and what both have goes on (DESIGN 7.4)", async () => {
     const broker = createBroker();
     const owner = connect(broker, "owner");

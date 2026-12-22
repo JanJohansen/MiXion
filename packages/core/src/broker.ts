@@ -38,6 +38,7 @@ import {
   type WatchTopic,
 } from "./protocol";
 import { TypeRegistry } from "./registry";
+import { typeId } from "./resolve";
 import {
   type Definition,
   isStream,
@@ -488,7 +489,7 @@ export class Broker {
 
   define(session: Session, def: unknown) {
     const given = parseDefinition(def);
-    const { status, type, changed, warnings } = this.types.define(def as TypeDef);
+    const { status, type, changed, warnings } = this.types.define(def as TypeDef, this.#textsFor(session, typeId(given)));
     session.definitions.set(type.id, given);
     if (status === "merged") {
       // Its owner must know the new ports before anybody can ask for them.
@@ -505,6 +506,14 @@ export class Broker {
       this.#notify("types", id, { type: this.types.get(id)! });
     }
     return { type: type.id, status, warnings };
+  }
+
+  /** The texts of a type stay while another client that may share it, and has registered it, is connected (DESIGN 4.5). */
+  #textsFor(session: Session, id: TypeId): "keep" | "replace" {
+    const { lineage } = this.types.get(id) ?? { lineage: [id] };
+    const mayShare = ({ identity }: Session) => isPermitted(this.permissionsOf(identity), "share", lineage, this.types);
+    const isOther = (other: Session) => other.uid !== session.uid && other.definitions.has(id);
+    return mayShare(session) && ![...this.#sessions].some((other) => isOther(other) && mayShare(other)) ? "replace" : "keep";
   }
 
   describe(session: Session, query: { type?: TypeId; object?: string }): ResolvedType {
@@ -548,6 +557,7 @@ export class Broker {
       type: type.id,
       lineage: type.lineage,
       name: optional(message, "name", text) ?? key,
+      ...descriptionIn(message),
       labels: optional(message, "labels", labels) ?? {},
       parent: optional(message, "parent", text) ?? null,
       scope,
@@ -588,13 +598,14 @@ export class Broker {
     return descriptor;
   }
 
-  /** Only for the owner, who knows what the thing is called. Links and subscriptions are kept. */
+  /** Only for the owner, who knows what the object is called and is for. Links and subscriptions are kept. */
   rename(session: Session, message: PlainObject): Descriptor {
     const entry = this.#object(text(message, "object"));
     const { descriptor: before } = entry;
     if (entry.session !== session) throw new MixionError("denied", `${before.id} can only be renamed by its owner`);
+    const { description: _, ...rest } = before;
     const descriptor: Descriptor = {
-      ...before,
+      ...((message.description ?? null) === null ? before : { ...rest, ...descriptionIn(message) }),
       name: optional(message, "name", text) ?? before.name,
       labels: optional(message, "labels", labels) ?? before.labels,
     };
@@ -684,7 +695,7 @@ export class Broker {
     );
     await Promise.all(
       entries.map(async ({ descriptor, createdBy }) => {
-        const { id, name, labels, parent, internal } = descriptor;
+        const { id, name, description, labels, parent, internal } = descriptor;
         try {
           await session.request({
             op: "create",
@@ -693,6 +704,7 @@ export class Broker {
             ins: {},
             by: createdBy ?? session.identity,
             name,
+            ...(description && { description }),
             labels,
             ...(parent !== null && { parent }),
             ...(internal && { internal }),
@@ -916,6 +928,7 @@ export class Broker {
       by,
       ...(through && { through }),
       name: optional(message, "name", text) ?? found.offer.label,
+      ...descriptionIn(message),
       labels: optional(message, "labels", labels) ?? {},
       ...(message.parent !== undefined && { parent: text(message, "parent") }),
       ...(message.internal === true && { internal: true }),
@@ -1841,6 +1854,12 @@ export class Session implements Outlet, Target {
 function text(message: PlainObject, key: string): string {
   const value = message[key];
   return typeof value === "string" && value !== "" ? value : invalid(key, "must be a text");
+}
+
+/** The description of an object, if it has one. An empty one is none. */
+function descriptionIn({ description }: PlainObject): { description?: string } {
+  if (description === undefined || description === null || description === "") return {};
+  return typeof description === "string" ? { description } : invalid("description", "must be a text");
 }
 
 function texts(message: PlainObject, key: string): string[] {

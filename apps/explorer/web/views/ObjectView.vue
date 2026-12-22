@@ -28,6 +28,7 @@ const registered = computed(() => types.value.get(descriptor.value?.type ?? ""))
 /** The same type, with what the links say about its type variables such as $T. */
 const described = shallowRef<ResolvedType>();
 const type = computed(() => described.value ?? registered.value);
+const description = computed(() => descriptor.value?.description ?? type.value?.description);
 const hasVariables = computed(() => /"type":"\$/.test(JSON.stringify(registered.value ?? "")));
 const ownLinks = computed(() =>
   [...links.value.values()]
@@ -142,8 +143,8 @@ async function remove() {
 
     <div class="stage-scroll">
       <div class="stage-inner">
-        <div v-if="type?.description || descriptor.parent || labelEntries.length > 0" class="meta-strip">
-          <span v-if="type?.description" class="dim">{{ type.description }}</span>
+        <div v-if="description || descriptor.parent || labelEntries.length > 0" class="meta-strip">
+          <span v-if="description" class="dim">{{ description }}</span>
           <span v-if="descriptor.parent" class="meta-kv">
             <span class="muted">Part of</span>
             <a :href="routeTo('object', descriptor.parent)">

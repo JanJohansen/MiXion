@@ -120,7 +120,7 @@ class Dashboards {
 }
 
 type Labels = Record<string, { label?: string }>;
-/** True if `all` has everything in `some`, with the same labels: the hub keeps the shortest of two. */
+/** True if `all` has everything in `some`, with the same labels. */
 const includes = (all: Labels, some: Labels) => Object.entries(some).every(([name, { label }]) => all[name]?.label === label);
 
 function ownPorts({ ins: { content: _, ...ins }, events }: ResolvedType): { ins: Labels; events: Labels } {

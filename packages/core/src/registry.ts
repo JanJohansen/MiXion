@@ -13,7 +13,7 @@ export interface DefineResult {
   type: ResolvedType;
   /** The types that are now different: this one, and those that extend it. */
   changed: TypeId[];
-  /** Options in the given definition that were ignored because they are unknown. */
+  /** What in the given definition is not used: unknown options, and texts that differ. */
   warnings: Problem[];
 }
 
@@ -51,9 +51,10 @@ export class TypeRegistry {
 
   /**
    * Adds a type, or merges compatible additions into one that exists. If anything does not
-   * fit, it throws a MixionError and nothing is changed.
+   * fit, it throws a MixionError and nothing is changed. If descriptions, labels or icons differ,
+   * `texts` tells whether those that are stored are kept, or replaced by those that are given.
    */
-  define(input: TypeDef | Definition): DefineResult {
+  define(input: TypeDef | Definition, texts: "keep" | "replace" = "keep"): DefineResult {
     const warnings: Problem[] = [];
     const given = parseDefinition(input, warnings);
     const id = typeId(given);
@@ -76,7 +77,12 @@ export class TypeRegistry {
     const problems = comparePorts(storedType, this.#resolve(given));
     if (problems.length > 0) refuse(id, problems);
 
-    const merged = mergeDefinitions(stored, given);
+    const kept = mergeDefinitions(stored, given);
+    const replaced = mergeDefinitions(given, stored);
+    const merged = texts === "replace" && !isReserved ? replaced : kept;
+    if (merged === kept && !isReserved && !isEqual(kept, replaced)) {
+      warnings.push({ path: "", message: "is known with other descriptions, labels or icons, which are kept" });
+    }
     if (isEqual(merged, stored)) {
       return { status: "unchanged", type: storedType, changed: [], warnings };
     }

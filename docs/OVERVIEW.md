@@ -6,7 +6,6 @@ This page describes the parts of MiXion, how they relate, and which term is used
 
 | Section | What is not built yet | Step |
 |---|---|---|
-| [Tools](#tools) | An access rule that names single ports | 4 |
 | [AI agents](#ai-agents) | The harness object, and a session that is only a log. The section describes what is agreed, and the design comes first | 5 |
 | [Links](#links-how-one-object-affects-another) | Call outputs | 6 |
 | [Object UI](#object-ui) | Property editors and the shared code editor | 7 |
@@ -295,14 +294,18 @@ Other examples are `systemPrompt`, `instructions`, a tool call, its result, an a
 
 ### Tools
 
-A **tool** is a named action that the model can request. A **tool call** is one such request, with arguments. The call input of any object can be used as a tool, so an object needs no special type for this. State inputs can be set and state outputs can be read in the same way.
+A **tool** is a named action that the model can request. A **tool call** is one such request, with arguments. The model reaches the objects through four general tools, so an object needs no special type for this:
 
-The **access rules** of the agent list what is allowed. An access rule applies to one object or to several, such as all lamps, and optionally to single ports. The access is `none`, `read`, `ask` or `use`.
-
-| The access rule | What the model gets |
+| Tool | What it does |
 |---|---|
-| Names a call | One tool for that call. Its name, description and arguments come from the call, and the id of the object is one more argument. |
-| Covers objects without naming a call | Four general tools, which find, read, set and call the objects: `mixion_find`, `mixion_read`, `mixion_set` and `mixion_call`. A tool for each call would give hundreds of tools in the context. |
+| `mixion_find` | Finds objects by words, such as the name of a room |
+| `mixion_read` | Reads the state of an object, and the descriptions of its ports |
+| `mixion_set` | Sets a state input |
+| `mixion_call` | Makes a call |
+
+A tool for each call of each object would give hundreds of tools in the context.
+
+The **access rules** of the agent list what is allowed. An access rule applies to one object, or to several that are chosen by their type and labels, such as all lamps in the kitchen. The access is `none`, `read`, `ask` or `use`, and is for the whole object. `ask` and `use` include reading. **One rule decides for each object:** a rule for the object itself comes before a rule for its type, which comes before a rule for all objects.
 
 - **Some objects are never allowed,** whatever the access rules say: agents, sessions, harnesses, the hub, the Host and other objects with the tag `ai` or `system`. A model could otherwise approve its own requests, or change its own access rules.
 - **A flow can provide a tool** through a node that receives the call and returns the result. The node type is `Tool`.
@@ -362,7 +365,7 @@ The last column has the names in the code, where they are shorter than the term.
 
 | Term | Definition | In the code |
 |---|---|---|
-| Access rules | The part of an agent or an MCP client that decides which objects and ports may be read or used, and when a person must approve. | `accessRules` |
+| Access rules | The part of an agent or an MCP client that decides which objects may be read or used, and when a person must approve. | `accessRules` |
 | Agent | An object that contains configuration: a language model, instructions, a harness type, skills and access rules. |  |
 | Agent loop | What a harness does during a turn: model request, tool calls and results, repeated until the model gives an answer. |  |
 | App | A plugin with pages of its own. |  |

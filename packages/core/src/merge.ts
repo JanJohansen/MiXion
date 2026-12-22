@@ -1,8 +1,8 @@
 // Compares and merges two versions of the same definition (DESIGN 4.4 and 4.5).
 //
-// The result must not depend on which one came first, since old and new programs connect in
-// any order. Every rule here is therefore symmetric: what one side may add, the other side
-// may leave out.
+// The ports must not depend on which one came first, since old and new clients connect in any
+// order. Every rule for them is therefore symmetric: what one side may add, the other side may
+// leave out. Only for texts does it matter which one is `a`.
 
 import type { Problem } from "./errors";
 import {
@@ -26,10 +26,13 @@ const FIELD_KEYS = ["fields", "data", "args", "result"];
 /** They can be added to a port later, without a new version. */
 export const HINTS = ["setting", "persist", "control", "detail"] as const;
 
-/** Merges two definitions of the same type. Use `comparePorts` first to see if they fit. */
+/**
+ * Merges two definitions of the same type. Use `comparePorts` first to see if they fit. If both have
+ * a description, a label or an icon, that of `a` is used.
+ */
 export function mergeDefinitions(a: Definition, b: Definition): Definition {
-  const description = pickText(a.description, b.description);
-  const icon = pickText(a.icon, b.icon);
+  const description = a.description ?? b.description;
+  const icon = a.icon ?? b.icon;
   return {
     name: a.name,
     version: a.version,
@@ -82,7 +85,7 @@ export function mergePort<T extends AnyPort | Field>(
     const y = right[key];
     const at = join(path, key);
     if (key === "label" || key === "description") {
-      merged[key] = pickText(x as string | undefined, y as string | undefined);
+      merged[key] = x ?? y;
     } else if ((HINTS as readonly string[]).includes(key)) {
       merged[key] = x ?? y; // Each has only one possible value, so the order does not matter.
     } else if (key === "items" && x && y) {
@@ -132,16 +135,6 @@ function mergeRecords<T extends AnyPort | Field>(
 /** True if two ports differ at most in their texts and hints. */
 export function isSamePort(a: AnyPort, b: AnyPort): boolean {
   return isEqual(withoutTexts(a), withoutTexts(b));
-}
-
-/**
- * Two programs may describe the same port in different words, and the hub cannot tell which
- * one is newer. The shortest text wins, so that the result is the same in any order.
- */
-function pickText(a: string | undefined, b: string | undefined): string | undefined {
-  if (a === undefined || b === undefined) return a ?? b;
-  if (a.length !== b.length) return a.length < b.length ? a : b;
-  return a < b ? a : b;
 }
 
 export function mergeTags(...tags: string[][]): string[] {

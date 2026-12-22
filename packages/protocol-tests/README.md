@@ -11,7 +11,9 @@ Registers types in order. Each step has a `define` and one of:
 - `status`: `stored`, `unchanged` or `merged`
 - `error`: the error code. `paths`, if present, lists the path of every problem, in any order.
 
-`warnings`, if present, lists the path of every option that is ignored, in any order.
+`texts` tells what happens if descriptions, labels or icons differ from those that are known: `keep`, which it is if left out, or `replace`. The hub decides it by who is connected (DESIGN 4.5).
+
+`warnings`, if present, lists the path of every option that is ignored, in any order. Texts that are not used have the path `""`.
 
 After the steps, `result` gives the expected types by id, with everything they inherit. Only the keys that are listed need to be compared, at any depth. A key with the value `null` must be absent.
 

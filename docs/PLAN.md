@@ -126,9 +126,7 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 ## Smaller things
 
 **Types and objects**
-- **Everything has a description** (agreed on 2026-12-22): every type, object, input, output, stream, event and call. People read the descriptions in the flow editor and the Explorer, and a model needs them to choose the right tool
-  - The design has an optional `description` on types and ports (DESIGN 4.1). To be decided is how an object, an argument of a call, a value of an event and the result of a call get one, and whether a check reports what lacks one
-  - If two programs register the same type with different descriptions, the hub uses the shortest (DESIGN 4.5). That rule must be looked at again, since a longer description is often the better one
+- **A field for the description where a person can change the name of an object,** such as a flow, a dashboard or an agent. The owner of an object can give it a description (DESIGN 7.1), but the calls `rename` of our own types only take a name
 
 **Flows**
 - The tasks here that were agreed on 2026-12-22 are carried out in the order that [REFACTORING.md](REFACTORING.md) has
@@ -148,7 +146,8 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 
 **Agents**
 - **A session is only data, and a harness is an object** (agreed on 2026-12-22), and needs a design first. A harness is instantiated for one session, and has the calls, the streams, the events and the status that a session has today. The session manager owns the sessions. The model, and the points that the design must answer, are under "AI agents" in [terms.html](mockups/terms.html)
-- **The call input of any object can be a tool** (agreed on 2026-12-22), and is designed together with the harness. An access rule can name single ports, and a call that is named becomes a tool of its own. Other objects are still reached through the four general tools. This needs the descriptions under Types and objects
+- **Access rules for single ports,** left out on 2026-12-22, since rules for whole objects are enough for most. An access rule could then also have a list of ports, and a call that a rule names could become a tool of its own, which always has the id of the object as an argument. To be decided first is which rule decides when one has the object and another has the port
+- **A property editor for access rules,** where several objects can be selected at once, and one rule is written for each
 - Rules that several agents share, and a way to choose them by type or room in Chat. Today there is one choice for everything, and others are written in the Explorer
 - A limit on how many sessions work at the same time, for each model provider, and on how many requests one question may lead to
 - Skills that are linked in a flow, other names for instructions and skills, and skills for a harness on another machine

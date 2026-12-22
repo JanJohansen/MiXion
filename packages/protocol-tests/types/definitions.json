@@ -598,47 +598,62 @@
     ]
   },
   {
-    "name": "4.4 give a type another icon: same version",
+    "name": "4.4 give a type an icon that it lacks: same version",
     "anyOrder": true,
     "steps": [
       { "define": { "name": "A", "version": 1 } },
-      { "define": { "name": "A", "version": 1, "icon": "lightbulb" } },
-      { "define": { "name": "A", "version": 1, "icon": "lamp" } }
+      { "define": { "name": "A", "version": 1, "icon": "lightbulb" } }
     ],
-    "result": { "A@1": { "icon": "lamp" } }
+    "result": { "A@1": { "icon": "lightbulb" } }
   },
   {
-    "name": "4.4 change a description, label or tag: same version",
-    "anyOrder": true,
+    "name": "4.4 and 4.5 change a description, label, icon or tag: same version, and the texts that are known are kept",
+    "types": [
+      {
+        "name": "A",
+        "version": 1,
+        "description": "A light",
+        "icon": "lightbulb",
+        "tags": ["light"],
+        "ins": { "on": { "type": "boolean", "label": "On" } },
+        "calls": { "blink": { "args": { "times": { "type": "integer", "default": 3 } } } }
+      }
+    ],
     "steps": [
       {
         "define": {
           "name": "A",
           "version": 1,
-          "description": "A light",
-          "tags": ["light"],
-          "ins": { "on": { "type": "boolean", "label": "On" } },
-          "calls": { "blink": { "args": { "times": { "type": "integer", "default": 3 } } } }
-        }
-      },
-      {
-        "define": {
-          "name": "A",
-          "version": 1,
-          "description": "A light that can blink",
+          "description": "Lit",
+          "icon": "lamp",
           "tags": ["home", "light"],
           "ins": { "on": { "type": "boolean", "label": "Switched on" } },
           "calls": {
             "blink": { "args": { "times": { "type": "integer", "default": 3, "label": "Times" } } }
           }
-        }
-      }
+        },
+        "status": "merged",
+        "warnings": [""]
+      },
+      {
+        "define": { "name": "A", "version": 1, "description": "Lit", "ins": { "on": "boolean" } },
+        "status": "unchanged",
+        "warnings": [""]
+      },
+      {
+        "define": { "name": "A", "version": 1, "description": "Lit", "ins": { "on": { "type": "boolean", "label": "Lit" } } },
+        "texts": "replace",
+        "status": "merged",
+        "warnings": []
+      },
+      { "define": { "name": "A", "version": 1, "ins": { "on": "boolean" } }, "texts": "replace", "status": "unchanged", "warnings": [] }
     ],
     "result": {
       "A@1": {
-        "description": "A light",
+        "description": "Lit",
+        "icon": "lightbulb",
         "tags": ["home", "light"],
-        "ins": { "on": { "label": "On" } },
+        "ins": { "on": { "label": "Lit" } },
         "calls": { "blink": { "args": { "times": { "label": "Times" } } } }
       }
     }
@@ -788,7 +803,7 @@
           "name": "Lamp",
           "version": 1,
           "extends": "Switchable@1",
-          "description": "A light with adjustable brightness",
+          "description": "A light",
           "tags": ["light"],
           "ins": { "on": { "type": "boolean", "description": "Whether the light should be on" } },
           "outs": { "brightness": "number", "watts": { "type": "number", "default": 0 } },

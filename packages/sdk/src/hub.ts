@@ -92,7 +92,7 @@ export class Hub extends Client {
       type: string;
       warnings: { path: string; message: string }[];
     };
-    for (const { path, message } of warnings) this.onWarning(`${type}: ${path} ${message}`);
+    for (const { path, message } of warnings) this.onWarning(`${type}: ${[path, message].filter(Boolean).join(" ")}`);
     return type as TypeRef<D>;
   }
 

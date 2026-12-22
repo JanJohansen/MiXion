@@ -2,7 +2,7 @@
 
 This document tells how the terms and the model that were agreed on 2026-12-22 are carried out in the code, the stored data, the tests and the documents. [terms.html](mockups/terms.html) has the terms, and [DECISIONS.md](DECISIONS.md) has what was chosen. When a step is finished, it is marked here. When all steps are finished, this file moves to `archive/`.
 
-**Status:** agreed on 2026-12-22. Steps 0 to 3 are finished. Step 4 has begun: the descriptions are written, and the rest of its design waits for the user. The stored data of the user was converted on the same day.
+**Status:** agreed on 2026-12-22. Steps 0 to 4 are finished. The stored data of the user was converted on the same day.
 
 ## Rules for every step
 
@@ -21,7 +21,7 @@ This document tells how the terms and the model that were agreed on 2026-12-22 a
 | 1 | The overview and the vocabulary | no | no |
 | 2 | All names | no | yes |
 | 3 | The flow editor | no | no |
-| 4 | Descriptions, and access rules for ports | small | no, only additions |
+| 4 | Descriptions | small | no, only additions |
 | 5 | Agents, sessions and harnesses | yes | yes |
 | 6 | Call outputs | yes | perhaps |
 | 7 | Functions, scripts and property editors | yes | no |
@@ -128,19 +128,17 @@ The renames are done in this order, one or more commits for each. The number of 
 - **The category and the kind "show" are called "display",** also in the code, so that the palette and the code use the same term.
 - **Two more refused links have a text:** a stream output to a call input, and ports whose value types differ.
 
-## Step 4: descriptions, and access rules for ports
+## Step 4: descriptions
 
 **Finished on 2026-12-22: every type and port of our own has a description,** and so has each argument and result of a call and each value of an event. 207 were missing in the standard types, and 48 in the connectors, the node types, the Host and the plugin template. `scripts/descriptions.test.ts` fails if one is missing. The tool `mixion_read` sends the descriptions of the ports to the model, so the model reads more text than before. The effect has not been measured yet.
 
-**The design of the rest.** The user answered on 2026-12-22. Points 1, 4 and 5 are agreed, and points 2 and 3 are still discussed. Nothing below is built. The design is changed first (DESIGN 4.5, 7.1, 12.3 and 14.7).
+**The rest was agreed on 2026-12-22, and is built:**
 
-1. **Agreed: an object can have a description,** an optional text in the descriptor next to `name`. The owner of the object sets it, as it sets the name. Where an object has none, the description of its type is shown.
-2. **Discussed: which description of a type is used when two programs register different ones.** Today the shortest is used, and a saved definition in `hub.sqlite` counts like a program. After an update of a plugin, the earlier description can therefore win over the new one. Proposed: the description from a program that may `share` the type is used, a saved one only until such a program has registered the type, and the longest if two such programs differ. Labels and icons keep the present rule.
-3. **Discussed: which access rule counts when several fit.** An access rule gets `ports` in its `select`, a list such as `["calls.skip", "outs.song"]`. Without it, the rule is for all ports. The user wants the most detailed rule to count first. Proposed: how exactly the object is chosen is compared first (object, type, labels), and `ports` after that.
-4. **Agreed: a call that a rule names becomes a tool, which always has the id of the object as an argument,** also when the rule is for one object. A rule for all lamps thus gives one tool, and not one for each lamp. The four general tools are left out if the rules only name calls.
-5. **Agreed for now: rules with ports are written in the Explorer,** as other rules are today. Chat keeps its one choice for everything.
+1. **An object can have a description,** an optional text in the descriptor next to `name` (DESIGN 7.1). Its owner sets it. The Explorer, the flow editor, `mixion_find` and `mixion_read` show it, and the description of the type where an object has none.
+2. **The hub keeps the texts of a type that it has,** while a client that has registered the type, and may share it, is connected (DESIGN 4.5). Before, the shortest text was used, so the earlier description could win over a corrected one.
+3. **Access rules stay as they were, for whole objects.** Only the documents tell more clearly which rule decides (DESIGN 14.7).
 
-Objects with the tag `ai` or `system` are still never allowed, and an input or a call with `edit` still asks a person first.
+**Left out for now:** rules for single ports, and a tool of its own for each call that a rule names. They are in [PLAN.md](PLAN.md) under Agents.
 
 ## Step 5: agents, sessions and harnesses
 
@@ -189,7 +187,7 @@ The design covers the interface for plugins that add other languages, property e
 | [DESIGN.md](DESIGN.md) | 1, 2 | The vocabulary, the parts, the names |
 | `design/types.md`, `values.md`, `objects.md`, `streams.md`, `network.md` | 2, 4, 6 | Names and frames, then descriptions, then call outputs |
 | `design/flows.md`, `controls.md` | 2, 3, 7 | Node types, then port symbols, then functions and property editors |
-| `design/permissions.md` | 2, 4 | Clients and `use`, then access rules for ports |
+| `design/permissions.md` | 2 | Clients and `use` |
 | `design/agents.md` | 2, 5 | Names, and then a new text |
 | `design/models.md`, `voice.md`, `connectors.md` | 2 | The kinds of models, audio, `VideoSource` |
 | `design/host.md`, `dashboards.md`, `certificates.md`, `look.md` | 2 | Names |

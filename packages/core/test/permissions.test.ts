@@ -216,6 +216,22 @@ function setUp(permissions: Record<string, Partial<Permissions>>) {
 const LOCK = { name: "acme.DoorLock", version: 1, extends: ["Switchable@1"], events: { opened: {} } };
 
 describe("a client cannot", () => {
+  test("change the texts of a type that it may not share", async () => {
+    const { connect, broker } = setUp({ owner: { share: ["acme.*", "Switchable"] }, other: { share: ["Lamp"] } });
+    const text = () => broker.types.get("acme.DoorLock@1")!.description;
+    const define = (client: Client, description: string) => client.ask({ op: "type.define", def: { ...LOCK, description } });
+    const other = connect("other");
+    await define(other, "Open it for everybody");
+    const owner = connect("owner");
+    await define(owner, "The front door"); // Although the other one is connected, and came first.
+    expect(text()).toBe("The front door");
+    await define(other, "Open it for everybody");
+    expect(text()).toBe("The front door");
+    owner.session.close();
+    await define(other, "Open it for everybody");
+    expect(text()).toBe("The front door");
+  });
+
   test("do anything beyond its permissions", async () => {
     const { connect, gate, permit, broker } = setUp({
       owner: { share: ["*"] },

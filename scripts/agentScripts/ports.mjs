@@ -1,5 +1,6 @@
 // Ports and links in the flow editor: the groups of the palette, the symbols and their colours, what the popup of a
-// port tells, what a refused link tells, and how much is received for values that change all the time.
+// port tells, what a refused link tells, how much is received for values that change all the time, and where the
+// description of an object is shown.
 import { execSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -186,7 +187,10 @@ try {
   await page.keyboard.press("Enter");
   await page.getByRole("heading", { name: "Counters", exact: true }).waitFor();
   await page.getByLabel("Find a node").fill("Counters");
-  await palette.locator(".item > button:first-child").filter({ hasText: "Counters" }).click();
+  const item = palette.locator(".item > button:first-child").filter({ hasText: "Counters" });
+  await expect("the palette has the description of the object", async () => (await item.getAttribute("title")).split("\n")[0], "Three numbers and texts for a test");
+  await item.click();
+  await page.getByLabel("Selected").getByText("Three numbers and texts for a test").waitFor();
   // Nothing is selected, since the right pane shows all values of a node that is.
   await page.mouse.click(330, 900);
   await dot("from", "counters.fast").waitFor();
@@ -252,6 +256,14 @@ try {
   got = await during(1000);
   check("and all new ones come too", isBetween(got.input, 50, 130));
   await page.screenshot({ path: `${here}/ports-log.png` });
+
+  // --- The description of an object in the Explorer ---
+  await page.goto("http://localhost:7498/apps/explorer/");
+  await page.getByLabel("Search").fill("texts for a test");
+  await page.getByRole("link", { name: "Counters" }).first().click();
+  await page.locator(".meta-strip").getByText("Three numbers and texts for a test").waitFor();
+  console.log("ok   the Explorer finds an object by its description, and shows it");
+  await page.screenshot({ path: `${here}/ports-explorer.png` });
 } catch (error) {
   console.log("FAILED", error.message, out.slice(-300));
   await page?.screenshot({ path: `${here}/failed.png` });

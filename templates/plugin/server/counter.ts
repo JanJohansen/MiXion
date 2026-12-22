@@ -17,6 +17,7 @@ export async function shareCounter(hub: Hub): Promise<OwnedObject<typeof COUNTER
   const counter = await hub.share(await hub.defineType(COUNTER), {
     key: "counter",
     name: "Example counter",
+    description: "The first object of this plugin",
   });
   const { ins, outs, calls } = counter;
   outs.count.set(0);

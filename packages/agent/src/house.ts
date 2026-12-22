@@ -37,7 +37,10 @@ const FEW = 5;
 /** How long an object may take to tell a value. */
 const VALUE_MS = 3000;
 
-/** The rule that says most about the object counts. If two say as much, the strictest does. */
+/**
+ * One rule decides: one for the object itself, or else for its type, for its labels, or for all. If
+ * several are equal, the one with most labels does, and then the strictest.
+ */
 export function accessTo({ id, lineage, labels }: Pick<Descriptor, "id" | "lineage" | "labels">, rules: Rules): Access {
   let best = { weight: -1, access: "none" as Access };
   for (const { select = {}, access } of Object.values(rules)) {
@@ -134,7 +137,7 @@ export class House {
     const find: AgentTool = {
       name: "mixion_find",
       description:
-        "Find devices, sensors and other objects in this home. All words must be in the name, id, type or labels, or be what it measures, such as temperature. " +
+        "Find devices, sensors and other objects in this home. All words must be in the name, id, type, labels or description, or be what it measures, such as temperature. " +
         "If few are found, their values come too.",
       parameters: schema({
         words: text('Such as "kitchen lamp". Leave it out to see everything'),
@@ -196,8 +199,8 @@ export class House {
     const wanted = `${words} ${type}`.toLowerCase().split(/\s+/).filter(Boolean);
     const all: RemoteObject[] = [];
     for (const object of await this.all()) {
-      const { id, name, lineage, labels } = object.descriptor;
-      const about = [id, name, ...lineage, ...Object.values(labels)].join(" ").toLowerCase();
+      const { id, name, description = "", lineage, labels } = object.descriptor;
+      const about = [id, name, description, ...lineage, ...Object.values(labels)].join(" ").toLowerCase();
       const others = wanted.filter((word) => !about.includes(word));
       if (others.length > 0 && !(await this.#hasPorts(object.type, others))) continue;
       if (accessTo(object.descriptor, right.rules) !== "none" && (await this.#isFree(object.descriptor))) all.push(object);
@@ -280,6 +283,7 @@ export class House {
 
   async #tell(object: RemoteObject): Promise<object> {
     const { ins, outs, calls, description } = await this.describe(object.type);
+    const about = object.descriptor.description ?? description;
     const port = async (kind: "ins" | "outs", name: string, type: PortType) => {
       const value = object.has(`${kind}.${name}`) ? await soon((object[kind][name] as { get(): Promise<Json> }).get()) : null;
       return [name, { value, type: typeText(type) }] as const;
@@ -290,7 +294,7 @@ export class House {
     };
     return {
       ...aboutObject(object.descriptor),
-      ...(description && { description }),
+      ...(about && { description: about }),
       values: await all("outs", outs),
       canSet: await all("ins", ins),
       canCall: Object.fromEntries(
@@ -348,8 +352,8 @@ function soon(value: Promise<Json>): Promise<Json> {
   return Promise.race([value, new Promise<Json>((resolve) => setTimeout(resolve, VALUE_MS, null))]);
 }
 
-function aboutObject({ id, name, type, labels, online }: Descriptor): object {
-  return { object: id, name, type, ...(Object.keys(labels).length > 0 && { labels }), ...(!online && { isOffline: true }) };
+function aboutObject({ id, name, description, type, labels, online }: Descriptor): object {
+  return { object: id, name, type, ...(description && { description }), ...(Object.keys(labels).length > 0 && { labels }), ...(!online && { isOffline: true }) };
 }
 
 function shortJson(value: unknown): string {

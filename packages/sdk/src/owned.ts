@@ -314,6 +314,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
       type: definition.id,
       lineage: definition.lineage,
       name: options.name ?? options.key,
+      ...(options.description && { description: options.description }),
       labels: options.labels ?? {},
       parent: options.parent ?? null,
       scope: options.scope ?? "lan",
@@ -343,10 +344,13 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
   }
 
   async share(): Promise<void> {
-    const { ins: _, outs: __, keep: ___, onRemove: ____, history: _____, ...options } = this.options;
     const { result, stop, moveLast } = this.client.declare({
       subject: this.id,
-      build: () => ({ op: "share", type: this.type, ...options }),
+      build: () => {
+        // As they are now, since the object may have been renamed.
+        const { ins: _, outs: __, keep: ___, onRemove: ____, history: _____, ...options } = this.options;
+        return { op: "share", type: this.type, ...options };
+      },
       onOffline: () => this.goOffline(),
       onResult: ({ object }) => (this.descriptor = object as typeof this.descriptor),
     });
@@ -355,11 +359,12 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
     await result;
   }
 
-  async rename({ name, labels }: { name?: string; labels?: Record<string, string> }): Promise<void> {
-    const change = { ...(name !== undefined && { name }), ...(labels && { labels }) };
+  async rename({ name, description, labels }: { name?: string; description?: string; labels?: Record<string, string> }): Promise<void> {
+    const change = { ...(name !== undefined && { name }), ...(description !== undefined && { description }), ...(labels && { labels }) };
     // Also used when it is shared again, after the connection has been lost.
     Object.assign(this.options, change);
     this.descriptor = { ...this.descriptor, ...change };
+    if (!this.descriptor.description) delete this.descriptor.description;
     if (this.client.status !== "online") return;
     await this.client.request({ op: "rename", object: this.id, ...change });
   }

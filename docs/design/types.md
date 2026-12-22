@@ -108,10 +108,14 @@ Any approved client can register a type. Sharing *objects* of that type is what 
 | the stored one plus compatible additions | merged, and clients using the type are told |
 | incompatible | rejected with `type_conflict` and a list of the differences |
 
-- **Old and new programs can run together.** If a lamp was built before `identify` existed, the hub lists that port as `missing` in the lamp's descriptor. Clients can check `lamp.has("calls.identify")`.
-- **Leaving out a port does not remove it.** The hub cannot tell a removal from an older program, so a removal needs a new version.
-- **The order does not matter.** If the new `acme.Plug@1` has an output without a default that the old one lacks, the second to register is refused, whichever it is. Otherwise the same two programs would work or fail depending on which connected first.
-- **If descriptions, labels or icons differ, the shortest is used.** The hub cannot tell which is newer, and using the last one would change the text each time a client reconnects. Tags are combined.
+- **Old and new clients can run together.** If a lamp was built before `identify` existed, the hub lists that port as `missing` in the lamp's descriptor. Clients can check `lamp.has("calls.identify")`.
+- **Leaving out a port does not remove it.** The hub cannot tell a removal from an older client, so a removal needs a new version.
+- **The order does not matter.** If the new `acme.Plug@1` has an output without a default that the old one lacks, the second to register is refused, whichever it is. Otherwise the same two clients would work or fail depending on which connected first.
+- **If descriptions, labels or icons differ, the hub keeps those that it has,** for as long as a client that has registered the type, and may `share` it, is connected. The client that registers the type with other texts gets a warning. After that, the texts from the next such client are used.
+  - A corrected description therefore needs no new version. It is used when the client connects again, such as after its plugin has been updated.
+  - Texts from a client that may not share the type are only used until one that may has registered it. The same is true for the texts of saved objects' types, which the hub has when it starts. A client can thus not change what people and models read about the types of others.
+  - A text that only one of the definitions has is used. Tags are combined.
+  - The texts of the standard types are always those of the hub, and nobody is warned about others.
 - **Additions to a parent are checked against its children.** They are rejected if a child already uses the name.
 - **Name clashes:** standard type names are reserved. Others should use a prefix, such as `acme.Lamp`.
 - **Clients cannot add to standard types.** A client can register one as it is, or an older version of it. Additions come with a new version of the hub.

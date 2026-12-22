@@ -48,10 +48,10 @@ const groups = computed(() => {
   return [
     {
       title: "Shared values",
-      items: shared.map(({ descriptor: { id, name, type } }): PaletteItem => ({
+      items: shared.map(({ descriptor: { id, name, description, type } }): PaletteItem => ({
         id,
         label: name,
-        hint: around.type(type)?.description ?? "",
+        hint: description ?? around.type(type)?.description ?? "",
         type,
         node: { object: id },
       })),
@@ -59,10 +59,10 @@ const groups = computed(() => {
     ...[...nodeTypes].sort(([a], [b]) => compareCategories(a, b)).map(([title, items]) => ({ title, items })),
     ...groupByClient(devices.filter((item) => !isOurs(item))).map(({ client, items }) => ({
       title: client,
-      items: items.map(({ descriptor: { id, name, type, lineage, labels } }): PaletteItem => ({
+      items: items.map(({ descriptor: { id, name, description, type, lineage, labels } }): PaletteItem => ({
         id,
         label: name,
-        hint: `${type}\n${id}`,
+        hint: [description, type, id].filter(Boolean).join("\n"),
         type,
         ...(labels.room && { room: labels.room }),
         words: [...lineage, ...Object.values(labels)],

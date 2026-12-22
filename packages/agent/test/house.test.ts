@@ -62,7 +62,7 @@ async function furnish(broker = new Broker({ onWarning: () => {} })) {
   const devices = connect(broker, "ha");
   const desk = await devices.share("Lamp@1", { key: "desk", name: "Desk lamp", labels: { room: "office" } });
   desk.ins.on.onChange((on) => desk.outs.on.set(on));
-  const hall = await devices.share("Lamp@1", { key: "hall", name: "Hall lamp", labels: { room: "hall" } });
+  const hall = await devices.share("Lamp@1", { key: "hall", name: "Hall lamp", description: "Above the stairs", labels: { room: "hall" } });
   const radio = await devices.defineType({
     name: "acme.Radio",
     version: 1,
@@ -98,6 +98,9 @@ test("an agent finds, reads and changes what its rules allow", async () => {
   expect((await use(tools, "find", { words: "Brightness office" })).map(({ object }: any) => object)).toEqual(["ha/desk"]);
   expect((await use(tools, "find", { words: "song" })).map(({ object }: any) => object)).toEqual(["ha/radio"]);
   expect(await use(tools, "find", { words: "bright" })).toContain("Nothing was found");
+  // By its own description. An object without one has that of its type.
+  expect(await use(tools, "find", { words: "stairs" })).toMatchObject([{ object: "ha/hall", description: "Above the stairs" }]);
+  expect((await use(tools, "read", { object: "ha/desk" })).description).toStartWith("A light");
 
   expect(await use(tools, "set", { object: "ha/desk", name: "on", value: "True" })).toContain("Done");
   await waitFor(desk.outs.on, true);

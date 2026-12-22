@@ -49,6 +49,7 @@ describe("definitions", () => {
     anyOrder?: boolean;
     steps: {
       define: unknown;
+      texts?: "keep" | "replace";
       status?: string;
       warnings?: string[];
       error?: string;
@@ -60,9 +61,9 @@ describe("definitions", () => {
   test.each((definitions as Case[]).map((item) => [item.name, item] as const))("%s", (_, item) => {
     const results = (item.anyOrder ? permutations(item.steps) : [item.steps]).map((steps) => {
       const registry = registryWith(item.types);
-      for (const { define, status, warnings, error, paths } of steps) {
+      for (const { define, texts, status, warnings, error, paths } of steps) {
         if (!error) {
-          const result = registry.define(define as TypeDef);
+          const result = registry.define(define as TypeDef, texts);
           if (status) expect(result.status).toBe(status as typeof result.status);
           if (warnings) {
             expect(result.warnings.map(({ path }) => path).sort()).toEqual([...warnings].sort());

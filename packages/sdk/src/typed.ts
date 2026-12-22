@@ -312,8 +312,8 @@ export interface OwnedObject<D = Unknown> extends ObjectInfo {
   readonly calls: IsUnknown<D> extends true ? AnyPorts<OwnedCall<any, any>>
     : { readonly [K in keyof Section<D, "calls">]:
         OwnedCall<FieldsIn<Section<D, "calls">[K], "args">, FieldsIn<Section<D, "calls">[K], "result">> };
-  /** Gives it another name or other labels. What is linked to it stays linked. */
-  rename(change: { name?: string; labels?: Record<string, string> }): Promise<void>;
+  /** Gives it another name, description or labels. What is linked to it stays linked. An empty description removes it. */
+  rename(change: { name?: string; description?: string; labels?: Record<string, string> }): Promise<void>;
   /** Gives it another type. The ports that both have go on as before (DESIGN 7.4). */
   retype(type: string): Promise<void>;
   /** Its type as it is now. */

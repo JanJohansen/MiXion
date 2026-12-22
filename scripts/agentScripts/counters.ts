@@ -13,7 +13,7 @@ const Counters = await hub.defineType({
     essay: { type: "string", default: "", description: "A text that grows" },
   },
 });
-const { outs } = await hub.share(Counters, { key: "counters", name: "Counters" });
+const { outs } = await hub.share(Counters, { key: "counters", name: "Counters", description: "Three numbers and texts for a test" });
 let count = 0;
 setInterval(() => {
   outs.fast.set(++count);

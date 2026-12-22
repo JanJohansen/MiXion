@@ -14,6 +14,7 @@ This is all that discovery sends:
   "type": "Lamp@1",
   "lineage": ["Lamp@1", "Switchable@1"],
   "name": "Ceiling light",
+  "description": "Above the dining table",
   "labels": { "room": "kitchen" },
   "parent": null,
   "scope": "lan",
@@ -27,6 +28,7 @@ This is all that discovery sends:
 ```
 
 - **Id:** the client's UID plus a key chosen by the owner. It is stable across restarts, and the hub can verify ownership because the first part must match the connected client. Without a key, the SDK generates a temporary one. A key may not contain spaces or `#`, since `#` separates the object from the port in a reference such as `esp32-a1b2c3/ceiling#outs.on`.
+- **Description:** optional, and tells what this object is for. Its owner sets it, as it sets the name. It is left out if there is none, and the description of the type is then shown instead. People read it in the Explorer and the flow editor, and models read it when they look for objects (14.7).
 - **Tags and labels:** tags belong to the type ("light"), and labels belong to the object ("kitchen").
 - **Parent:** groups objects, such as the channels of a mixer. This is how an object gets a variable number of parts, since the ports of a type are fixed.
 - **Scope:** `local` stays in the page or process, `lan` reaches the hub, `public` may pass the gateway.

@@ -46,7 +46,7 @@ One message per line here:
 {"op":"hello","protocol":2,"uid":"esp32-a1b2c3","key":"...","name":"Kitchen controller","instance":"x7k2"}
 {"op":"hello","protocol":2,"uid":"esp32-a1b2c3","time":1765627200000}
 {"op":"type.define","id":1,"def":{"name":"acme.Lamp","version":1}}
-{"op":"share","id":2,"key":"ceiling","type":"Lamp@1","name":"Ceiling light"}
+{"op":"share","id":2,"key":"ceiling","type":"Lamp@1","name":"Ceiling light","description":"Above the dining table"}
 {"op":"rename","id":21,"object":"esp32-a1b2c3/ceiling","name":"Hall light","labels":{"room":"hall"}}
 {"op":"retype","id":22,"object":"esp32-a1b2c3/ceiling","type":"acme.Lamp@1"}
 {"op":"offer","id":3,"type":"time.Delay@1","label":"Delay","category":"Time"}
@@ -88,7 +88,7 @@ One message per line here:
 - `{"op":"mandate","object":"plugin-flow/evening","pass":"..."}` gives a mandate to one of the client's own objects (12.3). It can then send `"mandate":"plugin-flow/evening"` wherever it could send a `pass`, and with `link`. A link has `mandate` and `through` if it was made that way.
 - With a `pass`, a harness also sends `agent`, the id of the agent that does it. It only makes a difference if an administrator has given that agent permissions of its own.
 - `stored` gives the saved values of a persistent object to its owner, such as `{"ins.draft":{}}`. The owner asks before it shares the object. The hub saves what it gets from its own subscription to the ports.
-- `rename` gives an object another name or other labels, and is only for its owner. Its id, links and subscriptions stay the same.
+- `rename` gives an object another name, another description or other labels, and is only for its owner. An empty description removes it. Its id, links and subscriptions stay the same.
 - `retype` gives an object another type (7.4), and is only for its owner.
 - `type.changed` tells a client the whole type after it has added something to it, if it shares objects with that type. It comes before anybody can ask for the new ports.
 - `watch` reports types, offers or links with `added`, `changed` and `removed`, in the same way as `discover` does for objects.

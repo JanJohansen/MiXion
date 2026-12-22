@@ -107,7 +107,7 @@ const changeLink = (exclusive: boolean) =>
         <button type="button" class="quiet" @click="emit('remove')">Remove</button>
       </header>
       <p class="dim">
-        {{ node.type?.description }}
+        {{ node.item?.descriptor.description ?? node.type?.description }}
         <code>{{ node.content.object || versionText(node.content.create ?? "") }}</code>{{ " " }}
         <a v-if="node.item" :href="lists.urlOf?.(node.item.descriptor.id)" target="_blank">Show in Explorer</a>
       </p>

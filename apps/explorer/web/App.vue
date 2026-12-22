@@ -64,11 +64,11 @@ watch(order, (order) => localStorage.setItem(ORDER, order));
 const groups = computed(() =>
   groupObjects(
     [...store.objects.value.values()].filter((item) => {
-      const { id, name, type, lineage, labels, online } = item.descriptor;
+      const { id, name, description, type, lineage, labels, online } = item.descriptor;
       if (!isVisible(item)) return false;
       if (onlyOffline.value && online) return false;
       // With what it extends, so that "ModelProvider" finds Seppia.
-      return matchesText(search.value, id, name, type, ...lineage, ...Object.values(labels));
+      return matchesText(search.value, id, name, description, type, ...lineage, ...Object.values(labels));
     }),
     order.value,
   ),

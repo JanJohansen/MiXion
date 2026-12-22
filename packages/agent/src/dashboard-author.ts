@@ -100,7 +100,7 @@ export class DashboardAuthor {
 
   async #list(right: Right): Promise<string> {
     const all = await this.#dashboards(right);
-    return all.length === 0 ? "There are no dashboards yet." : JSON.stringify(all.map(({ id, name }) => ({ dashboard: id, name })));
+    return all.length === 0 ? "There are no dashboards yet." : JSON.stringify(all.map(({ id, name, descriptor: { description } }) => ({ dashboard: id, name, ...(description && { description }) })));
   }
 
   async #read(right: Right, id: unknown): Promise<string> {

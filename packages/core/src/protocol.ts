@@ -26,6 +26,8 @@ export interface Descriptor {
   type: TypeId;
   lineage: TypeId[];
   name: string;
+  /** What this object is for. Without one, the description of its type tells it. */
+  description?: string;
   labels: Labels;
   parent: string | null;
   scope: "lan" | "public";
@@ -110,6 +112,7 @@ export interface DiscoverQuery {
 export interface ShareOptions {
   key: string;
   name?: string;
+  description?: string;
   labels?: Labels;
   parent?: string;
   scope?: "lan" | "public";
@@ -173,8 +176,8 @@ export type ClientMessage =
   | { op: "type.define"; id: number; def: TypeDef | Definition }
   | { op: "describe"; id: number; type?: TypeId; object?: string }
   | ({ op: "share"; id: number; type: TypeId } & ShareOptions)
-  /** Gives an own object another name or other labels, while it is shared. */
-  | { op: "rename"; id: number; object: string; name?: string; labels?: Record<string, string> }
+  /** Gives an own object another name, description or labels, while it is shared. An empty description removes it. */
+  | { op: "rename"; id: number; object: string; name?: string; description?: string; labels?: Record<string, string> }
   /** Gives an own object another type, while it is shared (DESIGN 7.4). */
   | { op: "retype"; id: number; object: string; type: TypeId }
   /** Asks for the saved values of an own object, before it is shared. */

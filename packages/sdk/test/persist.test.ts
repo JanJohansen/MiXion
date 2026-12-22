@@ -75,7 +75,7 @@ test("objects from an offer are made again, also after the hub has restarted", a
   let owner = connect(broker, "owner");
   await offerNotes(owner);
   let user = connect(broker, "user");
-  const options = { key: "a", name: "List", labels: { room: "hall" }, parent: "owner/b", internal: true };
+  const options = { key: "a", name: "List", description: "What to buy", labels: { room: "hall" }, parent: "owner/b", internal: true };
   await user.create("acme.Note@1", { ...options, ins: { text: "milk" } });
   await user.create("acme.Note@1", { key: "b" });
   await user.object("owner/a").port("ins.text").set("milk, bread");
@@ -179,4 +179,16 @@ test("standard types are not stored, since a later version of the hub may descri
   expect(warnings).toEqual([]);
   expect(again.snapshot().objects).toMatchObject([{ id: lamp.id, type: "Lamp@1" }]);
   expect(again.types.definition("Lamp@1")!.description).not.toBe("As it was then");
+});
+
+test("the texts of a stored type are only used until its client has registered it again", async () => {
+  const first = createBroker();
+  const owner = connect(first, "owner");
+  await owner.share(await owner.defineType({ ...NOTE, description: "Note" }), { key: "note", persist: true });
+  const broker = restart(first);
+  const text = () => broker.types.get("acme.Note@1")!.description;
+  expect(text()).toBe("Note");
+  await connect(broker, "owner").defineType({ ...NOTE, description: "A note that somebody has written" });
+  expect(text()).toBe("A note that somebody has written");
+  expect(broker.snapshot().types).toMatchObject([{ description: "A note that somebody has written" }]);
 });

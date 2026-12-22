@@ -82,6 +82,9 @@ test("if a link is allowed, every value from the source is valid for the target"
   expect(allowed).toBeGreaterThan(5000);
 });
 
+/** Which texts are used depends on who comes first (DESIGN 4.5), but nothing else does. */
+const withoutTexts = (type: unknown) => JSON.parse(JSON.stringify(type, (key, value) => (key === "description" ? undefined : value)));
+
 test("compatible definitions give the same types in any order", () => {
   const texts = ["", "Short", "Other", "A longer text"];
   const text = () => {
@@ -120,7 +123,7 @@ test("compatible definitions give the same types in any order", () => {
       const registry = new TypeRegistry([]);
       const [first, ...rest] = shuffle(parents);
       for (const def of [first!, ...shuffle([...rest, ...children])]) registry.define(def);
-      return { parent: registry.get("P@1"), child: registry.get("C@1") };
+      return withoutTexts({ parent: registry.get("P@1"), child: registry.get("C@1") });
     };
     expect(register()).toEqual(register());
   }
