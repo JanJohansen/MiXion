@@ -119,3 +119,34 @@ What was chosen, with the newest at the end. [DESIGN.md](DESIGN.md) tells how it
 - **Dashboards have panels,** which hold other tiles, and open and close when their name is pressed. The tiles below move down, and each browser remembers what is open.
 - **Workbench v2 look (DESIGN 14.18):** dark-first, VS Code-inspired, IDE-dense, function before looks, as in [workbench-v2.html](mockups/workbench-v2.html) and [look.md](design/look.md). Uses deep graphite/obsidian surfaces, hairline translucent borders, compact `27px` tree rows, sticky `44px` stage headers, structured collapsible map tables, collapsed-by-default RPC call rows, a Host-level `Ctrl+K` Command Palette, and Settings without a wasted 1-item sidebar. Applies coherently across all workbench apps (`home`, `explorer`, `recorder`, `audio`, `chat` and shared chrome); **Dashboards** stay decoupled on density for room tablets and are reviewed separately, and the **flow editor canvas** is untouched for now.
 - **Dashboards have a look of their own,** made for a finger and for reading across a room, as in [dashboards.html](mockups/dashboards.html). The name of a lamp turns it on, without a switch. The side bar is only there while a dashboard is changed, and a button hides the apps too, with a green dot for the connection. A camera fills its tile, and a press shows the whole picture. While a dashboard is changed, every tile has its buttons, and not only a chosen one. The yellow should be possible to choose later.
+
+## 2026-12-22
+
+The terms, with definitions and drawings in [terms.html](mockups/terms.html). Nothing of this is built yet.
+
+- **The UI, the documents and the code use the same term, without aliases,** since the users are technical. A term in the code that is wrong or unclear is changed in the code too. A session is a session, and never a "conversation".
+- **State, event and stream** are the three behaviours, and the content is always a value. Ports are inputs and outputs, and the code keeps `ins` and `outs`. There is no event input: a state input keeps the value of an event.
+- **State and status are two things.** State is all the values that an object holds. Status is one output with the operational condition, and is called `status` in all types.
+- **There are only nodes and node types.** The word "operator" is not used, since it only told which program runs an object. Functions and scripts both stay, and "New function" and "New script" become node types in the palette. Plugins should be able to add other languages.
+- **Object UI** is what a plugin makes for a type: an object view, and later a property editor. The Host serves one shared code editor.
+- **A control is one element on the screen.** The permission `control` becomes `use`.
+- **An approved program or browser is a client,** and a device is a physical device. `Devices@1` becomes `Clients@1`.
+- **`OutsideAgent` becomes `McpClient`,** and the input `tools` of agents and MCP clients becomes `accessRules`.
+- **Each kind of port has a shape and a colour** in the flow editor. While a link is drawn, compatible inputs take the colour of the output.
+- **Call outputs come later,** and need a design first.
+- **An agent is configuration, a session is a log, and a harness does the work.** All three are objects. The terms "agent definition" and "agent instance" are not used, and the types `Agent` and `Session` keep their names.
+- **A session has no calls and no status.** They move to the harness, which is an object that is instantiated for one session. The session manager owns the sessions, and a harness adds entries through it. All harness types use one type of session.
+- **The entries of a session are JSON with an open schema,** which the harness or its wrapper interprets, so that it can be extended later.
+- **A change of an agent applies from the next turn** in all its sessions. A session keeps no copy of the model and the instructions.
+- **The call input of any object can be a tool.** The agent's access rules list the objects and the ports that are allowed, and the harness enforces them. A call that a rule names becomes a tool of its own, and other objects are reached through the four general tools.
+- **A harness needs a person for an approval request or a question.** A person sends a message, and a turn is the work from the message until the answer.
+- **When something is wrong, the status is `error`,** and the output `error` has the text. A flow has the map `errors` instead, since several nodes can have an error at once.
+- **Every type, object and port has a description.**
+- **"Audio" is used and not "sound",** and one value of an audio or video stream is a frame.
+- **The kind of a model is always named:** language model, speech-to-text model, text-to-speech model and noise suppression model. The input `model` of an agent becomes `languageModel`. A model provider can serve models of any kind.
+- **The events of Speech to text are `speechStarted` and `transcribed`,** and the node `Screen` becomes `VideoPlayer`.
+- **`VideoSource@1` is added now,** as the parent type of all cameras. The approvals are converted, so Home Assistant need not be approved again.
+- **terms.html becomes the page "How MiXion fits together",** which the guide and the design begin with.
+- **The types keep version 1 when their ports are renamed,** since all stored data is converted at once and nobody else has made plugins yet.
+- **`SpeechModel@1` becomes `AudioModel@1`,** the parent type of the models for speech and of noise suppression models. The class `Session` in `packages/core` keeps its name.
+- **The refactoring includes all tests and documents,** in the order of [REFACTORING.md](REFACTORING.md).

@@ -175,6 +175,7 @@ speaker.ins.audio.listen(play);                            // what the in is lin
 - **Event to call:** the event's data must match the call's arguments. A call without required arguments accepts any event. Two buttons can thus be linked to the `toggle` of one lamp.
 - **Event to in:** the event's data must have exactly one field, and the type of that field must match. An in with `multi` combines values that it follows, so events cannot set it. A button without data needs a Send operator in between, which holds the value to send.
 - An event happens once and is not repeated after a restart, so the latest one wins. With several *values* for one in, the result would depend on which device answered first. That is why an in follows only one.
+- **An in keeps the value of an event.** When an event sets an in, the value of the event becomes the state of the in. The event is then over, but the in keeps the value until something else sets the in.
 - To turn a *value* into an event, use an OnChange operator.
 - A link is stored in the hub. It stays after the client that made it has gone, and continues when an offline object returns or the hub restarts.
 - **A linked in can still be set by hand.** The lamp in a flow can be switched off in an app, and stays off until the flow sends a new value. The link shows that it is overridden.

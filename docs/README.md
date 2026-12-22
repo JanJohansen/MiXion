@@ -8,6 +8,7 @@ Each thing is told in one place. The others refer to it.
 | where the work stopped, and what is next | [STARTFROMHERE.md](STARTFROMHERE.md) |
 | what MiXion is, and how a part of it works | [DESIGN.md](DESIGN.md), and the file in [design/](design/) that it names |
 | what is not built yet, and what nobody has tried | [PLAN.md](PLAN.md) |
+| how the terms and the model of 2026-12-22 are carried out | [REFACTORING.md](REFACTORING.md) |
 | what was chosen, when and why | [DECISIONS.md](DECISIONS.md) |
 | what was measured, and what it taught | [MEASUREMENTS.md](MEASUREMENTS.md) |
 | how to work on the code, and what to watch out for | [DEVELOPMENT.md](DEVELOPMENT.md), after [AGENTS.md](../AGENTS.md) |

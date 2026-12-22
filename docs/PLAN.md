@@ -111,15 +111,31 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 
 ## Smaller things
 
+**Types and objects**
+- **Everything has a description** (agreed on 2026-12-22): every type, object, input, output, stream, event and call. People read the descriptions in the flow editor and the Explorer, and a model needs them to choose the right tool
+  - The design has an optional `description` on types and ports (DESIGN 4.1). To be decided is how an object, an argument of a call, a value of an event and the result of a call get one, and whether a check reports what lacks one
+  - If two programs register the same type with different descriptions, the hub uses the shortest (DESIGN 4.5). That rule must be looked at again, since a longer description is often the better one
+
 **Flows**
+- **One term in the UI, the documentation and the code** (agreed on 2026-12-22), since the users are technical. [REFACTORING.md](REFACTORING.md) has the names that change, and the order of this and of the other tasks here that were agreed on that day
+- **Port symbols** (agreed on 2026-12-22): each kind of port and link has a shape and a colour, as in [terms.html](mockups/terms.html). While a link is drawn, compatible inputs take the colour of the output, and the others fade. Later, a linked input takes the colour of its link
+- **Functions and scripts are refactored** (agreed on 2026-12-22), and need a design first:
+  - "New function" and "New script" are node types in the palette, instead of two buttons. Each function or script stays a node type of its own, which is then offered in the palette
+  - An interface through which the flow editor asks a plugin to create, change and remove node types from source code, such as for Python. The flow server implements it for TypeScript
+  - A property editor for a type, as an optional part of a plugin's `controls` next to `body`. It is shown in the right pane of the flow editor and in the Explorer, together with the standard form for the settings that it does not handle
+  - A shared code editor with IntelliSense, based on Monaco and served once by the Host. Python also needs a language server, which the plugin runs
+  - Scripts can mark their outs as stale. Today a script can see that an in is stale, but its outs look as if they were new. A function does this by itself
+- **Call outputs** (agreed on 2026-12-22): a port that calls another object and receives the result. It is linked to exactly one call. Today the result of a linked call is discarded. Tool for agents is the first user, and can then handle several uses at once. It changes the types, the link rules, the protocol, the SDK and the flow editor, so it needs a design first
+- Finding where an object is used: the Explorer shows the flows in which the object is represented by a node, and jumps to that node in the flow editor
 - Drawing flows on a phone. A computer needs a proper place to work first, and maybe a tablet
 - Flows as nodes in other flows, and several flows open as tabs
 - Several flow servers, with a choice of where a flow runs. An ESP32 could be a small one, with the operators in its firmware
 - Each flow in a process of its own, with its own key
 - Loop detection: stop code that never ends, and find links that go in a circle through devices or several flows. Today, only a loop in one flow is found
-- Python function blocks
 
 **Agents**
+- **A session is only data, and a harness is an object** (agreed on 2026-12-22), and needs a design first. A harness is instantiated for one session, and has the calls, the streams, the events and the status that a session has today. The session manager owns the sessions. The model, and the points that the design must answer, are under "AI agents" in [terms.html](mockups/terms.html)
+- **The call input of any object can be a tool** (agreed on 2026-12-22), and is designed together with the harness. An access rule can name single ports, and a call that is named becomes a tool of its own. Other objects are still reached through the four general tools. This needs the descriptions under Types and objects
 - Rules that several agents share, and a way to choose them by type or room in Chat. Today there is one choice for everything, and others are written in the Explorer
 - A limit on how many conversations work at the same time, for each model server, and on how many requests one question may lead to
 - Skills that are linked in a flow, other names for instructions and skills, and skills for a harness on another machine

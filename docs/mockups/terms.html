@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MiXion: terms, as they are and as proposed</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f5f7fa, #101318);
+  --surface: light-dark(#ffffff, #171b23);
+  --raised: light-dark(#eef1f6, #1d222c);
+  --line: light-dark(#d5dbe5, #303745);
+  --text: light-dark(#141923, #e6eaf2);
+  --dim: light-dark(#525e72, #98a2b3);
+  --value: light-dark(#2563eb, #5890ff);
+  --event: light-dark(#b45309, #f5b942);
+  --stream: light-dark(#0f766e, #3ecfb8);
+  --call: light-dark(#7e22ce, #c08cff);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 80px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
+h2 { font-size: 21px; margin: 56px 0 8px; }
+h3 { font-size: 16px; margin: 0 0 4px; }
+p { max-width: 74ch; margin: 0 0 12px; }
+.dim { color: var(--dim); }
+code { font: 0.88em "Cascadia Code", Consolas, monospace; background: var(--raised); padding: 1px 5px; border-radius: 4px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 18px 0 0; font-size: 14px; }
+svg .c { font-weight: 700; font-size: 13px; fill: var(--value); }
+a { color: var(--value); }
+.scroll { overflow-x: auto; margin: 14px 0 18px; }
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+svg { display: block; width: 100%; min-width: 820px; height: auto; font: 13px "Inter", "Segoe UI", system-ui, sans-serif; }
+svg text { fill: var(--text); }
+svg .t { font-weight: 600; font-size: 14px; }
+svg .s { fill: var(--dim); font-size: 12px; }
+svg .box { fill: var(--raised); stroke: var(--line); }
+svg .a { fill: none; stroke: var(--dim); stroke-width: 1.5; marker-end: url(#tip); }
+.v { stroke: var(--value); } .e { stroke: var(--event); } .m { stroke: var(--stream); }
+.fv { fill: var(--value); } .fe { fill: var(--event); } .fm { fill: var(--stream); } .fk { fill: var(--call); } .k { stroke: var(--call); }
+svg .l { fill: none; stroke-width: 2; }
+svg .l.e { stroke-dasharray: 6 4; }
+svg .l.m { stroke-width: 5; }
+table { border-collapse: collapse; width: 100%; min-width: 680px; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
+th { font-size: 13px; color: var(--dim); font-weight: 600; }
+td:first-child { font-weight: 600; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 22px 20px; margin: 14px 0 18px; }
+.pair.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); }
+.pair > div { display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: 4px; }
+ol.choices { list-style: none; margin: 16px 0 0; padding: 0; }
+ol.choices > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); padding: 18px 0; border-top: 1px solid var(--line); }
+ol.choices .n { font-size: 20px; font-weight: 700; color: var(--dim); line-height: 1.2; }
+ol.choices p { margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The terms of MiXion</h1>
+<p>This page describes the parts of MiXion, how they relate, and which word we use for each. It was compared with the design and the code on 2026-12-21, and revised on 2026-12-22. Nothing in MiXion has been changed yet.</p>
+<p><b>Status:</b> all sections and choices are agreed. The order in which they are carried out is in <a href="../REFACTORING.md">REFACTORING.md</a>. Choice 3 tells what this page becomes.</p>
+<nav>
+  <a href="#frame">The framework</a><a href="#plugins">Plugins</a><a href="#carried">State, event, stream</a><a href="#stale">Stale values</a><a href="#ports">Ports</a><a href="#links">Links</a><a href="#calls">Events and calls</a><a href="#nodes">Nodes and node types</a><a href="#objectui">Object UI</a><a href="#ai">AI agents</a><a href="#sound">Audio and video</a><a href="#choices">Choices</a><a href="#words">Vocabulary</a>
+</nav>
+
+<h2 id="frame">The framework</h2>
+<p>A <b>type</b> defines what an object can do. An <b>object</b> is instantiated from a type, and is owned by one client. A <b>node</b> visually represents an object in a flow. A <b>link</b> connects two ports, so that one object can affect another.</p>
+<div class="scroll figure">
+<svg viewBox="0 0 960 410" role="img" aria-label="Each relation with its quantities. A plugin can run as zero or one client. One client owns any number of objects. Clients offer types. One type defines any number of objects and ports. A flow contains any number of nodes and links. Any number of nodes represent one object. A link connects two ports.">
+  <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="context-stroke" /></marker></defs>
+  <g class="box"><rect x="20" y="20" width="150" height="62" rx="6"/><rect x="285" y="20" width="150" height="62" rx="6"/><rect x="285" y="165" width="150" height="62" rx="6"/><rect x="550" y="165" width="150" height="62" rx="6"/><rect x="800" y="165" width="150" height="62" rx="6"/><rect x="20" y="310" width="150" height="62" rx="6"/><rect x="285" y="310" width="150" height="62" rx="6"/><rect x="800" y="310" width="150" height="62" rx="6"/></g>
+  <text class="t" x="32" y="46">Plugin</text><text class="s" x="32" y="66">an installed package</text>
+  <text class="t" x="297" y="46">Client</text><text class="s" x="297" y="66">a program or browser</text>
+  <text class="t" x="297" y="191">Object</text><text class="s" x="297" y="211">“Ceiling light”</text>
+  <text class="t" x="562" y="191">Type</text><text class="s" x="562" y="211">Lamp@1</text>
+  <text class="t" x="812" y="191">Port</text><text class="s" x="812" y="211">“brightness”</text>
+  <text class="t" x="32" y="336">Flow</text><text class="s" x="32" y="356">“Light in the hall”</text>
+  <text class="t" x="297" y="336">Node</text><text class="s" x="297" y="356">a box in the editor</text>
+  <text class="t" x="812" y="336">Link</text><text class="s" x="812" y="356">a line in the editor</text>
+  <path class="a" d="M170 51H283"/><text class="s" x="190" y="43">can run as</text><text class="c" x="174" y="68">0..1</text><text class="c" x="252" y="68">0..1</text>
+  <path class="a" d="M360 82V163"/><text class="s" x="370" y="128">owns</text><text class="c" x="342" y="99">1</text><text class="c" x="344" y="157">*</text>
+  <path class="a" d="M435 51H625V163"/><text class="s" x="495" y="43">offers</text><text class="c" x="442" y="68">*</text><text class="c" x="634" y="157">*</text>
+  <path class="a" d="M550 196H437"/><text class="s" x="472" y="188">defines</text><text class="c" x="536" y="213">1</text><text class="c" x="443" y="213">*</text>
+  <path class="a" d="M700 196H798"/><text class="s" x="728" y="188">defines</text><text class="c" x="706" y="213">1</text><text class="c" x="784" y="213">*</text>
+  <path class="a" d="M170 341H283"/><text class="s" x="200" y="333">contains</text><text class="c" x="176" y="358">1</text><text class="c" x="270" y="358">*</text>
+  <path class="a" d="M360 310V229"/><text class="s" x="370" y="274">represents</text><text class="c" x="344" y="304">*</text><text class="c" x="342" y="246">1</text>
+  <path class="a" d="M875 310V229"/><text class="s" x="885" y="274">connects</text><text class="c" x="859" y="304">*</text><text class="c" x="857" y="246">2</text>
+  <path class="a" d="M95 372V396H875V374"/><text class="s" x="560" y="389">contains</text><text class="c" x="64" y="390">0..1</text><text class="c" x="885" y="390">*</text>
+</svg>
+</div>
+<p>The number at each end tells how many there can be, and <span style="color:var(--value);font-weight:700">*</span> means any number. For example, one client owns any number of objects, and each object is owned by exactly one client.</p>
+<ul>
+  <li>The same object can be represented by several nodes, in one flow or in several.</li>
+  <li>A link can also exist without a flow, since the hub stores links between any two objects.</li>
+  <li>A client <b>offers</b> a type when it promises to create objects of that type on request. Placing the node type Delay in a flow uses such an offer.</li>
+</ul>
+
+<h2 id="plugins">Plugins</h2>
+<p>A <b>plugin</b> is an installable package that extends MiXion. A plugin can have any of the four parts below, and does not need to have all of them. A plugin with a collection of node types, such as Logic, has only that part.</p>
+<div class="scroll"><table>
+  <tr><th>Part of the plugin</th><th>What it provides</th><th>Where the code runs</th><th>Which client it belongs to</th></tr>
+  <tr><td>Background program<br><code>server</code></td><td>Objects, and offers to create objects. Home Assistant provides lamps in this way.</td><td>In a process of its own, on the server</td><td>Its own</td></tr>
+  <tr><td>Node types<br><code>nodeTypes</code></td><td>New node types for flows, with the code that runs their objects.</td><td>In the flow server</td><td>The flow server</td></tr>
+  <tr><td>Object UI<br><code>controls</code></td><td>A dedicated look for objects of its types, such as a graph or a dial. The flow editor, the Explorer and dashboards show it.</td><td>In the browser</td><td>The browser</td></tr>
+  <tr><td>Web app<br><code>web</code></td><td>Pages of its own, such as the Explorer or Chat.</td><td>In the browser</td><td>The browser</td></tr>
+</table></div>
+<p>If a plugin has a background program, the Host always starts that program in a process of its own, and the program connects to the hub as a <b>client</b>. The program never runs inside the hub. A plugin without a background program has no client of its own: its node types run inside the flow server, and its pages run in the browser.</p>
+<p>A plugin that connects MiXion to another system is called a <b>connector</b>. A plugin with pages of its own is called an <b>app</b>.</p>
+
+<h2 id="carried">State, event, stream</h2>
+<p>These are the three ways in which information behaves over time.</p>
+<ul>
+  <li>A <b>state</b> holds a value until the value is replaced. A temperature is a state. A state can also be without a value, if it has not been set yet.</li>
+  <li>An <b>event</b> is momentary, and can carry values. A press on a button is an event, which is over as soon as it has happened.</li>
+  <li>A <b>stream</b> is continuous, and delivers a sequence of values. Audio from a microphone is a stream. One value of an audio or video stream is called a <b>frame</b>, and an audio frame holds a short series of samples.</li>
+</ul>
+<p>A <b>value</b> is the information itself, such as <code>21.5</code> or <code>true</code>. We use “value” for the content in all cases, and do not use “data” as a term.</p>
+<p><b>A JSON object is also one value.</b> An output with a JSON object holds a state, and the whole JSON object is the value of that state. The value type is <code>struct</code> if the fields are fixed, and <code>map</code> if the keys vary. We say “struct” or “map” and not “object”, since an object is something else in MiXion.</p>
+<div class="scroll figure">
+<svg viewBox="0 0 960 250" role="img" aria-label="A client that subscribes late gets the current value at once, no earlier events, and only the later values of a stream.">
+  <path d="M400 14V232" stroke="var(--dim)" stroke-dasharray="3 4"/><text class="s" x="408" y="24">a client subscribes here</text>
+  <text class="t" x="16" y="70">State</text><text class="s" x="16" y="88">temperature</text>
+  <path class="l v" d="M150 85H240V60H345V74H500V48H640"/>
+  <text x="680" y="62">The client gets the current value at once</text><text class="s" x="680" y="80">A slow client may miss values in between</text>
+  <text class="t" x="16" y="140">Event</text><text class="s" x="16" y="158">button pressed</text>
+  <path d="M150 145H640" stroke="var(--line)"/><g class="fe"><circle cx="205" cy="145" r="7"/><circle cx="330" cy="145" r="7"/><circle cx="460" cy="145" r="7"/><circle cx="590" cy="145" r="7"/></g>
+  <text x="680" y="136">The client gets only later events</text><text class="s" x="680" y="154">Events are never skipped or combined</text>
+  <text class="t" x="16" y="210">Stream</text><text class="s" x="16" y="228">microphone</text>
+  <path d="M150 215H640" stroke="var(--stream)" stroke-width="16" stroke-dasharray="14 3" opacity=".9"/>
+  <text x="680" y="206">The client gets only later values</text><text class="s" x="680" y="224">The source runs only while it has a receiver</text>
+</svg>
+</div>
+<div class="scroll"><table>
+  <tr><th></th><th>What it can carry</th><th>Is its history available?</th></tr>
+  <tr><td>State</td><td>One value of any value type: <code>boolean</code>, <code>number</code>, <code>string</code>, <code>enum</code>, <code>struct</code>, <code>list</code>, <code>map</code>, <code>ref</code> and so on.</td><td>Yes, if the Recorder or the owner of the object keeps it.</td></tr>
+  <tr><td>Event</td><td>Any number of named values, or none.</td><td>Yes, if the Recorder or the owner of the object keeps it.</td></tr>
+  <tr><td>Stream</td><td>A sequence of values of one stream type: <code>audio</code>, <code>video</code>, <code>text</code>, <code>records</code> or <code>bytes</code>.</td><td>Only for <code>records</code>, if the Recorder keeps them.</td></tr>
+</table></div>
+
+<h2 id="stale">Stale values</h2>
+<p>A value is <b>stale</b> when MiXion no longer knows that the value is current. The value itself is kept, and is not set to <code>null</code>. Stale is a separate flag beside the value of a state.</p>
+<div class="scroll"><table>
+  <tr><th>Condition</th><th>Value</th><th>Stale flag</th><th>Meaning</th></tr>
+  <tr><td>Current</td><td>the latest value</td><td>false</td><td>The owner of the object reports this value now.</td></tr>
+  <tr><td>Stale</td><td>the last known value</td><td>true</td><td>The value was correct earlier, and may be wrong now.</td></tr>
+  <tr><td>Not set</td><td><code>null</code></td><td>false, or true if the owner is gone</td><td>No value is known.</td></tr>
+</table></div>
+<p><b>A state output becomes stale when:</b></p>
+<ul>
+  <li>the client that owns the object goes offline</li>
+  <li>the owner marks the value itself, since its own source no longer answers</li>
+  <li>the hub has restored a saved output after a restart, and the owner has not set the output yet</li>
+  <li>the output belongs to a function or another node type that computes, and an input that it uses is stale</li>
+</ul>
+<p><b>The flag is used in these ways:</b></p>
+<ul>
+  <li>The flag follows the value through links, so an input that follows a stale output is stale too.</li>
+  <li>The node type Fallback replaces a value that has been stale or not set for a chosen time.</li>
+  <li>The node types Collect and Graph, and shared values, do not use stale values. The Recorder stores a gap for the period.</li>
+  <li>The Explorer marks the value as “stale”, and a dashboard marks it as “Old value” today. The dashboard will also say “stale”, see choice 12.</li>
+</ul>
+<p>Events and streams cannot be stale, since they have no current value.</p>
+
+<h2 id="ports">Ports: inputs and outputs</h2>
+<p>A <b>port</b> is a named connection point on an object. Each port has a <b>direction</b> and a <b>kind</b>. The direction is input or output. The kind is state, stream, event or call. We always say both words when the difference matters, such as “state input” or “event output”.</p>
+<div class="scroll figure">
+<svg viewBox="0 0 960 300" role="img" aria-label="State and stream have inputs and outputs. Event has only outputs. Call has inputs today, and call outputs are planned.">
+  <text class="t" x="240" y="24">Input, on the left side of a node</text><text class="t" x="610" y="24">Output, on the right side of a node</text>
+  <path d="M16 38H944" stroke="var(--line)"/>
+  <text class="t" x="16" y="77">State</text>
+  <path d="M250 65A7 7 0 0 1 250 79L240 72z" stroke-linejoin="round" style="fill:var(--value);stroke:var(--value);stroke-width:2"/><text x="270" y="69">State input</text><text class="s" x="270" y="86">holds the requested value</text>
+  <g><circle class="fv" cx="620" cy="72" r="7"/><text x="640" y="69">State output</text><text class="s" x="640" y="86">holds the actual value</text></g>
+  
+  <text class="t" x="16" y="135">Stream</text>
+  <rect x="245" y="119" width="10" height="22" rx="3" style="fill:var(--stream);stroke:var(--stream);stroke-width:2"/><text x="270" y="127">Stream input</text><text class="s" x="270" y="144">receives a sequence of values</text>
+  <g><rect class="fm" x="615" y="119" width="10" height="22" rx="3"/><text x="640" y="127">Stream output</text><text class="s" x="640" y="144">delivers a sequence of values</text></g>
+  
+  <text class="t" x="16" y="193">Event</text>
+  <text class="s" x="270" y="193">none: an input with a tip accepts events</text>
+  <g><path class="fe" d="M620 179L629 188 620 197 611 188z"/><text x="640" y="185">Event output</text><text class="s" x="640" y="202">reports that something happened, and gets nothing back</text></g>
+  
+  <text class="t" x="16" y="251">Call</text>
+  <path d="M248 239H257V253H248L240 246z" stroke-linejoin="round" style="fill:var(--call);stroke:var(--call);stroke-width:2"/><text x="270" y="243">Call input</text><text class="s" x="270" y="260">performs something, and returns a result</text>
+  <g opacity=".6"><rect class="fk" x="613" y="239" width="14" height="14"/><text x="640" y="243">Call output (planned)</text><text class="s" x="640" y="260">asks another object, and receives the result</text></g>
+</svg>
+</div>
+<p><b>The shape shows what fits.</b> A link can be made between two ports with the same shape. An input with a pointed tip on its left side also accepts events, since the tip is half of the diamond that is the event symbol. A state input that combines several outputs, such as the input of And, does not accept events, and is a plain circle.</p>
+<h3 id="symbols">Port symbols in the flow editor <span class="dim">(agreed on 2026-12-22)</span></h3>
+<p>An input has the shape and the colour of its kind, with a tip if the input also accepts events. The colour changes while a link is drawn, and later also when the input is linked.</p>
+<div class="pair three">
+<div><h3>1. Not linked</h3><p>Each symbol is an outline in the colour of its kind.</p><div class="figure"><svg style="min-width:0" viewBox="0 0 400 210" role="img" aria-label="1. Not linked">
+  <g class="box"><rect x="10" y="10" width="120" height="188" rx="6"/><rect x="215" y="10" width="175" height="188" rx="6"/></g><path d="M130 73L139 82 130 91 121 82z" style="fill:var(--surface);stroke:var(--event);stroke-width:2"/><text x="114" y="86" text-anchor="end">Event output</text>
+  <g opacity="1"><path d="M215 31A7 7 0 0 1 215 45L205 38z" stroke-linejoin="round" style="fill:var(--surface);stroke:var(--value);stroke-width:2"/><text x="233" y="42">State input</text></g><g opacity="1"><circle cx="215" cy="82" r="7" style="fill:var(--surface);stroke:var(--value);stroke-width:2"/><text x="233" y="86">State input, combining</text></g><g opacity="1"><path d="M213 119H222V133H213L205 126z" stroke-linejoin="round" style="fill:var(--surface);stroke:var(--call);stroke-width:2"/><text x="233" y="130">Call input</text></g><g opacity="1"><rect x="210" y="159" width="10" height="22" rx="3" style="fill:var(--surface);stroke:var(--stream);stroke-width:2"/><text x="233" y="174">Stream input</text></g>
+  </svg></div></div>
+<div><h3>2. While a link is drawn</h3><p>Every compatible input takes the colour of the output that the link starts from, also if the input has links already. Other inputs fade.</p><div class="figure"><svg style="min-width:0" viewBox="0 0 400 210" role="img" aria-label="2. While a link is drawn">
+  <g class="box"><rect x="10" y="10" width="120" height="188" rx="6"/><rect x="215" y="10" width="175" height="188" rx="6"/></g><path d="M130 82C160 82 160 104 176 104" style="fill:none;stroke:var(--event);stroke-width:2;stroke-dasharray:6 4"/><path d="M130 73L139 82 130 91 121 82z" style="fill:var(--event);stroke:var(--event);stroke-width:2"/><text x="114" y="86" text-anchor="end">Event output</text>
+  <g opacity="1"><path d="M215 31A7 7 0 0 1 215 45L205 38z" stroke-linejoin="round" style="fill:var(--event);stroke:var(--event);stroke-width:2"/><text x="233" y="42">State input</text></g><g opacity="0.3"><circle cx="215" cy="82" r="7" style="fill:var(--surface);stroke:var(--value);stroke-width:2"/><text x="233" y="86">State input, combining</text></g><g opacity="1"><path d="M213 119H222V133H213L205 126z" stroke-linejoin="round" style="fill:var(--event);stroke:var(--event);stroke-width:2"/><text x="233" y="130">Call input</text></g><g opacity="0.3"><rect x="210" y="159" width="10" height="22" rx="3" style="fill:var(--surface);stroke:var(--stream);stroke-width:2"/><text x="233" y="174">Stream input</text></g>
+  </svg></div></div>
+<div><h3>3. Linked (later)</h3><p>A linked input is filled, and has the colour of its link.</p><div class="figure"><svg style="min-width:0" viewBox="0 0 400 210" role="img" aria-label="3. Linked (later)">
+  <g class="box"><rect x="10" y="10" width="120" height="188" rx="6"/><rect x="215" y="10" width="175" height="188" rx="6"/></g><path d="M130 60C180 60 170 38 215 38" style="fill:none;stroke:var(--event);stroke-width:2;stroke-dasharray:6 4"/><path d="M130 60C180 60 170 126 215 126" style="fill:none;stroke:var(--event);stroke-width:2;stroke-dasharray:6 4"/><path d="M130 148C180 148 170 170 215 170" style="fill:none;stroke:var(--stream);stroke-width:5"/><path d="M130 51L139 60 130 69 121 60z" style="fill:var(--event);stroke:var(--event);stroke-width:2"/><text x="114" y="64" text-anchor="end">Event output</text><rect x="125" y="137" width="10" height="22" rx="3" style="fill:var(--stream);stroke:var(--stream);stroke-width:2"/><text x="114" y="152" text-anchor="end">Stream output</text>
+  <g opacity="1"><path d="M215 31A7 7 0 0 1 215 45L205 38z" stroke-linejoin="round" style="fill:var(--event);stroke:var(--event);stroke-width:2"/><text x="233" y="42">State input</text></g><g opacity="1"><circle cx="215" cy="82" r="7" style="fill:var(--surface);stroke:var(--value);stroke-width:2"/><text x="233" y="86">State input, combining</text></g><g opacity="1"><path d="M213 119H222V133H213L205 126z" stroke-linejoin="round" style="fill:var(--event);stroke:var(--event);stroke-width:2"/><text x="233" y="130">Call input</text></g><g opacity="1"><rect x="210" y="159" width="10" height="22" rx="3" style="fill:var(--stream);stroke:var(--stream);stroke-width:2"/><text x="233" y="174">Stream input</text></g>
+  </svg></div></div>
+</div>
+<p><b>“Combining”</b> is a state input that takes the values of several state outputs. Such an input does not accept events, and has no tip.</p>
+<p><b>An input with links of different kinds</b> keeps the colour of its own kind in step 3. A state input can follow a state output and also be set by event outputs, for example, and no single link colour would then be right.</p>
+<div class="scroll"><table>
+  <tr><th>Port</th><th>In the code</th></tr>
+  <tr><td>State input</td><td><code>ins</code>, with a value type</td></tr>
+  <tr><td>State output</td><td><code>outs</code>, with a value type</td></tr>
+  <tr><td>Stream input</td><td><code>ins</code>, with a stream type</td></tr>
+  <tr><td>Stream output</td><td><code>outs</code>, with a stream type</td></tr>
+  <tr><td>Event output</td><td><code>events</code></td></tr>
+  <tr><td>Call input</td><td><code>calls</code></td></tr>
+  <tr><td>Call output</td><td>Planned, and has no name yet</td></tr>
+</table></div>
+<p><b>Why there is no event input:</b> a call input without a result does the same thing. The lamp has <code>toggle</code>, which an event, a program and a button on the screen can all use. With event inputs as well, everybody who writes a type would have to choose between two ways to do the same, and a program would not be told if the event was refused.</p>
+<ul>
+  <li><b>A state input keeps the value of an event.</b> When an event output is linked to a state input, the value of the event becomes the state of the input. The event is then over, but the input keeps the value until something else sets the input.</li>
+  <li><b>A state input and a state output can have the same name.</b> The input is the requested state, and the output is the actual state. If a lamp has lost its power, <code>ins.on</code> can be true while <code>outs.on</code> is false.</li>
+</ul>
+
+<h2 id="links">Links: how one object affects another</h2>
+<p>A link goes from an output to an input. Five combinations are valid. Four of them work today, and the link from a call output is planned. All inputs in the drawing are linked, so each input has the colour of its link.</p>
+<div class="scroll figure">
+<svg viewBox="0 0 960 330" role="img" aria-label="State output to state input: The input follows the output. Event output to state input: The event sets the input once. Event output to call input: The event makes the call. Call output to call input: The output makes the call, and gets the result (planned). Stream output to stream input: The input receives each value.">
+  <g class="box"><rect x="16" y="10" width="150" height="46" rx="6"/><rect x="290" y="10" width="150" height="46" rx="6"/></g><path d="M166 33H290" style="fill:none;stroke:var(--value);stroke-width:2"/><circle cx="166" cy="33" r="7" style="fill:var(--value);stroke:var(--value);stroke-width:2"/><path d="M290 26A7 7 0 0 1 290 40L280 33z" stroke-linejoin="round" style="fill:var(--value);stroke:var(--value);stroke-width:2"/><text class="t" x="30" y="38">State output</text><text class="t" x="310" y="38">State input</text><text class="t" x="480" y="30">The input follows the output</text><text class="s" x="480" y="48">The input gets the current value at once, and then each new value.</text>
+  <g class="box"><rect x="16" y="74" width="150" height="46" rx="6"/><rect x="290" y="74" width="150" height="46" rx="6"/></g><path d="M166 97H290" style="fill:none;stroke:var(--event);stroke-width:2;stroke-dasharray:6 4"/><path d="M166 88L175 97 166 106 157 97z" style="fill:var(--event);stroke:var(--event);stroke-width:2"/><path d="M290 90A7 7 0 0 1 290 104L280 97z" stroke-linejoin="round" style="fill:var(--event);stroke:var(--event);stroke-width:2"/><text class="t" x="30" y="102">Event output</text><text class="t" x="310" y="102">State input</text><text class="t" x="480" y="94">The event sets the input once</text><text class="s" x="480" y="112">The event is over, and the input keeps the value as its state.</text>
+  <g class="box"><rect x="16" y="138" width="150" height="46" rx="6"/><rect x="290" y="138" width="150" height="46" rx="6"/></g><path d="M166 161H290" style="fill:none;stroke:var(--event);stroke-width:2;stroke-dasharray:6 4"/><path d="M166 152L175 161 166 170 157 161z" style="fill:var(--event);stroke:var(--event);stroke-width:2"/><path d="M288 154H297V168H288L280 161z" stroke-linejoin="round" style="fill:var(--event);stroke:var(--event);stroke-width:2"/><text class="t" x="30" y="166">Event output</text><text class="t" x="310" y="166">Call input</text><text class="t" x="480" y="158">The event makes the call</text><text class="s" x="480" y="176">The values of the event become the arguments. The result is discarded.</text>
+  <g class="box"><rect x="16" y="202" width="150" height="46" rx="6"/><rect x="290" y="202" width="150" height="46" rx="6"/></g><path d="M166 222H290M166 228H290" style="fill:none;stroke:var(--call);stroke-width:2"/><rect x="159" y="218" width="14" height="14" style="fill:var(--call);stroke:var(--call);stroke-width:2"/><path d="M288 218H297V232H288L280 225z" stroke-linejoin="round" style="fill:var(--call);stroke:var(--call);stroke-width:2"/><text class="t" x="30" y="230">Call output</text><text class="t" x="310" y="230">Call input</text><text class="t" x="480" y="222">The output makes the call, and gets the result (planned)</text><text class="s" x="480" y="240">A call output is linked to exactly one call input.</text>
+  <g class="box"><rect x="16" y="266" width="150" height="46" rx="6"/><rect x="290" y="266" width="150" height="46" rx="6"/></g><path d="M166 289H290" style="fill:none;stroke:var(--stream);stroke-width:5"/><rect x="161" y="278" width="10" height="22" rx="3" style="fill:var(--stream);stroke:var(--stream);stroke-width:2"/><rect x="285" y="278" width="10" height="22" rx="3" style="fill:var(--stream);stroke:var(--stream);stroke-width:2"/><text class="t" x="30" y="294">Stream output</text><text class="t" x="310" y="294">Stream input</text><text class="t" x="480" y="286">The input receives each value</text><text class="s" x="480" y="304">The source runs only while it has a receiver.</text>
+</svg>
+</div>
+<p>A state input can follow only one state output, since two outputs could disagree. Some inputs are made to combine several, such as the input of And. Any number of event outputs can be linked to the same state input or call input.</p>
+<p>The other combinations are refused. This is why, and what to do instead:</p>
+<div class="scroll"><table>
+  <tr><th>Refused link</th><th>Why the link is refused</th><th>What to do instead</th></tr>
+  <tr><td>State output → call input</td><td>A call happens at a certain moment. A state has no such moment, since it just holds.</td><td>Put the node On change between them. On change sends an event each time the state gets a new value.</td></tr>
+  <tr><td>Stream output → state input</td><td>A stream has no current value that the input could hold. This is also true for inputs that accept every type of value, such as the input of Log.</td><td>Use a state or an event of the same object, if there is one. A harness has the stream <code>writing</code>, and also the event <code>answered</code>.</td></tr>
+  <tr><td>State or event output → stream input</td><td>The input expects a continuous sequence of values, and gets a single value.</td><td>Use a call, if there is one. Text to speech has the call <code>say</code> for a complete text.</td></tr>
+  <tr><td>Event output with no value, or with several → state input</td><td>The input needs exactly one value to hold.</td><td>Put the node Send between them. Send holds the value that the input should get.</td></tr>
+  <tr><td>Event output → state input that combines several outputs</td><td>Such an input compares states that all hold at the same time. An event is already over.</td><td>Use an output that holds the state, such as the output of Timer.</td></tr>
+</table></div>
+
+<h2 id="calls">Events and calls are not a pair</h2>
+<p>A state output is linked to a state input, and a stream output to a stream input. Events and calls are different, since they are two separate ideas that a link can combine.</p>
+<div class="scroll figure">
+<svg viewBox="0 0 960 215" role="img" aria-label="An event goes to any number of receivers, and nothing comes back. A call goes from one caller to one object, and the result comes back to the caller.">
+  <g class="box"><rect x="16" y="75" width="150" height="56" rx="6"/><rect x="280" y="35" width="150" height="56" rx="6"/><rect x="280" y="115" width="150" height="56" rx="6"/><rect x="520" y="75" width="150" height="56" rx="6"/><rect x="794" y="75" width="150" height="56" rx="6"/></g>
+  <text class="t" x="28" y="98">Object</text><text class="s" x="28" y="118">sends an event</text><text class="t" x="292" y="68">Receiver</text><text class="t" x="292" y="148">Receiver</text>
+  <text class="t" x="532" y="98">Caller</text><text class="s" x="532" y="118">waits for the result</text><text class="t" x="806" y="98">Object</text><text class="s" x="806" y="118">has the call</text>
+  <path class="a" d="M166 95C220 95 225 63 278 63"/><path class="a" d="M166 111C220 111 225 143 278 143"/>
+  <path class="a" d="M670 92H792"/><text class="s" x="700" y="84">arguments</text><path class="a" d="M794 115H672"/><text class="s" x="714" y="133">result</text>
+  <text class="t" x="16" y="20">Event: one to many, and nothing comes back</text><text class="t" x="520" y="20">Call: one to one, and a result comes back</text>
+  <text class="s" x="16" y="200">In JavaScript: an event emitter</text><text class="s" x="520" y="200">In JavaScript: await a function</text>
+</svg>
+</div>
+<p><b>The caller can be a program, a harness, a control on the screen or a link.</b> A program, a harness or a control gets the result. When an event is linked to a call, the hub is the caller, and today the hub <b>discards the result</b>. If the call fails, the link shows the problem. The link works like this callback:</p>
+<p><code>button.on("single", () =&gt; { lamp.toggle(); });</code></p>
+<p>An object that has something to tell a flow after a call therefore uses an event or an output for it. A harness has the call <code>send</code>, and sends the event <code>answered</code> when the answer is complete.</p>
+<p><b>What is missing is a port for the caller.</b> An object has no <b>call output</b>, which would say “I need to call something, and I need the result”. The node Tool for agents shows the cost. The node must imitate such a port with the event <code>used</code> and the call <code>answer</code>. Since nothing tells which answer belongs to which use, only one use can be handled at a time. See choice 9.</p>
+
+<h2 id="nodes">Nodes and node types</h2>
+<p>A <b>node</b> represents an object in a flow. The node is not the object itself, since one object can be represented by several nodes.</p>
+<div class="scroll"><table>
+  <tr><th>The node represents</th><th>What happens to the object when the node is removed</th><th>Examples</th></tr>
+  <tr><td>An existing object</td><td>The object stays.</td><td>Lamp, camera, shared value, dashboard</td></tr>
+  <tr><td>An object that was created for the flow</td><td>The object is removed.</td><td>And, Delay, Send, Agent, Harness, Speech to text, functions and scripts</td></tr>
+</table></div>
+<p>A <b>node type</b> is a type in the palette. When a node type is placed in a flow, MiXion creates both the node and the object that the node represents. A node type is built in, comes with a plugin, or is written in the flow editor as a <b>function</b> or a <b>script</b>.</p>
+<p>The flow server runs the objects of most node types. Others are run by the client that offers the type, such as Speech to text by the app Audio. This makes no difference to the person who draws the flow, so there is no separate term for it. The earlier term “operator” is not used.</p>
+<h3 id="functions">Functions and scripts</h3>
+<p>A <b>function</b> is stateless: its outputs are computed from the current values of its inputs. A <b>script</b> is stateful: the script runs for as long as its node, and can keep variables, use timers, send events and handle calls. A script can do much more than a function, but the author must also handle more.</p>
+<div class="scroll"><table>
+  <tr><th></th><th>Function</th><th>Script</th></tr>
+  <tr><td>When the code runs</td><td>Each time an input changes</td><td>Once, when the node starts. After that, the script reacts to inputs and calls.</td></tr>
+  <tr><td>Ports</td><td>State inputs and state outputs</td><td>The same, and also event outputs and call inputs</td></tr>
+  <tr><td>Memory and timers</td><td>No</td><td>Yes, until the node restarts</td></tr>
+  <tr><td>An input has no value, or a stale one</td><td>MiXion handles it: the outputs have no value, or are marked as stale.</td><td>The author must handle a missing value. A script can see that an input is stale, but cannot mark its own outputs as stale.</td></tr>
+  <tr><td>Can be tried before it is saved</td><td>Yes, with chosen input values</td><td>No, since a script runs for as long as its node</td></tr>
+  <tr><td>Suits</td><td>Dew point from temperature and humidity</td><td>Light in the hall that turns off two minutes after the last movement</td></tr>
+</table></div>
+<p>The same task shows the difference. This function doubles a number:</p>
+<p><code>return { output: ins.input * 2 };</code></p>
+<p>This script looks the same, but gives 0 when the input loses its value, since <code>null * 2</code> is 0 in JavaScript. It also shows a stale value as if the value were current:</p>
+<p><code>ins.input.onChange((input) =&gt; outs.output.set(input * 2));</code></p>
+<p>Built-in node types have the same two forms: Compare only computes, and Delay runs. See choice 11.</p>
+
+<h2 id="objectui">Object UI</h2>
+<p>A plugin can provide UI for each of its types. The <b>object UI</b> of a type has two parts, and both are optional. If a part is missing, MiXion shows its standard UI, which it generates from the ports of the type.</p>
+<div class="scroll"><table>
+  <tr><th>Part</th><th>Purpose</th><th>Where it is shown</th><th>Status</th></tr>
+  <tr><td>Object view</td><td>Shows and operates the live object.</td><td>In the node in the flow editor, in the Explorer and on dashboards</td><td>Exists, and is called <code>body</code> in the code</td></tr>
+  <tr><td>Property editor</td><td>Edits the settings of the object.</td><td>In the right pane of the flow editor, and in the Explorer</td><td>Proposed</td></tr>
+</table></div>
+<p><b>The proposal for property editors:</b></p>
+<ul>
+  <li><b>One for each type.</b> A plugin registers a property editor for a type in <code>defineControls</code>, next to <code>body</code>.</li>
+  <li><b>Combined with the standard form.</b> The property editor declares which settings it handles. The standard form shows the other settings, and the editor for inputs and outputs of functions and scripts is a standard part that can be reused.</li>
+  <li><b>Any UI library.</b> The property editor gets an empty DOM element, as <code>body</code> does today. The SDK provides a helper that mounts a Vue component in the element.</li>
+  <li><b>No direct access to the object.</b> The property editor reads and changes settings through an interface. In the flow editor, a change goes to the draft and is used after a deploy, and the object may not exist yet. In the Explorer, a change is made on the live object at once.</li>
+  <li><b>The same permissions.</b> The hub checks <code>edit</code> and <code>code</code> as it does for the standard form.</li>
+</ul>
+<p><b>The code editor</b> is a component that property editors use. Monaco is several megabytes, and the UI of a plugin is bundled into one file with everything that it imports. If each plugin brought Monaco, the browser would load several copies. The Host will therefore serve one shared code editor (agreed on 2026-12-22), which is loaded when a property editor needs it. A plugin adds only what is specific to its language, such as a language server for Python.</p>
+
+<h2 id="ai">AI agents <span class="dim">(agreed on 2026-12-22, to be designed)</span></h2>
+<p>A language model only answers one model request at a time, and remembers nothing between them. Three kinds of objects are therefore needed around the model:</p>
+<ul>
+  <li>An <b>agent</b> is an object that contains configuration: a model, instructions, a harness type, skills and access rules. An agent does nothing by itself.</li>
+  <li>A <b>session</b> is an object that stores the messages, the tool calls and the other entries of the work with an agent, so that the work can continue later. A session is only a log. It has no calls, and does nothing by itself.</li>
+  <li>A <b>harness</b> is an object that does the work for one session. The harness builds the context from the agent and the session, sends model requests, enforces the access rules, performs the tool calls, and adds each step to the session.</li>
+</ul>
+<p>The terms “agent definition” and “agent instance” are not used. The configuration is the agent, and what runs is the harness.</p>
+<p>A <b>harness type</b>, such as Basic or Pi, is offered by a plugin. Pi is a program made by others, so its plugin has a <b>harness wrapper</b>: the code that connects Pi to MiXion, translates between Pi and the session, and enforces the access rules.</p>
+
+<h3>How the parts are related</h3>
+<p>This is a class diagram. Each box is a kind of thing, each arrow is a relation that is read in the direction of the arrow, and the numbers show how many there can be at each end.</p>
+<div class="scroll figure">
+<svg viewBox="0 0 960 385" role="img" aria-label="Class diagram. Any number of agents use any number of skills. Each agent selects one harness type and one model. One harness type defines any number of harnesses. Any number of harnesses use one agent. At most one harness reads a session, and adds entries through the session manager. One session manager owns any number of sessions. Any number of sessions refer to one agent. Harnesses send model requests to one model. One model provider provides any number of models.">
+  <g class="box"><rect x="45" y="40" width="170" height="62" rx="6"/><rect x="45" y="170" width="170" height="62" rx="6"/><rect x="45" y="300" width="170" height="62" rx="6"/><rect x="395" y="40" width="170" height="62" rx="6"/><rect x="395" y="170" width="170" height="62" rx="6"/><rect x="395" y="300" width="170" height="62" rx="6"/><rect x="745" y="40" width="170" height="62" rx="6"/><rect x="745" y="170" width="170" height="62" rx="6"/></g>
+  <text class="t" x="57" y="66">Skill</text><text class="s" x="57" y="86">a folder with a text</text>
+  <text class="t" x="57" y="196">Agent</text><text class="s" x="57" y="216">configuration</text>
+  <text class="t" x="57" y="326">Session</text><text class="s" x="57" y="346">a log</text>
+  <text class="t" x="407" y="66">Harness type</text><text class="s" x="407" y="86">Basic, Pi</text>
+  <text class="t" x="407" y="196">Harness</text><text class="s" x="407" y="216">does the work</text>
+  <text class="t" x="407" y="326">Session manager</text><text class="s" x="407" y="346">part of Chat</text>
+  <text class="t" x="757" y="66">Model provider</text><text class="s" x="757" y="86">runs the models</text>
+  <text class="t" x="757" y="196">Model</text><text class="s" x="757" y="216">a language model</text>
+  <path class="a" d="M110 170V104"/><text class="s" x="120" y="141">uses</text><text class="c" x="95" y="163">*</text><text class="c" x="95" y="121">*</text>
+  <path class="a" d="M215 186H285V71H393"/><text class="s" x="300" y="63">selects</text><text class="c" x="221" y="179">*</text><text class="c" x="380" y="89">1</text>
+  <path class="a" d="M45 201H20V20H942V201H917"/><text class="s" x="300" y="14">selects</text><text class="c" x="30" y="194">*</text><text class="c" x="924" y="194">1</text>
+  <path class="a" d="M480 102V168"/><text class="s" x="490" y="139">defines</text><text class="c" x="465" y="119">1</text><text class="c" x="465" y="163">*</text>
+  <path class="a" d="M395 216H217"/><text class="s" x="300" y="209">uses</text><text class="c" x="382" y="233">*</text><text class="c" x="222" y="233">1</text>
+  <path class="a" d="M565 201H743"/><text class="s" x="585" y="193">sends model requests to</text><text class="c" x="571" y="219">*</text><text class="c" x="730" y="219">1</text>
+  <path class="a" d="M830 102V168"/><text class="s" x="840" y="139">provides</text><text class="c" x="815" y="119">1</text><text class="c" x="815" y="163">*</text>
+  <path class="a" d="M80 300V234"/><text class="s" x="90" y="271">refers to</text><text class="c" x="65" y="294">*</text><text class="c" x="65" y="250">1</text>
+  <path class="a" d="M420 232V268H190V298"/><text class="s" x="300" y="261">reads</text><text class="c" x="427" y="249">0..1</text><text class="c" x="198" y="292">1</text>
+  <path class="a" d="M520 232V298"/><text class="s" x="530" y="269">adds entries through</text><text class="c" x="505" y="249">*</text><text class="c" x="505" y="293">1</text>
+  <path class="a" d="M395 331H217"/><text class="s" x="300" y="323">owns</text><text class="c" x="382" y="348">1</text><text class="c" x="222" y="348">*</text>
+</svg>
+</div>
+<ul>
+  <li><b>A session has at most one harness at a time,</b> and none while nobody works with it.</li>
+  <li><b>The session manager owns the sessions.</b> Only the owner of an object can set its outputs, so a harness adds an entry with a call to the session manager, such as <code>append</code>. The session manager also creates, lists and removes sessions.</li>
+  <li><b>All harness types use the same type <code>Session</code>.</b> A session can therefore continue with another harness type.</li>
+</ul>
+
+<h3>The ports of a harness</h3>
+<p>A person, a flow or a program works with a session through its harness. In a flow, the node is therefore a harness, and not a session.</p>
+<div class="scroll"><table>
+  <tr><th>Port</th><th>Kind</th><th>Purpose</th></tr>
+  <tr><td><code>agent</code>, <code>session</code></td><td>State inputs</td><td>The agent and the session that the harness uses.</td></tr>
+  <tr><td><code>send</code></td><td>Call input</td><td>Takes a message, and begins a turn.</td></tr>
+  <tr><td><code>stop</code></td><td>Call input</td><td>Stops the turn.</td></tr>
+  <tr><td><code>reply</code></td><td>Call input</td><td>Answers an approval request or a question.</td></tr>
+  <tr><td><code>writing</code></td><td>Stream output</td><td>Delivers the text of the answer while the model writes it.</td></tr>
+  <tr><td><code>answered</code></td><td>Event output</td><td>Reports the complete answer.</td></tr>
+  <tr><td><code>status</code></td><td>State output</td><td>Holds <code>idle</code>, <code>loading</code>, <code>working</code>, <code>waiting</code> or <code>error</code>.</td></tr>
+  <tr><td><code>error</code></td><td>State output</td><td>Holds the text that explains the error, and has a value exactly when <code>status</code> is <code>error</code>.</td></tr>
+</table></div>
+<p><b>The status belongs to the harness and not to the session.</b> If the harness goes offline, its status becomes stale. A status in the session would still be <code>working</code>, since the session manager is online.</p>
+
+<h3>A turn and the agent loop</h3>
+<p>A <b>message</b> is what a person, a flow or a program sends to a harness. A <b>turn</b> is the work from that message until the answer is complete. During a turn, the harness repeats the steps below, which is called the <b>agent loop</b>. This is a data flow diagram, where the arrows show what is sent.</p>
+<div class="scroll figure">
+<svg viewBox="0 0 960 550" role="img" aria-label="The harness builds the context from the agent and the session. Instructions become the system prompt, skills are listed by name and description, access rules decide the tool definitions, and the entries of the session are included. The harness sends the context to the model in a model request. The model responds with an answer or tool calls. The harness performs the tool calls, adds the results to the session and sends the next model request.">
+  <rect x="20" y="50" width="200" height="256" rx="8" fill="none" stroke="var(--dim)" stroke-dasharray="4 4"/><text class="t" x="32" y="74">Agent</text><text class="s" x="78" y="74">configuration</text>
+  <rect class="box" x="32" y="92" width="176" height="40" rx="6"/><text x="44" y="117">Model</text><rect class="box" x="32" y="146" width="176" height="40" rx="6"/><text x="44" y="171">Instructions</text><rect class="box" x="32" y="200" width="176" height="40" rx="6"/><text x="44" y="225">Skills</text><rect class="box" x="32" y="254" width="176" height="40" rx="6"/><text x="44" y="279">Access rules</text>
+  <rect x="20" y="322" width="200" height="96" rx="8" fill="none" stroke="var(--dim)" stroke-dasharray="4 4"/><text class="t" x="32" y="346">Session</text><text class="s" x="92" y="346">a log</text>
+  <rect class="box" x="32" y="358" width="176" height="36" rx="6"/><text x="44" y="381">Messages, tool results</text>
+  <rect x="330" y="50" width="290" height="368" rx="8" fill="none" stroke="var(--dim)" stroke-dasharray="4 4"/><text class="t" x="342" y="74">Harness</text><text class="s" x="404" y="74">does the work</text>
+  <rect x="342" y="100" width="266" height="300" rx="8" fill="none" stroke="var(--dim)" stroke-dasharray="4 4"/><text class="t" x="354" y="126">Context</text><text class="s" x="416" y="126">built for each model request</text>
+  <rect class="box" x="354" y="146" width="242" height="40" rx="6"/><text x="366" y="171">System prompt</text><rect class="box" x="354" y="200" width="242" height="40" rx="6"/><text x="366" y="225">Skill names and descriptions</text><rect class="box" x="354" y="254" width="242" height="40" rx="6"/><text x="366" y="279">Tool definitions</text><rect class="box" x="354" y="352" width="242" height="40" rx="6"/><text x="366" y="377">Messages, tool results</text>
+  <path class="a" d="M208 166H352"/><text class="s" x="228" y="158">are sent as</text><path class="a" d="M208 220H352"/><text class="s" x="228" y="212">are listed as</text><path class="a" d="M208 274H352"/><text class="s" x="228" y="266">decide</text><path class="a" d="M208 372H352"/><text class="s" x="228" y="364">are sent as</text>
+  <path class="a" d="M330 410H222"/><text class="s" x="236" y="402">adds entries</text>
+  <rect x="740" y="50" width="200" height="100" rx="8" fill="none" stroke="var(--dim)" stroke-dasharray="4 4"/><text class="t" x="752" y="74">Model provider</text><rect class="box" x="752" y="92" width="176" height="40" rx="6"/><text x="764" y="117">Model</text>
+  <path class="a" d="M208 112H272V24H880V90"/><text class="s" x="282" y="40">selects</text>
+  <path class="a" d="M620 104H750"/><text class="c" x="630" y="96">1</text><text class="s" x="642" y="96">model request</text><path class="a" d="M752 124H622"/><text class="c" x="630" y="142">2</text><text class="s" x="642" y="142">response</text>
+  <rect class="box" x="330" y="476" width="290" height="58" rx="6"/><text class="t" x="342" y="500">Tools</text><text class="s" x="342" y="520">ports of objects, files and commands</text>
+  <path class="a" d="M400 418V474"/><text class="c" x="410" y="452">3</text><text class="s" x="422" y="452">tool call</text><path class="a" d="M530 476V420"/><text class="c" x="540" y="452">4</text><text class="s" x="552" y="452">result</text>
+</svg>
+</div>
+<ol>
+  <li>The harness builds the context from the agent and the session, and sends the context to the model in a <b>model request</b>.</li>
+  <li>The model responds with an answer, or with one or more <b>tool calls</b>. A tool call has the name of a tool and its arguments. The model performs nothing itself.</li>
+  <li>If the response has tool calls, the harness checks the access rules, and performs the tool calls that are allowed.</li>
+  <li>The harness adds the results to the session, and sends the next model request with the results in the context. The loop ends when the response has no tool calls.</li>
+</ol>
+<p>The harness type Basic has neither tools nor skills today, and Pi does everything in the drawing. When a session no longer fits in the context window of the model, Pi replaces the oldest messages in the context by a summary.</p>
+<p><b>A change of an agent applies from the next turn,</b> in all sessions that refer to the agent. This is true for the model, the instructions, the skills, the access rules and the harness type. A session keeps no copy of the configuration that it follows.</p>
+
+<h3>What the context contains</h3>
+<div class="scroll"><table>
+  <tr><th>Part of the context</th><th>Comes from</th><th>What the model gets</th></tr>
+  <tr><td>System prompt</td><td>The instructions of the agent</td><td>The whole text: the role, the persona and the rules of behaviour. The harness can add texts of its own, such as how to use MiXion.</td></tr>
+  <tr><td>Skills</td><td>The skills of the agent</td><td>Only the name and the description of each skill. The model reads the text of a skill with a tool when a task needs it.</td></tr>
+  <tr><td>Tool definitions</td><td>The access rules of the agent, and the descriptions of the ports</td><td>The name, the description and the arguments of each tool. The access rules themselves are not sent, since the harness enforces them.</td></tr>
+  <tr><td>Messages</td><td>The session</td><td>The messages, the answers, the tool calls and their results.</td></tr>
+</table></div>
+
+<h3>The entries of a session</h3>
+<p>A session is a list of JSON entries. The field name tells what the entry contains, for example:</p>
+<p><code>{ "user": "Turn off the light in the kitchen" }</code></p>
+<p>Other examples are <code>systemPrompt</code>, <code>instructions</code>, a tool call, its result, an answer, an approval request and an error. The schema is deliberately open, so that it can be extended later, and the harness or the harness wrapper interprets the entries. An entry with a system prompt records what was sent to the model. The harness still takes the current instructions from the agent.</p>
+
+<h3>Tools</h3>
+<p>A <b>tool</b> is a named action that the model can request. A <b>tool call</b> is one such request, with arguments. The call input of any object can be used as a tool, so an object needs no special type for this. State inputs can be set and state outputs can be read in the same way.</p>
+<p>The <b>access rules</b> of the agent list what is allowed. An access rule applies to one object or to several, such as all lamps, and optionally to single ports. The access is <code>none</code>, <code>read</code>, <code>ask</code> or <code>use</code>.</p>
+<div class="scroll"><table>
+  <tr><th>The access rule</th><th>What the model gets</th></tr>
+  <tr><td>Names a call</td><td>One tool for that call. Its name, description and arguments come from the call.</td></tr>
+  <tr><td>Covers objects without naming a call</td><td>Four general tools, which find, read, set and call the objects: <code>mixion_find</code>, <code>mixion_read</code>, <code>mixion_set</code> and <code>mixion_call</code>. A tool for each call would give hundreds of tools in the context.</td></tr>
+</table></div>
+<ul>
+  <li><b>Some objects are never allowed,</b> whatever the access rules say: agents, sessions, harnesses, the hub, the Host and other objects with the tag <code>ai</code> or <code>system</code>. A model could otherwise approve its own requests, or change its own access rules.</li>
+  <li><b>A flow can provide a tool</b> through a node that receives the call and returns the result. This is the type <code>Tool</code> today, and is designed together with call outputs, see choice 9.</li>
+</ul>
+
+<h3>Approval requests and questions: a human in the loop</h3>
+<p>A harness sometimes needs a person before it can continue. The usual name for this is <i>human-in-the-loop</i>. There are two kinds, and neither is a model request, which goes from the harness to the model.</p>
+<ul>
+  <li>In an <b>approval request</b>, the harness asks a person to allow a tool call. This happens when the access is <code>ask</code>, when the model wants to run a command or change files, and when the model wants to deploy a flow, change a dashboard, or save a function or a script.</li>
+  <li>In a <b>question</b>, the harness asks a person for information. An extension of Pi can do this.</li>
+</ul>
+<ol>
+  <li>The harness adds the approval request or the question to the session, and its status becomes <code>waiting</code>.</li>
+  <li>Chat shows the entry with its possible answers, such as “Yes”, “Always in this session” and “No”.</li>
+  <li>The person answers. Chat makes the call <code>reply</code> of the harness, which adds the answer to the session and continues. If the answer is “No”, the model is told that the tool call was refused.</li>
+</ol>
+<p>Some approval requests can only be answered by a person with a certain permission: <code>system</code> for commands and files, and <code>code</code> for functions and scripts.</p>
+
+<h3 id="ai-design">To be decided in the design</h3>
+<p>These points were found when the agreed model was compared with the current design. The design must answer them before anything is built.</p>
+<ol>
+  <li><b>Who may add entries.</b> A client that can add any entry could forge an approval. Only the harness of a session should be able to add entries to it.</li>
+  <li><b>Who creates and removes a harness.</b> Two browsers that show the same session must find the same harness.</li>
+  <li><b>The type <code>Harness@1</code> exists today with another meaning.</b> Its object represents the program that runs sessions, and tells whether it can use tools. This information must move to the harness type.</li>
+  <li><b>Pi saves a copy of each session itself.</b> The harness wrapper must create Pi’s copy from the session, or the two can differ.</li>
+  <li><b>What all entries have in common.</b> Chat also shows the entries, so at least the time and the kind of an entry must be the same for all harness types.</li>
+  <li><b>What else a session has today:</b> a title, pictures, messages that wait for their turn, and the setting that keeps it from being removed.</li>
+  <li><b>What is stored.</b> Sessions must be converted, and also flows that have a session as a node.</li>
+</ol>
+
+<h3>The same terms elsewhere</h3>
+<div class="scroll"><table>
+  <tr><th>Term</th><th>Source</th></tr>
+  <tr><td>Harness</td><td><a href="https://www.langchain.com/blog/the-anatomy-of-an-agent-harness">LangChain</a>: “Agent = Model + Harness”. <a href="https://learn.microsoft.com/en-us/agent-framework/agents/harness">Microsoft</a>: the harness “drives model and tool calls, manages conversation state and context, applies approval policies”.</td></tr>
+  <tr><td>Agent</td><td><a href="https://platform.claude.com/docs/en/managed-agents/overview">Claude Managed Agents</a>: an agent is “the model, system prompt, tools, MCP servers, and skills”. MiXion uses the word in the same way. LangChain uses it for the model and the harness together.</td></tr>
+  <tr><td>Session</td><td><a href="https://www.anthropic.com/engineering/managed-agents">Anthropic</a>: the session is “the append-only log of everything that happened”, and the harness is “the loop that calls Claude and routes Claude’s tool calls”.</td></tr>
+  <tr><td>Context</td><td><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic</a>: “the set of tokens included when sampling from a large-language model”, such as system instructions, tools and message history.</td></tr>
+</table></div>
+
+<h3>MCP: other programs can use MiXion</h3>
+<p>MiXion can be used by AI programs that are not part of MiXion, such as Claude Code, through the <b>Model Context Protocol (MCP)</b>. The connector <code>mcp</code> is the <b>MCP server</b>, and the other program is the <b>MCP client</b>. The connector is built, but has not been tried with a real MCP client yet. Only programs on the same computer can connect.</p>
+<p>Each MCP client is represented by an object, with a token and access rules of its own. The object also has approval requests, so a person is asked in the same way as for a harness. The type of the object is called <code>OutsideAgent</code> today, and Chat calls it “Outside agent”. Both will be renamed to <b>MCP client</b>, <code>McpClient</code> in the code (agreed on 2026-12-22).</p>
+
+<h2 id="sound">Audio and video</h2>
+<p>The example flow “Talk with an agent” uses state, events and streams at once. The audio station of the browser is one node in the flow. The node is drawn twice here, to show the path of the audio from left to right.</p>
+<div class="scroll figure">
+<svg viewBox="0 0 1000 275" role="img" aria-label="Audio streams from the audio station to Speech to text. The event transcribed makes the call send of the harness. The stream writing goes to Text to speech, whose audio goes to the audio station. The event speechStarted makes the call stop of both. The harness input agent follows the output of the agent.">
+  <g class="box"><rect x="10" y="45" width="160" height="106" rx="6"/><rect x="215" y="45" width="160" height="106" rx="6"/><rect x="420" y="45" width="160" height="106" rx="6"/><rect x="625" y="45" width="160" height="106" rx="6"/><rect x="830" y="45" width="160" height="106" rx="6"/><rect x="215" y="190" width="160" height="66" rx="6"/></g>
+  <text class="t" x="22" y="67">Audio station</text><text class="t" x="227" y="67">Speech to text</text><text class="t" x="432" y="67">Harness</text><text class="t" x="637" y="67">Text to speech</text><text class="t" x="842" y="67">Audio station</text><text class="t" x="227" y="212">Agent</text>
+  <path class="l m" d="M170 116H215M580 116H625M785 116H830"/>
+  <path class="l e" d="M375 116H420M375 92H420"/>
+  <path class="l e" d="M375 92C402 92 392 22 425 22H592C616 22 602 92 625 92"/>
+  <path class="l v" d="M375 238C405 238 392 140 420 140"/>
+  <text x="158" y="120" text-anchor="end">audio</text><text x="227" y="120">audio</text>
+  <text x="363" y="96" text-anchor="end">speechStarted</text><text x="363" y="120" text-anchor="end">transcribed</text>
+  <text x="432" y="96">stop</text><text x="432" y="120">send</text><text x="432" y="144">agent</text><text x="568" y="120" text-anchor="end">writing</text>
+  <text x="637" y="96">stop</text><text x="637" y="120">text</text><text x="773" y="120" text-anchor="end">audio</text><text x="842" y="120">audio</text>
+  <text x="363" y="242" text-anchor="end">agent</text>
+  <path class="l v" d="M560 205H600"/><text x="612" y="209">state</text>
+  <path class="l e" d="M680 205H720"/><text x="732" y="209">event, linked to a call</text>
+  <path class="l m" d="M560 238H600"/><text x="612" y="242">stream</text>
+</svg>
+</div>
+<div class="scroll"><table>
+  <tr><th>Term</th><th>Definition</th></tr>
+  <tr><td>Audio source</td><td>An object with an audio output, such as a microphone.</td></tr>
+  <tr><td>Audio sink</td><td>An object with an audio input, such as a speaker.</td></tr>
+  <tr><td>Audio station</td><td>An object that is both an audio source and an audio sink. Each browser can be one.</td></tr>
+  <tr><td>Speech to text</td><td>A node type that receives audio, and sends the event <code>transcribed</code> with the text.</td></tr>
+  <tr><td>Text to speech</td><td>A node type that receives text, and delivers audio.</td></tr>
+  <tr><td>Speech-to-text model,<br>Text-to-speech model</td><td>An object that performs the conversion for the node types above, such as Parakeet or OmniVoice. If no model is chosen, the model with the highest priority that is ready is used.</td></tr>
+  <tr><td>Noise suppression model</td><td>An object that removes noise from the sample of a voice.</td></tr>
+  <tr><td>Voice</td><td>An object that defines how speech sounds. A voice has a sample, the text of that sample, and settings for each text-to-speech model.</td></tr>
+  <tr><td>Video source</td><td>An object with a video output, such as a camera. A camera with audio is also an audio source.</td></tr>
+  <tr><td>Video player</td><td>A node type that shows video in the browser and plays the audio that belongs to it.</td></tr>
+</table></div>
+<p><b>The kind of model is always named.</b> Talking with an agent uses three: a speech-to-text model, a language model and a text-to-speech model. The two for speech are objects. A language model is not an object, but an entry in the list of its model provider, since one provider can have hundreds of models. A model provider can serve models of any kind.</p>
+
+<h2 id="choices">Choices</h2>
+<ol class="choices">
+  <li><span class="n">1</span><div><h3>Established words <span class="dim">(agreed on 2026-12-22)</span></h3>
+    <p>All pages and documents use <b>object</b>, <b>input</b>, <b>output</b>, <b>event</b> and <b>call</b>. The code has the short forms <code>ins</code>, <code>outs</code>, <code>events</code> and <code>calls</code>. “Call” stays, since a call can take arguments. The three behaviours are <b>state</b>, <b>event</b> and <b>stream</b>, and the content is always a <b>value</b>.</p>
+    <p>The nodes Show, Start and Initial keep their names. New labels were suggested earlier, but would have made the labels differ from the names of the types, see choice 12.</p></div></li>
+  <li><span class="n">2</span><div><h3>The flow editor shows state, event and stream <span class="dim">(agreed on 2026-12-22)</span></h3>
+    <p>All links are drawn with the same line today. Events and calls have their own port shape, but a stream port looks like a state port. The palette mixes them too: Logic has 17 nodes, including Log and Text box, while Math has two. Two ports are both called “text” but cannot be linked, since one holds a <code>string</code> and the other receives the stream <code>text</code>.</p>
+    <p><b>Agreed:</b> links and ports get the shapes and colours under “Port symbols in the flow editor”. Each port shows the name of its type as in the code, such as <code>string</code> and <code>text</code>, and the symbol shows that <code>text</code> is a stream. A refused link tells what to do instead, as in the table above. The palette gets these groups: <b>Logic</b> (And, Or, Not, Equals, Compare, Select), <b>Values</b> (Constant, Initial, Fallback, Convert, Scale, Collect, Text), <b>Events</b> (Start, Send, On change), <b>Time</b> (as today) and <b>Display</b> (Show, Log, Text box, Graph, Video player). <span class="dim">Cost: some work in the flow editor. No flow is affected.</span></p></div></li>
+  <li><span class="n">3</span><div><h3>One page that explains the model <span class="dim">(agreed on 2026-12-22)</span></h3>
+    <p>The guide explains which buttons to press, and the design begins with details. No document explains how the parts fit together. The vocabulary in DESIGN 3 has 14 words, and does not define events, streams, agents, sound or dashboards. It also calls <code>audio</code> a value type, while the code separates value types from stream types. The design does not say that the tags <code>ai</code>, <code>system</code>, <code>delay</code> and <code>start</code> affect what MiXion does.</p>
+    <p><b>Agreed:</b> this page becomes “How MiXion fits together”, and both the guide and the design begin with it. The user guide explains state, events, streams, stale values, the valid links with their symbols, and when to use a function or a script. The vocabulary below replaces the one in DESIGN 3. <span class="dim">Cost: documents.</span></p></div></li>
+  <li><span class="n">4</span><div><h3>“Device” has two meanings <span class="dim">(agreed on 2026-12-22)</span></h3>
+    <p>In the design and in Administration, a device is a program or a browser that has been approved. In the flow editor and in the guide, a device is a lamp.</p>
+    <p><b>Agreed:</b> a <b>device</b> is a physical device, such as a lamp. An approved program or browser is a <b>client</b> everywhere: the page in Administration is called “Clients”, and the code and the protocol are renamed too, such as <code>Devices@1</code> to <code>Clients@1</code>. <span class="dim">Cost: high. About 85 code files contain the word today, some of them correctly, and stored clients must be converted so that nobody has to be approved again. This is done together with the permission in choice 5, before others make plugins.</span></p></div></li>
+  <li><span class="n">5</span><div><h3>“Control” has four meanings <span class="dim">(agreed on 2026-12-22)</span></h3>
+    <p>“Control” is a permission, a mark on a port, a part of a plugin, and a slider or a button on the screen.</p>
+    <p><b>Agreed:</b> a <b>control</b> is one element on the screen, such as a slider. The dedicated look that a plugin makes is called <b>object UI</b>, since it is used on nodes, in the Explorer and on dashboards.</p>
+    <p><b>The permission:</b> an administrator decides what each client may do, with permissions such as “read”, “control” and “edit”. Only this meaning of “control” is renamed to <code>use</code>:</p>
+    <div class="scroll"><table>
+      <tr><th>Where</th><th>Now</th><th>After</th></tr>
+      <tr><td>The permission form in Administration</td><td><b>Control</b>: use them: set their ins, and make calls</td><td><b>Use</b>: set their inputs, and make calls</td></tr>
+      <tr><td>The <code>package.json</code> of a plugin</td><td><code>"control": ["ModelProvider"]</code></td><td><code>"use": ["ModelProvider"]</code></td></tr>
+      <tr><td>The design, 12.3</td><td>A link needs <code>read</code> on the source and <code>control</code> on the target.</td><td>A link needs <code>read</code> on the source and <code>use</code> on the target.</td></tr>
+      <tr><td>Access rules of an agent</td><td><code>none</code>, <code>read</code>, <code>ask</code>, <code>use</code></td><td>No change, since the word is already “use”</td></tr>
+      <tr><td>Sliders and buttons on the screen, <code>control: true</code> on a port, and the plugin part <code>controls</code></td><td>control</td><td>No change, since these are controls</td></tr>
+    </table></div>
+    <p>Permissions that are already stored are converted when the hub reads them, as was done when <code>edit</code> was added. <span class="dim">Cost: the highest of all. Roughly 25 to 30 files besides tests, all plugins, and stored permissions that must be converted. The cost grows when others begin to make plugins.</span></p></div></li>
+  <li><span class="n">6</span><div><h3>The input <code>tools</code> of an agent does not hold tools <span class="dim">(agreed on 2026-12-22)</span></h3>
+    <p>The input holds the access rules. Actual tools are objects of the type <code>Tool</code>, and the input <code>ownTools</code> is about the tools of the harness.</p>
+    <p><b>Agreed:</b> the input is renamed to <code>accessRules</code>, and Chat calls it “Access rules” instead of “Things in MiXion”. The same is done for MCP clients. <span class="dim">Cost: medium. Stored agents must be converted.</span></p></div></li>
+  <li><span class="n">7</span><div><h3><code>state</code> and <code>status</code> are mixed <span class="dim">(agreed on 2026-12-22)</span></h3>
+    <p>Flows and Seppia have an output <code>status</code>. Sessions, the models for speech, Speech to text and Text to speech have an output <code>state</code> with the same purpose.</p>
+    <p><b>Agreed:</b> the output is called <code>status</code> everywhere. The two words then have one meaning each:</p>
+    <ul>
+      <li><b>State</b> is everything that an object holds: the values of all its state inputs and state outputs.</li>
+      <li><b>Status</b> is one state output, which tells the operational condition of the object as one of a few words, such as <code>idle</code>, <code>working</code> or <code>error</code>.</li>
+    </ul>
+    <p>The field <code>state</code> of each tool call is renamed too. The status of a session moves to its harness, see “AI agents”.</p>
+    <p><b>When something is wrong,</b> the status is <code>error</code> in all types, and replaces <code>failed</code> and <code>problem</code>. The state output <code>error</code> holds the text that explains it, and has a value exactly when the status is <code>error</code>. A flow is the exception, since several nodes can have an error at once. A flow has the map <code>errors</code>, with one text for each node that has an error, and the other nodes may still work. <span class="dim">Cost: medium. Links and flows that use these outputs must be converted.</span></p></div></li>
+  <li><span class="n">8</span><div><h3>Video has no common parent type <span class="dim">(agreed on 2026-12-22)</span></h3>
+    <p>Audio has the parent type <code>AudioSource</code>, but the two camera types have no parent. A program can therefore only find all cameras by the tag <code>camera</code>. This was a deliberate choice, since a common parent requires Home Assistant to be approved again.</p>
+    <p><b>Agreed:</b> <code>VideoSource@1</code> is added now. Both camera types extend it, and the one with audio also extends <code>AudioSource</code>. The stored approvals are converted together with the other names, so nobody has to approve Home Assistant again. <span class="dim">Cost: low, when done in the same step as the other names.</span></p></div></li>
+  <li><span class="n">9</span><div><h3>Call outputs <span class="dim">(agreed on 2026-12-22, to be built later)</span></h3>
+    <p>The result of a linked call is discarded, and no port exists for a caller, as described under “Events and calls are not a pair”.</p>
+    <p><b>Agreed:</b> the four kinds of port in the code stay for now, and an object that has something to tell a flow uses an event output or a state output. Later, a <b>call output</b> is added. A call output is linked to exactly one call input, sends arguments and receives the result. Tool for agents is its first user. <span class="dim">Cost: high. The type definitions, the link rules, the protocol, the SDK and the flow editor must all change.</span></p></div></li>
+  <li><span class="n">10</span><div><h3>Clear kinds of inputs and outputs <span class="dim">(settled by choices 1 and 9)</span></h3>
+    <p>The code separates <code>ins</code>, <code>outs</code>, <code>events</code> and <code>calls</code>. Nobody can see from <code>ins</code> whether an input is for state or for a stream, and the words “event” and “call” do not tell the direction.</p>
+    <p><b>Agreed:</b> all documents and pages use the names in the drawing under “Ports”, and the flow editor uses its shapes. The code keeps its four names, and gets one more for call outputs. To restructure the code as well would change every type, every stored flow and link, the protocol and all plugins, and nobody would be able to do anything new with it. <span class="dim">Cost: documents, and the same work in the flow editor as in choice 2.</span></p></div></li>
+  <li><span class="n">11</span><div><h3>Node types written in the flow editor <span class="dim">(agreed on 2026-12-22, to be designed)</span></h3>
+    <p>The palette has two node types, <b>New function</b> and <b>New script</b>, in the group Code. They replace the two buttons below the palette. When one of them is placed in a flow, its property editor opens, where a person defines the name, the ports and the code.</p>
+    <p>Each function or script becomes a node type of its own. The flow server offers the type, so the type appears in the palette and can be used in any flow. A flow contains only the name of the type and not the code, so that the permission <code>code</code> still decides who can write code.</p>
+    <p><b>Plugins can do the same for other languages.</b> Two things are designed together with the refactoring of functions and scripts:</p>
+    <ul>
+      <li>An interface through which the flow editor asks a plugin to create, change and remove node types from source code. The flow server implements it for TypeScript.</li>
+      <li>Property editors and the shared code editor, as described under “Object UI”. The nodes for functions and scripts are their first users.</li>
+    </ul>
+    <p><span class="dim">Cost: medium. The design comes first.</span></p></div></li>
+  <li><span class="n">12</span><div><h3>One term in the UI, the documentation and the code <span class="dim">(the principle is agreed on 2026-12-22)</span></h3>
+    <p>The users of MiXion are technical. The UI therefore uses the same term as the code, and has no friendlier alias. If a term in the code is wrong or unclear, the term is changed in the code as well.</p>
+    <div class="scroll"><table>
+      <tr><th>In the UI or the documentation today</th><th>In the code today</th><th>One term</th><th>What changes</th></tr>
+      <tr><td>Conversation</td><td><code>Session</code></td><td>Session</td><td>UI and documentation</td></tr>
+      <tr><td>Model server</td><td><code>ModelProvider</code></td><td>Model provider</td><td>UI and documentation</td></tr>
+      <tr><td>Ask an agent</td><td><code>AskAgent</code></td><td>AskAgent</td><td>UI and documentation</td></tr>
+      <tr><td>Tool for agents</td><td><code>ai.Tool</code></td><td>Tool</td><td>UI and documentation</td></tr>
+      <tr><td>Function block</td><td>function</td><td>Function</td><td>Documentation</td></tr>
+      <tr><td>Old value</td><td><code>stale</code></td><td>Stale</td><td>UI and documentation</td></tr>
+      <tr><td>“text”, “on or off”, “anything”</td><td><code>string</code>, <code>boolean</code>, <code>any</code></td><td>The names in the code</td><td>UI</td></tr>
+      <tr><td>Outside agent</td><td><code>OutsideAgent</code></td><td>MCP client</td><td>UI, documentation and code</td></tr>
+      <tr><td>Things in MiXion</td><td><code>tools</code></td><td>Access rules</td><td>UI, documentation and code (choice 6)</td></tr>
+      <tr><td>Device, for an approved program or browser</td><td><code>device</code>, <code>Devices</code></td><td>Client</td><td>UI, documentation and code (choice 4)</td></tr>
+      <tr><td>Control, for the permission</td><td><code>control</code></td><td>Use</td><td>UI, documentation and code (choice 5)</td></tr>
+      <tr><td>State, for the operational condition</td><td><code>state</code>, <code>status</code></td><td>Status</td><td>UI, documentation and code (choice 7)</td></tr>
+      <tr><td>Operator</td><td><code>operators</code></td><td>Node type</td><td>UI, documentation and code (choice 16)</td></tr>
+      <tr><td>Model, for an agent</td><td><code>model</code></td><td>Language model</td><td>UI, documentation and code: <code>languageModel</code></td></tr>
+      <tr><td>Sound</td><td><code>audio</code>, <code>sound</code></td><td>Audio</td><td>UI, documentation and code</td></tr>
+      <tr><td>Piece</td><td><code>piece</code>, <code>frame</code></td><td>Frame, for audio and video</td><td>Documentation and code</td></tr>
+      <tr><td>Sound cleaner</td><td><code>SoundCleaner</code></td><td>Noise suppression model</td><td>UI, documentation and code: <code>NoiseSuppressionModel</code></td></tr>
+      <tr><td>Screen, for the node type</td><td><code>video.Screen</code></td><td>Video player</td><td>UI, documentation and code: <code>video.VideoPlayer</code></td></tr>
+      <tr><td>Heard, began</td><td><code>heard</code>, <code>began</code></td><td>transcribed, speechStarted</td><td>UI, documentation and code</td></tr>
+    </table></div>
+    <p>The short forms <code>ins</code> and <code>outs</code> stay in the code, as agreed in choice 1. <span class="dim">Cost: low for the first seven rows, which are only texts. The other rows change names that are stored or sent, and are done in one step.</span></p></div></li>
+  <li><span class="n">13</span><div><h3>A session is only data, and a harness is an object <span class="dim">(agreed on 2026-12-22, to be designed)</span></h3>
+    <p>Today, a session is both a log and what runs: it has calls such as <code>send</code>, and is owned by the program of its harness type. Each harness type also has its own type of session.</p>
+    <p><b>Agreed:</b> the model under “AI agents”. The calls, the streams, the events and the status move from the session to a harness object, which is instantiated for one session. The type <code>Agent</code> keeps its name. <span class="dim">Cost: high. Chat, both harness types, the session manager and the example flows must change, and stored sessions and flows must be converted. The design comes first.</span></p></div></li>
+  <li><span class="n">14</span><div><h3>The call input of any object can be a tool <span class="dim">(agreed on 2026-12-22, to be designed)</span></h3>
+    <p>Today, an object must have the type <code>Tool</code> to give the model a tool with a name of its own, and an access rule can only apply to whole objects.</p>
+    <p><b>Agreed:</b> an access rule can name single ports, and a call that is named becomes a tool, as described under “Tools”. <span class="dim">Cost: medium. The access rules, both kinds of clients that use them, and their form in Chat must change. This depends on choice 15.</span></p></div></li>
+  <li><span class="n">15</span><div><h3>Everything has a description <span class="dim">(agreed on 2026-12-22)</span></h3>
+    <p>A type and a port can have a description today, but do not need one.</p>
+    <p><b>Agreed:</b> every type, object, input, output, stream, event and call has a description. People read it in the flow editor and the Explorer, and a model needs it to choose the right tool. <span class="dim">Cost: medium, and mostly texts. See Types and objects in the plan.</span></p></div></li>
+  <li><span class="n">16</span><div><h3>“Node type” replaces “operator” <span class="dim">(agreed on 2026-12-22)</span></h3>
+    <p>An operator was an object that the flow server runs for a flow. The word only told which program runs the object, and this does not matter to the person who draws the flow.</p>
+    <p><b>Agreed:</b> the terms are <b>node</b> and <b>node type</b>, as described under “Nodes and node types”. The plugin part <code>operators</code> becomes <code>nodeTypes</code>, and the folder is renamed too. <span class="dim">Cost: medium. About 60 code files, but only the stored approvals of plugins must be converted.</span></p></div></li>
+</ol>
+
+<h2 id="words">Vocabulary</h2>
+<p>This table would replace the one in DESIGN 3. The last column has short forms, and names in the code that will be changed.</p>
+<div class="scroll"><table>
+  <tr><th>Term</th><th>Definition</th><th>In the code</th></tr>
+  <tr><td>Access rules</td><td>The part of an agent or an MCP client that decides which objects and ports may be read or used, and when a person must approve.</td><td><code>tools</code>, to be renamed</td></tr>
+  <tr><td>Agent</td><td>An object that contains configuration: a language model, instructions, a harness type, skills and access rules.</td><td></td></tr>
+  <tr><td>Agent loop</td><td>What a harness does during a turn: model request, tool calls and results, repeated until the model gives an answer.</td><td></td></tr>
+  <tr><td>App</td><td>A plugin with pages of its own.</td><td></td></tr>
+  <tr><td>Approval request</td><td>What a harness or an MCP client adds when a person must allow a tool call (human-in-the-loop).</td><td><code>requests</code>, to be renamed</td></tr>
+  <tr><td>Audio sink</td><td>An object with an audio input, such as a speaker.</td><td></td></tr>
+  <tr><td>Audio source</td><td>An object with an audio output, such as a microphone.</td><td></td></tr>
+  <tr><td>Audio station</td><td>An object that is both an audio source and an audio sink, such as a browser.</td><td></td></tr>
+  <tr><td>Call</td><td>A port that performs something once when a caller asks for it. A call can take arguments, and returns a result to the caller.</td><td><code>calls</code></td></tr>
+  <tr><td>Client</td><td>A program or a browser that is connected to the hub, with an identity and permissions.</td><td><code>device</code>, to be renamed</td></tr>
+  <tr><td>Connector</td><td>A plugin that connects MiXion to another system.</td><td></td></tr>
+  <tr><td>Context</td><td>Everything that the harness sends to the model in one model request: system prompt, skill descriptions, tool definitions and messages.</td><td></td></tr>
+  <tr><td>Control</td><td>An element on the screen that a person uses, such as a slider.</td><td></td></tr>
+  <tr><td>Dashboard</td><td>A page with tiles that show and set objects.</td><td></td></tr>
+  <tr><td>Description</td><td>A text that tells what a type, an object or a port is for. People and models read it.</td><td><code>description</code></td></tr>
+  <tr><td>Device</td><td>A physical thing at home, such as a lamp. A device is usually represented by one or more objects.</td><td></td></tr>
+  <tr><td>Event</td><td>Something momentary that an object reports, with any number of values. Also the port that reports it.</td><td><code>events</code></td></tr>
+  <tr><td>Flow</td><td>A saved set of nodes and links that perform a task together.</td><td></td></tr>
+  <tr><td>Frame</td><td>One value of an audio or video stream. An audio frame holds a short series of samples.</td><td></td></tr>
+  <tr><td>Function</td><td>A node type, written in the flow editor, that computes its outputs each time an input changes.</td><td></td></tr>
+  <tr><td>Harness</td><td>An object that does the work for one session. A harness builds the context, sends model requests, enforces the access rules, performs tool calls, and adds entries to the session.</td><td><code>Harness</code>, with another meaning today</td></tr>
+  <tr><td>Harness type</td><td>The type of a harness, such as Basic or Pi. A plugin offers it, and an agent selects it.</td><td></td></tr>
+  <tr><td>Harness wrapper</td><td>The code in a plugin that connects a program made by others, such as Pi, to MiXion as a harness.</td><td></td></tr>
+  <tr><td>Input</td><td>A port into an object: a state input, a stream input or a call input.</td><td><code>ins</code>, <code>calls</code></td></tr>
+  <tr><td>Instructions</td><td>The text of an agent that becomes the system prompt, including the role and the persona.</td><td></td></tr>
+  <tr><td>Label</td><td>A name and a value that belong to an object, such as <code>room: kitchen</code>.</td><td></td></tr>
+  <tr><td>Language model</td><td>A model that answers model requests with text or tool calls. A language model is an entry in the list of its model provider, and not an object.</td><td><code>model</code> of an agent, to be renamed</td></tr>
+  <tr><td>Link</td><td>A lasting connection between two ports, stored by the hub.</td><td></td></tr>
+  <tr><td>MCP client</td><td>A program outside MiXion that uses objects through the Model Context Protocol. The connector <code>mcp</code> is the MCP server.</td><td><code>OutsideAgent</code>, to be renamed</td></tr>
+  <tr><td>Message</td><td>What a person, a flow or a program sends to a harness to begin a turn.</td><td></td></tr>
+  <tr><td>Model provider</td><td>An object that represents a server with models of any kind.</td><td></td></tr>
+  <tr><td>Model request</td><td>What a harness sends to a model provider to get one response from a language model.</td><td></td></tr>
+  <tr><td>Node</td><td>The representation of an object in a flow.</td><td></td></tr>
+  <tr><td>Node type</td><td>A type in the palette. When it is placed in a flow, MiXion creates a node and the object that the node represents.</td><td><code>operators</code>, to be renamed</td></tr>
+  <tr><td>Noise suppression model</td><td>An object that removes noise from the sample of a voice.</td><td><code>SoundCleaner</code>, to be renamed</td></tr>
+  <tr><td>Object</td><td>A live instance of a type, owned by one client.</td><td></td></tr>
+  <tr><td>Object UI</td><td>The UI that a plugin provides for a type: an object view, and later a property editor.</td><td><code>controls</code></td></tr>
+  <tr><td>Object view</td><td>The part of the object UI that shows and operates a live object.</td><td><code>body</code></td></tr>
+  <tr><td>Offer</td><td>A client’s promise to create objects of a type on request.</td><td></td></tr>
+  <tr><td>Output</td><td>A port out of an object: a state output, a stream output, an event output, and later a call output.</td><td><code>outs</code>, <code>events</code></td></tr>
+  <tr><td>Plugin</td><td>An installable package that extends MiXion. A plugin can have a background program, node types, object UI and a web app.</td><td></td></tr>
+  <tr><td>Port</td><td>A named connection point on an object. A port has a direction, input or output, and a kind: state, stream, event or call.</td><td></td></tr>
+  <tr><td>Port type</td><td>What an input or an output can carry: a value type or a stream type.</td><td></td></tr>
+  <tr><td>Property editor</td><td>The UI where the settings of an object are edited. MiXion has a standard one, and a plugin will be able to provide its own.</td><td></td></tr>
+  <tr><td>Question</td><td>What a harness adds to the session when it needs information from a person (human-in-the-loop).</td><td><code>requests</code>, to be renamed</td></tr>
+  <tr><td>Scene</td><td>A saved combination of settings for a group of objects.</td><td></td></tr>
+  <tr><td>Script</td><td>A node type, written in the flow editor, that runs for as long as its node, and can remember, wait and react.</td><td></td></tr>
+  <tr><td>Session</td><td>An object that stores the messages, the tool calls and the other entries of the work with an agent, so that the work can continue later. A session is only a log.</td><td></td></tr>
+  <tr><td>Session manager</td><td>The object that owns the sessions. It creates them, adds entries to them, lists them, and removes the old ones.</td><td></td></tr>
+  <tr><td>Setting</td><td>An input that a person usually fills in, and that is seldom linked.</td><td></td></tr>
+  <tr><td>Shared value</td><td>An object with one value that flows, dashboards and harnesses can share.</td><td></td></tr>
+  <tr><td>Skill</td><td>A text, perhaps with programs, that the model reads when a task needs it.</td><td></td></tr>
+  <tr><td>Speech to text</td><td>A node type that receives audio, and sends an event with the text.</td><td></td></tr>
+  <tr><td>Speech-to-text model</td><td>An object that converts speech to text, used by Speech to text.</td><td></td></tr>
+  <tr><td>Stale</td><td>A flag on a state, which tells that the value is the last known one and may no longer be correct.</td><td></td></tr>
+  <tr><td>State</td><td>What an input or an output holds: a value that stays until the value is replaced. The state of an object is all of these values together.</td><td></td></tr>
+  <tr><td>Status</td><td>A state output that tells the operational condition of an object as one of a few words, such as <code>idle</code> or <code>error</code>.</td><td><code>state</code> in some types, to be renamed</td></tr>
+  <tr><td>Stream</td><td>A continuous sequence of values that are not kept.</td><td></td></tr>
+  <tr><td>Tag</td><td>A word that belongs to a type. Most tags are for searching. Four tags are reserved, and affect what MiXion does.</td><td></td></tr>
+  <tr><td>Text to speech</td><td>A node type that receives text, and delivers audio.</td><td></td></tr>
+  <tr><td>Text-to-speech model</td><td>An object that converts text to speech, used by Text to speech.</td><td></td></tr>
+  <tr><td>Tool</td><td>A named action that the model can request, such as the call input of an object.</td><td></td></tr>
+  <tr><td>Tool call</td><td>One request from the model to use a tool, with arguments. The harness performs it.</td><td></td></tr>
+  <tr><td>Turn</td><td>The work of a harness from a message until the answer is complete.</td><td></td></tr>
+  <tr><td>Type</td><td>A named and versioned definition of what an object can do, such as <code>Lamp@1</code>.</td><td></td></tr>
+  <tr><td>Value</td><td>The content of a state, an event or a stream, such as <code>21.5</code>, a whole JSON object or a frame.</td><td></td></tr>
+  <tr><td>Video player</td><td>A node type that shows video in the browser and plays its audio.</td><td><code>video.Screen</code>, to be renamed</td></tr>
+  <tr><td>Video source</td><td>An object with a video output, such as a camera.</td><td><code>VideoSource</code>, to be added</td></tr>
+  <tr><td>Voice</td><td>An object that defines how speech sounds.</td><td></td></tr>
+</table></div>
+<p class="dim">Hub, Host, History, Recorder and User keep their current definitions.</p>
+</main>
+</body>
+</html>
