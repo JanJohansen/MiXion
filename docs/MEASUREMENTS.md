@@ -55,10 +55,10 @@ The skill now tells about both, and the node Delay about the first. After that, 
 |---|---|---|
 | flow `washing-machine` | 3 | 4 |
 
-- **A script that forgets `.value` does nothing, and no error is reported.** Two of the three wrong flows after step 5 had a script that compared an input itself with a number, such as `ins.power < 5` instead of `ins.power.value < 5`. The comparison is always false. What could be done is in [PLAN.md](PLAN.md), under Flows.
+- **A script that forgot `.value` did nothing, and no error was reported.** Two of the three wrong flows after step 5 had a script that compared an input itself with a number, such as `ins.power < 5` instead of `ins.power.value < 5`. The comparison was always false. Since then, this is an error of the node, which `flow_deploy` also tells the model (DESIGN 11.4). The sentence has not been measured again.
 - **The third wrong flow used a Delay,** which also passes on a drop in power that only lasts a minute. The power had to stay low for two minutes.
 
-**The browser tests `real-pi` and `skills` were read after step 5,** since they only fail if they cannot go on. All answers in `skills` were right. `real-pi` was run twice with a context of 32,768 tokens. All ten messages were answered in the second run. In the first run, the session became larger than the context while Pi made a tool for itself. That turn ended with "Done.", and the three messages after it failed. The code that causes this is older than step 5. What could be done is in [PLAN.md](PLAN.md), under Agents.
+**The browser tests `real-pi` and `skills` were read after step 5,** since they only fail if they cannot go on. All answers in `skills` were right. `real-pi` was run twice with a context of 32,768 tokens. All ten messages were answered in the second run. In the first run, the session became larger than the context while Pi made a tool for itself. That turn ended with "Done.", and the three messages after it failed. The code that caused this was older than step 5. It was corrected on the same day (DESIGN 14.9), and tested with a pretended model that gives the same error as Seppia.
 
 ## Models on the graphics card
 

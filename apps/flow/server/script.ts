@@ -77,6 +77,7 @@ export function runScript(
     ins: handles(ins!, (name) => {
       const port = node.port(`ins.${name}`);
       return {
+        ...notAValue(`ins.${name}`),
         get value() {
           return copy(port.value);
         },
@@ -90,6 +91,7 @@ export function runScript(
     outs: handles(outs!, (name) => {
       const port = node.port(`outs.${name}`);
       return {
+        ...notAValue(`outs.${name}`),
         get value() {
           return copy(port.value);
         },
@@ -123,6 +125,13 @@ export function runScript(
     report(null);
   };
 }
+
+/** Without this, `ins.power < 5` would always be false, and nobody would be told. */
+const notAValue = (path: string) => ({
+  [Symbol.toPrimitive](): never {
+    throw new Error(`${path} is a port and not its value. Write ${path}.value`);
+  },
+});
 
 function handles<T>(ports: object, handleFor: (name: string) => T): Record<string, T> {
   return Object.fromEntries(Object.keys(ports).map((name) => [name, handleFor(name)]));

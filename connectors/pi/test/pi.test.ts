@@ -318,6 +318,46 @@ test("a long session is made shorter, and the session tells which entries the su
   expect(new Set(read.map(({ id }) => id)).size).toBe(read.length);
 });
 
+/** As Seppia says it. */
+const FULL = "prompt has 32936 tokens; the model context is 32768";
+
+test.each([8000, 0])("a session that has become larger than the context goes on, with a context of %d", async (context) => {
+  // Fewer tokens than there are, so that Pi does not notice it by itself.
+  const long = { text: "word ".repeat(12_000), input: 100 };
+  const { open, ask, url, entries, requests } = setUp([long, long, { error: FULL }, ...Array(4).fill({ text: "In short: tea" })]);
+  const model = { url, format: "openai" as const, name: "small", context, images: true, thinking: [], token: "secret" };
+  const session = open();
+  await ask(session, "one", {}, { model });
+  await ask(session, "two", {}, { model });
+  expect(await ask(session, "three", {}, { model })).toContain("tea");
+  expect(entries.some(({ summary }) => summary)).toBeTrue();
+  const size = (request: object) => JSON.stringify(request).length;
+  expect(size(requests.at(-1))).toBeLessThan(size(requests[2]) * 0.6);
+});
+
+test("a session that cannot be made shorter ends the turn with the error", async () => {
+  const long = { text: "word ".repeat(12_000), input: 100 };
+  const { open, ask, url, requests } = setUp([long, long, { error: FULL }, ...Array(8).fill({ error: FULL })]);
+  const model = { url, format: "openai" as const, name: "small", context: 8000, images: true, thinking: [], token: "secret" };
+  const session = open();
+  await ask(session, "one", {}, { model });
+  await ask(session, "two", {}, { model });
+  await expect(ask(session, "three", {}, { model })).rejects.toThrow("prompt has 32936 tokens");
+  expect(requests.length).toBeGreaterThan(3);
+});
+
+test("an error after the session was made shorter ends the turn with that error", async () => {
+  const long = { text: "word ".repeat(12_000), input: 100 };
+  const summary = { text: "In short: tea" };
+  const { open, ask, url, entries } = setUp([long, long, { error: FULL }, summary, summary, { error: "The model is broken" }]);
+  const model = { url, format: "openai" as const, name: "small", context: 8000, images: true, thinking: [], token: "secret" };
+  const session = open();
+  await ask(session, "one", {}, { model });
+  await ask(session, "two", {}, { model });
+  await expect(ask(session, "three", {}, { model })).rejects.toThrow("The model is broken");
+  expect(entries.some(({ summary }) => summary)).toBeTrue();
+});
+
 const TOOL = `import { Type } from "typebox";
 export default function (pi) {
   pi.registerTool({

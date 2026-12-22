@@ -142,6 +142,19 @@ test("what goes wrong in a script is a problem of its node", async () => {
   expect(setup.warnings).toEqual([]);
 });
 
+test.each([
+  ["ins.ms < 5", "ins.ms"],
+  ["ins.ms * 1000", "ins.ms"],
+  ["`${ins.motion}`", "ins.motion"],
+  ["outs.ticks + 1", "outs.ticks"],
+])("%s in a script is an error that tells about value", async (code, port) => {
+  const { setup, save } = await start();
+  const flow = await setup.newFlow("hall", flowWith(await save({ code })));
+  await flow.calls.deploy();
+  const text = `The code failed: ${port} is a port and not its value. Write ${port}.value`;
+  await until(async () => (await problemsOf(flow))["nodes.light"] === text, "the problem");
+});
+
 test("a loop that waits ends when the node has gone", async () => {
   const { setup, save, node } = await start();
   const type = await save({

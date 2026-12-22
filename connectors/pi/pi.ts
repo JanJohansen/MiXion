@@ -22,6 +22,7 @@ import { configState, isInside, problemsIn, skillState } from "./config";
 import { dialogs } from "./dialogs";
 import { describeUse, guard } from "./guard";
 import { PI, readForPi, withNames } from "./log";
+import { tellOverflow } from "./overflow";
 import { promptFor } from "./prompt";
 
 const PROVIDER = "mixion";
@@ -47,6 +48,8 @@ export function pi(options: PiOptions): HarnessProgram {
 
 /** "plugin-chat/new-1" must be one folder, also on Windows. */
 const folderName = (agent: string) => agent.replace(/[^\w.-]+/g, "_").replace(/^\.+/, "_") || "none";
+
+type AssistantMessage = Extract<AgentSession["messages"][number], { role: "assistant" }>;
 
 interface Opened {
   session: AgentSession;
@@ -89,15 +92,16 @@ class PiWork implements Work {
     const stop = () => void session.abort();
     signal.addEventListener("abort", stop, { once: true });
     const reporter = new Reporter(answer, turn.access.tools);
+    // Not found by its place in the messages, since compaction removes some of them during a turn.
+    let last: AssistantMessage | undefined;
     const unsubscribe = session.subscribe((event) => {
       reporter.receive(event);
+      if (event.type === "message_end" && event.message.role === "assistant") last = event.message;
       if (event.type === "message_end" || event.type === "compaction_end") this.#save(opened, turn);
     });
     try {
-      const before = session.messages.length;
       const images = pictures.map(({ type, data }) => ({ type: "image" as const, data, mimeType: type }));
       await session.prompt(text, { source: "rpc", ...(images.length > 0 && { images }) });
-      const last = session.messages.slice(before).findLast((message) => message.role === "assistant");
       if (last?.stopReason === "error") throw new Error(last.errorMessage || "The model failed");
       if (last?.stopReason === "length") throw new Error("The answer became too long for the model");
       // A command from an extension may do its work without the model.
@@ -150,7 +154,7 @@ class PiWork implements Work {
     runtime.registerProvider(PROVIDER, providerFor(turn));
     await session.setModel(runtime.getModel(PROVIDER, model.name)!);
     session.setThinkingLevel(levelFor(turn.thinking));
-    if (model.context > 0) limitCompaction(settings, model.context);
+    limitCompaction(settings, model.context || UNKNOWN_CONTEXT);
     return opened;
   }
 
@@ -190,6 +194,7 @@ class PiWork implements Work {
       extensionFactories: [
         ...(hasOwnTools ? [createCodemodeExtension({ mode: "on" }), createToolSearchExtension(), createMcpExtension()] : []),
         guard({ cwd, config, skills, free: [...ours, CHECK], turn: () => this.#turn }),
+        tellOverflow,
       ],
       ...promptFor({ definition, config, cwd, hasOwnTools, hasHouse: ours.some((name) => name.startsWith("mixion_")), makesFlows: ours.includes("flow_draft") }),
       // Those that another Pi on this machine uses are not for the house.

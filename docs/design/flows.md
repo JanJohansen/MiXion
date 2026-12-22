@@ -142,6 +142,7 @@ calls.fade.handle(({ level, seconds }) => events.fading.emit({ level, seconds })
 ```
 
 - The code has `ins`, `outs`, `events` and `calls`, which work as in the SDK. `setTimeout` and `setInterval` belong to the node, and `onStop` is told when it ends. After that, using a port fails, which also ends a loop that waits.
+- The value of a state is read with `value`, such as `ins.power.value`. Calculating or comparing with the port itself, such as `ins.power < 5`, is an error that says so. Without the error, the comparison would always be false. `===` and `if (ins.motion)` cannot be noticed, since JavaScript does not ask the port for a value there.
 - Names start with a capital letter. A function and a script cannot have the same name.
 - A new one is placed in the open flow at once.
 - Calls and events can have any number of named values.
