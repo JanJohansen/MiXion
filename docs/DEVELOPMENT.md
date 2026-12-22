@@ -6,23 +6,23 @@
 
 ```
 mixion/
-├── packages/          never depend on apps, operators or connectors
+├── packages/          never depend on apps, node-types or connectors
 │   ├── core/          types, matching, objects, updates, links, permissions; no I/O
 │   ├── sdk/           createHub(), WebSocket client, reconnect
 │   ├── hub/           Bun server, SQLite, gateway
 │   ├── host/          installs and runs plugins, serves web apps, certificates, backup
 │   ├── ui/            Vue components that the web apps share
 │   ├── agent/         what all harnesses have in common
-│   ├── speech/        what all models for speech have in common
+│   ├── speech/        what all audio models have in common
 │   └── protocol-tests/  test cases as JSON, for clients in any language
 ├── apps/              each in plugin format, most with `server/` and `web/`
 │   ├── home/          the page around all web apps, with administration and settings
 │   ├── explorer/  flow/  dashboard/  recorder/  audio/
-│   ├── chat/          conversations, agents and the session manager
+│   ├── chat/          sessions, agents and the session manager
 │   └── basic/         the smallest harness, without tools
-├── operators/         nodes for flows: ai, graph, logic, math, time, video
+├── node-types/        nodes for flows: ai, graph, logic, math, time, video
 ├── connectors/        other systems, models and harnesses
-├── templates/plugin/  example with server, web and operators
+├── templates/plugin/  example with server, web and node types
 ├── plugins/           ignored by Git: plugins from other repositories
 ├── examples/          objects to look at, a demo page, and flows to import
 ├── scripts/           checks, measurements and browser tests
@@ -49,9 +49,9 @@ Tools: Bun, `bun test`, TypeScript in strict mode, and Vue 3 with Vite for the w
 - **Hooks in a file that tests share only work in the first file that uses it,** when `bun test` runs without `--parallel`. So `afterEach(cleanUp)` is written in each test file.
 - **Run browser tests with `node scripts/agentScripts/run.mjs <names>`.** It makes a copy of the repository, since the test would otherwise build the web apps that the MiXion in use is showing. It runs them one after the other on 6 threads. Do not run the full check at the same time. See the [README](../scripts/agentScripts/README.md).
 - **Windows may remove old files from that copy,** so `copy.mjs` installs everything again when some are missing.
-- **A browser test must choose its pretended model server by name.** LM Studio is found by itself, and a question to it loads a real model.
-- **`voice.mjs` needs models for speech.** Without `SPEECH_MODELS` it installs them, about 880 MB. Its part `voices` needs `VOICE_SAMPLE`, of at most 12 seconds. Pocket by Kyutai is only tried if `KYUTAI` tells where its files are, and OmniVoice if `OMNIVOICE` tells where a Python that has it is.
-- **A call has at most 1 MB,** which a test with a short sound does not show. Larger things are sent in parts or as a stream.
+- **A browser test must choose its pretended model provider by name.** LM Studio is found by itself, and a question to it loads a real model.
+- **`voice.mjs` needs audio models.** Without `SPEECH_MODELS` it installs them, about 880 MB. Its part `voices` needs `VOICE_SAMPLE`, of at most 12 seconds. Pocket by Kyutai is only tried if `KYUTAI` tells where its files are, and OmniVoice if `OMNIVOICE` tells where a Python that has it is.
+- **A call has at most 1 MB,** which a test with a short recording does not show. Larger values are sent in parts or as a stream.
 
 ## Web apps
 
@@ -61,7 +61,7 @@ Tools: Bun, `bun test`, TypeScript in strict mode, and Vue 3 with Vite for the w
 - **A press outside a round corner does not reach the element,** although it is inside its square. The corner that changes the size of a tile is therefore square, and only drawn round.
 - **Something in a hidden part of a page is not there for a browser test.** Plugins in Administration are closed when the page is loaded again, so a test must open the line before it looks for settings, as `models.mjs` does.
 
-## Pi and model servers
+## Pi and model providers
 
 - **An update of Pi is a change of its version** in [package.json](../connectors/pi/package.json), and its tests use the real Pi.
 - **Pi reads `AGENTS.md` and `CLAUDE.md` in all folders above the one it works in.** The connector leaves out those above an agent's own folder, or it would get the instructions for this repository.
@@ -71,9 +71,9 @@ Tools: Bun, `bun test`, TypeScript in strict mode, and Vue 3 with Vite for the w
 
 ## Looking into a tablet
 
-- **A page in Chrome on Android can be debugged by USB,** with `adb forward tcp:9333 localabstract:chrome_devtools_remote` and then `http://127.0.0.1:9333/json/list`. `adb` needs `-s <serial>` if an emulator runs too. `adb shell dumpsys audio` tells when Chrome opened its outputs for sound, and when the microphone was on.
-- **Look at whether sound arrives before the speaker is suspected.** On 2026-12-19 a voice that stopped on a tablet had an output that ran all the time, and 79 seconds of sound came in 113. A later answer of 14 minutes had no gap.
-- **An app frame and the page around it have a speaker each,** so "Play a sound" in Settings tells nothing about the voice in Chat.
+- **A page in Chrome on Android can be debugged by USB,** with `adb forward tcp:9333 localabstract:chrome_devtools_remote` and then `http://127.0.0.1:9333/json/list`. `adb` needs `-s <serial>` if an emulator runs too. `adb shell dumpsys audio` tells when Chrome opened its audio outputs, and when the microphone was on.
+- **Look at whether audio arrives before the speaker is suspected.** On 2026-12-19 a voice that stopped on a tablet had an output that ran all the time, and 79 seconds of audio came in 113. A later answer of 14 minutes had no gap.
+- **An app frame and the page around it have a speaker each,** so "Test the speaker" in Settings tells nothing about the voice in Chat.
 
 ## Certificates
 

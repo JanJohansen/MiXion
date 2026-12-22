@@ -12,14 +12,14 @@ MiXion connects the devices at home, so that you can see and control them in a b
 | Plugin | What it gives |
 |---|---|
 | Home Assistant | the lamps, sensors and other devices that Home Assistant has |
-| Cameras | video and sound straight from cameras |
-| Seppia, or Model servers | the AI models that agents use, on this computer or somewhere else |
-| Pi | agents that can do things, and not only answer |
+| Cameras | video and audio straight from cameras |
+| Seppia, or Model providers | the AI models that agents use, on this computer or somewhere else |
+| Pi | agents that can use tools, and not only answer |
 | Speech on the processor | talking with agents |
 
 [MODELS.md](MODELS.md) tells how to choose models for agents and for speech.
 
-Another browser must be approved in Administration, under **Devices**. The profile **User** can use everything, but not change dashboards, flows or agents. **Developer** can change them too. To let tablets and phones in, press "Let other devices in" under **System**. [TABLETS.md](TABLETS.md) tells the rest.
+Another browser must be approved in Administration, under **Clients**. The profile **User** can use everything, but not change dashboards, flows or agents. **Developer** can change them too. To let tablets and phones in, press "Let other devices in" under **System**. [TABLETS.md](TABLETS.md) tells the rest.
 
 ## The apps
 
@@ -27,19 +27,19 @@ The icons are to the far left, or at the bottom on a phone.
 
 | App | What it is for |
 |---|---|
-| Explorer | all devices and other things, with their values |
+| Explorer | all objects, such as lamps and sensors, with their values |
 | Dashboards | pages with what you use every day |
 | Flows | what happens by itself |
-| Chat | conversations with agents |
+| Chat | sessions with agents |
 | Recorder | what happened earlier |
-| Audio | voices, and the models for speech |
+| Audio | voices, and the audio models |
 
-**Settings,** at the bottom left, are only for the browser that you use: light or dark, the first app, the microphone and the speaker. Ctrl+B hides the side bar. **Ctrl+K** finds an app, a device or a page in Administration by its name.
+**Settings,** at the bottom left, are only for the browser that you use: light or dark, the first app, the microphone and the speaker. Ctrl+B hides the side bar. **Ctrl+K** finds an app, an object or a page in Administration by its name.
 
 ## Make a dashboard
 
 1. In **Dashboards**, press "New dashboard" and give it a name. If there is one already, press the pencil first. "New dashboard" and the groups are then to the left.
-2. Press "Add a tile", and choose a device, a graph, or a button or a text for flows.
+2. Press "Add a tile", and choose an object, a graph, or a button or a text for flows.
 3. Drag a tile to move it, and drag its corner to change its size. Press "Done".
 
 **Scenes:** press the pencil and "New group", choose the lamps, and save. Set the lamps as you like them, open the group again, write a name such as "Evening", and press "Save as it is now". The group can be a tile too. Choose "Show each device in the tile" in the group to change its lamps one by one there, and make the tile higher if you want to see them all.
@@ -52,7 +52,7 @@ The icons are to the far left, or at the bottom on a phone.
 
 **Panels:** a tile can be "A panel with other tiles", such as one for all lamps. Drag tiles into it while you change the dashboard. Press its name to open or close it. Each browser remembers which are open.
 
-**Together with flows:** a tile can be "A button for flows" or "A text from a flow". Find the dashboard among the devices in Flows, and link it there.
+**Together with flows:** a tile can be "A button for flows" or "A text from a flow". Find the dashboard among the objects in Flows, and link it there.
 
 ## Make a flow
 
@@ -64,6 +64,13 @@ Use a computer, since flows are hard to draw on a phone.
 4. Choose a node to change its settings to the right, such as how many seconds it waits.
 5. Press **Deploy**. Nothing happens in the house before that.
 
+**What a link does** depends on the output that it begins at:
+
+- **A state** is a value that stays until it is replaced, such as a temperature. The input follows it.
+- **An event** happens once, such as a press on a button. It can make a call, such as `toggle` of a lamp, or set an input once.
+- **A stream** is audio, video or text that goes on, such as from a microphone. Nothing of it is kept.
+- **A stale value** is the last one that was known, such as when a sensor has lost its connection. The node Fallback can replace it.
+
 If no node does what you need, "New function" and "New script" let you write one.
 
 - **Folders:** drag a flow into a folder in the list. Drag the corner of a node to change its size.
@@ -74,11 +81,11 @@ If no node does what you need, "New function" and "New script" let you write one
 
 ## Let an agent help
 
-An agent is made in **Chat**, the first time that you open it, or with "New agent". It needs a model. To let it make things, the plugin Pi must be approved, and the agent needs this under "What it may do":
+An agent is made in **Chat**, the first time that you open it, or with "New agent". It needs a model. To let it make dashboards and flows, the plugin Pi must be approved, and the agent needs this under "What it may do":
 
 | To make | Choose |
 |---|---|
-| dashboards | "Read and change" at "Things in MiXion", or the one that asks before it changes something |
+| dashboards | "Read and change" at "Access rules", or the one that asks before it changes something |
 | flows and functions | the same, and "See them, and make drafts" at "Flows" |
 
 Then write what you want in Chat:
@@ -86,30 +93,30 @@ Then write what you want in Chat:
 - "Turn off the lamps in the kitchen"
 - "Help me make a dashboard for the kitchen, with the lamps and a graph of the temperature"
 - "Help me make a flow that turns on the hall lamp for two minutes when somebody walks by at night"
-- "Help me make a function node that gives the average of two temperatures"
+- "Help me make a function that gives the average of two temperatures"
 
-The agent shows a dashboard or a flow before it is used, and you answer yes or no. If it writes code, you read it and save it yourself. An agent can never do more than you may do, unless an administrator has given it permissions of its own. "Help me change this flow", to the right in Flows, begins such a conversation.
+The agent shows a dashboard or a flow before it is used, and you answer yes or no. If it writes code, you read it and save it yourself. An agent can never do more than you may do, unless an administrator has given it permissions of its own. "Help me change this flow", to the right in Flows, begins such a session.
 
 **In Chat,** there are also buttons to read all answers aloud, to send pictures, and to choose how much the model thinks. The last two are only there if the model can.
 
-**Programs outside MiXion,** such as Claude Code, can use the things in it. Approve "Outside agents (MCP)", choose "New outside agent" in Chat, and paste the text that it shows into the program. It may only read, until you give it more.
+**An MCP client** is a program outside MiXion that uses the objects in it, such as Claude Code. Approve "MCP clients", choose "New MCP client" in Chat, and paste the text that it shows into the program. It may only read, until you give it more.
 
 ## Talk with MiXion
 
-Install the models for speech first, see [MODELS.md](MODELS.md).
+Install the audio models first, see [MODELS.md](MODELS.md).
 
 1. In **Settings**, choose "Use the microphone and the speaker of this browser". On other devices, this needs the certificate in [TABLETS.md](TABLETS.md).
 2. **Hold the microphone** among the icons while you speak, and release it. The answer is shown and read aloud.
 
 - A short press shows the latest answer again.
-- "New conversation" begins a new one. This also happens by itself after 10 minutes.
-- "Be silent" stops the voice, and "Open in Chat" shows the whole conversation.
+- "New session" begins a new one. This also happens by itself after 10 minutes.
+- "Be silent" stops the voice, and "Open in Chat" shows the whole session.
 - A dashboard can have a tile that does the same. Choose an agent as what the tile shows.
-- **In Flows,** a browser is among the devices while MiXion is open in it, and after this has been turned on. Another address of MiXion, such as `localhost` instead of a name, counts as another browser.
+- **In Flows,** a browser is among the objects while MiXion is open in it, and after this has been turned on. Another address of MiXion, such as `localhost` instead of a name, counts as another browser.
 
 ## Good to know
 
 - **Take a backup** with `bun mixion backup`. `bun mixion restore <folder>` puts it back.
 - **If the browser of the administrator is lost,** stop MiXion, and run `bun mixion start --setup` for a new code.
-- **If an agent does not answer,** see in Administration that Pi and the model server are approved and run.
-- **Conversations are removed** after 30 days without use. Choose "Keep" in those that you want to keep, or change it under "Clean up" in Chat.
+- **If an agent does not answer,** see in Administration that Pi and the model provider are approved and run.
+- **Sessions are removed** after 30 days without use. Choose "Keep" in those that you want to keep, or change it under "Clean up" in Chat.

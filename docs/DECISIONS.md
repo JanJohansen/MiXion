@@ -150,3 +150,35 @@ The terms, with definitions and drawings in [OVERVIEW.md](OVERVIEW.md). [REFACTO
 - **The types keep version 1 when their ports are renamed,** since all stored data is converted at once and nobody else has made plugins yet.
 - **`SpeechModel@1` becomes `AudioModel@1`,** the parent type of the models for speech and of noise suppression models. The class `Session` in `packages/core` keeps its name.
 - **The refactoring includes all tests and documents,** in the order of [REFACTORING.md](REFACTORING.md).
+
+### The terms before and after
+
+What was written before 2026-12-22 has the earlier terms, also in `archive/`. `bun run check:terms` finds the earlier terms where they are not used any more.
+
+| Before | Now |
+|---|---|
+| device, for a program or a browser that is connected | client |
+| `Devices@1`, `hub/devices` | `Clients@1`, `hub/clients` |
+| the permission `control` | `use` |
+| operator, function block | node type, or node for one that is in a flow |
+| `operators`, `defineOperator`, the folder `operators/` | `nodeTypes`, `defineNodeType`, `node-types/` |
+| `kinds` of `Flows@1` | `nodeTypes` |
+| outside agent, `OutsideAgent@1` | MCP client, `McpClient@1` |
+| the input `tools` of an agent or an MCP client | `accessRules` |
+| the input `model` of an agent | `languageModel` |
+| conversation, chat | session |
+| model server | model provider |
+| "Ask an agent", "Tool for agents" | `AskAgent`, `Tool` |
+| in, out, in texts | input, output. The code keeps `ins` and `outs` |
+| the output `state`, for how an object works | `status` |
+| the output `problem`, and `problems` of a flow | `error`, and `errors` of a flow |
+| the status values `failed` and `problem` | `error` |
+| old value | stale |
+| sound | audio |
+| piece of a stream | frame |
+| `SpeechModel@1`, `SoundCleaner@1` | `AudioModel@1`, `NoiseSuppressionModel@1` |
+| models for speech | audio models |
+| the events `began` and `heard` of Speech to text | `speechStarted` and `transcribed` |
+| Screen, `video.Screen@1` | Video player, `video.VideoPlayer@1` |
+
+The ports of `Session@1`, such as `state` and `problem`, keep their names until step 5 of [REFACTORING.md](REFACTORING.md).

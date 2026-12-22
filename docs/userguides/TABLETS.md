@@ -20,8 +20,8 @@ From then on, other devices at home can reach MiXion. Each browser must still be
 2. Download the file, and install it as the page says. On Android this is in Settings: search for "CA certificate". The device needs a screen lock.
 3. **Compare the fingerprint** on the tablet with the one under System, on the computer itself. If they are not the same, remove the certificate again.
 4. Close the browser completely, and open `https://<address>:7401`. There must be no warning. If MiXion was open while the file was installed, its connection can be broken for a moment, and an answer that is being read aloud then stops.
-5. Approve the tablet in Administration, under **Devices**. The profile **User** can use everything, but not change dashboards, flows or agents.
-6. **Turn on the microphone and the speaker** in MiXion, in **Settings** on the tablet. Give it a name, such as "Tablet in the kitchen", allow the microphone when the browser asks, and press "Play a sound". Then hold the microphone among the icons and ask something.
+5. Approve the tablet in Administration, under **Clients**. The profile **User** can use everything, but not change dashboards, flows or agents.
+6. **Turn on the microphone and the speaker** in MiXion, in **Settings** on the tablet. Give it a name, such as "Tablet in the kitchen", allow the microphone when the browser asks, and press "Test the speaker". Then hold the microphone among the icons and ask something.
 7. **To have MiXion as an app,** without the address bar, choose "Install" or "Add to home screen" in the menu of Chrome. Choose light or dark in **Settings** before that, since the bar at the bottom keeps the colour it was installed with. It is approved already. Google makes the package for Android, and is then told the address of MiXion at home. Choose "Create shortcut" if you do not want that.
 8. If the tablet has a kiosk browser, try the same address there.
 
@@ -31,7 +31,7 @@ From then on, other devices at home can reach MiXion. Each browser must still be
 - **System says that the computer no longer has the address.** Press "Change the addresses", and use those that were found. The tablets keep their file, but must open the new address, and be approved again there.
 - **The kiosk browser still warns.** Some apps that show web pages do not use certificates that a person has installed. Look for a setting about certificates in the app. Otherwise a certificate from Let's Encrypt is needed, see [LETSENCRYPT.md](LETSENCRYPT.md).
 - **Firefox on Android** does not use the file either, unless a setting says so.
-- **The tablet is silent after it has been started,** until somebody touches the page. All browsers do that. A kiosk browser may have a setting that lets pages play sound by themselves.
+- **The tablet is silent after it has been started,** until somebody touches the page. All browsers do that. A kiosk browser may have a setting that lets pages play audio by themselves.
 - **The voice stops for moments, or in the middle of an answer.** The speech may be made too slowly, such as when OmniVoice and a large model for agents share a graphics card. Turn OmniVoice off in Audio and try again, see [MODELS.md](MODELS.md).
 
 ## Good to know

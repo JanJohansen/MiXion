@@ -28,6 +28,8 @@ agree on a change to the document first. Do not quietly build something else.
 - `bun run check:types`: TypeScript
 - `bun run check:vue`: TypeScript in Vue components
 - `bun run check:boundaries`: which folders may depend on which
+- `bun run check:terms`: finds terms that MiXion no longer uses. If one is right where it is, add an exception with the
+  reason in `scripts/check-terms.ts`
 - `bun mixion start`: the hub, the Host and all plugins; open http://localhost:7400
 - `bun run dev`: the same, and new commits are used while it runs. With `--every-save`, each saved file is
   used at once
@@ -40,10 +42,12 @@ agree on a change to the document first. Do not quietly build something else.
 - `bun mixion certificate --letsencrypt <name>`: the same with a domain name, without a file. Only the user can run it,
   since it needs their name and router, and accepts terms
 - `bun mixion backup [folder]` and `bun mixion restore <folder>`: everything that is stored
+- `bun mixion convert`: gives data from before 2026-12-22 the new names, after a backup. With `--try <backup>` it only
+  tells what it would do, and with a file it converts an exported flow (DESIGN 13.7)
 - `bun run demo`: the demo in `examples/demo`
 - `bun scripts/load-test.ts`: many clients, streams and views, with a hub of its own on port 7499
 - `bun scripts/flow-models --url http://127.0.0.1:8003/v1`: how well a model makes flows, in a pretended home. The
-  model server must run already, so ask before using one
+  model provider must run already, so ask before using one
 - `bun scripts/dashboard-models --url http://127.0.0.1:8003/v1`: the same for dashboards, with six of them
 - `node scripts/agentScripts/run.mjs <names>`: browser tests in a copy of the repository, one after the other and on
   few threads, see its README
@@ -64,7 +68,7 @@ agree on a change to the document first. Do not quietly build something else.
 
 ## Main rules
 
-- `packages/` never depends on `apps/`, `operators/` or `connectors/`.
+- `packages/` never depends on `apps/`, `node-types/` or `connectors/`.
 - `packages/core` does no I/O and runs in browsers, Bun and Node. It has no runtime dependencies.
 - The hub knows nothing about flows, lamps or Plex. Connectors and apps are ordinary clients.
 - The value types and matching rules in DESIGN 5 are fixed for version 1.

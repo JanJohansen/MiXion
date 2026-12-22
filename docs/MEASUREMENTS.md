@@ -8,7 +8,7 @@ All on one machine, with an i9-10900K and Windows, if nothing else is said. Meas
 | 300 clients, 30 streams, 200 views | no frames lost, see [DESIGN 10](design/streams.md) | `bun scripts/load-test.ts` |
 | flows that a model makes | 62 and 63 of 63 right | `bun scripts/flow-models` |
 | dashboards that a model makes | 17 of 18 right | `bun scripts/dashboard-models` |
-| from releasing the button until the first sound | 0.8 s with Pocket by Kyutai, 1.8 s with the older Pocket | `voice.mjs` |
+| from releasing the button until the first audio | 0.8 s with Pocket by Kyutai, 1.8 s with the older Pocket | `voice.mjs` |
 
 ## Models that make flows and dashboards
 
@@ -23,8 +23,8 @@ The skill now tells about both, and the node Delay about the first. After that, 
 
 **What was measured about dashboards on 2026-12-19,** with `qwen4-35b-a3b` on Seppia, and six sentences three times each (`bun scripts/dashboard-models`):
 
-- **First, 15 of 18 were right.** "A graph of the temperature" in the kitchen was wrong all three times. Twice, `mixion_find` did not find the sensor "Kitchen air" by "kitchen temperature", since only its out has that name, and the model used another room instead.
-- **`mixion_find` now also looks for the whole name of an in or an out** (DESIGN 14.7). After that, 17 of 18 were right, in about 2 seconds each. The last one also had a tile with the temperature now, which nobody had asked for.
+- **First, 15 of 18 were right.** "A graph of the temperature" in the kitchen was wrong all three times. Twice, `mixion_find` did not find the sensor "Kitchen air" by "kitchen temperature", since only its output has that name, and the model used another room instead.
+- **`mixion_find` now also looks for the whole name of an input or an output** (DESIGN 14.7). After that, 17 of 18 were right, in about 2 seconds each. The last one also had a tile with the temperature now, which nobody had asked for.
 - **Flows did not become worse by it:** 63 of 63 were right.
 
 ## Models on the graphics card
@@ -35,11 +35,11 @@ The skill now tells about both, and the node Delay about the first. After that, 
 
 ## How soon a voice begins
 
-**Where the time goes,** measured on an i9-10900K: Pocket, which also copies voices and only needs the processor, gives its first sound when nearly the whole sentence is made. That took 0.7 seconds for a short sentence and 1.6 for a long one, and more than two threads helped little. MiXion has the model from January 2026, with the library sherpa-onnx.
+**Where the time goes,** measured on an i9-10900K: Pocket, which also copies voices and only needs the processor, gives its first audio when nearly the whole sentence is made. That took 0.7 seconds for a short sentence and 1.6 for a long one, and more than two threads helped little. MiXion has the model from January 2026, with the library sherpa-onnx.
 
 **Kyutai's own program** (pocket-tts 3.3.0, for Windows and Linux) was tried on the same machine on 2026-12-17, on the processor alone and with a voice that comes with it:
 
-| Model | First sound | Faster than it is heard |
+| Model | First audio | Faster than it is heard |
 |---|---|---|
 | the older Pocket | 675 to 1580 ms | 2.7 times |
 | `english` | 88 to 104 ms | 3.3 to 3.8 times |
@@ -57,7 +57,7 @@ The skill now tells about both, and the node Delay about the first. After that, 
 | the same, with the soft sound cut out | 21 of 60 | -33 dB | |
 | cleaned with DPDFNet | 14 to 19 of 60 | -33 dB | 0.23 to 0.29 s |
 
-In a text of five pieces, it came this many times:
+In a text of five parts, it came this many times:
 
 | What is said in one go | With RNNoise | With DPDFNet |
 |---|---|---|
@@ -66,12 +66,12 @@ In a text of five pieces, it came this many times:
 | everything | 0.6 | 0 |
 
 - **The older Pocket also became better.** With five cuts of the same recording, it said 50 of 50 sentences right when DPDFNet had cleaned them, and 40 with RNNoise. Both had the 350 ms of silence.
-- **The words were as clear in all three ways,** and the first sound came after 0.6 seconds in each of them when the whole text was there already.
+- **The words were as clear in all three ways,** and the first audio came after 0.6 seconds in each of them when the whole text was there already.
 - **The text of the sample should be there for OmniVoice.** Without it, 39% of the words were wrong with this recording.
 
 **Models for removing noise, compared on 2026-12-18.** Breaths, mouth sounds, clicks, hum and a faint voice were put between the words of 12 recordings, 30 dB under the speech. Then Pocket copied voices from some of them.
 
-| Model | Size, licence | Between words in a copied voice, against RNNoise | Change of clean speech, 0 to 8 kHz | Work for 1 second of sound, 4 threads |
+| Model | Size, licence | Between words in a copied voice, against RNNoise | Change of clean speech, 0 to 8 kHz | Work for 1 second of audio, 4 threads |
 |---|---|---|---|---|
 | RNNoise | in the page | | 2.2 dB | 0.2 s, 1 thread |
 | DPDFNet, large, 48 kHz | 15 MB, Apache-2.0 | 1.3 dB louder, ± 3.0 | 1.0 dB | 0.5 s |
@@ -86,7 +86,7 @@ In a text of five pieces, it came this many times:
 
 ## Harnesses made by others
 
-Pi, GitHub Copilot and Claude were tried before anything was built. All three use the model server they are given, use our tools, and wait 100 seconds for a person. The table is in [archive/AI.md](archive/AI.md), section 2, and the scripts are in [scripts/trials](../scripts/trials/README.md).
+Pi, GitHub Copilot and Claude were tried before anything was built. All three use the model provider they are given, use our tools, and wait 100 seconds for a person. The table is in [archive/AI.md](archive/AI.md), section 2, and the scripts are in [scripts/trials](../scripts/trials/README.md).
 
 - **An agent that lacks a tool may pretend.** Without our tools, Qwen wrote a file called `lamps.json`, and answered that the lamp was on. An answer therefore never begins without the tools.
 - **Models send values of the wrong type,** such as `"True"` instead of `true`. What is clear is converted.
@@ -95,4 +95,4 @@ Pi, GitHub Copilot and Claude were tried before anything was built. All three us
 
 - **Agents could deploy flows without asking** until 2026-12-18, although the design said never, since a flow is an ordinary object. So try what an agent must not do, also through the general tools.
 - **The Recorder could show a gap that was not there,** which a test that sometimes failed had told about. Look into such a test, and do not only run it again.
-- **Two voices read the same answer** when a conversation was opened in Chat. What only one may do in a browser must be agreed on between its pages.
+- **Two voices read the same answer** when a session was opened in Chat. What only one may do in a browser must be agreed on between its pages.

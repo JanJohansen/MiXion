@@ -10,13 +10,13 @@ The steps, with what each should do and how it was tested, are in [archive/STEPS
 |---|---|---|---|
 | 0 to 2 | the repository, types, objects in one process | 4 to 9 | names, a review of the API |
 | 3, 4 | the hub, the network, the Host, the Explorer | 13, 14.1 to 14.3 | |
-| 5 | devices, permissions, certificates | 12 | a kiosk browser |
+| 5 | clients, permissions, certificates | 12 | a kiosk browser |
 | 6, 6b, 6c | flows, functions, scripts, versions, files to share | 11 | |
 | 7 | Energinet, Home Assistant, administration | 14.2 to 14.5 | |
 | 8 | the Recorder, backup | 6.5, 13.6 | |
 | 9A | chat with AI models, Pi, MCP | 14.6 to 14.10 | |
 | 9B | streams | 10, 13.3 | |
-| 10 | sound and voice | 14.11 to 14.14 | two tasks |
+| 10 | audio and voice | 14.11 to 14.14 | two tasks |
 | 11 | video from cameras | 14.15 | the large stream |
 | 11B | flows and nodes that an agent makes | 11.10 | |
 | 11C | the new look | 11.2, 14.2, 14.18 | |
@@ -29,7 +29,7 @@ The steps, with what each should do and how it was tested, are in [archive/STEPS
 - **The real Let's Encrypt,** and the steps for UniFi in its guide. Only a pretended authority has been used
 - **Dashboards** with real lamps, and one made by a real model in a browser
 - **A picture** to a real language model from Chat, and how much such a model thinks
-- **Agents and conversations as nodes** with a real model, and "Ask an agent" and "Tool for agents" too
+- **Agents and sessions as nodes** with a real model, and `AskAgent` and `ai.Tool` too
 - **MCP** with Claude Code or a real model
 - **OpenRouter** with a key, chatting through Ollama, logins, and Linux
 - **The guide,** followed from the start by somebody else
@@ -39,7 +39,7 @@ The steps, with what each should do and how it was tested, are in [archive/STEPS
 - **Names** (step 0): register the npm scope `@mixion`, the GitHub organisation `mixion-dev` and the domain `mixion.dev`. All were free on 2026-12-13. Search the EU and Danish registers for "MiXion" before it is published or sold
 - **A licence for MiXion.** Then check FAAD2 in the connector Cameras, which is GPL-2.0, OmniVoice, which may not be used commercially, and the other parts
 - **A review of the API** (step 2), before others make plugins
-- **Voice** (step 10): copy a voice with Pocket by Kyutai, which needs a token from an account that has accepted the terms. Compare how the models sound. Cut a sound before the first word from what a model says
+- **Voice** (step 10): copy a voice with Pocket by Kyutai, which needs a token from an account that has accepted the terms. Compare how the models sound. Cut a noise before the first word from what a model says
 - **Cameras** (step 11): the large stream as a higher quality, when the small one is not good enough, and a choice between them
 - **Time of day:** sunrise and sunset
 
@@ -74,16 +74,16 @@ If port 80 should not be open, there are other ways to a certificate, also for `
 
 ### MiXion on a server with Docker
 
-MiXion has only been tried on Windows. What needs the graphics card must stay where the card is: model servers are reached by their address, but OmniVoice and starting Seppia expect the same machine as MiXion.
+MiXion has only been tried on Windows. What needs the graphics card must stay where the card is: model providers are reached by their address, but OmniVoice and starting Seppia expect the same machine as MiXion.
 
 ### Users and groups
 
-Today a browser is approved as a device, with a profile. DESIGN 12.4 has prepared for users, and this needs a design of its own before it is built, since it decides who can open a door.
+Today a browser is approved as a client, with a profile. DESIGN 12.4 has prepared for users, and this needs a design of its own before it is built, since it decides who can open a door.
 
 - **Agreed on 2026-12-18:** each person can log in, and each tablet has a user of its own. People use a password, and a short PIN to change the user on a tablet that is approved.
 - **A user belongs to groups,** such as Family, Tablets and Guests. A group has permissions, dashboards and apps, and a user has what their groups may do together.
 - **Permissions can be given for rooms** and for single objects, and not only for types. They use the same kind of rules as agents do.
-- **A device must still be approved first,** so that a stranger on the network cannot try passwords.
+- **A client must still be approved first,** so that a stranger on the network cannot try passwords.
 
 **Done when** a tablet that is logged in as a guest can use the light in the living room, and can neither see nor open a lock.
 
@@ -117,19 +117,19 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
   - If two programs register the same type with different descriptions, the hub uses the shortest (DESIGN 4.5). That rule must be looked at again, since a longer description is often the better one
 
 **Flows**
-- **One term in the UI, the documentation and the code** (agreed on 2026-12-22), since the users are technical. [REFACTORING.md](REFACTORING.md) has the names that change, and the order of this and of the other tasks here that were agreed on that day
+- The tasks here that were agreed on 2026-12-22 are carried out in the order that [REFACTORING.md](REFACTORING.md) has
 - **Port symbols** (agreed on 2026-12-22): each kind of port and link has a shape and a colour, as in [terms.html](mockups/terms.html). While a link is drawn, compatible inputs take the colour of the output, and the others fade. Later, a linked input takes the colour of its link
 - **Functions and scripts are refactored** (agreed on 2026-12-22), and need a design first:
   - "New function" and "New script" are node types in the palette, instead of two buttons. Each function or script stays a node type of its own, which is then offered in the palette
   - An interface through which the flow editor asks a plugin to create, change and remove node types from source code, such as for Python. The flow server implements it for TypeScript
   - A property editor for a type, as an optional part of a plugin's `controls` next to `body`. It is shown in the right pane of the flow editor and in the Explorer, together with the standard form for the settings that it does not handle
   - A shared code editor with IntelliSense, based on Monaco and served once by the Host. Python also needs a language server, which the plugin runs
-  - Scripts can mark their outs as stale. Today a script can see that an in is stale, but its outs look as if they were new. A function does this by itself
-- **Call outputs** (agreed on 2026-12-22): a port that calls another object and receives the result. It is linked to exactly one call. Today the result of a linked call is discarded. Tool for agents is the first user, and can then handle several uses at once. It changes the types, the link rules, the protocol, the SDK and the flow editor, so it needs a design first
+  - Scripts can mark their outputs as stale. Today a script can see that an input is stale, but its outputs look as if they were new. A function does this by itself
+- **Call outputs** (agreed on 2026-12-22): a port that calls another object and receives the result. It is linked to exactly one call. Today the result of a linked call is discarded. `ai.Tool` is the first user, and can then handle several uses at once. It changes the types, the link rules, the protocol, the SDK and the flow editor, so it needs a design first
 - Finding where an object is used: the Explorer shows the flows in which the object is represented by a node, and jumps to that node in the flow editor
 - Drawing flows on a phone. A computer needs a proper place to work first, and maybe a tablet
 - Flows as nodes in other flows, and several flows open as tabs
-- Several flow servers, with a choice of where a flow runs. An ESP32 could be a small one, with the operators in its firmware
+- Several flow servers, with a choice of where a flow runs. An ESP32 could be a small one, with the node types in its firmware
 - Each flow in a process of its own, with its own key
 - Loop detection: stop code that never ends, and find links that go in a circle through devices or several flows. Today, only a loop in one flow is found
 
@@ -137,7 +137,7 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 - **A session is only data, and a harness is an object** (agreed on 2026-12-22), and needs a design first. A harness is instantiated for one session, and has the calls, the streams, the events and the status that a session has today. The session manager owns the sessions. The model, and the points that the design must answer, are under "AI agents" in [terms.html](mockups/terms.html)
 - **The call input of any object can be a tool** (agreed on 2026-12-22), and is designed together with the harness. An access rule can name single ports, and a call that is named becomes a tool of its own. Other objects are still reached through the four general tools. This needs the descriptions under Types and objects
 - Rules that several agents share, and a way to choose them by type or room in Chat. Today there is one choice for everything, and others are written in the Explorer
-- A limit on how many conversations work at the same time, for each model server, and on how many requests one question may lead to
+- A limit on how many sessions work at the same time, for each model provider, and on how many requests one question may lead to
 - Skills that are linked in a flow, other names for instructions and skills, and skills for a harness on another machine
 - An agent that makes whole plugins
 
@@ -148,10 +148,10 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 **The look**
 - A theme editor, where somebody chooses colours, first of all the yellow of lamps that are on (`--lit`)
 
-**Sound, video and phones**
+**Audio, video and phones**
 - Talking through the doorbell
 - Nodes for a microphone and a speaker that are connected to a machine, without a browser
-- A node that records sound, and recording of audio and video
+- A node that records audio, and recording of audio and video
 - Talking with MiXion from an Android phone, and from an Android watch
 - Tablets with a kiosk browser: turning the screen off and on by itself, and the sensors of the tablet as objects, perhaps with MQTT
 - `follow` for `records`, and a choice of formats and quality for streams (DESIGN 10)
@@ -174,7 +174,7 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 |---|---|
 | The type system grows too complicated | Keep the value types and matching rules in DESIGN 5 fixed for version 1 |
 | The API is awkward in practice | Review it before others make plugins |
-| Plugins and function blocks can do anything the flow server can | Administrator only, approval at installation, separate processes later |
+| Plugins, functions and scripts can do anything the flow server can | Administrator only, approval at installation, separate processes later |
 | Certificates are a nuisance on a LAN | Several ways to get one (DESIGN 12.6) |
 | Wi-Fi stalls over WebSocket | Measure, and add WebRTC if needed |
 | One hub is not fast enough | Moving the hub to Rust affects only `packages/hub` and its copy of the core. Clients stay the same |

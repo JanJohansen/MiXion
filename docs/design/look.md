@@ -98,7 +98,7 @@ Keep legacy CSS variable names (`--back`, `--panel`, `--bar`, `--text`, `--dim`,
 
 - **Without a chosen object** it shows how much there is, what was looked at last in this browser, and what is offline.
 - **Names in the list have one line,** and the whole name is shown when the mouse is on it.
-- **An object with more than 4 ports** can show only its ins, outs, events or calls. An out lights up for a moment when its value changes.
+- **An object with more than 4 ports** can show only its inputs, outputs, events or calls. An output lights up for a moment when its value changes.
 - **Links** are a table, which the search field filters.
 
 ### Dashboards (`apps/dashboard`)
@@ -110,7 +110,7 @@ Agreed on 2026-12-20. A dashboard is read from across a room, and used with a fi
 - **A slider is a bar,** which is filled up to its value. The one for the colour temperature goes from warm to cold.
 - **A value fills its tile.** Its size follows the tile and how many signs it has, so a larger tile can be read from further away.
 - **The button to talk fills its tile** until there is something to read, and is then beside it, or below on a narrow tile.
-- **A value that may not be true any more** has "Old value" beside its name, since nobody can hold a mouse over it on a tablet.
+- **A value that may not be true any more** has "Stale" beside its name, since nobody can hold a mouse over it on a tablet.
 - **A lamp that is on is yellow,** in the light look too. `--lit` is that colour and `--on-lit` is what is written on it, both in `style.css`. The others, such as the tile behind a lamp that is on, are mixed from `--lit`, so it can be changed in one place. It is only used for surfaces and never for text, since it cannot be read on white.
 - **What is on and is not a device** has the colour of its kind.
 - **What the tiles share** is in `web/style.css` of the app: `.touch` for a button with a surface, and `.plain` for one without.
@@ -132,4 +132,4 @@ Changes must keep these selectors and behaviors working for unit tests and Playw
 - **`icons.mjs`:** `TypeIcon.vue` keeps `.type-icon` and `.kind-*` classes; all `/icons/*.svg` requests return `200 OK`.
 - **Explorer & Admin tests (`apps/explorer/test/logic.test.ts`, `apps/home/test/home.test.ts`, `streams.mjs`, `camera.mjs`, `profiles.mjs`):**
   - Hash routes (`#/object/...`, `#/type/...`, `#/offer/...`, `#/link`) stay unchanged.
-  - Keep `:data-port`, `:data-ref`, `:data-device`, `:data-request`, and `:data-plugin` attributes.
+  - Keep `:data-port`, `:data-ref`, `:data-client`, `:data-request`, and `:data-plugin` attributes.

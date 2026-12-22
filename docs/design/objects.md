@@ -26,11 +26,11 @@ This is all that discovery sends:
 }
 ```
 
-- **Id:** the device's UID plus a key chosen by the owner. It is stable across restarts, and the hub can verify ownership because the first part must match the connected device. Without a key, the SDK generates a temporary one. A key may not contain spaces or `#`, since `#` separates the object from the port in a reference such as `esp32-a1b2c3/ceiling#outs.on`.
+- **Id:** the client's UID plus a key chosen by the owner. It is stable across restarts, and the hub can verify ownership because the first part must match the connected client. Without a key, the SDK generates a temporary one. A key may not contain spaces or `#`, since `#` separates the object from the port in a reference such as `esp32-a1b2c3/ceiling#outs.on`.
 - **Tags and labels:** tags belong to the type ("light"), and labels belong to the object ("kitchen").
 - **Parent:** groups objects, such as the channels of a mixer. This is how an object gets a variable number of parts, since the ports of a type are fixed.
 - **Scope:** `local` stays in the page or process, `lan` reaches the hub, `public` may pass the gateway.
-- **Internal:** left out of discovery unless the query asks for it. Used for operators inside a flow, so a search for switches does not return hundreds of them.
+- **Internal:** left out of discovery unless the query asks for it. Used for the objects that a flow has created, so a search for switches does not return hundreds of them.
 - **Created:** the object was made from an offer (7.2).
 - **Persist:** the hub saves the object (7.3).
 - **Recorded:** the ports whose history somebody keeps (6.4).
@@ -38,7 +38,7 @@ This is all that discovery sends:
 
 ### 7.2 Offers: creating objects on request
 
-Some objects do not exist until somebody needs them: a Delay operator, a chat session, a player for one Plex title. A client **offers** the types it can create:
+Some objects do not exist until somebody needs them: a Delay, a session with an agent, a player for one Plex title. A client **offers** the types it can create:
 
 ```ts
 hub.offer("time.Delay@1", { label: "Delay", category: "Time" }, node => {
@@ -46,13 +46,13 @@ hub.offer("time.Delay@1", { label: "Delay", category: "Time" }, node => {
 });
 ```
 
-Offers can be discovered, so **an editor's palette is simply the list of offers plus the list of live objects**. Operators in a plugin appear in every editor as soon as the plugin is running.
+Offers can be discovered, so **an editor's palette is simply the list of offers plus the list of live objects**. Node types in a plugin appear in every editor as soon as the plugin is running.
 
-Created objects are ordinary objects. They can be inspected, linked and monitored like any other. Their starting values are given as ins, which also serve as the node's settings. An in without a link shows an editable field.
+Created objects are ordinary objects. They can be inspected, linked and monitored like any other. Their starting values are given as inputs, which also serve as the node's settings. An input without a link shows an editable field.
 
-**Removing objects:** others can remove an object that was made from an offer, and an offline object that is still listed because of its links or history, or because it is persistent. Whoever has `admin` can remove any object that is offline. If its device shares it again, it comes back. Any other object can only be removed by its owner.
+**Removing objects:** others can remove an object that was made from an offer, and an offline object that is still listed because of its links or history, or because it is persistent. Whoever has `admin` can remove any object that is offline. If its owner shares it again, it comes back. Any other object can only be removed by its owner.
 
-Secrets such as API keys must not be ins, since others could read them. They belong in the connector's own configuration.
+Secrets such as API keys must not be inputs, since others could read them. They belong in the connector's own configuration.
 
 ### 7.3 Persistent objects
 
@@ -62,13 +62,13 @@ Some objects hold content that somebody has made, such as a flow. An object that
 const note = await hub.share("acme.Note@1", { key: "shopping", persist: true });
 ```
 
-- **Saved:** the descriptor, and the values of all ins and outs except those with `persist: false`. Streams and events are never saved. They belong in the history.
-- **When the owner returns,** it gets the saved values before others see the object. They replace its starting values. A restored out is marked stale until the owner sets it, since it may no longer be true.
+- **Saved:** the descriptor, and the values of all inputs and outputs except those with `persist: false`. Streams and events are never saved. They belong in the history.
+- **When the owner returns,** it gets the saved values before others see the object. They replace its starting values. A restored output is marked stale until the owner sets it, since it may no longer be true.
 - **Objects made from an offer are created again** when the owner offers the type. `offer` answers when they are back. An offer can also make everything created from it persistent.
 - **Changes are saved about once a second.** A power cut can lose the last second.
 - **Removing the object deletes what is saved.**
-- Setting an in on an offline object still fails.
-- The hub saves at most 4 MB for each object, and 1000 objects for each device. Something that changes often, such as a measurement, should have `persist: false` or be recorded instead.
+- Setting an input on an offline object still fails.
+- The hub saves at most 4 MB for each object, and 1000 objects for each client. Something that changes often, such as a measurement, should have `persist: false` or be recorded instead.
 - A hub inside a page saves nothing.
 
 ### 7.4 Another type for an object that exists
@@ -145,10 +145,10 @@ delay.remove();
 mic.outs.audio.onDemand(({ active }) => active ? start() : stop());
 mic.outs.audio.write({ sampleRate: 48_000, channels: 1, samples }, { time });   // also `start` and `end`
 
-const stop = mic.outs.audio.listen((sound, { time, seq }) => play(sound));
+const stop = mic.outs.audio.listen((frame, { time, seq }) => play(frame));
 for await (const { data } of mic.outs.audio.open({ maxLatencyMs: 200 })) play(data);
 
-speaker.ins.audio.listen(play);                            // what the in is linked to
+speaker.ins.audio.listen(play);                            // what the input is linked to
 ```
 
 `text` gives strings, `records` gives values of their type, and `audio` gives samples as an `Int16Array` with their rate and channels. `video` gives pictures as `{ format, data }`, and `bytes` gives bytes. An object whose type is not known has its streams in `object.port("outs.audio")`.
@@ -158,8 +158,8 @@ speaker.ins.audio.listen(play);                            // what the in is lin
 **When something goes wrong**
 
 - A call is delivered at most once. If the connection breaks, the caller gets an error and the SDK does **not** try again, since repeating "open the garage door" could be harmful.
-- Setting an in on an offline object fails with `offline`. It is not saved for later, so a lamp does not suddenly react to something from yesterday.
-- Work that takes a long time should not be one long call. The call returns a reference to an object that shows progress in its outs, and has a `cancel` call.
+- Setting an input on an offline object fails with `offline`. It is not saved for later, so a lamp does not suddenly react to something from yesterday.
+- Work that takes a long time should not be one long call. The call returns a reference to an object that shows progress in its outputs, and has a `cancel` call.
 
 `defineType` infers the port types in TypeScript, so known types get completion and compile-time checks. Types discovered at run time use the same handles and are checked when used.
 
@@ -167,18 +167,18 @@ speaker.ins.audio.listen(play);                            // what the in is lin
 
 | Link | What it does | How many |
 |---|---|---|
-| out → in | the in **follows** the value | one for each in, unless it is `multi` |
-| event → in | the in is **set once**, as if by hand | any number |
+| output → input | the input **follows** the value | one for each input, unless it is `multi` |
+| event → input | the input is **set once**, as if by hand | any number |
 | event → call | the call is made | any number |
 
 - The types must match as described in 5.2.
 - **Event to call:** the event's data must match the call's arguments. A call without required arguments accepts any event. Two buttons can thus be linked to the `toggle` of one lamp.
-- **Event to in:** the event's data must have exactly one field, and the type of that field must match. An in with `multi` combines values that it follows, so events cannot set it. A button without data needs a Send operator in between, which holds the value to send.
-- An event happens once and is not repeated after a restart, so the latest one wins. With several *values* for one in, the result would depend on which device answered first. That is why an in follows only one.
-- **An in keeps the value of an event.** When an event sets an in, the value of the event becomes the state of the in. The event is then over, but the in keeps the value until something else sets the in.
-- To turn a *value* into an event, use an OnChange operator.
+- **Event to input:** the event's data must have exactly one field, and the type of that field must match. An input with `multi` combines values that it follows, so events cannot set it. A button without data needs a Send in between, which holds the value to send.
+- An event happens once and is not repeated after a restart, so the latest one wins. With several *values* for one input, the result would depend on which client answered first. That is why an input follows only one.
+- **An input keeps the value of an event.** When an event sets an input, the value of the event becomes the state of the input. The event is then over, but the input keeps the value until something else sets the input.
+- To turn a *value* into an event, use an OnChange.
 - A link is stored in the hub. It stays after the client that made it has gone, and continues when an offline object returns or the hub restarts.
-- **A linked in can still be set by hand.** The lamp in a flow can be switched off in an app, and stays off until the flow sends a new value. The link shows that it is overridden.
-- Where this is not wanted, the link is made with `exclusive: true`. Setting the in directly then fails with `port_linked`, and it can have no other link.
-- The hub treats all links the same. What a device does inside itself, such as a button that also controls its own lamp, is its own business.
-- An out sends only when its value changes. The hub also limits the update rate per port.
+- **A linked input can still be set by hand.** The lamp in a flow can be switched off in an app, and stays off until the flow sends a new value. The link shows that it is overridden.
+- Where this is not wanted, the link is made with `exclusive: true`. Setting the input directly then fails with `port_linked`, and it can have no other link.
+- The hub treats all links the same. What a client does inside itself, such as a button that also controls its own lamp, is its own business.
+- An output sends only when its value changes. The hub also limits the update rate per port.

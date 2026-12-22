@@ -1,20 +1,20 @@
 ---
 name: make-a-flow
-description: How to make or change a flow in MiXion, with complete examples. Read it before the first flow_draft in a conversation.
+description: How to make or change a flow in MiXion, with complete examples. Read it before the first flow_draft in a session.
 ---
 
 # Make a flow
 
-A flow has **nodes** and **links**. A node is a device that exists, or is created by the flow from a node type. A link goes from an out or an event of one node to an in or a call of another.
+A flow has **nodes** and **links**. A node is a device that exists, or is created by the flow from a node type. A link goes from an output or an event of one node to an input or a call of another.
 
 ## Rules
 
 - **Find first.** Use `flow_nodes` with a few words, such as `motion hall`, and again for what you need between, such as `time of day` or `wait`. Never guess an id, a kind or a port.
-- **An out gives a value that goes on**, such as `motion.motion` (a boolean). Link it to an in of the same type. The in follows it.
-- **An event happens once**, such as `button.pressed`. Link it to a call, or to an in if the event has one value of the right type.
-- **An event without a value cannot set an in.** Put a `logic.Send` between: the event goes to its call `send`, its setting `value` is what to send, and its event `sent` goes to the in.
+- **An output gives a value that goes on**, such as `motion.motion` (a boolean). Link it to an input of the same type. The input follows it.
+- **An event happens once**, such as `button.pressed`. Link it to a call, or to an input if the event has one value of the right type.
+- **An event without a value cannot set an input.** Put a `logic.Send` between: the event goes to its call `send`, its setting `value` is what to send, and its event `sent` goes to the input.
 - **Some time after an event**, such as 30 seconds after a button, use `time.Timer`: the event goes to its call `start`, and its event `finished` to a `logic.Send`. Not `time.Delay`, which is for values that change: the same value a second time is no change, so it would only work once.
-- **An in takes only one link from an out.** To combine several, use `logic.Or` or `logic.And`. Their `input` takes any number of links.
+- **An input takes only one link from an output.** To combine several, use `logic.Or` or `logic.And`. Their `input` takes any number of links.
 - **Settings** are in `ins` of a node that is created. Give them their real type: `120`, not `"120"`.
 - **Two flows that need the same state**, such as "Somebody is home", use a shared value. `flow_nodes` finds those that exist, as devices.
 - If the answer has `errors`, correct them with `flow_draft` and the same `flow` id. Do not make a second flow.
@@ -127,7 +127,7 @@ Read it with `flow_read` first, and use the ids of its nodes. Only give what is 
 
 Only when no node type fits. A person reads the code and saves it, so keep it short and plain, and say what each port is for. Then use its type in `flow_draft`.
 
-A **function** computes its outs each time an in changes. It runs only when all ins that it reads have a value:
+A **function** computes its outputs each time an input changes. It runs only when all inputs that it reads have a value:
 
 ```json
 {

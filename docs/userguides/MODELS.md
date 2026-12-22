@@ -1,6 +1,6 @@
 # Models for agents and for speech
 
-An agent needs a model that answers, and to talk with it, MiXion needs models for speech. All can run on your own computer. [GUIDE.md](GUIDE.md) tells how to use them.
+An agent needs a model that answers, and to talk with it, MiXion needs audio models. All can run on your own computer. [GUIDE.md](GUIDE.md) tells how to use them.
 
 ## A model for agents
 
@@ -11,11 +11,11 @@ An agent needs a model that answers, and to talk with it, MiXion needs models fo
 
 Seppia starts when somebody asks a question, and stops when it has not been used for 30 minutes. To change that, find it in the Explorer: `on` lets it always run, and `off` keeps the graphics card free.
 
-**With LM Studio, Ollama, OpenRouter or others,** approve **Model servers**. Those on this computer are found by themselves while they run. Others are added with their address, and a key if they need one.
+**With LM Studio, Ollama, OpenRouter or others,** approve **Model providers**. Those on this computer are found by themselves while they run. Others are added with their address, and a key if they need one.
 
 **The model must fit the graphics card,** or it can be more than a hundred times slower. Chat shows the speed, and warns about this. With only the model chosen, Seppia takes all memory that is free. To leave some, set **Context** to fewer tokens.
 
-## Models for speech
+## Audio models
 
 1. Approve **Speech on the processor**. It needs no graphics card.
 2. Open **Audio**, choose "Models", and press Install.

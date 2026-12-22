@@ -12,17 +12,17 @@ What MiXion is, and how it works. This file has the purpose and the parts. The r
 | 4, 5 | how a type is written, inheritance, versions, value types, what may be linked to what | [types.md](design/types.md) |
 | 6 | values and changes, stale values, long lists, history, the Recorder | [values.md](design/values.md) |
 | 7, 8, 9 | objects, offers, persistent objects, the API of the SDK, links | [objects.md](design/objects.md) |
-| 10 | streams of text, records, sound and video | [streams.md](design/streams.md) |
-| 11.1 to 11.6, 11.9, 11.10 | flows, operators, shared values, flows that an agent makes | [flows.md](design/flows.md) |
+| 10 | streams of text, records, audio and video | [streams.md](design/streams.md) |
+| 11.1 to 11.6, 11.9, 11.10 | flows, node types, shared values, flows that an agent makes | [flows.md](design/flows.md) |
 | 11.7, 11.8 | controls on nodes, and how a plugin shows its own nodes | [controls.md](design/controls.md) |
 | 12.1 to 12.5 | identities, approval, permissions, profiles, users, the internet gateway | [permissions.md](design/permissions.md) |
 | 12.6 | certificates | [certificates.md](design/certificates.md) |
 | 13 | ports, messages between programs, errors, the hub as an object, backup | [network.md](design/network.md) |
 | 14.1 to 14.3 | plugins, the Host, the page around all apps, settings | [host.md](design/host.md) |
 | 14.4, 14.5, 14.15 | Energinet, Home Assistant, cameras | [connectors.md](design/connectors.md) |
-| 14.6, 14.8 | Seppia and other model servers | [models.md](design/models.md) |
-| 14.7, 14.9, 14.10 | agents, conversations, Pi, agents outside MiXion | [agents.md](design/agents.md) |
-| 14.11 to 14.14 | microphones, speakers, voices, models for speech | [voice.md](design/voice.md) |
+| 14.6, 14.8 | Seppia and other model providers | [models.md](design/models.md) |
+| 14.7, 14.9, 14.10 | agents, sessions, Pi, MCP clients | [agents.md](design/agents.md) |
+| 14.11 to 14.14 | microphones, speakers, voices, audio models | [voice.md](design/voice.md) |
 | 14.16, 14.17 | dashboards, groups and scenes | [dashboards.md](design/dashboards.md) |
 | 14.18 | the look, workbench tokens, density and shared UI primitives | [look.md](design/look.md) |
 
@@ -54,13 +54,13 @@ Typical systems built on it are home automation and AI agents with voice and ima
 | **Apps** | Explorer, flow server with editor, Recorder, dashboards |
 | **Host** | Installs and starts connectors and apps, and serves their web pages (section 14) |
 
-**To the hub, connectors and apps are ordinary clients.** They use the same protocol and the same permissions as any device. They can be written in any language, run on any machine, and fail without taking the hub down. The hub knows nothing about flows, lamps or Plex.
+**To the hub, connectors and apps are ordinary clients.** They use the same protocol and the same permissions as any other client. They can be written in any language, run on any machine, and fail without taking the hub down. The hub knows nothing about flows, lamps or Plex.
 
 ```
  Explorer    Flow editor (browser)     Dashboards      Recorder
      │              │                      │         (stores history)
      │        Flow server                  │              │
-     │        (runs operators)             │              │
+     │        (runs the nodes)             │              │
      └──────────────┼──────────────────────┴──────────────┘
                  ┌──┴──┐
                  │ Hub │

@@ -11,6 +11,7 @@ const ROOT = resolve(import.meta.dir, "..");
 
 const checks: Record<string, string[]> = {
   boundaries: ["run", "check:boundaries"],
+  terms: ["run", "check:terms"],
   types: ["run", "check:types"],
   vue: ["run", "check:vue"],
   tests: ["run", "check:tests"],
@@ -28,8 +29,9 @@ function onlyChanged(since: string): void {
   const workspaces = workspacesIn(ROOT);
   const { tests, leftOut, pages, isCode } = affectedBy(changedFiles(ROOT, since), workspaces);
   if (!isCode) {
-    console.log(`No code has changed since ${since}`);
-    process.exit(0);
+    console.log(`No code has changed since ${since}, so only the terms are checked`);
+    for (const name of Object.keys(checks)) if (name !== "terms") delete checks[name];
+    return;
   }
   console.log(`Tests in: ${tests.join(", ") || "none"}`);
   if (leftOut.length > 0) console.log(`Left out: ${leftOut.join(", ")}${pages.length === 0 ? ", and Vue" : ""}`);

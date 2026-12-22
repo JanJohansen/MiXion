@@ -31,13 +31,13 @@ This is the existing standard JSON Merge Patch (RFC 7386). Its two known limitat
 - After a reconnect, the subscriber gets the whole value again.
 - For a slow client, the hub combines waiting value changes into one. A subscriber may therefore see sequence numbers skip.
 - **Events are never combined or skipped.** A client that falls too far behind is disconnected with `too_slow`. Log lines must therefore be events or a `records` stream, not values.
-- Ins work the same way, so two people can edit different parts of the same struct or map. If they change the same field, the last change wins.
+- Inputs work the same way, so two people can edit different parts of the same struct or map. If they change the same field, the last change wins.
 
 ### 6.2 Stale values
 
 Every value has a `stale` flag. When the object behind a value goes offline, the last value is kept and marked stale. The flag follows the value through links.
 
-An operator's out is stale if any in it depends on is stale. If something else should happen, the flow uses a **Fallback** node, which replaces a value that has been stale for a given time. This keeps the fallback visible in the diagram, instead of hidden in a link setting.
+The output of a node is stale if any input that it depends on is stale. If something else should happen, the flow uses a **Fallback** node, which replaces a value that has been stale for a given time. This keeps the fallback visible in the diagram, instead of hidden in a link setting.
 
 ### 6.3 Long lists
 
@@ -45,7 +45,7 @@ Changes are cheap, but the first complete value is not: 5,000 titles at 300 byte
 
 | Provider offers | Suits | Example |
 |---|---|---|
-| a `map` out | up to a few hundred entries | TV channels, playlists, lights in a room |
+| a `map` output | up to a few hundred entries | TV channels, playlists, lights in a room |
 | a collection, read in pages | more than that | Plex library, photo archive |
 | a collection with live pages | providers that can track changes | a list of open tasks |
 
@@ -93,7 +93,7 @@ page.subscribe(items => render(items));
 
 If the provider has no live pages, the SDK reads the page again when `revision` changes. Version 1 works this way for all collections.
 
-Live pages come later, as an added `watch` call with the same arguments as `query`. It returns a temporary object with the page in a `map` out, so changes are sent as described in 6.1. The provider removes the object when its last subscriber leaves. Adding the call does not change the version of `Collection`.
+Live pages come later, as an added `watch` call with the same arguments as `query`. It returns a temporary object with the page in a `map` output, so changes are sent as described in 6.1. The provider removes the object when its last subscriber leaves. Adding the call does not change the version of `Collection`.
 
 ### 6.4 History
 
@@ -179,7 +179,7 @@ What to record is described by rules. A rule selects one port, or every port tha
 }
 ```
 
-- The rules are a `map` in on the Recorder, so any editor can change them. The flow editor and Explorer can offer "Record this port" as a simple choice that adds a rule.
+- The rules are an input of the type `map` on the Recorder, so any editor can change them. The flow editor and Explorer can offer "Record this port" as a simple choice that adds a rule.
 - `minInterval` is in seconds and applies to values only. Every event is stored.
 - If several rules select a port, it gets the longest time and the shortest interval of them.
 - A rule for a type does not select the nodes inside flows, which are internal objects. They can be recorded one by one.
@@ -188,5 +188,5 @@ What to record is described by rules. A rule selects one port, or every port tha
 - The value that still holds when its days have passed is kept, since it is true until the next one.
 - Recording counts as a subscription, so a recorded sensor keeps sending even when nobody is watching.
 - The Recorder has only what happened while it was running. A gap is the time for which it does not know the value: while it was stopped, or the port was offline or stale. If it comes back and the port still has the same `run` and `seq`, nothing was missed, and there is no gap.
-- Its type is `Recorder@1`. The out `rules` tells for each rule how many ports it selects, who made it, and if there is a problem. `ports` and `size` tell how much it does.
+- Its type is `Recorder@1`. The output `rules` tells for each rule how many ports it selects, who made it, and the `error` if there is one. `ports` and `size` tell how much it does.
 - Averages per hour or day, for graphs over long periods, come later.

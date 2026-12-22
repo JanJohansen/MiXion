@@ -47,12 +47,12 @@ The result must be the same with any size of page. The pages are then read with 
 
 ## frames.json
 
-The header of a piece of a stream. `frame` and `data` are bytes, written as hexadecimal digits. Reading `frame` must give the other keys, and writing them must give exactly `frame`. If there is an `error`, reading must fail with this code.
+The header of a frame, which every value of a stream is sent in. `frame` and `data` are bytes, written as hexadecimal digits. Reading `frame` must give the other keys, and writing them must give exactly `frame`. If there is an `error`, reading must fail with this code.
 
 ## audio.json
 
-The data of a piece of an `audio` stream, which comes after the header of the frame. `data` is bytes, written as hexadecimal digits. Reading it must give the other keys, and writing them must give exactly `data`. If there is an `error`, reading must fail with this code.
+The data of a frame of an `audio` stream, which comes after the header. `data` is bytes, written as hexadecimal digits. Reading it must give the other keys, and writing them must give exactly `data`. If there is an `error`, reading must fail with this code.
 
 ## pictures.json
 
-The same for a piece of a `video` stream. `picture` is the bytes of the picture itself. `isStart` tells whether the picture can be shown without the ones before, so that its frame has `start`: always for JPEG, and for H.264 if it has a part of the type IDR (5). Cases with `isOnlyRead` are not written, since the reserved bytes are written as 0.
+The same for a frame of a `video` stream. `picture` is the bytes of the picture itself. `isStart` tells whether the picture can be shown without the ones before, so that its frame has `start`: always for JPEG, and for H.264 if it has a part of the type IDR (5). Cases with `isOnlyRead` are not written, since the reserved bytes are written as 0.

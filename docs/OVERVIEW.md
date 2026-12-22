@@ -6,7 +6,6 @@ This page describes the parts of MiXion, how they relate, and which term is used
 
 | Section | What is not built yet | Step |
 |---|---|---|
-| All | The names in the code and in the UI, such as `Clients`, `accessRules` and `status` | 2 |
 | [Port symbols](#port-symbols-in-the-flow-editor) | The shapes and the colours in the flow editor | 3 |
 | [Tools](#tools) | An access rule that names single ports | 4 |
 | [AI agents](#ai-agents) | The harness object, and a session that is only a log. The section describes what is agreed, and the design comes first | 5 |
@@ -380,7 +379,7 @@ The last column has the names in the code, where they are shorter than the term.
 | Device | A physical thing at home, such as a lamp. A device is usually represented by one or more objects. |  |
 | Event | Something momentary that an object reports, with any number of values. Also the port that reports it. | `events` |
 | Flow | A saved set of nodes and links that perform a task together. |  |
-| Frame | One value of an audio or video stream. An audio frame holds a short series of samples. |  |
+| Frame | One value of an audio or video stream. An audio frame holds a short series of samples. In the protocol, each value of any stream is sent in a frame of its own. |  |
 | Function | A node type, written in the flow editor, that computes its outputs each time an input changes. |  |
 | Harness | An object that does the work for one session. A harness builds the context, sends model requests, enforces the access rules, performs tool calls, and adds entries to the session. |  |
 | Harness type | The type of a harness, such as Basic or Pi. A plugin offers it, and an agent selects it. |  |
