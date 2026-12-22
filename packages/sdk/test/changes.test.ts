@@ -153,12 +153,14 @@ test("a subscriber can ask for fewer updates", async () => {
   const seen: unknown[] = [];
   data.subscribe((value) => seen.push(value), { maxHz: 50 });
   await settle();
+  const start = performance.now();
   for (let i = 0; i < 20; i++) {
     data.set(i);
     await Bun.sleep(5);
   }
   await until(() => seen.at(-1) === 19);
-  expect(seen.length).toBeLessThan(12);
+  // The computer decides how long it took. One each 20 ms, and the first and the last.
+  expect(seen.length).toBeLessThanOrEqual((performance.now() - start) / 20 + 2);
 });
 
 test("one changed entry in a large map is sent as a small change", async () => {
