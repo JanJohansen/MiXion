@@ -8,7 +8,7 @@ import type { ErrorCode, Problem } from "./errors";
 import type { Action, Flag, Permissions, Wants } from "./permissions";
 import type { Definition, Json, ResolvedType, TypeDef, TypeId } from "./types";
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 /** Who is behind an action. Version 1 has only devices (DESIGN 12.4). */
 export interface Identity {

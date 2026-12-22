@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { NOTHING } from "@mixion/core";
 import { startHub } from "./server";
+import { OldDataError } from "./store";
 
 /** The Host gives plugins their keys, and shares itself. */
 const HOST_PERMISSIONS = { ...NOTHING, share: ["mixion.Host", "Plugins", "Network"], admin: true };
@@ -49,6 +50,11 @@ function start() {
         console.log(`\nTo become the administrator, open MiXion in a browser and enter this setup code: ${code}\n`),
     });
   } catch (error) {
+    // The Host does not start a hub again that has ended with 2.
+    if (error instanceof OldDataError) {
+      console.error(error.message);
+      process.exit(2);
+    }
     if ((error as { code?: string }).code !== "EADDRINUSE") throw error;
     console.error(`Port ${values.port} or ${values["network-port"]} is in use. Is MiXion running already?`);
     process.exit(2);

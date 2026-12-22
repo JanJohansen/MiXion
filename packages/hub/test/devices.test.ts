@@ -283,7 +283,7 @@ test("other machines need encryption and the right name, and notice a hub by mDN
   const connect = (headers: Record<string, string> = {}) =>
     new Promise<string>((resolve) => {
       const socket = new WebSocket(server.networkUrl!, { tls: { ca }, headers } as never);
-      socket.onopen = () => socket.send(JSON.stringify({ op: "hello", protocol: 1, uid: "phone" }));
+      socket.onopen = () => socket.send(JSON.stringify({ op: "hello", protocol: 2, uid: "phone" }));
       socket.onmessage = ({ data }) => {
         resolve(JSON.parse(data).op);
         socket.close();
@@ -326,7 +326,7 @@ test("too much before the approval ends the connection", async () => {
   const server = start();
   const socket = new WebSocket(server.url);
   const closed = new Promise<number>((resolve) => (socket.onclose = ({ code }) => resolve(code)));
-  socket.onopen = () => socket.send(JSON.stringify({ op: "hello", protocol: 1, uid: "x", name: "x".repeat(20_000) }));
+  socket.onopen = () => socket.send(JSON.stringify({ op: "hello", protocol: 2, uid: "x", name: "x".repeat(20_000) }));
   expect(await closed).toBe(1009);
 
   const many: Hub[] = [];

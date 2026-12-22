@@ -8,7 +8,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { type Entry, type Gap, type HistoryPage, type HistoryQuery, type Json, MixionError } from "@mixion/sdk";
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const FLUSH_MS = 500;
 /** How precisely a period ends if this program is killed. */
 const ALIVE_MS = 5000;
@@ -77,6 +77,10 @@ export class HistoryStore {
     if (version > SCHEMA_VERSION) {
       this.#db.close();
       throw new Error(`${file} was made by a newer version of MiXion`);
+    }
+    if (version > 0 && version < SCHEMA_VERSION) {
+      this.#db.close();
+      throw new Error(`${file} was made by an earlier version of MiXion, with other names. Stop MiXion, and run: bun mixion convert`);
     }
     if (version === 0) {
       this.#db.run("PRAGMA auto_vacuum = INCREMENTAL"); // Only works before there are tables.

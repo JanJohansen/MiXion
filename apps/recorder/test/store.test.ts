@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Database } from "bun:sqlite";
@@ -127,4 +127,14 @@ test("a file from a newer version is refused", () => {
   db.run("PRAGMA user_version = 99");
   db.close();
   expect(() => new HistoryStore(file)).toThrow("newer version");
+});
+
+test("a file from an earlier version is refused, and is not changed", () => {
+  const file = temporaryFile();
+  const db = new Database(file, { create: true });
+  db.run("PRAGMA user_version = 1");
+  db.close();
+  const before = readFileSync(file);
+  expect(() => new HistoryStore(file)).toThrow("bun mixion convert");
+  expect(readFileSync(file)).toEqual(before);
 });

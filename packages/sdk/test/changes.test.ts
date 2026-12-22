@@ -65,7 +65,7 @@ function slowClient(broker: Broker) {
       value = copy.op === "value" ? copy.value : apply(value, copy.patch);
     },
   });
-  session.receive({ op: "hello", protocol: 1, uid: "slow" });
+  session.receive({ op: "hello", protocol: 2, uid: "slow" });
   session.receive({ op: "subscribe", id: 1, object: "owner/o", ports: ["outs.data"] });
   return {
     get value() {

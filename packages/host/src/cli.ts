@@ -136,7 +136,7 @@ async function start(): Promise<void> {
     ],
     env: () => ({ MIXION_HOST_KEY: hubKey }),
     onStatus: (status, _, exitCode) => {
-      if (status === "restarting" && exitCode === 2) process.exit(1); // The port is in use.
+      if (status === "restarting" && exitCode === 2) process.exit(1); // The port is in use, or the data is from an earlier version.
       if (status === "restarting") console.error("The hub stopped, and will be restarted");
     },
   });

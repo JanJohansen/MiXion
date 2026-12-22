@@ -1808,7 +1808,8 @@ export class Session implements Outlet, Target {
   #hello(message: PlainObject): void {
     if (this.uid) invalid("op", "must be sent only once");
     if (message.protocol !== PROTOCOL_VERSION) {
-      throw new MixionError("not_implemented", `Protocol ${message.protocol} is not supported`);
+      const versions = `This program uses protocol ${message.protocol} of MiXion, and the hub uses protocol ${PROTOCOL_VERSION}`;
+      throw new MixionError("not_implemented", `${versions}. Load the page again, or use a version of the program that fits the hub`);
     }
     const uid = text(message, "uid");
     if (!UID.test(uid)) invalid("uid", "must be letters, digits, and . _ : -");

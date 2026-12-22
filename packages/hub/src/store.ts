@@ -8,7 +8,10 @@ import { completePermissions, type StoredState, type StoredValues } from "@mixio
 import type { StoredAgent, StoredDevice } from "./devices";
 
 const TABLES = ["types", "objects", "links", "recorded", "mandates"] as const;
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
+
+/** The data has other names than this version (docs/REFACTORING.md), and a program must convert it. */
+export class OldDataError extends Error {}
 
 export class Store {
   readonly #db: Database;
@@ -17,11 +20,16 @@ export class Store {
   constructor(file = ":memory:") {
     if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
     this.#db = new Database(file, { create: true });
-    this.#db.run("PRAGMA journal_mode = WAL");
     const { user_version } = this.#db.query("PRAGMA user_version").get() as { user_version: number };
     if (user_version > SCHEMA_VERSION) {
+      this.#db.close();
       throw new Error(`${file} was made by a newer version of MiXion`);
     }
+    if (user_version > 0 && user_version < SCHEMA_VERSION) {
+      this.#db.close();
+      throw new OldDataError(`${file} was made by an earlier version of MiXion, with other names. Stop MiXion, and run: bun mixion convert`);
+    }
+    this.#db.run("PRAGMA journal_mode = WAL");
     for (const table of TABLES) {
       this.#db.run(`CREATE TABLE IF NOT EXISTS ${table} (position INTEGER PRIMARY KEY, data TEXT NOT NULL)`);
     }

@@ -147,7 +147,7 @@ test.concurrent("the second connection needs a ticket, which can be used once", 
   early.send({ op: "streams", id: 1 });
   await until(early.isClosed);
 
-  control.send({ op: "hello", protocol: 1, uid: "x" });
+  control.send({ op: "hello", protocol: 2, uid: "x" });
   control.send({ op: "streams", id: 1 });
   await until(() => messages.some(({ ticket }) => ticket));
   const { ticket } = messages.find(({ ticket }) => ticket);
@@ -173,7 +173,7 @@ test.concurrent("frames of others, and those that are wrong, are refused", async
 
   const { open, messages } = await raw(url);
   const control = await open();
-  control.send({ op: "hello", protocol: 1, uid: "x" });
+  control.send({ op: "hello", protocol: 2, uid: "x" });
   control.send({ op: "streams", id: 1 });
   await until(() => messages.some(({ ticket }) => ticket));
   const streams = await open();

@@ -206,7 +206,7 @@ function setUp(permissions: Record<string, Partial<Permissions>>) {
         waiting.set(id, resolve);
         session.receive({ ...message, id });
       }).then((answer) => (answer.op === "error" ? answer.code : "ok"));
-    session.receive({ op: "hello", protocol: 1, uid });
+    session.receive({ op: "hello", protocol: 2, uid });
     const client: Client = { session, log, ask };
     return client;
   };

@@ -1,7 +1,8 @@
 // Step 3 of docs/archive/STEPS.md: the hub and the network.
 
+import { Database } from "bun:sqlite";
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { connect as connectTcp } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -140,7 +141,7 @@ describe("slow clients", () => {
         "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n",
     );
     await until(() => isOpen);
-    send({ op: "hello", protocol: 1, uid: "slow" });
+    send({ op: "hello", protocol: 2, uid: "slow" });
     send({ op: "subscribe", id: 1, object: "owner/data", ports });
     await until(() => messages.some(({ op }) => op === "result"));
     return { messages, pause: () => socket.pause(), resume: () => socket.resume(), isClosed: () => isClosed };
@@ -304,8 +305,8 @@ describe("protection", () => {
       [],
       { op: "share", id: 1 },
       { op: "hello", protocol: 99, uid: "x" },
-      { op: "hello", protocol: 1, uid: "a b" },
-      { op: "hello", protocol: 1, uid: "x" },
+      { op: "hello", protocol: 2, uid: "a b" },
+      { op: "hello", protocol: 2, uid: "x" },
       { op: "share", id: 2, key: "a", type: 5 },
       { op: "subscribe", id: 3, object: "owner/a", ports: "ins.a" },
       { op: "dance", id: 4 },
@@ -386,4 +387,15 @@ test.concurrent("the hub shares itself", async () => {
   expect(await outs.version.get()).toBe("0.1.0");
   await client(url, "late").ready;
   await until(() => "late" in clients);
+});
+
+test("data from an earlier version is refused, and is not changed", () => {
+  const file = temporaryFile();
+  const db = new Database(file, { create: true });
+  db.run("CREATE TABLE devices (uid TEXT PRIMARY KEY, data TEXT NOT NULL)");
+  db.run("PRAGMA user_version = 5");
+  db.close();
+  const before = readFileSync(file);
+  expect(() => startHub({ port: 0, file })).toThrow("bun mixion convert");
+  expect(readFileSync(file)).toEqual(before);
 });
