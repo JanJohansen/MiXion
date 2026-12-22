@@ -1,5 +1,5 @@
 // Talking with an agent in Chat. There is one microphone and one voice for the whole page, so that the
-// answer goes on while another conversation is shown.
+// answer goes on while another session is shown.
 
 import { useHub } from "@mixion/sdk/vue";
 import { useLists } from "@mixion/ui/lists";

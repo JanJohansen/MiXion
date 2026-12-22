@@ -37,7 +37,7 @@ export function aboutModel(models: Record<string, ModelInfo> | null | undefined,
 const LEVELS: Record<string, string> = { off: "No thinking", on: "Thinking", xhigh: "Very high", max: "The most" };
 /** "low" is shown as "Low". */
 export const nameOfLevel = (level: string): string => LEVELS[level] ?? level.charAt(0).toUpperCase() + level.slice(1);
-/** What is used when nothing has been chosen in the conversation. */
+/** What is used when nothing has been chosen in the session. */
 export const usualLevel = (ofAgent: string, levels: readonly string[]): string =>
   ofAgent && levels.includes(ofAgent) ? `As the agent: ${nameOfLevel(ofAgent).toLowerCase()}` : "Usual thinking";
 
@@ -76,7 +76,7 @@ export interface SessionItem {
   session: SessionInfo;
 }
 export interface SessionGroup {
-  /** Empty for a conversation that a person has started. */
+  /** Empty for a session that a person has started. */
   node: string;
   items: SessionItem[];
 }
@@ -106,7 +106,7 @@ export function groupSessions(sessions: Record<string, SessionInfo>, search = ""
 export interface Provider {
   id: string;
   name: string;
-  /** Empty while a model server is not running. */
+  /** Empty while a model provider is not running. */
   models: Record<string, { name: string }>;
 }
 export interface ModelChoice {

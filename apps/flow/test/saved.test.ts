@@ -49,7 +49,7 @@ test("flows and functions are there when both the hub and the flow server have r
   expect(found.objects.map(({ id }) => id)).toEqual(["flow/b"]);
 });
 
-test("a node that the hub saves, such as a conversation, is kept until it is removed", async () => {
+test("a node that the hub saves, such as a session, is kept until it is removed", async () => {
   const setup = await Setup.start();
   let made = 0;
   const startNotes = async () => {

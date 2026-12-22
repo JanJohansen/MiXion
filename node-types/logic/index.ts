@@ -163,7 +163,7 @@ const Send = defineNodeType(
   {
     name: "logic.Send",
     version: 1,
-    description: "Sends its value as an event, which can set an in",
+    description: "Sends its value as an event, which can set an input",
     icon: "paper-plane-tilt",
     ins: { value: { type: "$T", setting: true, description: "What to send" } },
     events: { sent: { description: "Sent each time that `send` is called", data: { value: "$T" } } },
@@ -253,7 +253,7 @@ const OnChange = defineNodeType(
   {
     name: "logic.OnChange",
     version: 1,
-    description: "Turns a new value into an event, which can make a call or set an in",
+    description: "Turns a new value into an event, which can make a call or set an input",
     icon: "lightning",
     ins: { input: { type: "$T", description: "The value to follow. The first one after a start is not a change" } },
     events: {

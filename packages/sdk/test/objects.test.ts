@@ -318,7 +318,7 @@ describe("links", () => {
     return { broker, owner, user, knobType: type, knob, lamp, remote: user.object("lamps/lamp", "Lamp@1") };
   }
 
-  test("a linked in can be set by hand, and follows the link again at its next change", async () => {
+  test("a linked input can be set by hand, and follows the link again at its next change", async () => {
     const { user, knob, lamp, remote } = await setUp();
     const link = await user.link(knob.outs.on, remote.ins.on);
     const overridden: boolean[] = [];
@@ -355,7 +355,7 @@ describe("links", () => {
     expect(await errorCode(remote.ins.on.set(true))).toBe("no error");
   });
 
-  test("links must fit, and an in has only one", async () => {
+  test("links must fit, and an input has only one", async () => {
     const { user, knob, remote } = await setUp();
     expect(await errorCode(user.link(knob.outs.value, remote.ins.on))).toBe("link_mismatch");
     expect(await errorCode(user.link(knob.outs.on, "lamps/lamp#ins.missing"))).toBe("not_found");
@@ -411,7 +411,7 @@ describe("links", () => {
     expect(lamp.ins.on.value).toBe(true);
   });
 
-  test("an in with `multi` gets each value with its source", async () => {
+  test("an input with `multi` gets each value with its source", async () => {
     const { broker, owner, user, knobType, knob } = await setUp();
     const type = await owner.defineType({
       name: "x.And",
@@ -566,7 +566,7 @@ test("an event listener is not called when the owner goes offline", async () => 
   expect(events).toEqual([{ temperature: 90 }]);
 });
 
-test("a link does not send null for an out that has never been set", async () => {
+test("a link does not send null for an output that has never been set", async () => {
   const broker = createBroker();
   const hub = connect(broker, "owner");
   const [from, to] = [
@@ -596,7 +596,7 @@ test("removing an object through any handle runs its clean-up", async () => {
   expect(removed).toBe(2);
 });
 
-test("an in with several links knows about a source that is offline", async () => {
+test("an input with several links knows about a source that is offline", async () => {
   const broker = createBroker({ removeAfterMs: 5 });
   const [sensor, hub] = [connect(broker, "sensor"), connect(broker, "owner")];
   const type = await hub.defineType({

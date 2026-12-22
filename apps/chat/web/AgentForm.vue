@@ -214,7 +214,7 @@ const save = () =>
     location.hash = addressOf("new");
   });
 function remove() {
-  if (!confirm("Remove this agent? Its conversations are kept, and can go on.")) return;
+  if (!confirm("Remove this agent? Its sessions are kept, and can go on.")) return;
   void attempt(async () => {
     await hub.removeObject(id);
     location.hash = addressOf("new");
@@ -227,7 +227,7 @@ function remove() {
   <form v-else class="page" @submit.prevent="save">
     <h1>{{ isFirst ? "Welcome" : id ? item?.descriptor.name : "New agent" }}</h1>
     <p v-if="isFirst">
-      A conversation needs an agent: a model that answers, and how it should behave. You can change it later.
+      A session needs an agent: a model that answers, and how it should behave. You can change it later.
     </p>
     <label>
       <b>Name</b>
@@ -244,13 +244,13 @@ function remove() {
         <option v-if="chosen < 0" :value="-1" disabled>Choose a model</option>
         <option v-for="({ label }, index) in choices" :key="label" :value="index">{{ label }}</option>
       </select>
-      <span v-else class="warn">There is no model server. Approve one in Administration, such as Model servers.</span>
+      <span v-else class="warn">There is no model provider. Approve one in Administration, such as Model providers.</span>
     </label>
     <template v-if="hasChoices">
       <label v-if="about.levels.length > 0 || thinking">
         <b>Thinking</b>
         <ThinkingSelect v-model="thinking" :levels="about.levels" usual="As usual" :disabled="!isLoaded" />
-        <small class="dim">More can give better answers, which take longer. It can also be chosen in each conversation.</small>
+        <small class="dim">More can give better answers, which take longer. It can also be chosen in each session.</small>
       </label>
       <label>
         <b>Read answers aloud</b>
@@ -259,7 +259,7 @@ function remove() {
           <option value="always">All of them</option>
           <option value="never">None</option>
         </select>
-        <small class="dim">In Chat, by the voice in Audio. The button beside “Hold to talk” changes it for one conversation.</small>
+        <small class="dim">In Chat, by the voice in Audio. The button beside “Hold to talk” changes it for one session.</small>
       </label>
     </template>
     <div class="part">
@@ -299,7 +299,7 @@ function remove() {
       <label>
         Access rules
         <AccessSelect v-model="access" :has-rules="access === 'rules' || accessOf(rules) === 'rules'" />
-        <small class="dim">Such as lamps and sensors. It can never use agents, conversations or the administration.</small>
+        <small class="dim">Such as lamps and sensors. It can never use agents, sessions or the administration.</small>
       </label>
       <label>
         Flows
@@ -353,7 +353,7 @@ function remove() {
       <button v-if="id" type="button" :disabled="isSaving" @click="remove">Remove</button>
     </div>
     <p v-if="id" class="dim">
-      New conversations use what you save here. The others go on as before, until you say in them that they should
+      New sessions use what you save here. The others go on as before, until you say in them that they should
       use it. What it may do is changed in all of them, from the next question.
     </p>
   </form>

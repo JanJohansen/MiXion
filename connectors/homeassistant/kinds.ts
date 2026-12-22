@@ -18,16 +18,16 @@ export interface Kind {
   type: string;
   /** What sort of sensor it is, for those that have no type of their own. */
   label?: string;
-  /** The values of the outs. Ins and outs with the same name are about the same thing. */
+  /** The values of the outputs. Inputs and outputs with the same name are about the same thing. */
   read(state: EntityState): Values;
-  /** Outs that keep their value while it is off, when Home Assistant does not tell them. */
+  /** Outputs that keep their value while it is off, when Home Assistant does not tell them. */
   keepsWhenOff?: string[];
-  /** What outs tell while it is off, whatever it remembers. Its ins keep what it remembers. */
+  /** What outputs tell while it is off, whatever it remembers. Its inputs keep what it remembers. */
   tellsWhenOff?: Values;
-  /** What to do when ins have been set. `isOn` is what it will be when earlier commands are done. */
+  /** What to do when inputs have been set. `isOn` is what it will be when earlier commands are done. */
   plan?(wanted: Values, state: EntityState, isOn: boolean): { commands: Command[]; later?: string[] };
   calls?: Record<string, (state: EntityState) => Command>;
-  /** It has the outs `video` and `error`, which get the pictures of a camera. */
+  /** It has the outputs `video` and `error`, which get the pictures of a camera. */
   hasPictures?: boolean;
   /** For entities whose state is the time when something last happened: which events that was. */
   events?(state: EntityState): { event: string; data?: Values }[];

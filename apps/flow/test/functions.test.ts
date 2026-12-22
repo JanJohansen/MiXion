@@ -24,7 +24,7 @@ async function start() {
 }
 const problemsOf = async (flow: Flow) => (await flow.outs.errors.get()) as Record<string, string>;
 
-test("a function block can be used in a flow, and is there after a restart", async () => {
+test("a function can be used in a flow, and is there after a restart", async () => {
   const { setup, functions, save, output } = await start();
   expect(await save()).toBe("function.Sum@1");
   expect(await save()).toBe("function.Sum@1"); // nothing has changed
@@ -80,7 +80,7 @@ test("code that cannot be used is refused, and tells where the mistake is", asyn
   await expect(save({ code: "const a = 1;\nreturn { output: " })).rejects.toThrow(/line \d: /);
   await expect(save({ code: "return { output: await 1 }" })).rejects.toThrow("line 1: ");
   await expect(save({ name: "sum" })).rejects.toThrow("must start with A-Z");
-  await expect(save({ outs: {} })).rejects.toThrow("at least one out");
+  await expect(save({ outs: {} })).rejects.toThrow("at least one output");
   await expect(save({ ins: { a: "nmber" } })).rejects.toThrow("nmber");
   await Bun.sleep(20);
   expect(await (functions.outs.functions as any).get()).toEqual({});
@@ -112,7 +112,7 @@ test("code that fails is a problem in its flow, until it works again", async () 
   expect(await flow.outs.status.get()).toBe("running");
 });
 
-test("code cannot change the values of others, and waits for the ins that it reads", async () => {
+test("code cannot change the values of others, and waits for the inputs that it reads", async () => {
   const { setup, save, output } = await start();
   const list = { type: "list", items: "number" };
   await save({ ins: { a: list, b: "number" }, outs: { output: list }, code: "ins.a.sort(); return { output: ins.a }" });

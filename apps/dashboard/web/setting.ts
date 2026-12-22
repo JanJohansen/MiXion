@@ -1,4 +1,4 @@
-// An in that is shown as it really is, and as it was just set until the object has answered.
+// An input that is shown as it really is, and as it was just set until the object has answered.
 
 import type { Json } from "@mixion/core";
 import type { RemoteObject } from "@mixion/sdk";

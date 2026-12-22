@@ -15,7 +15,7 @@ const Tool = defineNodeType(
     calls: { answer: { description: "The result, for the agent that waits", args: { text: "string" } } },
   },
   {
-    label: "Tool for agents",
+    label: "Tool",
     category: "AI",
     run(node) {
       // The compiler does not know what comes from the type that it extends.

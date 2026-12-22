@@ -68,7 +68,7 @@ test("a script remembers, waits, and stops completely together with its node", a
   await flow.ins.draft.patch({ nodes: { light: null } });
   await flow.calls.deploy();
   expect(stopped()).toBe(before + 1);
-  // A timer that went on would fail, since its out is gone.
+  // A timer that went on would fail, since its output is gone.
   await Bun.sleep(30);
   expect(await problemsOf(flow)).toEqual({});
   expect(setup.warnings).toEqual([]);

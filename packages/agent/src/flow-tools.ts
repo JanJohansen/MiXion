@@ -1,5 +1,5 @@
 // Flows that agents can use as tools (DESIGN 14.7). Each is an object of the type `Tool`, such as the
-// node "Tool for agents", with a name and a description that the model reads.
+// node "Tool", with a name and a description that the model reads.
 
 import type { Asker, DefinitionOf, Discovery, Hub, RemoteObject } from "@mixion/sdk";
 

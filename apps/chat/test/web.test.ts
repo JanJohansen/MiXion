@@ -63,7 +63,7 @@ test("what a model can do, also when its server tells less", () => {
   expect(usualLevel("low", ["off", "high"])).toBe("Usual thinking");
 });
 
-test("conversations from the same node are one group", () => {
+test("sessions from the same node are one group", () => {
   const sessions = {
     "b/1": info({ title: "Heat?", node: "flow/ask", lastUsed: 5 }),
     "b/2": info({ title: "Hello", lastUsed: 4 }),

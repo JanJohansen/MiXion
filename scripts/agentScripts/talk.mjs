@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { here } from "./place.mjs";
 
 const textOf = (content) => (typeof content === "string" ? content : (content ?? []).map(({ text = "" }) => text).join(""));
-/** The questions of each conversation that the model was asked, the latest last. */
+/** The questions of each session that the model was asked, the latest last. */
 const asked = [];
 /** It takes about 20 seconds to read aloud. */
 const STORY = "Once there was a lamp that was afraid of the dark. ".repeat(8);
@@ -134,7 +134,7 @@ await stage.play(async () => {
   await say(page, corner, "Give it a new name");
   const request = beside.getByRole("group");
   await request.getByRole("button", { name: "Yes", exact: true }).waitFor();
-  check("it goes on with the same conversation", asked.at(-1).length === 2, JSON.stringify(asked.at(-1)));
+  check("it goes on with the same session", asked.at(-1).length === 2, JSON.stringify(asked.at(-1)));
   await page.screenshot({ path: `${here}/talk-request.png` });
   await request.getByRole("button", { name: "Yes", exact: true }).click();
   await beside.getByText("It has a new name now.").waitFor();
@@ -147,7 +147,7 @@ await stage.play(async () => {
   await beside.getByRole("link", { name: "Open in Chat" }).click();
   const chat = page.frameLocator('iframe[title="Chat"]');
   await chat.getByText("Give it a new name").first().waitFor();
-  check("the conversation is in Chat", (await chat.locator(".message.user").count()) === 2);
+  check("the session is in Chat", (await chat.locator(".message.user").count()) === 2);
   await beside.waitFor({ state: "detached" });
   check("what was said is only shown in Chat then", true);
   await button.click();
@@ -184,16 +184,16 @@ await stage.play(async () => {
   check("nobody reads the answer to what is written in Chat", !(await appears(chat)));
   check("and it is not shown beside the button", (await beside.count()) === 0);
 
-  // --- A new conversation ---
+  // --- A new session ---
 
   await corner.getByRole("link", { name: "Dashboards" }).click();
   await button.click();
-  await beside.getByRole("button", { name: "New conversation" }).click();
-  await beside.getByText("What you say next begins a new conversation").waitFor();
+  await beside.getByRole("button", { name: "New session" }).click();
+  await beside.getByText("What you say next begins a new session").waitFor();
   await page.screenshot({ path: `${here}/talk-new.png` });
   await say(page, corner, "What is the time?");
   await beside.getByText(/It is twelve degrees/).waitFor();
-  check("a new conversation begins when somebody wants it", asked.at(-1).length === 1, JSON.stringify(asked.at(-1)));
+  check("a new session begins when somebody wants it", asked.at(-1).length === 1, JSON.stringify(asked.at(-1)));
   await say(page, corner, "And now?");
   while (asked.at(-1).length === 1) await stage.sleep(50);
   check("and goes on", asked.at(-1).length === 2, JSON.stringify(asked.at(-1)));
@@ -212,7 +212,7 @@ await stage.play(async () => {
   const tile = app.locator(".tile");
   await say(page, tile, "And in the garden?");
   await tile.getByText(/It is twelve degrees/).waitFor();
-  check("a tile has a conversation of its own", asked.at(-1).length === 1, JSON.stringify(asked.at(-1)));
+  check("a tile has a session of its own", asked.at(-1).length === 1, JSON.stringify(asked.at(-1)));
   check("and nothing is shown beside the other button", (await beside.count()) === 0);
   await page.screenshot({ path: `${here}/talk-tile.png` });
 

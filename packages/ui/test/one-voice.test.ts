@@ -33,7 +33,7 @@ test("when one voice is used, the others read nothing more", async () => {
   expect([corner.done, chat.done, tile.done]).toEqual([["leave"], [], ["leave"]]);
 });
 
-test("a conversation can be left alone, while others are still read", async () => {
+test("a session can be left alone, while others are still read", async () => {
   const [corner, tile, chat] = [open("pi/1"), open("pi/2"), open()];
   chat.others.leaveSession("pi/1");
   chat.others.hush(); // It comes after, so the first has arrived when this has.

@@ -81,7 +81,7 @@
   },
   "cases": [
     {
-      "name": "9 a link goes from an out to an in, or from an event to an in or a call",
+      "name": "9 a link goes from an output to an input, or from an event to an input or a call",
       "steps": [
         { "link": "1", "from": "source#outs.boolean", "to": "target#ins.boolean", "ok": true },
         { "link": "2", "from": "source#events.pressed", "to": "target#calls.identify", "ok": true },
@@ -100,7 +100,7 @@
       ]
     },
     {
-      "name": "9 an event can set an in if it carries exactly one value that fits",
+      "name": "9 an event can set an input if it carries exactly one value that fits",
       "steps": [
         { "link": "1", "from": "source#events.dialed", "to": "target#ins.number", "ok": true },
         { "link": "2", "from": "source#events.dialed", "to": "target#ins.any", "ok": true },

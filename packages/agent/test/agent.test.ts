@@ -1,4 +1,4 @@
-// Conversations with a harness that does what the test says.
+// Sessions with a harness that does what the test says.
 
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -128,7 +128,7 @@ test("a question is answered piece by piece, and others see it", async () => {
     return found.objects[0]?.descriptor.name === "What is the capital of Denmark?";
   });
 
-  // The next question comes with the whole conversation, and the same one goes on.
+  // The next question comes with the whole session, and the same one goes on.
   await session.calls.send({ text: "And of Norway?" });
   await until(() => questions.length === 2);
   expect(questions[1]!.messages.map(({ text }) => text)).toEqual([
@@ -209,7 +209,7 @@ test("starting a model can be stopped at once", async () => {
   expect(questions).toHaveLength(0);
 });
 
-test("a changed agent is used by new conversations, and by others when somebody says so", async () => {
+test("a changed agent is used by new sessions, and by others when somebody says so", async () => {
   const { program, questions, ends, opened, closed } = manual();
   const { start, agent, user } = await setUp({ program });
   const session = await start();
@@ -235,18 +235,18 @@ test("a changed agent is used by new conversations, and by others when somebody 
   await change("Be rude");
   await waitFor(session.outs.outdated, false);
 
-  // A conversation can go on without its agent, but not begin with one that is not there.
+  // A session can go on without its agent, but not begin with one that is not there.
   await agent.remove();
   ends[1]!.resolve();
   await expect(start()).rejects.toThrow("There is no agent owner/agent");
 });
 
-test("a conversation in a flow gets its agent from a link, also when it begins without one", async () => {
+test("a session in a flow gets its agent from a link, also when it begins without one", async () => {
   const { program, questions, ends, opened } = manual();
   const { start, agent } = await setUp({ program });
   const session = await start({ agent: null });
   await session.calls.send({ text: "one" });
-  await waitFor(session.outs.problem, "A conversation needs an agent");
+  await waitFor(session.outs.problem, "A session needs an agent");
   expect(await session.outs.definition.get()).toBeNull();
 
   // The agent may be read while the question is on its way.
@@ -260,7 +260,7 @@ test("a conversation in a flow gets its agent from a link, also when it begins w
   await waitFor(session.outs.outdated, false);
 });
 
-test("a conversation in a flow uses a changed agent from the next question", async () => {
+test("a session in a flow uses a changed agent from the next question", async () => {
   const { program, questions, ends, opened, closed } = manual();
   const { user, agent } = await setUp({ program });
   const session = (await user.create("test.Session@1", { internal: true, ins: { agent: agent.id } })) as any;
@@ -300,12 +300,12 @@ test("a model that the server does not have is an error", async () => {
   await model.set({ provider: "models/server", name: "huge" });
   const session = await start();
   await session.calls.send({ text: "one" });
-  await waitFor(session.outs.problem, "The model server does not have huge. It has small, large");
+  await waitFor(session.outs.problem, "The model provider does not have huge. It has small, large");
   await model.set(null);
   await expect(start()).rejects.toThrow("Helper has no model yet");
 });
 
-test("a conversation goes on after a restart", async () => {
+test("a session goes on after a restart", async () => {
   const first = manual();
   const { start, broker, harness, user } = await setUp({ program: first.program });
   const session = await start();
@@ -404,7 +404,7 @@ test("pictures are kept as files, and only a model that can see gets them", asyn
   expect(await session.calls.picture({ name: pictures[0] })).toEqual({ type: "image/png", data: PNG });
   for (const name of ["../../secret.png", "..\\x.png", "C:/x.png"]) await expect(session.calls.picture({ name })).rejects.toThrow("not there");
 
-  // A level that the model does not have is not used, and the conversation's own counts first.
+  // A level that the model does not have is not used, and the session's own counts first.
   await waitFor(session.outs.state, "idle");
   for (const [own, expected] of [["high", "high"], ["low", ""], ["", "off"]] as const) {
     await session.ins.thinking.set(own);

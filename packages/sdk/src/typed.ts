@@ -85,7 +85,7 @@ type ParentSection<I, K extends string> = I extends unknown
     : Section<DefinitionOf<I>, K>
   : never;
 
-/** The values of all ins, or all outs, of a type. */
+/** The values of all inputs, or all outputs, of a type. */
 export type PortValues<D, K extends "ins" | "outs"> = {
   [N in keyof Section<D, K> as [StreamData<Section<D, K>[N]>] extends [never] ? N : never]: ValueOf<Section<D, K>[N]>;
 };
@@ -202,7 +202,7 @@ export interface StreamOptions extends OpenOptions {
   onClose?: (code: ErrorCode) => void;
 }
 
-/** Values that are sent on at once, and are not kept. An in gives those of what it is linked to. */
+/** Values that are sent on at once, and are not kept. An input gives those of what it is linked to. */
 export interface RemoteStream<T> {
   readonly ref: string;
   /** Calls `listener` with each value from now on. The source may run only while somebody listens. */
@@ -226,8 +226,8 @@ export interface OwnedIn<T> extends RemoteIn<T> {
   readonly value: T | null;
   readonly stale: boolean;
   /**
-   * For ins with `multi`: the latest value from each link. `isDefault` tells that what is linked
-   * has no value, so that this is the default of the in.
+   * For inputs with `multi`: the latest value from each link. `isDefault` tells that what is linked
+   * has no value, so that this is the default of the input.
    */
   readonly sources: ReadonlyMap<string, { value: T | null; stale: boolean; isDefault?: boolean }>;
   /**
@@ -291,7 +291,7 @@ export interface RemoteObject<D = Unknown> extends ObjectInfo {
   readonly calls: IsUnknown<D> extends true ? AnyPorts<RemoteCall<any, any>>
     : { readonly [K in keyof Section<D, "calls">]:
         RemoteCall<FieldsIn<Section<D, "calls">[K], "args">, FieldsIn<Section<D, "calls">[K], "result">> };
-  /** An in or out by its full name, such as "outs.on". */
+  /** An input or output by its full name, such as "outs.on". */
   port(name: `ins.${string}`): RemoteIn<any> & RemoteStream<any>;
   port(name: `outs.${string}`): RemoteOut<any> & RemoteStream<any>;
   port(name: `events.${string}`): RemoteEvent<any>;

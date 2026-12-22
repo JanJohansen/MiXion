@@ -148,7 +148,7 @@ test("what cannot be saved or used again is reported", async () => {
   await settle();
   owner.close();
 
-  // The same object with another type, where the out has become a text.
+  // The same object with another type, where the output has become a text.
   const next = connect(broker, "owner");
   const ports = { outs: { words: "string" } } as const;
   const changed = await next.defineType({ name: "acme.Note", version: 2, ...ports });

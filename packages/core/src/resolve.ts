@@ -5,7 +5,7 @@ import { type AnyPort, HINTS, isSamePort, mergePort, mergeTags } from "./merge";
 import { type Definition, type Port, PORT_KINDS, type ResolvedType, type TypeId } from "./types";
 import { join, own } from "./util";
 
-/** An in and a call may not share a name, and neither may an out and an event (DESIGN 4.1). */
+/** An input and a call may not share a name, and neither may an output and an event (DESIGN 4.1). */
 const SEPARATE_NAMES = [
   ["ins", "calls"],
   ["outs", "events"],

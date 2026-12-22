@@ -92,7 +92,7 @@ function follow(node: any, self: string): void {
   const { value, saidLast } = outs;
   for (const out of [value, saidLast]) if (out.value !== null) out.set(out.value); // It is still true.
 
-  /** The in shows what it was told last. With another value, setting it by hand could look like no change. */
+  /** The input shows what it was told last. With another value, setting it by hand could look like no change. */
   const correct = () => {
     if (!isEqual(ins.value.value, value.value)) void ins.value.set(value.value).catch(() => {});
   };

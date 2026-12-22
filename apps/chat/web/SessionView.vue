@@ -118,7 +118,7 @@ const provider = computed(() => objects.value.get(definition.value?.model.provid
 const { value: warning } = useValue(
   () => (provider.value?.object as RemoteObject<DefinitionOf<"ModelProvider@1">> | undefined)?.outs.warning,
 );
-/** The model server may have been turned off by somebody, and be able to start by itself. */
+/** The model provider may have been turned off by somebody, and be able to start by itself. */
 const modeOfProvider = computed(() => {
   const mode = types.value.get(provider.value?.descriptor.type ?? "")?.ins.mode;
   const canStart = mode?.type === "enum" && mode.options.includes("off") && mode.options.includes("auto");
@@ -147,7 +147,7 @@ function rename() {
   if (name && name !== item.value?.descriptor.name) void attempt(({ calls }) => calls.rename({ name }));
 }
 function remove() {
-  if (!confirm("Remove this conversation? It cannot be brought back.")) return;
+  if (!confirm("Remove this session? It cannot be brought back.")) return;
   void attempt(async () => {
     await hub.removeObject(id);
     location.hash = addressOf("new");
@@ -156,8 +156,8 @@ function remove() {
 </script>
 
 <template>
-  <p v-if="!item" class="gone dim">This conversation is not there.</p>
-  <article v-else class="conversation">
+  <p v-if="!item" class="gone dim">This session is not there.</p>
+  <article v-else class="session">
     <header>
       <div class="title">
         <input
@@ -234,13 +234,13 @@ function remove() {
     </div>
     <footer>
       <div v-if="outdated" class="chips">
-        <span class="dim">The agent has been changed since this conversation began.</span>
+        <span class="dim">The agent has been changed since this session began.</span>
         <button type="button" :disabled="isBusy" @click="attempt(({ calls }) => calls.update())">
           Use it as it is now
         </button>
       </div>
       <p v-if="warning" class="warn">{{ provider?.descriptor.name }}: {{ warning }}.</p>
-      <p v-if="!isOnline" class="warn">What runs this conversation is not running, so it can only be read.</p>
+      <p v-if="!isOnline" class="warn">The harness of this session is not running, so it can only be read.</p>
       <p v-if="failure" class="problem" role="alert">{{ failure }}</p>
       <VoiceStatus />
       <Composer :send :disabled="!isOnline" :drafts :can-see :add-pictures="add" @remove="(draft) => removeDrafts([draft])">
@@ -273,7 +273,7 @@ function remove() {
 .gone {
   padding: 2rem;
 }
-.conversation {
+.session {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;

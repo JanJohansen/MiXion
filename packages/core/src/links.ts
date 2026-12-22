@@ -1,4 +1,4 @@
-// A link carries values from an out to an in, or lets an event set an in or make a call (DESIGN 9).
+// A link carries values from an output to an input, or lets an event set an input or make a call (DESIGN 9).
 
 import { type ErrorCode, MixionError, type Problem } from "./errors";
 import type { Feed, Receiver } from "./feeds";
@@ -22,11 +22,11 @@ export interface Target {
 export interface LinkContext {
   /** Null while the target is offline. */
   target(object: string): Target | null;
-  /** The type of an in, with type variables replaced. */
+  /** The type of an input, with type variables replaced. */
   typeOf(ref: string): PortType | undefined;
   /** The arguments of a call, or the data of an event. */
   fieldsOf(ref: string): Record<string, Field> | undefined;
-  /** Sets an in once, as if somebody had done it by hand. */
+  /** Sets an input once, as if somebody had done it by hand. */
   setOnce(link: Link, target: Target, value: Json): Promise<unknown>;
   /** Makes a call on an object of this owner. */
   call(target: Target, message: { object: string; call: string; args: Json; by: Identity; through?: Identity; source: string }): Promise<unknown>;
@@ -73,8 +73,8 @@ export class Link implements Receiver {
     const target = this.context.target(this.target.object);
     const type = this.context.typeOf(this.to);
     if (!target || !type) return;
-    // An out that has never been set has nothing to say. Otherwise, a lamp would lose its value
-    // each time a flow starts. An in with several links must know about all of them.
+    // An output that has never been set has nothing to say. Otherwise, a lamp would lose its value
+    // each time a flow starts. An input with several links must know about all of them.
     if (feed.value === null && feed.seq === 0 && !this.isMulti) return;
 
     const problem = checkValue(type, feed.value);

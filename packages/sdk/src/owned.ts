@@ -30,13 +30,13 @@ import { StreamSource } from "./streams";
 import type { Caller, Cause } from "./typed";
 
 export interface ShareOptions extends Partial<Omit<ShareMessage, "created">> {
-  /** Starting values for ins. */
+  /** Starting values for inputs. */
   ins?: Record<string, unknown>;
-  /** What is known about outs already, so that nobody sees the object without its values. */
+  /** What is known about outputs already, so that nobody sees the object without its values. */
   outs?: Record<string, unknown>;
   /** How many entries of history to keep in memory, by port: { "events.line": 1000 }. */
   keep?: Record<string, number>;
-  /** Tells what a value was earlier, for a program that can find that out, such as from a server. */
+  /** Tells what a value was earlier, for a program that can find that output, such as from a server. */
   history?: PastReader;
   /** It was made from an offer before this program restarted, so others may remove it. */
   created?: boolean;
@@ -107,7 +107,7 @@ abstract class SourcePort extends RemotePort {
   }
 }
 
-/** An in or an out. */
+/** An input or an output. */
 export class ValuePort extends SourcePort {
   #value: Json;
   #isStale = false;
@@ -135,7 +135,7 @@ export class ValuePort extends SourcePort {
     return this.#isStale;
   }
 
-  // For outs, which only the owner sets. An in is set through the hub, like everyone else does.
+  // For outputs, which only the owner sets. An input is set through the hub, like everyone else does.
 
   override set(value: any, { stale = false }: { stale?: boolean } = {}): any {
     if (this.port.startsWith("ins.")) return super.set(value);
@@ -148,7 +148,7 @@ export class ValuePort extends SourcePort {
     this.#commit(this.#patched(change), this.#isStale);
   }
 
-  /** The hub has saved this value. What an out said then may no longer be true. */
+  /** The hub has saved this value. What an output said then may no longer be true. */
   restore(value: Json): void {
     refuse(checkValue(this.valueType, value), this.ref);
     const isOut = this.port.startsWith("outs.");
@@ -174,7 +174,7 @@ export class ValuePort extends SourcePort {
     return () => this.#updateListeners.delete(listener);
   }
 
-  /** Somebody has set this in, by hand or through a link. */
+  /** Somebody has set this input, by hand or through a link. */
   receive(message: SetMessage, isInitial = false): void {
     let value: Json;
     if ("patch" in message) {
@@ -269,7 +269,7 @@ export class EventPort extends SourcePort {
   protected sendCurrent(): void {} // An event has no current value.
 }
 
-/** An out that is a stream. An in is received like any other stream, and gives what it is linked to. */
+/** An output that is a stream. An input is received like any other stream, and gives what it is linked to. */
 class OwnedStreamPort extends RemotePort {
   readonly source: StreamSource;
 
@@ -476,7 +476,7 @@ export class OwnedObjectHandle extends RemoteObjectHandle {
   }
 
   /**
-   * Sets the in through the hub, like everyone else, so that links to it show what happened.
+   * Sets the input through the hub, like everyone else, so that links to it show what happened.
    * Two that come together must not both see the lamp as off.
    */
   #toggle(): Promise<void> {

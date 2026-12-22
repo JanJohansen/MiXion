@@ -67,7 +67,7 @@ export interface More {
 export class Home {
   readonly #folder = mkdtempSync(join(tmpdir(), "mixion-flow-models-"));
   readonly #objects = new Map<string, any>();
-  /** Which of the values of a device are its ins and outs. */
+  /** Which of the values of a device are its inputs and outputs. */
   readonly #ports = new Map<string, { ins: object; outs: object; calls: object }>();
   readonly #state = new Map<string, Json>();
   /** Devices that something has changed since the home started, with the last change. */
@@ -221,7 +221,7 @@ export class Home {
     throw new Error(`${place} was ${JSON.stringify(value)}, and not ${wanted instanceof RegExp ? wanted : JSON.stringify(wanted)}, ${when}`);
   }
 
-  /** Runs the only function that was written, with these values for its ins in order. */
+  /** Runs the only function that was written, with these values for its inputs in order. */
   async tryWritten(...given: Json[]): Promise<Json> {
     const { ins, outs, code } = this.written.at(-1)!;
     const values = Object.fromEntries(Object.keys(ins).map((name, index) => [name, given[index] ?? null]));

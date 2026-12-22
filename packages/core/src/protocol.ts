@@ -61,7 +61,7 @@ export interface LinkInfo {
   /** The client that made it for them, and the object of that client whose mandate it used. */
   through?: Identity;
   mandate?: string;
-  /** True if somebody has set the in by hand since the link last did. */
+  /** True if somebody has set the input by hand since the link last did. */
   overridden: boolean;
   problem: { code: ErrorCode; message: string } | null;
 }
@@ -149,7 +149,7 @@ type CommonMessage =
   | ({ op: "history"; id: number; object: string; port: string } & HistoryQuery)
   | ({ op: "remove"; id: number; object: string } & OnBehalf);
 
-/** Receives a stream. An in gives what it is linked to. */
+/** Receives a stream. An input gives what it is linked to. */
 export interface OpenOptions {
   /** Audio and video that have waited for longer are left out. */
   maxLatencyMs?: number;
@@ -238,9 +238,9 @@ export type HubMessage =
   | { op: "open"; id: number; object: string; port: string; channel: number }
   /** The connection for streams is ready. */
   | { op: "streams" }
-  /** An in is stale, or no longer, because the source of its link is. */
+  /** An input is stale, or no longer, because the source of its link is. */
   | { op: "in.stale"; object: string; port: string; source: string; stale: boolean }
-  /** A link to an in is gone. */
+  /** A link to an input is gone. */
   | { op: "in.unlinked"; object: string; port: string; source: string }
   /**
    * `may` has the permissions of `by` that are not about types. With the `pass`, the owner can do

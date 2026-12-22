@@ -140,7 +140,7 @@ export function useDiscover<const T extends TypeName>(
 }
 
 /**
- * The value of an in or out, for as long as the component exists. Pass a function if the port
+ * The value of an input or output, for as long as the component exists. Pass a function if the port
  * can be another one later, for example because it comes from a prop.
  */
 export function useValue<T>(

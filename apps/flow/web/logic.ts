@@ -101,7 +101,7 @@ export function removeItems(flow: FlowContent, nodes: readonly string[], links: 
   };
 }
 
-/** Makes a link. An in that follows a value follows the new one instead. Events are added. */
+/** Makes a link. An input that follows a value follows the new one instead. Events are added. */
 export function connect(flow: FlowContent, from: string, to: string, around: Surroundings): Change | null {
   const links = Object.entries(flow.links ?? {});
   if (links.some(([, link]) => link.from === from && link.to === to)) return null;
@@ -194,7 +194,7 @@ export function updateNodes(flow: FlowContent, type: ResolvedType, only?: string
   return nodes.length > 0 ? { nodes: Object.fromEntries(nodes) } : null;
 }
 
-// --- Function blocks and scripts. A form has a row for each port. ---
+// --- Functions and scripts. A form has a row for each port. ---
 
 export interface PortRow {
   name: string;

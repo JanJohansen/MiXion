@@ -1,5 +1,5 @@
 // The pictures that people send to an agent (DESIGN 14.7). They are files, since the hub refuses
-// values above 1 MB, and each conversation has a folder of its own.
+// values above 1 MB, and each session has a folder of its own.
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -17,14 +17,14 @@ export class Pictures {
   readonly #folder: string;
 
   /** Without a folder, none can be kept. */
-  constructor(folder: string, conversation: string) {
-    this.#folder = folder && join(folder, createHash("sha256").update(conversation).digest("hex").slice(0, 32));
+  constructor(folder: string, session: string) {
+    this.#folder = folder && join(folder, createHash("sha256").update(session).digest("hex").slice(0, 32));
   }
 
   /** Returns their names. Nothing is saved if one of them cannot be used. */
   save(pictures: readonly { data: string }[]): string[] {
     if (pictures.length === 0) return [];
-    if (!this.#folder) throw new MixionError("denied", "Pictures cannot be sent in this conversation");
+    if (!this.#folder) throw new MixionError("denied", "Pictures cannot be sent in this session");
     if (pictures.length > MOST_PICTURES) throw new MixionError("value_too_large", `At most ${MOST_PICTURES} pictures can be sent at a time`);
     const files = pictures.map(({ data }) => {
       const bytes = Buffer.from(data, "base64");

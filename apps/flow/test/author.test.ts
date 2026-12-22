@@ -210,7 +210,7 @@ test("a draft with problems is kept, told about and not deployed", async () => {
   const { use, asked } = await start();
   const wrong = { ...LIGHT, links: [{ from: "motion.active", to: "wait.input" }, "wait.output -> lamp.on"] };
   const { flow, errors } = await use("draft", wrong);
-  expect(errors).toEqual({ "links.l1": expect.stringContaining('no out or event "active"') });
+  expect(errors).toEqual({ "links.l1": expect.stringContaining('no output or event "active"') });
   await expect(use("deploy", { flow })).rejects.toThrow("has errors");
   expect(asked).toEqual([]);
   const correct = { flow, removeLinks: [{ from: "motion.active", to: "wait.input" }], links: [{ from: "motion.outs.motion", to: "wait.input" }] };
@@ -253,7 +253,7 @@ describe("code", () => {
     expect(await attempt({}, { input: 4 })).toEqual({ outs: { output: 8 } });
     await expect(attempt({}, {})).rejects.toThrow("input needs a value");
     await expect(attempt({}, { input: "x" })).rejects.toThrow("input");
-    await expect(attempt({ code: "return { other: 1 };" }, { input: 4 })).rejects.toThrow('no out "other"');
+    await expect(attempt({ code: "return { other: 1 };" }, { input: 4 })).rejects.toThrow('no output "other"');
     await expect(attempt({ code: "return {" }, { input: 4 })).rejects.toThrow("mistakes");
     await until(async () => Object.keys((await setup.user.object("flow/Functions", "Functions@1").outs.functions.get())!).length === 0);
   });
@@ -264,7 +264,7 @@ describe("code", () => {
     await expect(use("code", { ...all, name: "double" })).rejects.toThrow("capital letter");
     await expect(use("code", { ...all, code: "return {" })).rejects.toThrow("mistake");
     await expect(use("code", { ...all, ins: { input: "numbr" } })).rejects.toThrow("not right");
-    await expect(use("code", { ...all, outs: {} })).rejects.toThrow("at least one out");
+    await expect(use("code", { ...all, outs: {} })).rejects.toThrow("at least one output");
     expect(asked).toEqual([]);
     answers.push("Yes");
     await expect(use("code", all)).rejects.toThrow("not saved");

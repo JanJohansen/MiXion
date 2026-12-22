@@ -70,7 +70,7 @@ export type PortType = ValueType | StreamType;
 /** A named value inside a struct, an event or a call. It may be left out if it has a default. */
 export type Field = ValueType & Texts & { default?: Json };
 
-/** An in or an out. `multi` and `setting` are for ins only, and `detail` is not for ins. */
+/** An input or an output. `multi` and `setting` are for inputs only, and `detail` is not for inputs. */
 export type Port = PortType & Texts & Hints & { default?: Json; multi?: true };
 export type EventPort = Texts & Pick<Hints, "detail"> & { data: Record<string, Field> };
 export type CallPort = Texts & Pick<Hints, "control" | "detail" | "edit"> & { args: Record<string, Field>; result: Record<string, Field> };

@@ -24,7 +24,7 @@ export interface Point {
 
 export type Side = "from" | "to";
 
-/** An in and an out can have the same name, so the side is needed to tell them apart. */
+/** An input and an output can have the same name, so the side is needed to tell them apart. */
 export const portKey = (side: Side, end: string): string => `${side} ${end}`;
 
 export interface PortPlace {
@@ -32,7 +32,7 @@ export interface PortPlace {
   name: string;
   /** The full name, such as "outs.on". Empty for a device that is not known. */
   port: string;
-  /** For ins and outs. */
+  /** For inputs and outputs. */
   type?: PortType;
 }
 

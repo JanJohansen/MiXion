@@ -1,5 +1,5 @@
 // One microphone and one voice for a page, which are made when they are first used. What is said is
-// sent to a conversation, and the answers are read aloud (DESIGN 14.11).
+// sent to a session, and the answers are read aloud (DESIGN 14.11).
 
 import type { Hub } from "@mixion/sdk";
 import { computed, effectScope, ref, shallowRef, watch } from "vue";
@@ -7,7 +7,7 @@ import type { Lists } from "./lists";
 import { OtherVoices } from "./one-voice";
 import { VoiceLine } from "./voice-line";
 
-/** Sends what was said. It calls `read` with the conversation before the answer can begin. */
+/** Sends what was said. It calls `read` with the session before the answer can begin. */
 export type Ask = (text: string, read: (session: string) => Promise<void>) => Promise<unknown>;
 
 export type Voice = ReturnType<typeof createVoice>;
@@ -18,9 +18,9 @@ export function createVoice(hub: Hub, { objects, offers }: Pick<Lists, "objects"
   let opening: Promise<VoiceLine> | null = null;
   let isHeld = false;
   let isClosed = false;
-  /** From where the button was pressed last, since another conversation may be shown when the text is ready. */
+  /** From where the button was pressed last, since another session may be shown when the text is ready. */
   let ask: Ask | null = null;
-  /** The conversation that is read aloud. */
+  /** The session that is read aloud. */
   let reading: string | null = null;
 
   const tell = (error: unknown) => void (problem.value = (error as Error).message);
@@ -111,7 +111,7 @@ export function createVoice(hub: Hub, { objects, offers }: Pick<Lists, "objects"
       hush();
       others.hush();
     },
-    /** The answers in this conversation are read aloud, also to a question that was written. */
+    /** The answers in this session are read aloud, also to a question that was written. */
     read: (session: string) => attempt((line) => follow(line, session)),
     /** Reads one text, and not what comes after it. */
     say: (text: string) =>
@@ -119,7 +119,7 @@ export function createVoice(hub: Hub, { objects, offers }: Pick<Lists, "objects"
         await follow(line, null);
         await line.say(text);
       }),
-    /** The answer is only written. With a conversation, no other page reads its answers either. */
+    /** The answer is only written. With a session, no other page reads its answers either. */
     leave(session?: string): void {
       leave();
       if (session) others.leaveSession(session);

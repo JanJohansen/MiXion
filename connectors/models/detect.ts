@@ -1,4 +1,4 @@
-// Finds the model servers that run on this machine, at their usual ports (DESIGN 14.8).
+// Finds the servers with models that run on this machine, at their usual ports (DESIGN 14.8).
 
 import { readModels } from "./servers";
 

@@ -1,4 +1,4 @@
-// Runs conversations with Pi (DESIGN 14.9). Pi does the work in this process. This file gives it the
+// Runs sessions with Pi (DESIGN 14.9). Pi does the work in this process. This file gives it the
 // model, the instructions and the tools of an agent, and tells MiXion what it does.
 
 import { mkdirSync, rmSync } from "node:fs";
@@ -17,19 +17,19 @@ import {
   SettingsManager,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { type AgentTool, type Conversation, type Definition, effortOf, type HarnessProgram, type Picture, type Question, type ToolUse } from "@mixion/agent";
+import { type AgentTool, type Definition, effortOf, type HarnessProgram, type HarnessSession, type Picture, type Question, type ToolUse } from "@mixion/agent";
 import { configState, isInside, problemsIn, skillState } from "./config";
 import { dialogs } from "./dialogs";
 import { describeUse, guard } from "./guard";
 import { promptFor } from "./prompt";
 
 const PROVIDER = "mixion";
-/** Pi makes a long conversation shorter in time, and must know when. For servers that do not tell. */
+/** Pi makes a long session shorter in time, and must know when. For servers that do not tell. */
 const UNKNOWN_CONTEXT = 32_768;
 const CHECK = "pi_check_config";
 
 export interface PiOptions {
-  /** Where conversations and the files of agents are. */
+  /** Where sessions and the files of agents are. */
   folder: string;
   /** Pi's own configuration, with its normal files. */
   config: string;
@@ -41,7 +41,7 @@ export function pi(options: PiOptions): HarnessProgram {
   const historyOf = (key: string) => join(options.folder, "conversations", encodeURIComponent(key));
   return {
     open: ({ key, agent, definition }) =>
-      new PiConversation(options, historyOf(key), join(options.folder, "work", folderName(agent)), definition),
+      new PiSession(options, historyOf(key), join(options.folder, "work", folderName(agent)), definition),
     forget: (key) => rmSync(historyOf(key), { recursive: true, force: true }),
   };
 }
@@ -59,7 +59,7 @@ interface Opened {
   config: string;
 }
 
-class PiConversation implements Conversation {
+class PiSession implements HarnessSession {
   #opened: Opened | null = null;
   #question: Question | null = null;
   /** What extensions have told while a question is being answered. */
@@ -209,7 +209,7 @@ class PiConversation implements Conversation {
     return opened;
   }
 
-  /** A mistake in the configuration does not stop a conversation, so that Pi can repair it. */
+  /** A mistake in the configuration does not stop a session, so that Pi can repair it. */
   #tellProblems({ loader, settings }: Opened, title: string): void {
     const problems = problemsIn(loader, settings);
     if (problems.length > 0) this.#question?.answer.tool(title, {}).failed(problems.join("\n"));

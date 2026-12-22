@@ -7,7 +7,7 @@ afterEach(() => {
   for (const server of servers.splice(0)) server.stop(true);
 });
 
-/** A model server that answers with these lines. */
+/** A model provider that answers with these lines. */
 function serve(answer: (request: any) => Response | Promise<Response>) {
   const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: async (request) => answer(await request.json()) });
   servers.push(server);
@@ -20,8 +20,8 @@ const chunk = (delta: object, finish_reason: string | null = null) => ({ choices
 async function ask(url: string, { instructions = "", signal = new AbortController().signal, format = "openai" as const, rest = {} as Partial<Question> } = {}) {
   const got = { text: "", thinking: "", usage: {} as { input?: number; output?: number; seconds?: number } };
   const definition = { name: "", model: { provider: "x" }, instructions };
-  const conversation = await basic.open({ key: "one", agent: "", definition });
-  await conversation.ask({
+  const session = await basic.open({ key: "one", agent: "", definition });
+  await session.ask({
     text: "And now?",
     pictures: [],
     pictureOf: () => null,
@@ -48,7 +48,7 @@ async function ask(url: string, { instructions = "", signal = new AbortControlle
   return got;
 }
 
-test("the conversation is sent, and the answer comes in chunks", async () => {
+test("the session is sent, and the answer comes in chunks", async () => {
   const requests: any[] = [];
   const url = serve((request) => {
     requests.push(request);

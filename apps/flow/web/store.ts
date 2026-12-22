@@ -124,7 +124,7 @@ export function useStore(): Store {
   return inject(storeKey)!;
 }
 
-/** The handle for an in or out, unless it is a stream, or the object has another version of the type without it. */
+/** The handle for an input or output, unless it is a stream, or the object has another version of the type without it. */
 export function valuePort(store: Store, object: RemoteObject, port: string) {
   const [kind, name = ""] = port.split(".") as ["ins" | "outs", string];
   const type = store.around.type(object.descriptor.type);

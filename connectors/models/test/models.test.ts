@@ -198,7 +198,7 @@ test("the gateway does not follow to other addresses, and its tokens end", async
   expect((await ask(token)).status).toBe(401);
 });
 
-test("stopping an answer also stops it at the model server", async () => {
+test("stopping an answer also stops it at the model provider", async () => {
   let stopped = false;
   const server = serve({
     "/v1/chat/completions": (request: Request) => {

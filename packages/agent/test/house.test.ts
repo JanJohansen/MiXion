@@ -172,7 +172,7 @@ test("flows are tools with their own name, if the rules let the agent use them",
   expect(devices.status).toBe("online");
 });
 
-// --- In a conversation ---
+// --- In a session ---
 
 async function until(condition: () => unknown | Promise<unknown>): Promise<void> {
   for (let i = 0; i < 300; i++) {
@@ -260,7 +260,7 @@ test("a person is asked, and only those who may can let it use the machine", asy
   };
   await child.calls.send({ text: "go" });
   const [id, request] = await first();
-  expect(request).toMatchObject({ title: "Run dir?", options: ["Yes", "Always in this conversation", "No"], needsSystem: true });
+  expect(request).toMatchObject({ title: "Run dir?", options: ["Yes", "Always in this session", "No"], needsSystem: true });
   await expect(child.calls.reply({ request: id, answer: "Yes" })).rejects.toThrow("permission `system`");
   await expect(session.calls.reply({ request: id, answer: "Perhaps" })).rejects.toThrow("must be one of");
   await session.calls.reply({ request: id, answer: "" });
@@ -269,7 +269,7 @@ test("a person is asked, and only those who may can let it use the machine", asy
   expect(await session.outs.requests.get()).toEqual({});
 
   await session.calls.send({ text: "go" });
-  await session.calls.reply({ request: (await first())[0], answer: "Always in this conversation" });
+  await session.calls.reply({ request: (await first())[0], answer: "Always in this session" });
   await waitFor(session.outs.state, "idle");
   await session.calls.send({ text: "go" }); // Nobody is asked now.
   await until(() => results.length === 3);
@@ -302,7 +302,7 @@ test("some things are asked about each time, and only those who may write code c
   for (let time = 1; time <= 2; time++) {
     const [request, { options }] = await asked("deploy");
     expect(options).toEqual(["Yes", "No"]);
-    await expect(child.calls.reply({ request, answer: "Always in this conversation" })).rejects.toThrow("must be one of");
+    await expect(child.calls.reply({ request, answer: "Always in this session" })).rejects.toThrow("must be one of");
     await child.calls.reply({ request, answer: "Yes" });
     await until(() => results.length === time);
   }
@@ -338,10 +338,10 @@ test("an agent that does not ask is only for those who may let it", async () => 
   expect(seen).toEqual(["ask", "on", "off"]);
 });
 
-test("a harness without tools does not pretend, and what was saved is forgotten with the conversation", async () => {
+test("a harness without tools does not pretend, and what was saved is forgotten with the session", async () => {
   const { session, user, forgotten } = await setUp(async () => {}, { usesTools: false, ins: { accessRules: { all: { access: "read" } } } });
   await session.calls.send({ text: "Light" });
-  await waitFor(session.outs.problem, "Helper may use objects in MiXion, but what runs this conversation cannot. Start a new conversation");
+  await waitFor(session.outs.problem, "Helper may use objects in MiXion, but the harness of this session cannot. Start a new session");
   await user.removeObject(session.id);
   expect(forgotten).toEqual([]);
   await Bun.sleep(2200);
@@ -406,7 +406,7 @@ test("an agent can change a dashboard for somebody who may, after asking, and fo
   }
 });
 
-test("each question has its own asker, also in the same conversation", async () => {
+test("each question has its own asker, also in the same session", async () => {
   const results: string[] = [];
   const args = { object: "ha/desk", name: "on", value: true };
   const { broker, session } = await setUp(trial(results, "mixion_set", args), USE);

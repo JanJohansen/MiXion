@@ -4,7 +4,7 @@ import type { Json } from "@mixion/core";
 import type { DefinitionOf, ValueOf } from "@mixion/sdk";
 
 type Outs = DefinitionOf<"Session@1">["outs"];
-/** What a conversation got from its agent. */
+/** What a session got from its agent. */
 export type Definition = ValueOf<Outs["definition"]>;
 export type Message = ValueOf<Outs["messages"]["items"]>;
 
@@ -15,7 +15,7 @@ export interface ReadyModel {
   format: "openai" | "anthropic";
   /** The name to use in requests. */
   name: string;
-  /** The longest conversation, in tokens. 0 if it is not known. */
+  /** The context length, in tokens. 0 if it is not known. */
   context: number;
   /** It can see pictures. */
   images: boolean;
@@ -49,7 +49,7 @@ export interface WrittenCode {
 export type Allow = (request: {
   title: string;
   text: string;
-  /** Once somebody has said "always", the same kind is not asked about again in the conversation. */
+  /** Once somebody has said "always", the same kind is not asked about again in the session. */
   kind: string;
   /** Only somebody with the permission `system` may answer. */
   needsSystem: boolean;
@@ -128,7 +128,7 @@ export interface Question {
   pictureOf(name: string): Picture | null;
   /** One of those in `model.thinking`, or empty to let the model do as it usually does. */
   thinking: string;
-  /** The whole conversation, with the question last. Only for a harness that does not save it itself. */
+  /** The whole session, with the question last. Only for a harness that does not save it itself. */
   messages: readonly Message[];
   model: ReadyModel;
   /** The question has been asked before, and what came after it should be forgotten. */
@@ -142,7 +142,7 @@ export interface Question {
   signal: AbortSignal;
 }
 
-export interface Conversation {
+export interface HarnessSession {
   /** Returns when the answer is complete, and fails if there is none. */
   ask(question: Question): Promise<void>;
   /** It is not used for now, and may go on later. */
@@ -150,8 +150,8 @@ export interface Conversation {
 }
 
 export interface HarnessProgram {
-  /** Begins a conversation, or goes on with one after a restart or when the agent has changed. */
-  open(about: { key: string; agent: string; definition: Definition }): Conversation | Promise<Conversation>;
-  /** The conversation has been removed, with everything that the harness has saved about it. */
+  /** Begins a session, or goes on with one after a restart or when the agent has changed. */
+  open(about: { key: string; agent: string; definition: Definition }): HarnessSession | Promise<HarnessSession>;
+  /** The session has been removed, with everything that the harness has saved about it. */
   forget?(key: string): void | Promise<void>;
 }

@@ -20,7 +20,7 @@ export type Action = (typeof ACTIONS)[number];
 export interface Permissions extends Record<Action, string[]> {
   /** May answer history requests for the ports of other clients. */
   record: boolean;
-  /** May see and change the code of function blocks and scripts. */
+  /** May see and change the code of functions and scripts. */
   code: boolean;
   /** May let programs change files and run commands on the machine. */
   system: boolean;

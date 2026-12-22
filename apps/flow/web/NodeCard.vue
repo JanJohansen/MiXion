@@ -87,7 +87,7 @@ const SIDES: Side[] = ["to", "from"];
 const endOf = (port: PortPlace) => `${props.id}.${port.name}`;
 const keyOf = (side: Side, port: PortPlace) => portKey(side, endOf(port));
 
-/** The setting of an in without a link, for while the flow does not run. */
+/** The setting of an input without a link, for while the flow does not run. */
 function setting({ name, type }: PortPlace): Json | undefined {
   return (props.node.ins?.[name] as Json | undefined) ?? (type as { default?: Json } | undefined)?.default;
 }

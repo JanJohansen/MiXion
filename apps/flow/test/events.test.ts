@@ -77,7 +77,7 @@ test("Start sends once when a flow starts, and not when changes are deployed", a
   expect(setup.warnings).toEqual([]);
 });
 
-test("an in that only gets events begins with its setting", async () => {
+test("an input that only gets events begins with its setting", async () => {
   const setup = await Setup.start();
   const flow = await setup.newFlow("hall", {
     nodes: {

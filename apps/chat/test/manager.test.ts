@@ -15,7 +15,7 @@ const used = (days: number, rest: Partial<SessionInfo> = {}): SessionInfo => ({
   state: "idle", lastUsed: NOW - days * DAY, keep: false, ...rest,
 });
 
-test("old conversations are found, with other times for some of them", () => {
+test("old sessions are found, with other times for some of them", () => {
   const old = (sessions: Record<string, SessionInfo>, rules = {}, keepDays = 30) =>
     findOld(sessions, { keepDays, rules, now: NOW }).join(" ");
   const sessions = { a: used(31), b: used(29), kept: used(99, { keep: true }), busy: used(99, { state: "working" }) };
@@ -63,7 +63,7 @@ async function until(condition: () => unknown | Promise<unknown>): Promise<void>
   throw new Error(`Did not happen in time: ${condition}`);
 }
 
-test("conversations are started in the right harness, listed and removed", async () => {
+test("sessions are started in the right harness, listed and removed", async () => {
   const broker = new Broker({ onWarning: () => {} });
   const connect = (uid: string) => {
     const hub = createHub({ broker, uid, onWarning: () => {} });
@@ -126,7 +126,7 @@ test("conversations are started in the right harness, listed and removed", async
   await waitFor(outs.sessions, {});
 });
 
-test("a conversation that a flow starts remembers the node", async () => {
+test("a session that a flow starts remembers the node", async () => {
   const broker = new Broker({ onWarning: () => {} });
   const hub = createHub({ broker, uid: "all", onWarning: () => {} });
   closing.push(() => hub.close());
@@ -139,18 +139,18 @@ test("a conversation that a flow starts remembers the node", async () => {
     name: "test.Clock", version: 1,
     events: { ask: { data: { agent: "string", text: "string" } } },
   });
-  // A node in a flow can also have a conversation of its own. It is not removed with the old ones.
+  // A node in a flow can also have a session of its own. It is not removed with the old ones.
   const own = await hub.create("one.Session@1", { key: "flow.ask", internal: true, ins: { agent: agent.id } });
-  const conversations = hub.object("all/sessions", "SessionManager@1");
-  await until(async () => (await conversations.outs.sessions.get())?.[own.id]?.agentName);
-  expect((await conversations.outs.sessions.get())![own.id]).toMatchObject({ node: own.id, keep: true });
-  expect(await conversations.calls.remove({ select: {}, isTrial: true })).toEqual({ count: 0 });
+  const shared = hub.object("all/sessions", "SessionManager@1");
+  await until(async () => (await shared.outs.sessions.get())?.[own.id]?.agentName);
+  expect((await shared.outs.sessions.get())![own.id]).toMatchObject({ node: own.id, keep: true });
+  expect(await shared.calls.remove({ select: {}, isTrial: true })).toEqual({ count: 0 });
   await hub.removeObject(own.id);
 
   const clock = (await hub.share(type, { key: "clock" })) as any;
   await hub.link("all/clock#events.ask", "all/sessions#calls.start");
   clock.events.ask.emit({ agent: agent.id, text: "Should the heating be on?" });
-  const sessions = hub.object("all/sessions", "SessionManager@1").outs.sessions;
+  const { sessions } = shared.outs;
   await until(async () => Object.values((await sessions.get()) ?? {})[0]?.node === "all/clock");
 });
 

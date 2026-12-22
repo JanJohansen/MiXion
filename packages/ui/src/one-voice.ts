@@ -5,7 +5,7 @@ import { randomId } from "@mixion/core";
 import { computed, shallowReactive } from "vue";
 
 type Message =
-  /** Somebody uses another voice now. With a conversation, only those that read that one are meant. */
+  /** Somebody uses another voice now. With a session, only those that read that one are meant. */
   | { kind: "leave"; session?: string }
   | { kind: "hush" }
   | { kind: "speaks"; from: string; isSpeaking: boolean }
@@ -14,7 +14,7 @@ type Message =
 
 export interface OwnVoice {
   isSpeaking(): boolean;
-  /** The conversation whose answers it reads, if there is one. */
+  /** The session whose answers it reads, if there is one. */
   reads(): string | null;
   /** Stops what is being read aloud. */
   hush(): void;
@@ -38,7 +38,7 @@ export class OtherVoices {
   leave(): void {
     this.#send({ kind: "leave" });
   }
-  /** The answers in this conversation are not for any voice. */
+  /** The answers in this session are not for any voice. */
   leaveSession(session: string): void {
     this.#send({ kind: "leave", session });
   }

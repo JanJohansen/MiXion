@@ -28,7 +28,7 @@ export interface Content {
 /** What a flow decides: the kinds of tiles that are ports of the dashboard, and where. */
 export const FLOW_KINDS = { button: "events", text: "ins" } as const;
 export const isFlowKind = (kind: string): kind is keyof typeof FLOW_KINDS => Object.hasOwn(FLOW_KINDS, kind);
-/** The ins and calls that every dashboard has. */
+/** The inputs and calls that every dashboard has. */
 export const TAKEN = ["content", "rename", "press"];
 
 const PORT = /^(events|ins)\.([A-Za-z][A-Za-z0-9]{0,63})$/;
@@ -64,9 +64,9 @@ const valuesIn = (ports: Record<string, Port>) =>
     .sort(([a], [b]) => rank(a) - rank(b));
 
 export interface MainPorts {
-  /** An in that is on or off. */
+  /** An input that is on or off. */
   toggle?: string;
-  /** An in with a range, or with choices. */
+  /** An input with a range, or with choices. */
   set?: string;
   /** Something that happens once, such as to press a button. */
   press?: string;
@@ -87,7 +87,7 @@ export function mainPorts(type: ResolvedType): MainPorts {
   return { ...(toggle && { toggle }), ...(set && { set }), ...(press && { press }), ...(show && { show }) };
 }
 
-/** Outs that a tile can show alone: values, and pictures. */
+/** Outputs that a tile can show alone: values, and pictures. */
 export const shownOuts = (type: ResolvedType) =>
   Object.entries(type.outs).filter(([, port]) => !isStream(port) || port.type === "video");
 /** What can be a line in a graph. */

@@ -25,7 +25,7 @@ export { showVideo, type VideoView } from "./video";
 export interface ControlNode {
   readonly id: string;
   readonly name: string;
-  /** Called with the value of an in or out, such as "ins.level", now and each time it changes. */
+  /** Called with the value of an input or output, such as "ins.level", now and each time it changes. */
   watch<T extends Json = any>(port: string, onValue: (value: T | null) => void): void;
   /**
    * Receives a stream, such as "ins.video", until the result is called or the area goes away. What
@@ -34,7 +34,7 @@ export interface ControlNode {
   listen<T = any>(port: string, onData: StreamListener<T>, options?: StreamOptions): () => void;
   /** Called each time an event is sent, such as "events.pressed". */
   on<T extends Json = any>(event: string, onEvent: (data: T) => void): void;
-  /** Sets an in. If that fails, the reason is shown, and the answer is false. */
+  /** Sets an input. If that fails, the reason is shown, and the answer is false. */
   set(port: string, value: Json): Promise<boolean>;
   /** Makes a call, such as "calls.start". If that fails, the reason is shown, and the answer is null. */
   call<T = any>(call: string, args?: Record<string, Json>): Promise<T | null>;

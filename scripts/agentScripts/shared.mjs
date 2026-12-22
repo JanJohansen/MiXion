@@ -67,7 +67,7 @@ try {
   const control = node("Somebody is home").locator(".controls").locator("input, button, [role=switch]").first();
   await control.click();
   await node("Somebody is home").locator(".port").getByText(/^(on|true)$/i).first().waitFor();
-  ok("it is turned on by hand, and the out follows");
+  ok("it is turned on by hand, and the output follows");
   await page.screenshot({ path: `${here}/shared-flow.png` });
 
   await palette().getByRole("button", { name: "Edit Somebody is home" }).click();

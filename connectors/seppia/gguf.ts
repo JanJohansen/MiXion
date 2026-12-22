@@ -6,7 +6,7 @@ import { closeSync, openSync, readSync } from "node:fs";
 export interface ModelFile {
   /** What kind of model it is, such as "qwen4exp". */
   architecture: string;
-  /** The longest conversation, in tokens. */
+  /** The context length, in tokens. */
   context: number;
 }
 
@@ -18,7 +18,7 @@ const LIST = 9;
 /** How many bytes each type of number has. */
 const SIZES: Record<number, number> = { 0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8 };
 
-/** Null if it is not a model that can have a conversation, such as one that only reads pictures. */
+/** Null if it is not a model that answers messages, such as one that only reads pictures. */
 export function readModelFile(path: string): ModelFile | null {
   const file = openSync(path, "r");
   let buffer = Buffer.alloc(0);

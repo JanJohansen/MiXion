@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// How long conversations are kept, and removing many at once (DESIGN 14.7).
+// How long sessions are kept, and removing many at once (DESIGN 14.7).
 import { useHub, useValue } from "@mixion/sdk/vue";
 import { newId } from "@mixion/ui/text";
 import { computed, ref } from "vue";
@@ -24,7 +24,7 @@ const fitting = computed(() =>
 );
 const nameOf = (id: string) => objects.value.get(id)?.descriptor.name ?? id;
 
-/** What there is to choose from: what the conversations have. */
+/** What there is to choose from: what the sessions have. */
 const FIELDS = { agent: "Agent", model: "Model", node: "Node in a flow" } as const;
 const options = computed(() => {
   const found = { agent: new Map<string, string>(), model: new Map<string, string>(), node: new Map<string, string>() };
@@ -46,7 +46,7 @@ async function attempt(action: () => Promise<unknown>) {
     problem.value = (error as Error).message;
   }
 }
-const countText = (count: number) => (count === 1 ? "1 conversation" : `${count} conversations`);
+const countText = (count: number) => (count === 1 ? "1 session" : `${count} sessions`);
 function remove() {
   if (!confirm(`Remove ${countText(fitting.value.length)}? They cannot be brought back.`)) return;
   void attempt(() => manager.value!.calls.remove({ select: chosen.value, unusedDays: unusedDays.value }));
@@ -83,7 +83,7 @@ const numberIn = (event: Event) =>
     <section class="panel">
       <h2>By itself</h2>
       <label class="line">
-        Remove conversations that have not been used for
+        Remove sessions that have not been used for
         <input
           type="number"
           min="0"
@@ -101,7 +101,7 @@ const numberIn = (event: Event) =>
         </li>
       </ul>
       <p class="dim">
-        If several rules fit, the longest time is used. A conversation that is marked with Keep is never removed.
+        If several rules fit, the longest time is used. A session that is marked with Keep is never removed.
       </p>
     </section>
 

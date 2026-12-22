@@ -50,7 +50,7 @@ export function useMainControls(about: () => { item: ObjectItem | undefined; typ
     const call = item.value!.object.port(`calls.${ports.value.press}` as never) as unknown as (args: object) => Promise<unknown>;
     await Promise.resolve(call({})).catch((error: Error) => (pressProblem.value = error.message));
   }
-  /** How it is, or what was just asked for, by the names of the ins. */
+  /** How it is, or what was just asked for, by the names of the inputs. */
   const now = (): Record<string, Json> => {
     const { toggle: on, set } = ports.value;
     return { ...(on && { [on]: toggle.value.value }), ...(set && { [set]: setting.value.value }) };

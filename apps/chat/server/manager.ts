@@ -1,18 +1,18 @@
-// Starts conversations in any harness, lists them, and removes the old ones.
+// Starts sessions in any harness, lists them, and removes the old ones.
 
 import { MixionError } from "@mixion/core";
 import type { DefinitionOf, Hub, RemoteObject } from "@mixion/sdk";
 import { findFitting, findOld, type SessionInfo } from "../shared/select";
 
 const HOUR = 60 * 60 * 1000;
-/** Pieces of many conversations can change at once. */
+/** Pieces of many sessions can change at once. */
 const TOGETHER_MS = 100;
 
 export type Session = RemoteObject<DefinitionOf<"Session@1">>;
 type Asking = Session | RemoteObject<DefinitionOf<"McpClient@1">>;
 
 export interface Manager {
-  /** Makes a conversation, without a question. `maySystem` is about whoever wants it. */
+  /** Makes a session, without a question. `maySystem` is about whoever wants it. */
   open(
     agent: string,
     about: { startedBy: { client: string; node: string }; maySystem: boolean; ins?: { thinking?: string; readAloud?: "always" | "never" } },
@@ -23,7 +23,7 @@ export interface Manager {
 export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise<Manager> {
   const { ins, outs, calls, events } = await hub.share("SessionManager@1", {
     key: "sessions",
-    name: "Conversations",
+    name: "Sessions",
     persist: true, // Its settings.
   });
   const harnesses = hub.discover("Harness@1");
@@ -50,7 +50,7 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
     });
   };
 
-  // Programs outside MiXion have no conversation here, but ask people too.
+  // Programs outside MiXion have no session here, but ask people too.
   const outside = new Map<string, () => void>();
   hub
     .discover("McpClient@1", { internal: true })
@@ -63,7 +63,7 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
   hub
     .discover("Session@1", { internal: true })
     .on("added", (session) => {
-      // A node in a flow has a conversation of its own, which is there for as long as the node.
+      // A node in a flow has a session of its own, which is there for as long as the node.
       const isNode = session.descriptor.internal;
       const info: SessionInfo = {
         title: session.descriptor.name,
@@ -136,7 +136,7 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
       throw new MixionError("offline", wanted ? `The harness ${wanted} is not running` : "No harness is running");
     }
     const type = await harness.outs.sessionType.get();
-    if (!type) throw new MixionError("offline", `${harness.descriptor.name} cannot start conversations`);
+    if (!type) throw new MixionError("offline", `${harness.descriptor.name} cannot start sessions`);
     const session = (await hub.create(type, { ins: { agent: id, startedBy, ...ins } })) as unknown as Session;
     events.started.emit({ session: session.id });
     return session;
@@ -149,7 +149,7 @@ export async function startManager(hub: Hub, { cleanUpMs = HOUR } = {}): Promise
     try {
       await (asker ? session.as(asker) : session).calls.send({ text, ...(pictures.length > 0 && { pictures }) });
     } catch (error) {
-      // Nobody asked for an empty conversation.
+      // Nobody asked for an empty session.
       await hub.removeObject(session.id).catch(() => {});
       throw error;
     }

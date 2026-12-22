@@ -15,7 +15,7 @@ const RATE_MS = 1000;
 const FORMATS: Record<Picture["format"], string> = { jpeg: "JPEG", h264: "H.264" };
 
 const isReceiving = ref(false);
-/** It is open. Without it, the owner or the connection is away, or an in has no link. */
+/** It is open. Without it, the owner or the connection is away, or an input has no link. */
 const isOpen = ref(false);
 const problem = ref("");
 /** Since the latest start. */

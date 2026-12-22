@@ -68,11 +68,11 @@ async function unlink(id: string) {
                 </td>
                 <td>
                   <div class="chips">
-                    <span v-if="link.exclusive" class="chip accent" title="The in cannot be set by hand">exclusive</span>
+                    <span v-if="link.exclusive" class="chip accent" title="The input cannot be set by hand">exclusive</span>
                     <span
                       v-if="link.overridden"
                       class="chip warn"
-                      title="Somebody has set the in by hand. It follows the link again at its next change."
+                      title="Somebody has set the input by hand. It follows the link again at its next change."
                     >
                       set by hand
                     </span>

@@ -51,14 +51,14 @@ export class LinkTypes {
     const isEvent = isFromEvent && toRef.port.startsWith("calls.");
     const isToIn = toRef.port.startsWith("ins.") && (isFromEvent || fromRef.port.startsWith("outs."));
     if (!isEvent && !isToIn) {
-      return { path: "", message: "a link goes from an out to an in, or from an event to an in or a call" };
+      return { path: "", message: "a link goes from an output to an input, or from an event to an input or a call" };
     }
     const event = endOf(fromRef);
     const to = endOf(toRef);
     const from = event && isFromEvent && isToIn ? valueOf(event) : event;
-    if (event && !from) return { path: "", message: "an event must carry exactly one value to set an in" };
+    if (event && !from) return { path: "", message: "an event must carry exactly one value to set an input" };
     if (isFromEvent && to && "multi" in to.type && to.type.multi) {
-      return { path: "", message: "this in combines values that it follows, and an event is over at once" };
+      return { path: "", message: "this input combines values that it follows, and an event is over at once" };
     }
     if (!from || !to) {
       const missing = from ? toRef : fromRef;
@@ -159,7 +159,7 @@ export class LinkTypes {
   }
 }
 
-/** An event can set an in if its data is one value, whatever that is called. */
+/** An event can set an input if its data is one value, whatever that is called. */
 function valueOf({ object, type }: End): End | undefined {
   const fields = type.type === "struct" ? Object.values(type.fields) : [];
   return fields.length === 1 ? { object, type: fields[0]! } : undefined;

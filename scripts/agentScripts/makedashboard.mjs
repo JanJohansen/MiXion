@@ -91,7 +91,7 @@ await stage.play(async () => {
   await page.keyboard.press("Enter");
   await request.getByText('Change the dashboard "Garden"?').waitFor();
   const change = await request.innerText();
-  check("the question tells what goes away", /Removed:\s+Garden lamp/.test(change) && change.includes("Always in this conversation"), change.replace(/\s+/g, " "));
+  check("the question tells what goes away", /Removed:\s+Garden lamp/.test(change) && change.includes("Always in this session"), change.replace(/\s+/g, " "));
   await request.getByRole("button", { name: "No", exact: true }).click();
   await page.getByText("The tool said: A person said no").waitFor();
   await page.goto("http://localhost:7498/apps/dashboard/");

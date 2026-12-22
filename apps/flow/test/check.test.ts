@@ -43,7 +43,7 @@ function flow(nodes: Record<string, string | [string, object]>, ...links: string
 
 const CASES: [string, FlowContent, Record<string, string>][] = [
   [
-    "a value and several events for one in",
+    "a value and several events for one input",
     flow(
       { a: "lamp", s: "logic.Send", t: ["logic.Send", { value: 20 }], c: "logic.OnChange", st: "logic.Start" },
       ...["a.brightness > c.input", "c.changed > a.brightness", "s.sent > a.brightness", "st.started > s.send"],
@@ -52,12 +52,12 @@ const CASES: [string, FlowContent, Record<string, string>][] = [
     {},
   ],
   [
-    "an event that cannot set an in",
+    "an event that cannot set an input",
     flow({ a: "lamp", s: "logic.Start", t: "logic.Send", and: "logic.And" }, "s.started > a.on", "t.sent > and.input"),
     {
-      "links.l1": "s.started does not fit a.on: an event must carry exactly one value to set an in",
+      "links.l1": "s.started does not fit a.on: an event must carry exactly one value to set an input",
       "links.l2":
-        "t.sent does not fit and.input: this in combines values that it follows, and an event is over at once",
+        "t.sent does not fit and.input: this input combines values that it follows, and an event is over at once",
     },
   ],
   [
@@ -83,11 +83,11 @@ const CASES: [string, FlowContent, Record<string, string>][] = [
   [
     "a port that does not exist",
     flow({ a: "lamp", b: "logic.Not" }, "a.colour > b.input"),
-    { "links.l1": 'Lamp@1 has no out or event "colour"' },
+    { "links.l1": 'Lamp@1 has no output or event "colour"' },
   ],
   ["a node that does not exist", flow({ a: "lamp" }, "a.on > b.input"), { "links.l1": 'There is no node "b"' }],
   [
-    "two links to one in",
+    "two links to one input",
     flow({ a: "lamp", b: "logic.Not" }, "a.on > b.input", "b.output > b.input"),
     {
       "links.l2": "b.input follows another value already",
@@ -110,14 +110,14 @@ const CASES: [string, FlowContent, Record<string, string>][] = [
     flow({ a: ["time.OffDelay", { seconds: "many" }] }),
     { "nodes.a": "seconds must be a number" },
   ],
-  ["a setting that does not exist", flow({ a: ["logic.Not", { x: 1 }] }), { "nodes.a": "x is not an in of logic.Not@1" }],
+  ["a setting that does not exist", flow({ a: ["logic.Not", { x: 1 }] }), { "nodes.a": "x is not an input of logic.Not@1" }],
   [
     "a setting of a type that a link decides",
     flow({ a: ["logic.Constant", { value: "warm" }], b: "lamp" }, "a.value > b.brightness"),
     { "nodes.a": "value must be a number" },
   ],
   [
-    "the setting of an in with a link is not used",
+    "the setting of an input with a link is not used",
     flow({ a: "lamp", b: ["logic.Not", { input: 7 }] }, "a.on > b.input"),
     {},
   ],

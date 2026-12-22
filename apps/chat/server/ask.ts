@@ -1,4 +1,4 @@
-// The node "Ask an agent" in flows: each question has a conversation of its own, and they are
+// The node "AskAgent" in flows: each question has a session of its own, and they are
 // answered one after another.
 
 import { MixionError } from "@mixion/core";
@@ -15,7 +15,7 @@ type Node = OwnedObject<DefinitionOf<"AskAgent@1">>;
 
 /** `retryMs` is how often it tries again when no harness is running. */
 export async function offerAsk(hub: Hub, manager: Manager, { retryMs = 5000 } = {}): Promise<void> {
-  await hub.offer("AskAgent@1", { label: "Ask an agent", category: "AI", persist: true }, (node) => {
+  await hub.offer("AskAgent@1", { label: "AskAgent", category: "AI", persist: true }, (node) => {
     const asker = new Asker(hub, node as Node, manager, retryMs);
     asker.begin();
     return () => asker.close();
@@ -90,7 +90,7 @@ class Asker {
     this.#isWorking = false;
   }
 
-  /** Answers the first question. If it has a conversation already, this program was restarted meanwhile. */
+  /** Answers the first question. If it has a session already, this program was restarted meanwhile. */
   async #answer(): Promise<{ session: string; text: string }> {
     const { outs, id } = this.node;
     const { text, session: earlier = "", client = "", maySystem = false } = outs.queued.value![0]!;
@@ -148,7 +148,7 @@ class Asker {
       }),
     );
     const found = this.hub.discover("Session@1", { id: session.id });
-    found.on("removed", () => fail("The conversation was removed"));
+    found.on("removed", () => fail("The session was removed"));
     stops.push(() => found.stop());
     const [person] = this.#people;
     if (question !== null) (person ? session.as(person) : session).calls.send({ text: question }).catch(reject);

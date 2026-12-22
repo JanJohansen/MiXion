@@ -1,4 +1,4 @@
-// Shares each model server in the settings, with the models that it has (DESIGN 14.8).
+// Shares each model provider in the settings, with the models that it has (DESIGN 14.8).
 
 import type { Hub } from "@mixion/sdk";
 import { startGateway, type Target } from "./gateway";

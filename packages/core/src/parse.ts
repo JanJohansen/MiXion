@@ -120,7 +120,7 @@ function parseType(input: unknown, path: string, place: Place, context: Context)
     fail(
       join(path, "type"),
       Object.hasOwn(STREAM_TYPES, name)
-        ? `${name} is a stream and can only be an in or an out`
+        ? `${name} is a stream and can only be an input or an output`
         : `"${name}" is not a type`,
     );
   }

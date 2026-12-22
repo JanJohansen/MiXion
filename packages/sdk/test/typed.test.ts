@@ -29,7 +29,7 @@ export async function examples(createHub: typeof CreateHub) {
   lamp.calls.blink.handle(({ times, color }) => ({ ok: times > 0 && color !== "" }));
   // @ts-expect-error: a string is not a number
   lamp.outs.brightness.set("5");
-  // @ts-expect-error: there is no such out
+  // @ts-expect-error: there is no such output
   lamp.outs.missing;
   // @ts-expect-error: the result is required
   lamp.calls.blink.handle(() => {});

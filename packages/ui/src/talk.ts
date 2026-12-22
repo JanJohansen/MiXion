@@ -1,4 +1,4 @@
-// Talking with one agent by a button, outside Chat: what is said begins a conversation or goes on with
+// Talking with one agent by a button, outside Chat: what is said begins a session or goes on with
 // the latest one, and the answer is read aloud and can be shown (DESIGN 14.11).
 
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
@@ -36,12 +36,12 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
   const heard = ref("");
   const isHeld = ref(false);
   const isSending = ref(false);
-  /** Somebody has asked for a new conversation, and not said anything yet. */
+  /** Somebody has asked for a new session, and not said anything yet. */
   const isNew = ref(false);
   /** The latest question was asked with this button, and the answer is not followed somewhere else. */
   const isHere = ref(false);
   const question = computed(() => latestQuestion(messages.value));
-  // Somebody else can go on with the conversation, such as in Chat.
+  // Somebody else can go on with the session, such as in Chat.
   watch(
     () => question.value?.id,
     () => {
@@ -100,7 +100,7 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
     /** Its id, for a link to Chat. */
     session: computed(() => session.value?.id ?? ""),
     isThere: voice.isThere,
-    /** Not while something is on its way to the conversation that is shown. */
+    /** Not while something is on its way to the session that is shown. */
     canRenew: computed(() => session.value !== undefined && !isListening.value),
     isSpeaking: computed(() => (voice.line.value?.state.mouth ?? "idle") !== "idle"),
     /** Something happens with what was asked here, or somebody is asked for something. */
@@ -112,7 +112,7 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
       if (station.value?.isTalking) return "Speak now";
       if (isHeld.value) return "Wait…";
       if (isListening.value) return "Writing what you said…";
-      if (isNew.value) return "What you say next begins a new conversation";
+      if (isNew.value) return "What you say next begins a new session";
       if (state.value === "loading") return "The model is starting…";
       return state.value === "working" && !answer.value ? "Thinking…" : "";
     }),
@@ -133,11 +133,11 @@ export function useTalk(agentId: () => string, nameOf: () => string) {
       if (Date.now() - pressedAt < TOUCH_MS) problem.value = "Hold the button while you speak";
     },
     hush: voice.hush,
-    /** The conversation is opened in Chat. The voice goes on. */
+    /** The session is opened in Chat. The voice goes on. */
     handOver(): void {
       isHere.value = false;
     },
-    /** What is said next begins a new conversation. The one before is still in Chat. */
+    /** What is said next begins a new session. The one before is still in Chat. */
     renew(): void {
       voice.leave();
       last.value = null;

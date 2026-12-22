@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// Conversations with AI models, whichever harness runs them (DESIGN 14.7).
+// Sessions with AI models, whichever harness runs them (DESIGN 14.7).
 import { ApprovalGate, useStatus, useValue } from "@mixion/sdk/vue";
 import Icon from "@mixion/ui/Icon.vue";
 import { computed, onScopeDispose, ref } from "vue";
 import type { SessionInfo } from "../shared/select";
 import AgentForm from "./AgentForm.vue";
 import CleanUpView from "./CleanUpView.vue";
-import ConversationView from "./ConversationView.vue";
+import SessionView from "./SessionView.vue";
 import FileForm from "./FileForm.vue";
 import FilesView from "./FilesView.vue";
 import { addressOf, describeAge, groupSessions, parseAddress } from "./logic";
@@ -28,7 +28,7 @@ const search = ref("");
 const groups = computed(() =>
   groupSessions((sessions.value ?? {}) as Record<string, SessionInfo>, search.value),
 );
-/** A node can start many conversations, or have one of its own. */
+/** A node can start many sessions, or have one of its own. */
 const isGroup = (node: string, items: { id: string }[]) => node !== "" && node !== items[0]!.id;
 const now = ref(Date.now());
 const timer = setInterval(() => (now.value = Date.now()), 30_000);
@@ -38,13 +38,13 @@ const BUSY = ["loading", "working"];
 
 <template>
   <ApprovalGate>
-    <Workbench title="Chat" label="Conversations">
+    <Workbench title="Chat" label="Sessions">
       <template #status>
         <span v-if="status !== 'online'" class="warn">No connection</span>
         <span v-else-if="!isOnline" class="warn">Not running</span>
       </template>
       <template #side>
-        <a :href="addressOf('new')" class="new">New conversation</a>
+        <a :href="addressOf('new')" class="new">New session</a>
         <div class="search-box">
           <Icon name="magnifying-glass" />
           <input v-model="search" type="search" placeholder="Search" aria-label="Search" />
@@ -79,7 +79,7 @@ const BUSY = ["loading", "working"];
             </a>
           </component>
           <p v-if="groups.length === 0" class="dim item">
-            {{ search ? "Nothing matches the search." : "There are no conversations yet." }}
+            {{ search ? "Nothing matches the search." : "There are no sessions yet." }}
           </p>
         </div>
         <section>
@@ -116,7 +116,7 @@ const BUSY = ["loading", "working"];
         </section>
       </template>
 
-      <ConversationView v-if="address.page === 'session'" :id="address.id" :key="address.id" />
+      <SessionView v-if="address.page === 'session'" :id="address.id" :key="address.id" />
       <AgentForm v-else-if="address.page === 'agent'" :id="address.id" :key="`agent ${address.id}`" />
       <McpClientView v-else-if="address.page === 'mcp'" :id="address.id" :key="`mcp ${address.id}`" />
       <FilesView v-else-if="address.page === 'files'" />

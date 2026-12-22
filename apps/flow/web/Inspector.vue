@@ -47,7 +47,7 @@ const newer = computed(() => {
   return create ? newerType(create, [...lists.offers.value.values()]) : undefined;
 });
 
-/** The ins of a created node, with the types that the links have decided. */
+/** The inputs of a created node, with the types that the links have decided. */
 const settings = computed(() => {
   const { id, content, type } = node.value ?? {};
   if (!id || !type || !content?.create) return [];

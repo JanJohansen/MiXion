@@ -1,14 +1,14 @@
 import { expect, test } from "bun:test";
 import { answersTo, goesOn, latestAnswer, latestQuestion, partnerOf, readAloudNow } from "../src/talk-logic";
 
-test("a conversation decides about its voice before its agent does", () => {
+test("a session decides about its voice before its agent does", () => {
   expect(readAloudNow("agent", "always")).toBe("always");
   expect(readAloudNow("never", "always")).toBe("never");
   expect(readAloudNow("always", "never")).toBe("always");
   expect(readAloudNow(undefined, null)).toBe("spoken");
 });
 
-test("a conversation goes on for ten minutes, with the same agent", () => {
+test("a session goes on for ten minutes, with the same agent", () => {
   const last = { session: "pi/1", agent: "chat/house", time: 1000 };
   expect(goesOn(last, "chat/house", 1000 + 9 * 60_000)).toBeTrue();
   expect(goesOn(last, "chat/house", 1000 + 10 * 60_000)).toBeFalse();

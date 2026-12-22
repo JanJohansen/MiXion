@@ -68,7 +68,7 @@ await stage.play(async () => {
   await page.screenshot({ path: `${here}/chat-agent.png`, fullPage: true });
   await page.getByRole("button", { name: "Create" }).click();
 
-  // A new conversation with two pictures, one chosen and one pasted.
+  // A new session with two pictures, one chosen and one pasted.
   await page.getByLabel("How much it thinks").waitFor();
   check("the agent's level is shown", (await page.getByLabel("How much it thinks").innerText()).includes("As the agent: low"));
   const screen = await page.screenshot();
@@ -89,7 +89,7 @@ await stage.play(async () => {
   await sent.nth(1).waitFor();
   check("the drafts are gone", (await drafts.count()) === 0);
   await sent.first().click();
-  await picture("conversation");
+  await picture("session");
   await sent.first().click();
 
   // Another level, and a picture without a text.
@@ -117,7 +117,7 @@ await stage.play(async () => {
   await page.keyboard.press("Enter");
   await answered("I see 3. Effort: high. Question 3.");
 
-  // Basic, which sends all of the conversation each time.
+  // Basic, which sends all of the session each time.
   await page.goto(`${stage.CHAT}#/agent`);
   await page.getByRole("heading", { name: "New agent" }).waitFor();
   await page.getByLabel("Name").fill("Simple");
@@ -149,7 +149,7 @@ await stage.play(async () => {
   check("it has no levels", (await page.getByLabel("Thinking").count()) === 0);
   await page.getByRole("button", { name: "Create" }).click();
   await page.getByLabel("Message").waitFor();
-  await page.getByText("New conversation", { exact: true }).last().waitFor();
+  await page.getByText("New session", { exact: true }).last().waitFor();
   await page.waitForFunction(() => !document.querySelector('input[type="file"]'));
   check("no button for pictures", (await page.getByRole("button", { name: "Add pictures" }).count()) === 0);
   await paste(64, 64);

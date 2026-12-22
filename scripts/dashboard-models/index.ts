@@ -4,7 +4,7 @@
 //
 //   bun scripts/dashboard-models --url http://127.0.0.1:8003/v1 [--model <name>] [--only kitchen] [--times 3]
 //
-// The model server must run already. If it needs a token, give it in MODEL_TOKEN. What the model said and did is saved in files, see the last line.
+// The model provider must run already. If it needs a token, give it in MODEL_TOKEN. What the model said and did is saved in files, see the last line.
 
 import { GO_ON, measureAll } from "../flow-models/measure";
 import { Pages } from "./pages";

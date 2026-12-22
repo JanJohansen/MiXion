@@ -1,4 +1,4 @@
-// Lets a harness run conversations: offerSessions(hub, { name: "Pi", type: "pi.Session", program })
+// Lets a harness run sessions: offerSessions(hub, { name: "Pi", type: "pi.Session", program })
 // The harness only translates. The ports, the queue, the messages and what happens after a restart
 // are the same for all of them (DESIGN 14.7).
 
@@ -21,7 +21,7 @@ export type * from "./program";
 export interface HarnessOptions {
   /** What people call it. */
   name: string;
-  /** The type of its conversations, such as "pi.Session". Each harness must have its own. */
+  /** The type of its sessions, such as "pi.Session". Each harness must have its own. */
   type: string;
   program: HarnessProgram;
   /** It can use tools, so it may read and change other objects for its agents. */
@@ -40,10 +40,10 @@ export async function offerSessions(hub: Hub, { name, type, program, usesTools =
     name: type,
     version: 1,
     extends: "Session@1",
-    description: `A conversation that ${name} runs`,
+    description: `A session that ${name} runs`,
   });
-  // The earlier conversations have come back when this is done.
-  await hub.offer(id, { label: `Conversation with ${name}`, category: "AI", persist: true }, async (node) => {
+  // The earlier sessions have come back when this is done.
+  await hub.offer(id, { label: `Session with ${name}`, category: "AI", persist: true }, async (node) => {
     const runner = new SessionRunner(hub, node as never, agents, house, program, saveMs, folder ? join(folder, "pictures") : "");
     await runner.begin();
     return () => {

@@ -2,7 +2,7 @@
   "name": "@mixion/agent",
   "version": "0.1.0",
   "private": true,
-  "description": "What all programs that run conversations with AI models have in common",
+  "description": "What all programs that run sessions with AI models have in common",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

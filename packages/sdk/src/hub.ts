@@ -173,7 +173,7 @@ export class Hub extends Client {
     return new RemoteObjectHandle(this, descriptor) as unknown as RemoteObject<DefinitionOf<T>>;
   }
 
-  /** Connects an out to an in, or an event to a call. It lasts until it is removed. */
+  /** Connects an output to an input, or an event to a call. It lasts until it is removed. */
   async link(from: Linkable, to: Linkable, { as: behalf, ...options }: { exclusive?: boolean; as?: Behalf | undefined } = {}): Promise<LinkHandle> {
     const refOf = (port: Linkable) => (typeof port === "string" ? port : port.ref);
     const { link } = await this.request({ op: "link", from: refOf(from), to: refOf(to), ...options, ...behalf?.behalf });

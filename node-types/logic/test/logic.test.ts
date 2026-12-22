@@ -5,7 +5,7 @@ import nodeTypes from "..";
 
 const find = (name: string): NodeType => nodeTypes.find(({ type }) => type.name === `logic.${name}`)!;
 
-/** The ins, and the out that they give. */
+/** The inputs, and the output that they give. */
 const CASES: [string, Record<string, unknown>, unknown][] = [
   ["Constant", { value: 21.5 }, { value: 21.5 }],
   ["Constant", {}, { value: null }],
@@ -91,7 +91,7 @@ test("And and Or use every link, and wait until all have a value", async () => {
   }
 });
 
-test("an out is stale when the source of an in is", async () => {
+test("an output is stale when the source of an input is", async () => {
   const { node, source, stop } = await tryNodeType(find("Not"));
   const [a] = await shareSwitches(source, "a");
   a!.outs.on.set(true);

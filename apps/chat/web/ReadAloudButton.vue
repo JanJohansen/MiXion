@@ -5,7 +5,7 @@ import type { ReadAloud } from "@mixion/ui/talk-logic";
 import { computed } from "vue";
 import { useVoice } from "./voice";
 
-/** What the conversation says itself, and what counts. */
+/** What the session says itself, and what counts. */
 const { now, session } = defineProps<{ now: ReadAloud; /** None before it has begun. */ session?: string; disabled?: boolean }>();
 const emit = defineEmits<{ choose: [value: "always" | "never"] }>();
 const { isThere, leave } = useVoice();

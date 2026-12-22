@@ -38,7 +38,7 @@ export function describeType(type: PortType): string {
   }
 }
 
-/** The type of what an in, out or event gives. Nothing for calls, and for ports that are not there. */
+/** The type of what an input, output or event gives. Nothing for calls, and for ports that are not there. */
 export function portTypeOf(type: ResolvedType, port: string): PortType | undefined {
   const at = port.indexOf(".");
   const [kind, name] = [port.slice(0, at), port.slice(at + 1)];

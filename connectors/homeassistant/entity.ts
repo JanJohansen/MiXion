@@ -39,7 +39,7 @@ export class Entity {
   readonly #options: EntityOptions;
   #object: OwnedObject | null = null;
   #pictures: Pictures | null = null;
-  /** The ins that the type has, with their defaults. */
+  /** The inputs that the type has, with their defaults. */
   readonly #ins = new Map<string, Json>();
   #state: EntityState;
   /** What Home Assistant says and what a lamp that is off remembers, or null if it cannot be reached. */
@@ -51,7 +51,7 @@ export class Entity {
   #wanted: Values = {};
   /** What has been sent, but not been confirmed yet. */
   #expected: Values = {};
-  /** Ins that are being set here, to show what is the case. These are not wishes. */
+  /** Inputs that are being set here, to show what is the case. These are not wishes. */
   readonly #reflecting = new Map<string, Json>();
   #isSending = false;
   #settleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -119,7 +119,7 @@ export class Entity {
     const actual = this.#actual;
     const type = await hub.describe(kind.type);
     for (const [port, { default: value = null }] of Object.entries(type.ins)) this.#ins.set(port, value);
-    // The ins ask for what is the case already, so nothing changes because of a start.
+    // The inputs ask for what is the case already, so nothing changes because of a start.
     const ins = Object.fromEntries([...this.#ins].map(([port, value]) => [port, actual[port] ?? value]));
     const name = String(this.#state.attributes.friendly_name ?? id);
     const object = (await hub.share(kind.type, {
@@ -198,7 +198,7 @@ export class Entity {
     return values;
   }
 
-  /** What the outs tell. A lamp that is off gives no light, though it remembers its brightness. */
+  /** What the outputs tell. A lamp that is off gives no light, though it remembers its brightness. */
   #told(values: Values, { state }: EntityState): Values {
     return state === "off" ? { ...values, ...this.#kind.tellsWhenOff } : values;
   }
@@ -275,7 +275,7 @@ export class Entity {
       const on = this.#soon("on") !== true;
       // Through the hub, like everyone else does, so that others can see what was asked for.
       await this.#object!.ins.on!.set(on);
-      // The in may have had this value already, if it was just changed at the wall.
+      // The input may have had this value already, if it was just changed at the wall.
       if (this.#wanted.on === undefined) this.#want("on", on);
     });
     this.#toggling = result.catch(() => {});
@@ -285,7 +285,7 @@ export class Entity {
   // --- What is the case ---
 
   /**
-   * A lamp can also be changed at the wall or in Home Assistant, or refuse to change. The ins
+   * A lamp can also be changed at the wall or in Home Assistant, or refuse to change. The inputs
    * must not go on asking for something else then, since nothing would happen when somebody
    * asks for the same again.
    */
@@ -308,7 +308,7 @@ export class Entity {
       const actual = this.#actual[port] ?? whenUnknown;
       if (isEqual(ins[port]!.value, actual) || isSame(port, ins[port]!.value as Json, actual)) continue;
       this.#reflecting.set(port, actual);
-      // An in with an exclusive link refuses this, and then keeps what the link says.
+      // An input with an exclusive link refuses this, and then keeps what the link says.
       await ins[port]!.set(actual).catch(() => {});
       this.#reflecting.delete(port);
     }

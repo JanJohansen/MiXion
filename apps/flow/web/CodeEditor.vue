@@ -46,7 +46,7 @@ const EXAMPLE = {
   script: {
     ins: { input: "boolean" },
     outs: { output: "boolean" },
-    code: `// Follows the in, but waits 5 seconds before it switches off.
+    code: `// Follows the input, but waits 5 seconds before it switches off.
 let timer;
 ins.input.onChange((isOn) => {
   clearTimeout(timer);
@@ -65,8 +65,8 @@ const PLAIN = isScript ? "code" : "function";
 const icon = ref(before?.icon ?? PLAIN);
 
 const sides = [
-  { title: "Ins", one: "in", add: "Add an in", rows: ins },
-  { title: "Outs", one: "out", add: "Add an out", rows: outs },
+  { title: "Inputs", one: "input", add: "Add an input", rows: ins },
+  { title: "Outputs", one: "output", add: "Add an output", rows: outs },
 ];
 const groups = [
   { title: "Calls", one: "call", add: "Add a call", rows: calls },
@@ -184,8 +184,8 @@ async function remove() {
       Code (TypeScript)
       <textarea v-model="code" rows="12" spellcheck="false" autocapitalize="off" wrap="off" />
       <small v-if="!isScript" class="dim">
-        It runs each time an in has changed. Read them as <code>ins.name</code>, and return the outs. If an in that it reads
-        has no value, the outs have none either.
+        It runs each time an input has changed. Read them as <code>ins.name</code>, and return the outputs. If an input that it reads
+        has no value, the outputs have none either.
       </small>
     </label>
     <details v-if="isScript" class="dim">

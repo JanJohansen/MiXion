@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The value of an out, on a node: large if it can be long, and a countdown for a time to come.
+// The value of an output, on a node: large if it can be long, and a countdown for a time to come.
 import type { Json, PortType } from "@mixion/core";
 import type { RemoteObject } from "@mixion/sdk";
 import { useHub, useValue } from "@mixion/sdk/vue";

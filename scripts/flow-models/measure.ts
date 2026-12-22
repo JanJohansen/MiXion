@@ -26,7 +26,7 @@ interface Result {
 /** Says something to the model, and waits until it has answered. */
 export type Ask = (text: string, tools: AgentTool[], allow: Allow) => Promise<void>;
 
-/** `play` returns what is wrong, or null. The conversations are saved in a folder with the name `kept`. */
+/** `play` returns what is wrong, or null. The sessions are saved in a folder with the name `kept`. */
 export async function measureAll<T extends { key: string }>(kept: string, all: readonly T[], play: (task: T, ask: Ask) => Promise<string | null>): Promise<never> {
   const { values: options } = parseArgs({
     options: {
@@ -62,7 +62,7 @@ export async function measureAll<T extends { key: string }>(kept: string, all: r
   const mean = (of: (result: Result) => number) => Math.round(results.reduce((total, result) => total + of(result), 0) / results.length);
   console.log(`\n${right} of ${results.length} are right. ${mean(({ seconds }) => seconds)} s and ${mean(({ tokens }) => tokens)} written tokens for each`);
   writeFileSync(join(folder, "results.json"), JSON.stringify(results, null, 2));
-  console.log(`The conversations are in ${folder}`);
+  console.log(`The sessions are in ${folder}`);
   process.exit(0);
 
   async function measure(task: T, time: number): Promise<Result> {
@@ -70,7 +70,7 @@ export async function measureAll<T extends { key: string }>(kept: string, all: r
     const log: string[] = [];
     const result: Result = { task: task.key, problem: null, seconds: 0, uses: 0, mistakes: 0, tokens: 0, hadToGoOn: false };
     const program = pi({ folder: files, config: join(files, "config") });
-    const conversation = await program.open({ key: "new-1", agent: "x/agent", definition: { name: "Helper", model: { provider: "x" }, instructions: "" } });
+    const session = await program.open({ key: "new-1", agent: "x/agent", definition: { name: "Helper", model: { provider: "x" }, instructions: "" } });
     const ask: Ask = async (text, tools, allow) => {
       result.hadToGoOn ||= text === GO_ON;
       log.push(`# ${text}`);
@@ -109,7 +109,7 @@ export async function measureAll<T extends { key: string }>(kept: string, all: r
       };
       const begin = performance.now();
       try {
-        await conversation.ask(question);
+        await session.ask(question);
       } finally {
         result.seconds = Math.round(result.seconds * 10 + (performance.now() - begin) / 100) / 10;
         log.push("\n\n");
@@ -120,7 +120,7 @@ export async function measureAll<T extends { key: string }>(kept: string, all: r
     } catch (error) {
       result.problem = `it did not end: ${(error as Error).message}`;
     } finally {
-      conversation.close?.();
+      session.close?.();
       rmSync(files, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
     log.push(`\n${result.problem ?? "This is right."}\n`);
@@ -131,7 +131,7 @@ export async function measureAll<T extends { key: string }>(kept: string, all: r
 
 async function firstModel(url: string): Promise<string> {
   const response = await fetch(`${url}/models`).catch(() => null);
-  if (!response?.ok) fail(`No model server answers at ${url}. Start one, or give another address with --url`);
+  if (!response?.ok) fail(`No model provider answers at ${url}. Start one, or give another address with --url`);
   const { data } = (await response!.json()) as { data?: { id: string }[] };
   if (!data?.[0]) fail(`The server at ${url} has no model`);
   if (data!.length > 1) fail(`Choose one with --model: ${data!.map(({ id }) => id).join(", ")}`);

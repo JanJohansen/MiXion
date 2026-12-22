@@ -33,7 +33,7 @@ export interface Around {
   hub: Hub;
 }
 
-/** An in with `multi` gives a list with the value of each link. */
+/** An input with `multi` gives a list with the value of each link. */
 type Inputs<D> = {
   readonly [K in keyof PortValues<D, "ins">]: D extends { ins: { [key in K]: { multi: true } } }
     ? PortValues<D, "ins">[K][]
@@ -44,8 +44,8 @@ type Inputs<D> = {
 type Outputs<D> = { [K in keyof PortValues<D, "outs">]: PortValues<D, "outs">[K] | null };
 
 /**
- * Most node types only need `compute`. It is called each time an in has changed, and returns the
- * outs. If it reads an in that is `null`, all outs become `null`, and if it reads one that is
+ * Most node types only need `compute`. It is called each time an input has changed, and returns the
+ * outputs. If it reads an input that is `null`, all outputs become `null`, and if it reads one that is
  * stale, they are stale. Node types that wait or remember something use `run` instead.
  */
 export function defineNodeType<const D extends TypeDef>(
@@ -61,10 +61,10 @@ export function defineNodeType<const D extends TypeDef>(
 }
 
 type Compute = (ins: any) => Record<string, unknown>;
-/** Thrown when an in is read that is `null`. */
-export const NOT_SET = Symbol("an in is not set");
+/** Thrown when an input is read that is `null`. */
+export const NOT_SET = Symbol("an input is not set");
 
-/** Computes the outs now, and again each time an in has changed. */
+/** Computes the outputs now, and again each time an input has changed. */
 export function computeOuts(node: OwnedObject<any>, compute: Compute): void {
   const names = Object.keys((node as unknown as { definition: { ins: object } }).definition.ins);
   const outs = Object.keys((node as unknown as { definition: { outs: object } }).definition.outs);

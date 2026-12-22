@@ -24,11 +24,11 @@ async function remove() {
     <span class="link-pill">
       <span class="arrow" :aria-label="side === 'from' ? 'to' : 'from'">{{ side === "from" ? "→" : "←" }}</span>
       <RefName :port-ref="side === 'from' ? link.to : link.from" />
-      <span v-if="link.exclusive" class="tag" title="The in cannot be set by hand">excl</span>
+      <span v-if="link.exclusive" class="tag" title="The input cannot be set by hand">excl</span>
       <span
         v-if="link.overridden"
         class="tag warn"
-        title="Somebody has set the in by hand. It follows the link again at its next change."
+        title="Somebody has set the input by hand. It follows the link again at its next change."
       >
         override
       </span>
@@ -52,11 +52,11 @@ async function remove() {
       <RefName :port-ref="link.to" />
     </span>
     <span class="chips">
-      <span v-if="link.exclusive" class="chip accent" title="The in cannot be set by hand">exclusive</span>
+      <span v-if="link.exclusive" class="chip accent" title="The input cannot be set by hand">exclusive</span>
       <span
         v-if="link.overridden"
         class="chip warn"
-        title="Somebody has set the in by hand. It follows the link again at its next change."
+        title="Somebody has set the input by hand. It follows the link again at its next change."
       >
         set by hand
       </span>

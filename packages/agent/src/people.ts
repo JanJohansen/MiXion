@@ -1,4 +1,4 @@
-// Asks people, for a conversation or an MCP client, and waits for their answers.
+// Asks people, for a session or an MCP client, and waits for their answers.
 
 import { MixionError } from "@mixion/core";
 import type { Caller } from "@mixion/sdk";
@@ -9,10 +9,10 @@ const YES = "Yes";
 const NO = "No";
 
 interface PeopleOptions {
-  /** Changes the out `requests`. */
+  /** Changes the output `requests`. */
   patch(change: Record<string, object | null>): void;
   now(): number;
-  /** The answer that is remembered, such as "Always in this conversation". */
+  /** The answer that is remembered, such as "Always in this session". */
   always: string;
   /** How many requests wait now. */
   onChange?(waiting: number): void;

@@ -124,7 +124,7 @@ const trouble = computed(() => problem.value || controlProblem.value);
       <TileHead v-else :icon :name>
         <span v-if="shownType && setType" class="beside" :class="{ stale }">{{ text.text }} {{ text.unit }}</span>
         <span v-else-if="state" class="beside">{{ state }}</span>
-        <span v-if="stale && shownType" class="old" title="This may not be true any more"><Icon name="clock-counter-clockwise" /><span>Old value</span></span>
+        <span v-if="stale && shownType" class="old" title="This may not be true any more"><Icon name="clock-counter-clockwise" /><span>Stale</span></span>
         <button v-if="ports.press && (setType || shownType)" type="button" class="touch press" @click="press">Press</button>
       </TileHead>
       <MainInput

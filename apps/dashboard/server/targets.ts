@@ -3,7 +3,7 @@
 import { isEqual, type Json, type ResolvedType } from "@mixion/core";
 import { isLamp, sceneIns } from "../shared/scenes";
 
-/** By the id of an object and the name of an in. */
+/** By the id of an object and the name of an input. */
 export type Values = Record<string, Record<string, Json>>;
 
 export interface Sliders {

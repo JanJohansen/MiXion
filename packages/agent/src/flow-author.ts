@@ -29,8 +29,8 @@ const LINKS = {
   type: "array",
   items: schema(
     {
-      from: text('A node and its out or event, such as "motion.active"'),
-      to: text('A node and its in or call, such as "delay.input"'),
+      from: text('A node and its output or event, such as "motion.active"'),
+      to: text('A node and its input or call, such as "delay.input"'),
     },
     ["from", "to"],
   ),
@@ -38,7 +38,7 @@ const LINKS = {
 const PORTS = { type: "object", description: 'By name, each a type or { "type": "number", "description": "…" }' };
 
 export class FlowAuthor {
-  /** What the conversation knows about each flow. If somebody has changed it since, it must be read again. */
+  /** What the session knows about each flow. If somebody has changed it since, it must be read again. */
   readonly #seen = new Map<string, Content>();
 
   constructor(
@@ -106,7 +106,7 @@ export class FlowAuthor {
       isChange: true,
       description:
         "Write a new node type in TypeScript, when no other fits. A person reads it and saves it. " +
-        "A function computes its outs each time an in changes: `return { output: ins.a + ins.b };`. " +
+        "A function computes its outputs each time an input changes: `return { output: ins.a + ins.b };`. " +
         "A script runs once when the node starts, and can wait and remember: `ins.input.onChange((value) => outs.output.set(value));`.",
       parameters: schema(
         {
@@ -266,7 +266,7 @@ export class FlowAuthor {
     const settings: Record<string, Json> = type.id === before?.create ? { ...(before.ins as Record<string, Json>) } : {};
     for (const [port, setting] of Object.entries(isPlainObject(ins) ? ins : {})) {
       const wanted = own(type.ins, port);
-      if (!wanted) throw new Error(`${type.id} has no in "${port}". It has: ${Object.keys(type.ins).join(", ") || "none"}`);
+      if (!wanted) throw new Error(`${type.id} has no input "${port}". It has: ${Object.keys(type.ins).join(", ") || "none"}`);
       if (setting === null) delete settings[port];
       else settings[port] = await this.#setting(right, `${id}.${port}`, wanted, setting);
     }
@@ -383,7 +383,7 @@ export class FlowAuthor {
       code: String(args.code ?? ""),
     };
     const { ins, outs, events, calls } = written;
-    if (!isScript && Object.keys(outs).length === 0) throw new Error("A function needs at least one out");
+    if (!isScript && Object.keys(outs).length === 0) throw new Error("A function needs at least one output");
     try {
       parseDefinition({ name: `${kind}.${name}`, version: 1, ins, outs, events, calls });
     } catch (error) {

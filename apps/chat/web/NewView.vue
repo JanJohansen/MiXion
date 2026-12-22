@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A new conversation. The first time, an agent must be made first.
+// A new session. The first time, an agent must be made first.
 import { readAloudNow } from "@mixion/ui/talk-logic";
 import { computed, ref, watch } from "vue";
 import AgentForm from "./AgentForm.vue";
@@ -40,7 +40,7 @@ watch(
 );
 const cannotHelp = computed(() => agent.value && helpers.value && !helpers.value.includes(agent.value.id));
 
-// --- How it is answered, which the conversation then remembers ---
+// --- How it is answered, which the session then remembers ---
 
 const { model, thinking: usual, readAloud: ofAgent } = useAgent(() => agent.value?.id);
 const about = useModel(() => model.value);
@@ -79,7 +79,7 @@ const ask: Ask = (text, read) => start(text, read);
 <template>
   <AgentForm v-if="isOnline && !agent" id="" is-first />
   <section v-else class="start">
-    <h1>New conversation</h1>
+    <h1>New session</h1>
     <label v-if="agent">
       With
       <select :value="agent.id" @change="chosen = ($event.target as HTMLSelectElement).value">

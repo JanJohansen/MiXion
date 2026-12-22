@@ -92,7 +92,7 @@ function outOf(id: string, object: string, port: string, outs: readonly (readonl
   const name = port.replace(/^outs\./, "");
   const names = outs.map(([name]) => name);
   if (names.includes(name)) return name;
-  throw wrong(`The tile "${id}": ${object} has no out "${name}" that ${what}. It has: ${names.join(", ") || "none"}`);
+  throw wrong(`The tile "${id}": ${object} has no output "${name}" that ${what}. It has: ${names.join(", ") || "none"}`);
 }
 
 const wrong = (message: string) => new MixionError("invalid_value", message);

@@ -12,23 +12,23 @@
           "instructions": "You talk with somebody in their home, and your answers are read aloud. Answer in one to three short sentences, as people speak. Use no lists, headings, links or symbols."
         }
       },
-      "conversation": { "create": "basic.Session@1" },
+      "session": { "create": "basic.Session@1" },
       "mouth": { "create": "TextToSpeech@1" }
     },
     "links": {
       "microphone": { "from": "station.audio", "to": "ear.audio" },
-      "question": { "from": "ear.transcribed", "to": "conversation.send" },
-      "who": { "from": "agent.agent", "to": "conversation.agent" },
-      "answer": { "from": "conversation.writing", "to": "mouth.text" },
+      "question": { "from": "ear.transcribed", "to": "session.send" },
+      "who": { "from": "agent.agent", "to": "session.agent" },
+      "answer": { "from": "session.writing", "to": "mouth.text" },
       "speaker": { "from": "mouth.audio", "to": "station.audio" },
       "interrupt": { "from": "ear.speechStarted", "to": "mouth.stop" },
-      "interruptAnswer": { "from": "ear.speechStarted", "to": "conversation.stop" }
+      "interruptAnswer": { "from": "ear.speechStarted", "to": "session.stop" }
     },
     "layout": {
       "station": [0, 120],
       "ear": [320, 0],
       "agent": [320, 300],
-      "conversation": [640, 160],
+      "session": [640, 160],
       "mouth": [960, 60]
     }
   },

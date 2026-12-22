@@ -27,7 +27,7 @@ const { heard, answer, asked, session, isSpeaking, canRenew, status, problem, ha
   <p v-if="hasActions && (session || isSpeaking)" class="after">
     <button v-if="isSpeaking" type="button" title="Stop reading aloud. The rest of the answer is still written" @click="hush">Be silent</button>
     <a v-if="session" :href="`/apps/chat/#/session/${encodeURI(session)}`" @click="handOver">Open in Chat</a>
-    <button v-if="session" type="button" :disabled="!canRenew" title="What you say next begins a new conversation. This one is still in Chat" @click="renew">New conversation</button>
+    <button v-if="session" type="button" :disabled="!canRenew" title="What you say next begins a new session. This one is still in Chat" @click="renew">New session</button>
   </p>
 </template>
 

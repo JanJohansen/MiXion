@@ -2,18 +2,18 @@
 
 /** Which answers are read aloud: those to what was spoken, all of them, or none. */
 export type ReadAloud = "spoken" | "always" | "never";
-/** What a conversation says itself counts before its agent. */
+/** What a session says itself counts before its agent. */
 export const readAloudNow = (own: string | null | undefined, ofAgent: string | null | undefined): ReadAloud =>
   own === "always" || own === "never" ? own : ofAgent === "always" || ofAgent === "never" ? ofAgent : "spoken";
 
-/** After this long without a question or an answer, what somebody says begins a new conversation. */
+/** After this long without a question or an answer, what somebody says begins a new session. */
 const FRESH_MS = 10 * 60_000;
 export interface Last {
   session: string;
   agent: string;
   time: number;
 }
-/** Whether what is said now belongs to the conversation before. */
+/** Whether what is said now belongs to the session before. */
 export const goesOn = (last: Last | null, agent: string, now: number): boolean =>
   last !== null && last.agent === agent && now - last.time < FRESH_MS;
 

@@ -104,7 +104,7 @@ function submit(): Promise<unknown> {
     </div>
     <p v-if="isFlows" class="dim">
       Put this dashboard into a flow, as any other object.
-      {{ what === "button" ? "The button is one of its events there." : "The text is one of its ins there, and shows what is linked to it." }}
+      {{ what === "button" ? "The button is one of its events there." : "The text is one of its inputs there, and shows what is linked to it." }}
     </p>
     <p v-else-if="what === 'panel'" class="dim">
       It opens and closes when somebody presses its name. Drag tiles into it, or choose it in the form of a tile.

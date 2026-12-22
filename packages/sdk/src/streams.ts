@@ -205,7 +205,7 @@ export async function* read(client: Client, object: string, port: string, option
   }
 }
 
-/** An out of an object that this program shares. */
+/** An output of an object that this program shares. */
 export class StreamSource {
   readonly #demandListeners = new Set<(demand: { active: boolean }) => void>();
   #active: { sub: number; channel: number; remove: () => void } | null = null;

@@ -66,7 +66,7 @@ async function link(other: string) {
       <p v-if="groups.length === 0" class="dim">No other object has a port that fits.</p>
     </div>
     <label v-if="!/^(events|calls)\./.test(end.port)">
-      <input v-model="exclusive" type="checkbox" /> Exclusive: the in cannot be set by hand
+      <input v-model="exclusive" type="checkbox" /> Exclusive: the input cannot be set by hand
     </label>
     <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
   </dialog>

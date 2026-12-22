@@ -1,4 +1,4 @@
-// Which conversations fit a choice, and which of them are old enough to be removed (DESIGN
+// Which sessions fit a choice, and which of them are old enough to be removed (DESIGN
 // 14.7). Both the session manager and the web app use this.
 
 import type { DefinitionOf, ValueOf } from "@mixion/sdk";
@@ -24,7 +24,7 @@ export function fits(select: Select, session: SessionInfo): boolean {
 /** Somebody wants to keep it, or is using it now. */
 export const isProtected = ({ keep, state }: SessionInfo) => keep || ["loading", "working", "waiting"].includes(state);
 
-/** Recurring conversations come from the same node. */
+/** Recurring sessions come from the same node. */
 export const groupOf = ({ node, agent }: SessionInfo) => (node ? `node ${node}` : `agent ${agent}`);
 
 /** The names of those that have not been used for as long as they should be kept. */

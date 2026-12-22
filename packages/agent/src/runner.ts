@@ -1,4 +1,4 @@
-// Runs one conversation, for any harness.
+// Runs one session, for any harness.
 
 import { fileURLToPath } from "node:url";
 import { MixionError } from "@mixion/core";
@@ -10,7 +10,7 @@ import type { House } from "./house";
 import { People } from "./people";
 import { prepareModel, unlessStopped } from "./model";
 import { Pictures } from "./pictures";
-import type { Conversation, Definition, HarnessProgram, Message, PersonRequest, Question, ToolUse } from "./program";
+import type { Definition, HarnessProgram, HarnessSession, Message, PersonRequest, Question, ToolUse } from "./program";
 
 /** It has examples, for agents that make flows. */
 const FLOW_SKILL = { name: "make-a-flow", folder: fileURLToPath(new URL("../skills/make-a-flow", import.meta.url)) };
@@ -32,7 +32,7 @@ interface Queued {
 }
 
 export class SessionRunner {
-  #conversation: Conversation | null = null;
+  #session: HarnessSession | null = null;
   #abort: AbortController | null = null;
   #isWorking = false;
   #isClosed = false;
@@ -61,7 +61,7 @@ export class SessionRunner {
     this.#people = new People({
       patch: (change) => requests.patch(change),
       now: () => hub.now(),
-      always: "Always in this conversation",
+      always: "Always in this session",
       onChange: (waiting) => {
         if (waiting > 0) state.set("waiting");
         else if (state.value === "waiting") state.set("working");
@@ -109,7 +109,7 @@ export class SessionRunner {
       outs.messages.set(this.#without(ids.slice(last + 1)));
       void this.#work({ asker: this.#keep(caller) });
     });
-    calls.rename.handle(({ name }) => this.node.rename({ name: name.trim() || "Conversation" }));
+    calls.rename.handle(({ name }) => this.node.rename({ name: name.trim() || "Session" }));
     calls.update.handle(async () => {
       this.#requireIdle();
       const definition = await this.agents.read(ins.agent.value);
@@ -124,7 +124,7 @@ export class SessionRunner {
     this.#people.close();
     this.#abort?.abort();
     this.#stopWatching();
-    this.#conversation?.close?.();
+    this.#session?.close?.();
     for (const asker of this.#askers) asker?.end();
   }
 
@@ -133,7 +133,7 @@ export class SessionRunner {
     return this.house ? asker?.keep() : undefined;
   }
 
-  /** Removes what the harness has saved, if the conversation is really gone, and not only out of reach. */
+  /** Removes what the harness has saved, if the session is really gone, and not only out of reach. */
   async forget(): Promise<void> {
     const { program, hub } = this;
     await new Promise((resolve) => setTimeout(resolve, REMOVED_MS));
@@ -183,8 +183,8 @@ export class SessionRunner {
   }
 
   #define(definition: Definition): void {
-    this.#conversation?.close?.();
-    this.#conversation = null;
+    this.#session?.close?.();
+    this.#session = null;
     this.node.outs.definition.set(definition);
     this.node.outs.outdated.set(false);
   }
@@ -296,7 +296,7 @@ export class SessionRunner {
       // An agent that lacks its tools may pretend that it used them.
       const uses = Object.keys(rules).length > 0 || flows !== "off" ? "objects in MiXion" : access.skills.length > 0 ? "skills" : "";
       if (!this.house && uses) {
-        throw new Error(`${definition.name} may use ${uses}, but what runs this conversation cannot. Start a new conversation`);
+        throw new Error(`${definition.name} may use ${uses}, but the harness of this session cannot. Start a new session`);
       }
       if (this.house && uses === "objects in MiXion" && !asker) {
         throw new Error("MiXion was restarted before this was answered, and the agent only acts for somebody who asks. Ask again");
@@ -308,13 +308,13 @@ export class SessionRunner {
         ...(this.#flows?.tools(rules, mode, asker) ?? []),
       ];
       const skills = mode === "draft" ? [...access.skills, FLOW_SKILL] : access.skills;
-      this.#conversation ??= await this.program.open({ key: this.#key, agent: agent ?? "", definition });
+      this.#session ??= await this.program.open({ key: this.#key, agent: agent ?? "", definition });
       signal.throwIfAborted();
       for (const { id, problem } of missing) this.#use(`Read the skill ${id}`, {}).failed(problem);
       outs.state.set("working");
       const request = async (about: PersonRequest) => {
         const given = await this.#people.ask(about, signal);
-        // The model server may have stopped while nobody answered.
+        // The model provider may have stopped while nobody answered.
         await prepareModel(this.hub, definition.model, signal);
         return given;
       };
@@ -355,7 +355,7 @@ export class SessionRunner {
         request,
         signal,
       };
-      await unlessStopped(this.#conversation.ask(question), signal);
+      await unlessStopped(this.#session.ask(question), signal);
       if (!reply.text.trim() && !hasDone) throw new Error("The model gave no answer");
       save();
       endStream();

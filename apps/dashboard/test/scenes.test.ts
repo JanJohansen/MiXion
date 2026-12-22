@@ -278,7 +278,7 @@ test("each dashboard has a type of its own, with a port for each tile that a flo
   const other = typeOf(second.id);
   await until(() => other() === "dashboard.Office2@1");
 
-  // A button is an event, and a text is an in.
+  // A button is an event, and a text is an input.
   await office.ins.content.patch({ tiles: { a: { kind: "button", port: "events.goodNight", name: "Good night" }, lamp: { kind: "object", object: "a/main" } } });
   const ports = async () => {
     const { ins, events } = await house.user.describe(type()!);

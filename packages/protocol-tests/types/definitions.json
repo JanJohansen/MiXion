@@ -22,7 +22,7 @@
     }
   },
   {
-    "name": "4.1 an in and an out may share a name",
+    "name": "4.1 an input and an output may share a name",
     "steps": [
       {
         "define": { "name": "A", "version": 1, "ins": { "on": "boolean" }, "outs": { "on": "boolean" } },
@@ -31,7 +31,7 @@
     ]
   },
   {
-    "name": "4.1 an in and a call may not share a name",
+    "name": "4.1 an input and a call may not share a name",
     "steps": [
       {
         "define": { "name": "A", "version": 1, "ins": { "on": "boolean" }, "calls": { "on": {} } },
@@ -41,7 +41,7 @@
     ]
   },
   {
-    "name": "4.1 an out and an event may not share a name",
+    "name": "4.1 an output and an event may not share a name",
     "steps": [
       {
         "define": { "name": "A", "version": 1, "outs": { "on": "boolean" }, "events": { "on": {} } },
@@ -167,7 +167,7 @@
     }
   },
   {
-    "name": "4.1 setting is for ins only, and persist for ins and outs",
+    "name": "4.1 setting is for inputs only, and persist for inputs and outputs",
     "steps": [
       {
         "define": {
@@ -207,7 +207,7 @@
     }
   },
   {
-    "name": "4.1 detail is not for ins, control is not for events, and both are inherited or added by a child",
+    "name": "4.1 detail is not for inputs, control is not for events, and both are inherited or added by a child",
     "steps": [
       {
         "define": {
@@ -232,7 +232,7 @@
     }
   },
   {
-    "name": "12.3 edit is for ins and calls, is inherited, and cannot be added or taken away",
+    "name": "12.3 edit is for inputs and calls, is inherited, and cannot be added or taken away",
     "steps": [
       {
         "define": {
@@ -256,7 +256,7 @@
     }
   },
   {
-    "name": "5.1 a stream is an in or an out, and not part of a value",
+    "name": "5.1 a stream is an input or an output, and not part of a value",
     "steps": [
       {
         "define": { "name": "A", "version": 1, "ins": { "a": "audio" }, "outs": { "v": "video" } },
@@ -434,7 +434,7 @@
     ]
   },
   {
-    "name": "4.3 two parents where an in of one has the name of a call of the other are rejected",
+    "name": "4.3 two parents where an input of one has the name of a call of the other are rejected",
     "types": [
       { "name": "A", "version": 1, "ins": { "reset": "boolean" } },
       { "name": "B", "version": 1, "calls": { "reset": {} } }
@@ -466,7 +466,7 @@
   },
 
   {
-    "name": "4.4 add an in with a default, an out with a default, or a stream: same version",
+    "name": "4.4 add an input with a default, an output with a default, or a stream: same version",
     "types": [{ "name": "A", "version": 1 }],
     "steps": [
       {
@@ -490,7 +490,7 @@
     }
   },
   {
-    "name": "4.4 add an in or out without a default: new version",
+    "name": "4.4 add an input or output without a default: new version",
     "types": [{ "name": "A", "version": 1 }],
     "steps": [
       {

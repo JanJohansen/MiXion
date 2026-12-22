@@ -73,7 +73,7 @@ test.each([
   ["nothing to show", { x: {} }, "must have an object"],
   ["two at once", { x: { object: "a/lamp", forFlows: "button" as const, name: "On" } }, "can only be one"],
   ["an object that is not there", { x: { object: "a/none" } }, 'there is no object "a/none"'],
-  ["an out that is not there", { x: { object: "a/room", port: "wind" } }, "It has: temperature, humidity, forecast"],
+  ["an output that is not there", { x: { object: "a/room", port: "wind" } }, "It has: temperature, humidity, forecast"],
   ["a text in a graph", { x: { graph: ["a/room#outs.forecast"] } }, "is a number. It has: temperature, humidity"],
   ["only events", { x: { object: "a/silent" } }, "nothing that a tile can show"],
   ["a button without a name", { x: { forFlows: "button" as const } }, "needs a name"],

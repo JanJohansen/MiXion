@@ -34,7 +34,7 @@ interface RunningFlow {
 interface Created {
   id: string;
   type: string;
-  /** What each in was last set to, as JSON, or LINKED. */
+  /** What each input was last set to, as JSON, or LINKED. */
   ins: Map<string, string>;
 }
 const LINKED = "linked";
@@ -94,7 +94,7 @@ export class Engine {
     await this.#applied();
   }
 
-  /** Nodes that the hub saves, such as a conversation, are kept if the flow can run again. */
+  /** Nodes that the hub saves, such as a session, are kept if the flow can run again. */
   async stop(flow: string, content: FlowContent | null): Promise<void> {
     this.#flows.delete(flow);
     if (content) this.#stopped.set(flow, content);
@@ -279,7 +279,7 @@ export class Engine {
     }
   }
 
-  /** Settings that were changed by a deploy, and ins that have lost their link. */
+  /** Settings that were changed by a deploy, and inputs that have lost their link. */
   async #setIns(flows: Flows, report: Report): Promise<void> {
     for (const [key, created] of this.#created) {
       const { node: flow, name: node } = splitEnd(key);

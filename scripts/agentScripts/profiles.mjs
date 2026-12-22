@@ -100,7 +100,7 @@ await stage.play(async () => {
     await other.getByRole("navigation", { name: "Dashboards" }).getByRole("link", { name: /Hallway/ }).click();
     await other.getByRole("group", { name: "Lamp", exact: true }).waitFor();
   }
-  /** Each question is in a conversation of its own. */
+  /** Each question is in a session of its own. */
   async function ask(text) {
     await other.goto("http://localhost:7498/apps/chat/#/new");
     await other.reload();

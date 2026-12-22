@@ -1,4 +1,4 @@
-// Asks a model server which models it has. Most have the format of OpenAI, and some tell more.
+// Asks a model provider which models it has. Most have the format of OpenAI, and some tell more.
 
 export interface Model {
   name: string;
@@ -117,7 +117,7 @@ async function fromOllama(base: string, all: Models): Promise<Models | null> {
     }
     const { can, thinking } = known.get(digest) ?? { can: ["completion"], thinking: [] };
     if (!can.includes("completion")) continue; // For searching, not for answers.
-    // It is not told how long a conversation can be, since Ollama uses less than the model can.
+    // The context length is not told, since Ollama uses less than the model can.
     models[name] = { ...all[name]!, images: can.includes("vision"), thinking };
   }
   return models;

@@ -35,7 +35,7 @@ export interface StreamContext {
   /** Null while the object is offline, or lacks the port. */
   ownerOf(object: string, port: string): StreamClient | null;
   typeOf(ref: string): PortType | undefined;
-  /** The out that a linked in follows, or null. An out is its own source. */
+  /** The output that a linked input follows, or null. An output is its own source. */
   sourceOf(ref: string): string | null;
   mayRead(by: Identity, object: string): boolean;
 }
@@ -88,7 +88,7 @@ interface Reader {
   isSkipping: boolean;
 }
 
-/** An out that somebody receives from. */
+/** An output that somebody receives from. */
 interface Source {
   ref: string;
   readers: Set<Reader>;

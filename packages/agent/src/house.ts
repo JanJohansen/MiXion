@@ -105,7 +105,7 @@ const schema = (properties: Record<string, object>, required: string[] = []) => 
 const ANY = { description: "Of the type that mixion_read told" };
 
 export class House {
-  /** What flows can be made of, from when a conversation needs it. */
+  /** What flows can be made of, from when a session needs it. */
   #catalog: Catalog | null = null;
   readonly #types = new Map<string, Promise<ResolvedType>>();
   readonly #flows: FlowTools;
@@ -115,13 +115,13 @@ export class House {
     this.#flows = new FlowTools(hub);
   }
 
-  /** The tools for flows. Each conversation has its own, which remembers what that one has read. */
+  /** The tools for flows. Each session has its own, which remembers what that one has read. */
   flowAuthor(): FlowAuthor {
     this.#catalog ??= new Catalog(this);
     return new FlowAuthor(this, this.#catalog);
   }
 
-  /** The tools for dashboards, also for each conversation. */
+  /** The tools for dashboards, also for each session. */
   dashboardAuthor(): DashboardAuthor {
     return new DashboardAuthor(this);
   }
@@ -155,7 +155,7 @@ export class House {
       isChange: true,
       description: "Change a value of an object, such as turning a lamp on.",
       parameters: schema(
-        { object: text("Its id"), name: text('One of its ins, such as "on"'), value: ANY },
+        { object: text("Its id"), name: text('One of its inputs, such as "on"'), value: ANY },
         ["object", "name", "value"],
       ),
       describe: ({ object, name, value }) => `Set ${this.#nameOf(object)}: ${name} = ${shortJson(value)}`,

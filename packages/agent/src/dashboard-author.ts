@@ -21,7 +21,7 @@ const pair = (description: string) => ({ type: "array", items: { type: "integer"
 const DASHBOARD = text('Its id, such as "plugin-dashboard/kitchen"');
 
 export class DashboardAuthor {
-  /** What the conversation knows about each. If somebody has changed one since, it must be read again. */
+  /** What the session knows about each. If somebody has changed one since, it must be read again. */
   readonly #seen = new Map<string, Content>();
 
   constructor(readonly house: House) {}
@@ -61,7 +61,7 @@ export class DashboardAuthor {
               type: ["object", "null"],
               properties: {
                 object: text("The id of what it shows"),
-                port: text("Only this out of it"),
+                port: text("Only this output of it"),
                 graph: { type: "array", items: { type: "string" }, description: "Outs that are numbers" },
                 hours: { type: "number", description: "How far back the graph begins" },
                 button: text("What is written on a button for flows"),

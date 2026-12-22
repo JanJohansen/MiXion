@@ -27,9 +27,9 @@ export class Agents {
     this.#found = hub.discover("Agent@1", { internal: true }); // Also those in flows.
   }
 
-  /** What a conversation needs. Nothing in it changes when the agent does. */
+  /** What a session needs. Nothing in it changes when the agent does. */
   async read(id: string | null): Promise<Definition> {
-    if (!id) throw new MixionError("invalid_value", "A conversation needs an agent");
+    if (!id) throw new MixionError("invalid_value", "A session needs an agent");
     await this.#found.ready;
     const agent = this.#found.objects.find((object) => object.id === id);
     if (!agent) throw new MixionError("not_found", `There is no agent ${id}`);
@@ -47,7 +47,7 @@ export class Agents {
 
   /**
    * What the agent may do now. It is not a part of the definition, so that what is taken away is also
-   * taken from the conversations that have begun. Without its agent, a conversation may do nothing.
+   * taken from the sessions that have begun. Without its agent, a session may do nothing.
    */
   async readAccess(id: string | null): Promise<AgentAccess> {
     await this.#found.ready;
@@ -92,7 +92,7 @@ export class Agents {
     watched.listeners.add(listener);
     void this.read(id).then(
       (now) => watched.listeners.has(listener) && listener(now),
-      () => {}, // It has been removed, or has no model any more. The conversation can go on.
+      () => {}, // It has been removed, or has no model any more. The session can go on.
     );
     return () => {
       watched.listeners.delete(listener);

@@ -64,7 +64,7 @@ async function create() {
     </p>
     <section class="panel">
       <h2>Instructions</h2>
-      <p class="dim">How an agent should behave. It has them in every conversation.</p>
+      <p class="dim">How an agent should behave. It has them in every session.</p>
       <a v-for="{ id, descriptor } in instructions" :key="id" :href="addressOf('file', id)">{{ descriptor.name }}</a>
       <p v-if="instructions.length === 0">There are none yet.</p>
     </section>

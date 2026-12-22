@@ -118,7 +118,7 @@ try {
     check("the link is shown", (await row("ins.text").innerText()).includes("toryteller"), (await row("ins.text").innerText()).replace(/\s+/g, " "));
     await row("ins.text").getByRole("button", { name: "Receive" }).click();
     await sleep(1500);
-    check("an in gives what it is linked to", (await row("ins.text").locator(".text").innerText()).length > 3);
+    check("an input gives what it is linked to", (await row("ins.text").locator(".text").innerText()).length > 3);
   });
 
   check("no page errors", errors.length === 0, errors.join("\n"));

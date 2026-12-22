@@ -81,7 +81,7 @@ test("deploying an invalid flow lists the problems, and leaves the active one ru
   });
   const error = await flow.calls.deploy().catch((error) => error);
   expect(error.message).toContain("links.l2: number.output does not fit lamp.on");
-  expect(error.message).toContain('links.l3: Switchable@1 has no out or event "nothing"');
+  expect(error.message).toContain('links.l3: Switchable@1 has no output or event "nothing"');
   expect(Object.keys((await flow.outs.errors.get())!)).toEqual(["draft.links.l2", "draft.links.l3"]);
   expect(await flow.outs.status.get()).toBe("running");
   sensor.outs.on.set(true);
@@ -171,7 +171,7 @@ test("a device that comes back as something else gives a problem with its link",
   await hub.share("TemperatureSensor@1", { key: "lamp" });
   await until(async () => (await flow.outs.errors.get())?.["links.l2"]);
   expect((await flow.outs.errors.get())?.["links.l2"]).toBe('TemperatureSensor@1 has no "on"');
-  expect((await flow.outs.errors.get())?.["draft.links.l2"]).toContain("has no in or call");
+  expect((await flow.outs.errors.get())?.["draft.links.l2"]).toContain("has no input or call");
 });
 
 test("stopping a flow removes its nodes and links, and nothing else", async () => {
@@ -199,7 +199,7 @@ test("stopping a flow removes its nodes and links, and nothing else", async () =
   expect(setup.broker.stats.links).toBe(before.links);
 });
 
-test("a setting is changed without a restart, and an in without its link gets its setting", async () => {
+test("a setting is changed without a restart, and an input without its link gets its setting", async () => {
   const setup = await Setup.start();
   await setup.sensor("hall", true);
   const nodes = {
@@ -264,7 +264,7 @@ test("a lamp does not flash when a flow starts", async () => {
   expect(lamp.told).not.toContain(null);
 });
 
-test("another link to the same in is a problem, until it has gone", async () => {
+test("another link to the same input is a problem, until it has gone", async () => {
   const setup = await Setup.start();
   const { id } = await setup.sensor("hall", true);
   const lamp = await setup.lamp("ceiling");
@@ -379,7 +379,7 @@ test("a stream goes through a link of a flow, and its source works only while so
   await until(() => heard.length === 1);
   expect(heard).toEqual(["Hello"]);
 
-  // Without its link, the in has no value to go back to.
+  // Without its link, the input has no value to go back to.
   await flow.ins.draft.set({ nodes });
   await flow.calls.deploy();
   await until(() => !source.outs.text.isActive);

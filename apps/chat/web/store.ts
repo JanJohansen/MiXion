@@ -1,4 +1,4 @@
-// The objects that the chat app uses. It does not know which harness or model server they are from.
+// The objects that the chat app uses. It does not know which harness or model provider they are from.
 
 import type { DefinitionOf, RemoteObject } from "@mixion/sdk";
 import { useValue } from "@mixion/sdk/vue";
@@ -63,7 +63,7 @@ export function useHas(id: () => string | null | undefined) {
   };
 }
 
-/** What an agent says about its conversations. */
+/** What an agent says about its sessions. */
 export function useAgent(id: () => string | null | undefined) {
   const { objects } = useLists();
   const has = useHas(id);

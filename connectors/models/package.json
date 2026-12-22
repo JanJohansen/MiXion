@@ -9,7 +9,7 @@
   },
   "mixion": {
     "api": 1,
-    "title": "Model servers",
+    "title": "Model providers",
     "icon": "./icon.svg",
     "server": "./index.ts",
     "detect": "./detect.ts",

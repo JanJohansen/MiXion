@@ -1,4 +1,4 @@
-// What Pi tells the model before a conversation.
+// What Pi tells the model before a session.
 
 import { getDocsPath, getExamplesPath } from "@earendil-works/pi-coding-agent";
 import { ABOUT_FLOWS, ABOUT_TOOLS, type Definition } from "@mixion/agent";

@@ -1,15 +1,15 @@
-// The smallest harness there can be: it sends the conversation, and shows the answer.
+// The smallest harness there can be: it sends the session, and shows the answer.
 
 import { effortOf, type HarnessProgram, type Message, type Question } from "@mixion/agent";
 
-/** The latest ones. Each question sends all of the conversation again, and servers only take some. */
+/** The latest ones. Each question sends all of the session again, and servers only take some. */
 const MOST_PICTURES = 8;
 
 export const basic: HarnessProgram = {
   open: ({ definition: { instructions } }) => ({
     async ask(question) {
       const { model, answer, signal, thinking } = question;
-      if (model.format !== "openai") throw new Error(`Basic cannot use a model server with the format ${model.format}`);
+      if (model.format !== "openai") throw new Error(`Basic cannot use a model provider with the format ${model.format}`);
       const response = await fetch(`${model.url}/chat/completions`, {
         method: "POST",
         headers: { "content-type": "application/json", ...(model.token && { authorization: `Bearer ${model.token}` }) },
@@ -22,11 +22,11 @@ export const basic: HarnessProgram = {
         }),
         signal,
       });
-      if (!response.ok) throw new Error(problemIn(await response.text()) || `The model server answered ${response.status}`);
+      if (!response.ok) throw new Error(problemIn(await response.text()) || `The model provider answered ${response.status}`);
       let isCut = false;
       let firstAt = 0;
       for await (const data of eventsIn(response.body!)) {
-        if (data.error) throw new Error(textOf(data.error.message) || "The model server failed");
+        if (data.error) throw new Error(textOf(data.error.message) || "The model provider failed");
         const { delta, finish_reason: reason } = data.choices?.[0] ?? {};
         // Servers do not agree on the name.
         const thinking = textOf(delta?.reasoning_content ?? delta?.reasoning);
@@ -83,5 +83,5 @@ export async function* eventsIn(body: ReadableStream<Uint8Array>): AsyncGenerato
     }
   }
   // A complete answer ends with [DONE].
-  throw new Error("The connection to the model server was lost");
+  throw new Error("The connection to the model provider was lost");
 }

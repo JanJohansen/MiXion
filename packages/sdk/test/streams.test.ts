@@ -82,7 +82,7 @@ test("records are checked, and audio arrives as it was", async () => {
   expect(source.status).toBe("online");
 });
 
-test("an in gives what it is linked to, and the source runs only while it is received", async () => {
+test("an input gives what it is linked to, and the source runs only while it is received", async () => {
   const { broker, type, device, demand, user } = await setUp();
   const speaker = await connect(broker, "speaker").share(type, { key: "b" });
   const second = await connect(broker, "second").share(type, { key: "c" });

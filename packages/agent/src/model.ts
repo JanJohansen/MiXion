@@ -5,7 +5,7 @@ import type { Definition, ReadyModel } from "./program";
 
 const PAUSE_MS = 200;
 
-/** Starts the model server if that is needed, which can take minutes. */
+/** Starts the model provider if that is needed, which can take minutes. */
 export async function prepareModel(hub: Hub, { provider, name }: Definition["model"], signal: AbortSignal): Promise<ReadyModel> {
   const server = hub.object(provider, "ModelProvider@1");
   while (!(await unlessStopped(server.calls.prepare(), signal)).isReady) {
@@ -18,9 +18,9 @@ export async function prepareModel(hub: Hub, { provider, name }: Definition["mod
   );
   const all = models ?? {};
   const chosen = name || Object.keys(all)[0];
-  if (!url || !chosen) throw new Error("The model server has no model");
+  if (!url || !chosen) throw new Error("The model provider has no model");
   if (!Object.hasOwn(all, chosen)) {
-    throw new Error(`The model server does not have ${chosen}. It has ${Object.keys(all).join(", ") || "no models"}`);
+    throw new Error(`The model provider does not have ${chosen}. It has ${Object.keys(all).join(", ") || "no models"}`);
   }
   const needsToken = await unlessStopped(server.outs.needsToken.get(), signal);
   const { token } = needsToken ? await unlessStopped(server.calls.token(), signal) : { token: "" };

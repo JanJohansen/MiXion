@@ -2,7 +2,7 @@
   "name": "@mixion/connector-seppia",
   "version": "0.1.0",
   "private": true,
-  "description": "Runs the Seppia model server on this machine, and starts and stops it when it is needed",
+  "description": "Runs Seppia, a server with language models, on this machine, and starts and stops it when it is needed",
   "type": "module",
   "dependencies": {
     "@mixion/sdk": "workspace:*"
@@ -34,7 +34,7 @@
         "default": 0,
         "unit": "tokens",
         "label": "Context",
-        "description": "The longest conversation. With 0, Seppia chooses"
+        "description": "The context length, in tokens. With 0, Seppia chooses"
       },
       "port": { "type": "integer", "min": 1, "max": 65535, "default": 8003, "label": "Port" },
       "options": {

@@ -1,6 +1,6 @@
-// Function blocks and scripts: node types whose code is written by the user (DESIGN 11.4).
+// Functions and scripts: node types whose code is written by the user (DESIGN 11.4).
 //
-// The code of a function block is the body of a function that gets the ins and returns the outs,
+// The code of a function is the body of a function that gets the inputs and returns the outputs,
 // such as `return { output: ins.a + ins.b }`, and script.ts tells what the code of a script is
 // like. Both run in this process and can do everything that the flow server can, so using the
 // object that is shared here needs the permission `code`.
@@ -15,7 +15,7 @@ import type { OldFiles } from "./old-files";
 import { compileScript, runScript } from "./script";
 import type { World } from "./world";
 
-/** A function block has no events and calls. */
+/** A function has no events and calls. */
 type Content = Pick<TypeDef, "events" | "calls"> & Required<Pick<TypeDef, "ins" | "outs">> & { code: string; icon?: string };
 
 /**
@@ -120,7 +120,7 @@ export class Functions {
     const other = [...this.#functions.keys()].find((used) => used !== key && isSame(used));
     if (other) throw new MixionError("invalid_value", `The name is too close to ${labelOf(other)}, which exists already`);
     if (!isScript(key) && Object.keys(written.outs).length === 0) {
-      throw new MixionError("invalid_value", "It needs at least one out");
+      throw new MixionError("invalid_value", "It needs at least one output");
     }
     const stored = this.#functions.get(key) ?? { version: 0, versions: {} };
     const icon = given || stored.versions[stored.version]?.icon;
@@ -151,7 +151,7 @@ export class Functions {
 
   async #offer(key: string, version: number, { code, icon = isScript(key) ? "code" : "function", ...ports }: Content): Promise<string> {
     const start = isScript(key) ? this.#scriptStarter(code) : this.#functionStarter(code);
-    const description = isScript(key) ? "A script" : "A function block";
+    const description = isScript(key) ? "A script" : "A function";
     const type: string = await this.hub.defineType({ name: key, version, description, icon, ...ports });
     const { outs } = await this.hub.describe(type);
     const label = labelOf(key);
@@ -211,9 +211,9 @@ export class Functions {
 type Starter = (node: OwnedObject<any>, outs: ResolvedType["outs"]) => () => void;
 
 function checkOuts(result: unknown, outs: ResolvedType["outs"]): asserts result is Record<string, unknown> {
-  if (!isPlainObject(result)) throw new Error("it must return the outs, as in: return { output: 1 }");
+  if (!isPlainObject(result)) throw new Error("it must return the outputs, as in: return { output: 1 }");
   for (const [name, value] of Object.entries(result)) {
-    if (!Object.hasOwn(outs, name)) throw new Error(`there is no out "${name}"`);
+    if (!Object.hasOwn(outs, name)) throw new Error(`there is no output "${name}"`);
     const problem = checkValue(outs[name]!, value ?? null);
     if (problem) throw new Error(`${[name, problem.path].filter(Boolean).join(".")} ${problem.message}`);
   }

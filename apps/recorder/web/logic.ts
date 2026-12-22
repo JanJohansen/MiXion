@@ -31,7 +31,7 @@ export function recordedPorts(
     .sort((a, b) => a.item.descriptor.name.localeCompare(b.item.descriptor.name) || a.ref.localeCompare(b.ref));
 }
 
-/** The ports of a type that can be recorded, outs first. */
+/** The ports of a type that can be recorded, outputs first. */
 export function recordablePorts(type: ResolvedType): string[] {
   return (["outs", "events", "ins"] as const)
     .flatMap((kind) => Object.keys(type[kind]).map((name) => `${kind}.${name}`))

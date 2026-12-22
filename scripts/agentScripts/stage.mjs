@@ -1,5 +1,5 @@
 // What the tests with a real model have in common: MiXion in the copy of the repository, with Pi, a
-// model server that runs already, and a lamp that is pretended. They never load or stop a model.
+// model provider that runs already, and a lamp that is pretended. They never load or stop a model.
 // MODEL_URL is the address of the server, and from the start that of Seppia.
 import { execSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -29,7 +29,7 @@ const kill = (child) => {
 };
 
 await fetch(`${MODEL_URL}/v1/models`).catch(() => {
-  console.log(`No model server runs at ${MODEL_URL}`);
+  console.log(`No model provider runs at ${MODEL_URL}`);
   process.exit(1);
 });
 
@@ -40,7 +40,7 @@ const isReady = async () => {
     await sleep(100);
   }
 };
-/** How many messages of each conversation have been printed. */
+/** How many messages of each session have been printed. */
 const shown = new Map();
 
 /** Asks, answers the requests with `say`, and prints what has happened. */
@@ -68,9 +68,9 @@ export async function ask(text, say = () => "Yes") {
       return `${part.className}: ${part.innerText.replace(/\s+/g, " ")}`;
     }),
   );
-  const conversation = page.url();
-  for (const part of parts.slice(shown.get(conversation) ?? 0)) console.log(`  ${part.slice(0, 900)}`);
-  shown.set(conversation, parts.length);
+  const session = page.url();
+  for (const part of parts.slice(shown.get(session) ?? 0)) console.log(`  ${part.slice(0, 900)}`);
+  shown.set(session, parts.length);
   for (const problem of await page.locator(".problem").allInnerTexts()) console.log(`  PROBLEM ${problem}`);
   console.log(`  (${((Date.now() - begin) / 1000).toFixed(1)} s; the lamp: ${lamp.text.trim().split("\n").at(-1)})`);
 }

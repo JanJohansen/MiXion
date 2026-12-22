@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A slider, buttons or a list, for the in that people use most.
+// A slider, buttons or a list, for the input that people use most.
 import type { Json } from "@mixion/core";
 import { computed } from "vue";
 import type { Settable } from "./main-controls";

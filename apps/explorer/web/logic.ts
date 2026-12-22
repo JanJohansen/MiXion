@@ -8,7 +8,7 @@ import {
   type ResolvedType,
 } from "@mixion/core";
 
-/** Ins and calls receive. Outs and events send. */
+/** Inputs and calls receive. Outputs and events send. */
 export const COUNTERPART: Record<PortKind, PortKind> = {
   ins: "outs",
   outs: "ins",
@@ -56,7 +56,7 @@ function obstacleFor(from: LinkEnd, to: LinkEnd, linksByPort: Map<string, LinkIn
   if (links.some((link) => link.from === `${from.object}#${from.port}`)) return "linked already";
   if (!to.port.startsWith("ins.")) return null;
   if (links.some(({ exclusive }) => exclusive)) return "has an exclusive link";
-  // Any number of events can set an in, next to the one value that it follows.
+  // Any number of events can set an input, next to the one value that it follows.
   const isValue = (ref: string) => ref.includes("#outs.");
   const isFollowing = links.some((link) => isValue(link.from)) && !to.type.ins[to.port.slice("ins.".length)]?.multi;
   return isFollowing && from.port.startsWith("outs.") ? "follows another value" : null;

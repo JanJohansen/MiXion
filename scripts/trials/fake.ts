@@ -1,4 +1,4 @@
-// A model server that answers every first request with a tool call, then with text. Speaks both formats.
+// A model provider that answers every first request with a tool call, then with text. Speaks both formats.
 export const seen: string[] = [];
 const sse = (parts: string[]) => new Response(new ReadableStream({ async start(c) {
   const e = new TextEncoder(); for (const p of parts) { c.enqueue(e.encode(p)); await Bun.sleep(15); } c.close(); } }),

@@ -4,7 +4,7 @@ export const SERVER = {
   name: "seppia.Server",
   version: 2,
   extends: "ModelProvider@1",
-  description: "The Seppia model server. While it runs, it fills most of the graphics card",
+  description: "Seppia, a server with language models. While it runs, it fills most of the graphics card",
   icon: "hard-drives",
   tags: ["system"],
   ins: {

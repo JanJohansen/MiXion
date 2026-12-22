@@ -1030,7 +1030,7 @@ export class Broker {
     );
   }
 
-  /** Something other than the link that an in follows sets it. The link shows that. */
+  /** Something other than the link that an input follows sets it. The link shows that. */
   async #override(to: string, set: () => Promise<unknown>): Promise<void> {
     const overridden = this.#linksTo(to).filter(
       (link) => !link.isMulti && !link.isEvent && !link.info.overridden,
@@ -1334,7 +1334,7 @@ export class Broker {
   #activate(link: Link): void {
     const { object, port } = splitPortRef(link.from);
     const from = this.#portRef(link.from);
-    // A stream runs only while the one that has the in receives it.
+    // A stream runs only while the one that has the input receives it.
     if (from && isStreamPort(from.type, port)) this.#refreshStream(link);
     else link.feed = this.#attach(object, port, link);
   }
@@ -1871,8 +1871,8 @@ function optional<T>(
   return message[key] === undefined || message[key] === null ? undefined : read(message, key);
 }
 
-/** What somebody must be permitted to do, to use this in or call. */
-/** What somebody needs to set this in, or to make this call. */
+/** What somebody must be permitted to do, to use this input or call. */
+/** What somebody needs to set this input, or to make this call. */
 export function actionFor(type: Pick<ResolvedType, "ins" | "calls"> | undefined, port: string): Action {
   const name = port.slice(port.indexOf(".") + 1);
   const found = type && (port.startsWith("calls.") ? own(type.calls, name) : own(type.ins, name));

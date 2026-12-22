@@ -224,7 +224,7 @@ test.concurrent("a lamp is white or has a colour, and the last wish counts", asy
   expect(home.calls).toMatchObject([{ data: { rgb_color: [255, 0, 0] } }]);
 });
 
-test.concurrent("the ins follow what is changed at the wall", async () => {
+test.concurrent("the inputs follow what is changed at the wall", async () => {
   const { home, user, at } = await connected();
   const { ins, calls } = lamp(user, "light.hall");
   await ins.on!.set(true);
@@ -240,7 +240,7 @@ test.concurrent("the ins follow what is changed at the wall", async () => {
   await until(() => at("light.hall outs.on") === true);
   expect(home.calls.splice(0)).toHaveLength(1);
 
-  // So does the call, also before the in has followed.
+  // So does the call, also before the input has followed.
   home.set("light.hall", "off", { brightness: null, color_mode: null });
   await until(() => at("light.hall outs.on") === false);
   await calls.toggle!();

@@ -83,7 +83,7 @@ export function findModels(folders: string[]): Choice[] {
     const isKnown = KNOWN.includes(about.architecture);
     const facts = [
       sizeText(part ? sizeOfAll(path) : size),
-      `conversations of up to ${about.context.toLocaleString("en")} tokens`,
+      `a context of up to ${about.context.toLocaleString("en")} tokens`,
       `in ${dirname(path)}`,
     ];
     found.push({

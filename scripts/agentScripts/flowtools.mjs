@@ -1,5 +1,5 @@
 // A flow that agents use as a tool, and a flow that asks an agent several questions at once. With Pi and a
-// pretended model. There is no internet, and the key of the model server must not be found anywhere else.
+// pretended model. There is no internet, and the key of the model provider must not be found anywhere else.
 import { execSync, spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -133,9 +133,9 @@ try {
     const after = await nodes.evaluateAll((all) => all.map(({ dataset }) => dataset.node));
     return after.find((id) => !before.includes(id));
   };
-  const tool = await add("Tool for agents", /Tool for agents/);
+  const tool = await add("Tool", /Tool/);
   const text = await add("Text", /^\s*Text\s*$/);
-  const ask = await add("Ask an agent", /Ask an agent/);
+  const ask = await add("AskAgent", /AskAgent/);
   const show = await add("Show", /^\s*Show/);
   const agent = await add("Assistant", /Assistant/);
   check("the nodes are there", [tool, text, ask, show, agent].every(Boolean), [tool, text, ask, show, agent].join(" "));
@@ -203,7 +203,7 @@ try {
     await page.goto(`${HOME}/apps/chat/`);
     await sleep(1500);
     const list = (await page.locator(".list").innerText()).replace(/\s+/g, " ");
-    check("their conversations are one group", /\(3\)/.test(list), list);
+    check("their sessions are one group", /\(3\)/.test(list), list);
     await page.screenshot({ path: `${here}/flowtools-group.png` });
   });
 

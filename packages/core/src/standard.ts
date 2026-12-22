@@ -51,8 +51,8 @@ const FLOW = {
       items: {
         type: "struct",
         fields: {
-          from: { type: "string", description: 'A node and its out or event, such as "motion.active"' },
-          to: { type: "string", description: 'A node and its in or call, such as "delay.input"' },
+          from: { type: "string", description: 'A node and its output or event, such as "motion.active"' },
+          to: { type: "string", description: 'A node and its input or call, such as "delay.input"' },
           exclusive: { type: "boolean", default: false },
         },
       },
@@ -61,7 +61,7 @@ const FLOW = {
   },
 } as const;
 
-/** What a function block consists of. The ports are written as in a type. */
+/** What a function consists of. The ports are written as in a type. */
 const CODE = {
   ins: { type: "map", items: "any" },
   outs: { type: "map", items: "any" },
@@ -185,7 +185,7 @@ const PICTURES = {
   description: "At most 4, for a model that can see. A call can have 1 MB in all",
 } as const;
 
-/** The choice of one conversation. */
+/** The choice of one session. */
 const READ_ALOUD = {
   type: "enum",
   options: ["agent", "always", "never"],
@@ -193,7 +193,7 @@ const READ_ALOUD = {
   description: "Whether Chat reads its answers aloud, or does as its agent says",
 } as const;
 
-/** What started a conversation. The node is empty if it was a person. */
+/** What started a session. The node is empty if it was a person. */
 const STARTED_BY = {
   type: "struct",
   fields: {
@@ -203,7 +203,7 @@ const STARTED_BY = {
   },
 } as const;
 
-/** Chooses conversations. Everything that is given must fit, and what is empty fits everything. */
+/** Chooses sessions. Everything that is given must fit, and what is empty fits everything. */
 const SELECT_SESSIONS = {
   type: "struct",
   fields: {
@@ -657,7 +657,7 @@ export const STANDARD_TYPES = [
           type: "struct",
           fields: {
             name: "string",
-            context: { type: "integer", default: 0, description: "The longest conversation, in tokens. 0 if not known" },
+            context: { type: "integer", default: 0, description: "The context length, in tokens. 0 if not known" },
             images: { type: "boolean", default: false, description: "Whether it can see pictures" },
             thinking: {
               type: "list",
@@ -729,7 +729,7 @@ export const STANDARD_TYPES = [
         result: { isReady: "boolean" },
       },
       token: { detail: true, description: "What requests to its address must have", result: { token: "string" } },
-      install: { detail: true, description: "Get what it needs from the internet. The out `progress` tells how it goes" },
+      install: { detail: true, description: "Get what it needs from the internet. The output `progress` tells how it goes" },
     },
   },
   {
@@ -852,7 +852,7 @@ export const STANDARD_TYPES = [
     icon: "chat-text",
     tags: ["ai", "audio"],
     ins: {
-      text: { type: "text", description: "Such as `writing` of a conversation" },
+      text: { type: "text", description: "Such as `writing` of a session" },
       voice: { type: "ref", of: "Voice@1", setting: true, description: "Without one, the usual voice" },
       model: { type: "ref", of: "TextToSpeechModel@1", setting: true, description: "Without one, the one with the highest priority" },
       divide: {
@@ -879,7 +879,7 @@ export const STANDARD_TYPES = [
   {
     name: "Functions",
     version: 1,
-    description: "Function blocks and scripts, with their code. They need the permission `code`",
+    description: "Functions and scripts, with their code. They need the permission `code`",
     icon: "function",
     tags: ["system"],
     outs: {
@@ -980,7 +980,7 @@ export const STANDARD_TYPES = [
               type: "struct",
               fields: {
                 object: { type: "string", default: "", description: "Shows it with the tile that fits it" },
-                port: { type: "string", default: "", description: 'Only this out of it, such as "temperature"' },
+                port: { type: "string", default: "", description: 'Only this output of it, such as "temperature"' },
                 graph: { type: "list", items: "string", default: [], description: 'Lines, such as "garden/sensor#outs.temperature"' },
                 hours: { type: "number", default: 0, description: "How far back a graph begins" },
                 forFlows: { type: "enum", options: ["none", "button", "text"], default: "none", description: "What a flow decides" },
@@ -1033,14 +1033,14 @@ export const STANDARD_TYPES = [
         items: { type: "map", items: { type: "map", items: "any" } },
         default: {},
         detail: true,
-        description: "What each scene says, by scene, object and in",
+        description: "What each scene says, by scene, object and input",
       },
       base: {
         type: "map",
         items: { type: "map", items: "any" },
         default: {},
         detail: true,
-        description: "What the sliders begin from, by object and in",
+        description: "What the sliders begin from, by object and input",
       },
     },
     calls: {
@@ -1052,7 +1052,7 @@ export const STANDARD_TYPES = [
         description: "Tell that somebody has changed one member by itself, so that the sliders go on from there. It sets nothing",
         args: {
           object: { type: "string", description: "The id of the member" },
-          values: { type: "map", items: "any", description: "How it is now, by the name of the in" },
+          values: { type: "map", items: "any", description: "How it is now, by the name of the input" },
         },
       },
       rename: { detail: true, edit: true, args: { name: "string" } },
@@ -1079,18 +1079,18 @@ export const STANDARD_TYPES = [
   {
     name: "Harness",
     version: 1,
-    description: "A program that runs conversations with AI models",
+    description: "A program that runs sessions with AI models",
     icon: "terminal-window",
     tags: ["ai"],
     outs: {
-      sessionType: { type: "string", description: "The type of its conversations, which is created to start one" },
+      sessionType: { type: "string", description: "The type of its sessions, which is created to start one" },
       usesTools: { type: "boolean", default: false, description: "Its agents can use other objects, and perhaps files and commands" },
     },
   },
   {
     name: "Agent",
     version: 1,
-    description: "How an AI model should behave, for any number of conversations. It does nothing by itself",
+    description: "How an AI model should behave, for any number of sessions. It does nothing by itself",
     icon: "robot",
     tags: ["ai"],
     ins: {
@@ -1140,7 +1140,7 @@ export const STANDARD_TYPES = [
       },
     },
     outs: {
-      agent: { type: "ref", of: "Agent@1", description: "Itself, to link to a conversation" },
+      agent: { type: "ref", of: "Agent@1", description: "Itself, to link to a session" },
       isTrusted: {
         type: "boolean",
         default: false,
@@ -1254,7 +1254,7 @@ export const STANDARD_TYPES = [
   {
     name: "Session",
     version: 1,
-    description: "One conversation with an agent",
+    description: "One session with an agent",
     icon: "chat-circle",
     tags: ["ai"],
     ins: {
@@ -1269,7 +1269,7 @@ export const STANDARD_TYPES = [
         type: "enum",
         options: ["idle", "loading", "working", "waiting", "failed"],
         default: "idle",
-        description: "Loading is waiting for the model server to start, and waiting is for a person",
+        description: "Loading is waiting for the model provider to start, and waiting is for a person",
       },
       problem: { type: "string", default: "", detail: true, description: "Why it failed" },
       answer: { type: "string", default: "", description: "The latest complete answer" },
@@ -1334,7 +1334,7 @@ export const STANDARD_TYPES = [
       usage: {
         type: "struct",
         detail: true,
-        description: "In tokens, for the whole conversation",
+        description: "In tokens, for the whole session",
         default: { input: 0, output: 0 },
         fields: { input: "integer", output: "integer" },
       },
@@ -1374,7 +1374,7 @@ export const STANDARD_TYPES = [
   {
     name: "AskAgent",
     version: 1,
-    description: "Asks an agent, with a new conversation for each question. Questions wait for each other, so none is lost",
+    description: "Asks an agent, with a new session for each question. Questions wait for each other, so none is lost",
     icon: "question",
     tags: ["ai"],
     ins: {
@@ -1392,7 +1392,7 @@ export const STANDARD_TYPES = [
           type: "struct",
           fields: {
             text: "string",
-            session: { type: "string", default: "", description: "Its conversation, if that has begun" },
+            session: { type: "string", default: "", description: "Its session, if that has begun" },
             client: { type: "string", default: "", description: "Who asked" },
             maySystem: { type: "boolean", default: false, description: "Whoever asked has the permission `system`" },
           },
@@ -1448,7 +1448,7 @@ export const STANDARD_TYPES = [
   {
     name: "SessionManager",
     version: 1,
-    description: "Starts conversations, lists them, and removes the old ones",
+    description: "Starts sessions, lists them, and removes the old ones",
     icon: "stack",
     tags: ["ai", "system"],
     ins: {
@@ -1459,7 +1459,7 @@ export const STANDARD_TYPES = [
         max: 36500,
         unit: "days",
         default: 30,
-        description: "How long after its last use a conversation is kept. With 0, for ever",
+        description: "How long after its last use a session is kept. With 0, for ever",
       },
       rules: {
         type: "map",
@@ -1507,22 +1507,22 @@ export const STANDARD_TYPES = [
     events: {
       started: { data: { session: "string" } },
       finished: { data: { session: "string", text: "string" } },
-      needsPerson: { description: "A conversation or an MCP client waits for an answer to a request", data: { session: "string", title: "string" } },
+      needsPerson: { description: "A session or an MCP client waits for an answer to a request", data: { session: "string", title: "string" } },
     },
     calls: {
       start: {
-        description: "Start a conversation, with a first question",
+        description: "Start a session, with a first question",
         args: {
           agent: "string",
           text: "string",
           pictures: PICTURES,
-          thinking: { type: "string", default: "", description: "As the in of the conversation" },
+          thinking: { type: "string", default: "", description: "As the input of the session" },
           readAloud: READ_ALOUD,
         },
         result: { session: "string" },
       },
       remove: {
-        description: "Remove all conversations that fit, except those that are kept or being used",
+        description: "Remove all sessions that fit, except those that are kept or being used",
         args: {
           select: SELECT_SESSIONS,
           unusedDays: { type: "integer", min: 0, default: 0, description: "Only those not used for this long" },

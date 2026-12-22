@@ -47,7 +47,7 @@ export function startGateway(targets: ReadonlyMap<string, Target>, { tokenMs = H
         const type = answer.headers.get("content-type") ?? "application/json";
         return new Response(answer.body, { status: answer.status, headers: { "content-type": type } });
       } catch (error) {
-        return fail(502, `The model server does not answer: ${(error as Error).message}`);
+        return fail(502, `The model provider does not answer: ${(error as Error).message}`);
       }
     },
   });

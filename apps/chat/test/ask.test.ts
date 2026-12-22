@@ -1,4 +1,4 @@
-// The node "Ask an agent", with a harness that answers when the test says so.
+// The node "AskAgent", with a harness that answers when the test says so.
 
 import { afterEach, expect, test } from "bun:test";
 import { offerSessions, type Question } from "@mixion/agent";
@@ -70,7 +70,7 @@ async function setUp({ withHarness = true } = {}) {
   return { chat, startChat, startHarness, connect, user, agent, node, asked, answer, answered, sessions, queue };
 }
 
-test("each question has a conversation of its own, and they are answered in order", async () => {
+test("each question has a session of its own, and they are answered in order", async () => {
   const { node, asked, answer, answered, sessions, queue } = await setUp();
   await expect(node.calls.ask({ text: " " })).rejects.toThrow("empty");
   for (const text of ["one", "two", "three"]) await node.calls.ask({ text });
@@ -103,7 +103,7 @@ test("each question has a conversation of its own, and they are answered in orde
   expect(Object.keys(await sessions())).toContain(answered[0].session);
 });
 
-test("an answer that is stopped, or whose conversation is removed, does not hold back the others", async () => {
+test("an answer that is stopped, or whose session is removed, does not hold back the others", async () => {
   const { node, user, asked, answer, answered, sessions } = await setUp();
   for (const text of ["one", "two", "three"]) await node.calls.ask({ text });
   await until(() => asked.length === 1);
@@ -115,7 +115,7 @@ test("an answer that is stopped, or whose conversation is removed, does not hold
   await until(() => idOf("two"));
   await user.removeObject((await idOf("two"))!);
   await until(() => asked.length === 3);
-  await waitFor(node.outs.error, "The conversation was removed");
+  await waitFor(node.outs.error, "The session was removed");
   answer(2, "third");
   await until(() => answered.length === 1);
   expect(answered[0]).toMatchObject({ question: "three", text: "third" });
@@ -133,7 +133,7 @@ test("questions wait while no harness is running", async () => {
   await waitFor(node.outs.error, "");
 });
 
-test("after a restart, it waits for the same conversation and goes on with the others", async () => {
+test("after a restart, it waits for the same session and goes on with the others", async () => {
   const { chat, startChat, node, asked, answer, queue, sessions } = await setUp();
   for (const text of ["one", "two"]) await node.calls.ask({ text });
   await until(() => asked.length === 1);

@@ -39,8 +39,8 @@ const isQuiet = computed(
       v-if="session"
       type="button"
       class="round plain"
-      aria-label="New conversation"
-      title="New conversation. This one is still in Chat"
+      aria-label="New session"
+      title="New session. This one is still in Chat"
       :disabled="!canRenew"
       @click="renew"
     >

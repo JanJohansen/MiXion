@@ -51,7 +51,7 @@ export function typeOfNode(node: FlowNode, around: Surroundings): ResolvedType |
   return around.type(node.object ? (around.typeOfObject(node.object) ?? "") : (node.create ?? ""));
 }
 
-/** "active" becomes "outs.active" or "events.active". An out and an event never share a name. */
+/** "active" becomes "outs.active" or "events.active". An output and an event never share a name. */
 export function findPort(type: ResolvedType, name: string, side: "from" | "to"): string | undefined {
   const kinds = side === "from" ? (["outs", "events"] as const) : (["ins", "calls"] as const);
   const kind = kinds.find((kind) => Object.hasOwn(type[kind], name));
@@ -66,7 +66,7 @@ function endOf(flow: FlowContent, end: string, side: "from" | "to", around: Surr
   const type = typeOfNode(node, around);
   if (!type) return null;
   const port = findPort(type, name, side);
-  if (!port) return `${type.id} has no ${side === "from" ? "out or event" : "in or call"} "${name}"`;
+  if (!port) return `${type.id} has no ${side === "from" ? "output or event" : "input or call"} "${name}"`;
   return { object: id, type, port };
 }
 
@@ -82,8 +82,8 @@ export function linkTypesOf(flow: FlowContent, around: Surroundings): LinkTypes 
 }
 
 /**
- * The ins that follow a value, such as "delay.input". Their settings are not used. An event only
- * sets an in now and then, so the setting is still what it begins with.
+ * The inputs that follow a value, such as "delay.input". Their settings are not used. An event only
+ * sets an input now and then, so the setting is still what it begins with.
  */
 export function followingIns(flow: FlowContent, around: Surroundings): Set<string> {
   const links = Object.values(flow.links ?? {});
@@ -105,7 +105,7 @@ export function checkFlow(flow: FlowContent, around: Surroundings): Record<strin
   }
 
   const types = new LinkTypes(around.isA);
-  /** The links to each in or call so far, by its place. */
+  /** The links to each input or call so far, by its place. */
   const linked = new Map<string, FlowLink[]>();
   const following = followingIns(flow, around);
   for (const [id, link] of Object.entries(links)) {
@@ -119,7 +119,7 @@ export function checkFlow(flow: FlowContent, around: Surroundings): Record<strin
     for (const [name, value] of Object.entries(node.ins ?? {})) {
       if (following.has(`${id}.${name}`)) continue; // The link decides instead.
       const port = types.typeOf({ object: id, type, port: `ins.${name}` });
-      const problem = port ? checkValue(port, value) : { path: "", message: `is not an in of ${type.id}` };
+      const problem = port ? checkValue(port, value) : { path: "", message: `is not an input of ${type.id}` };
       if (!problem) continue;
       const place = [name, problem.path].filter(Boolean).join(".");
       problems[`nodes.${id}`] ??= `${place} ${problem.message}`;

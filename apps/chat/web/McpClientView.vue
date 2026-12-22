@@ -143,7 +143,7 @@ function remove() {
       <b>Access rules</b>
       <AccessSelect v-model="access" :has-rules="access === 'rules'" :disabled="!isOnline || isBusy" />
       <small class="dim">
-        Such as lamps and sensors. It is used at once. It can never use agents, conversations, flows or the
+        Such as lamps and sensors. It is used at once. It can never use agents, sessions, flows or the
         administration.
       </small>
     </label>

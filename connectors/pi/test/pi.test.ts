@@ -1,10 +1,10 @@
-// Pi itself, with a model server that does what the test says.
+// Pi itself, with a model provider that does what the test says.
 
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Access, AgentTool, Conversation, PersonRequest, Question } from "@mixion/agent";
+import type { Access, AgentTool, HarnessSession, PersonRequest, Question } from "@mixion/agent";
 import { configState } from "../config";
 import { mayRead, requestFor } from "../guard";
 import { pi } from "../pi";
@@ -70,15 +70,15 @@ function setUp(replies: Reply[], { folder = newFolder(), instructions = "Be kind
   const answers: string[] = [];
   const open = (key = "new-1") => {
     const definition = { name: "Helper", model: { provider: "x" }, instructions };
-    const conversation = program.open({ key, agent: "plugin-chat/helper", definition }) as Conversation;
-    cleaning.push(() => conversation.close?.());
-    return conversation;
+    const session = program.open({ key, agent: "plugin-chat/helper", definition }) as HarnessSession;
+    cleaning.push(() => session.close?.());
+    return session;
   };
-  const ask = async (conversation: Conversation, text: string, access: Partial<Access> = {}, rest: Partial<Question> = {}) => {
+  const ask = async (session: HarnessSession, text: string, access: Partial<Access> = {}, rest: Partial<Question> = {}) => {
     told.length = 0;
     let answer = "";
     const request = async (about: PersonRequest) => (asked.push(about), answers.shift() ?? "");
-    await conversation.ask({
+    await session.ask({
       text,
       pictures: [],
       pictureOf: () => null,
@@ -115,8 +115,8 @@ test("an agent uses MiXion's tools, and goes on after a restart", async () => {
     { text: "It is on." },
     { text: "The lamp." },
   ]);
-  const conversation = open();
-  expect(await ask(conversation, "Light, please", { tools: [lamp] })).toBe("I will try.It is on.");
+  const session = open();
+  expect(await ask(session, "Light, please", { tools: [lamp] })).toBe("I will try.It is on.");
   expect(told).toEqual(["thinking Hmm", "usage 10 5", "mixion_set: The lamp is on", "usage 10 5"]);
   // Without its own tools, it has only ours, and its instructions are the agent's.
   expect(toolsIn(requests[0])).toEqual(["mixion_set"]);
@@ -124,7 +124,7 @@ test("an agent uses MiXion's tools, and goes on after a restart", async () => {
   expect(systemIn(requests[0])).toContain("connected to a home");
   expect(systemIn(requests[0])).not.toContain("files and commands");
   expect(tokens[0]).toBe("Bearer secret");
-  conversation.close!();
+  session.close!();
 
   expect(await ask(open(), "What did I ask about?", { tools: [lamp] })).toBe("The lamp.");
   expect(questionsIn(requests[2])).toEqual(["Light, please", "What did I ask about?"]);
@@ -169,21 +169,21 @@ test("when it is trusted, it does not ask, and a chosen folder is used", async (
 
 test("a retry forgets the first try, also when Pi never got the question", async () => {
   const { open, ask, requests } = setUp([{ text: "one" }, { error: "out of memory" }, { text: "two" }, { text: "three" }]);
-  const conversation = open();
-  await ask(conversation, "First");
-  await expect(ask(conversation, "Second")).rejects.toThrow("out of memory");
-  expect(await ask(conversation, "Second", {}, { isRetry: true })).toBe("two");
+  const session = open();
+  await ask(session, "First");
+  await expect(ask(session, "Second")).rejects.toThrow("out of memory");
+  expect(await ask(session, "Second", {}, { isRetry: true })).toBe("two");
   expect(questionsIn(requests[2])).toEqual(["First", "Second"]);
-  expect(await ask(conversation, "Third", {}, { isRetry: true })).toBe("three");
+  expect(await ask(session, "Third", {}, { isRetry: true })).toBe("three");
   expect(questionsIn(requests[3])).toEqual(["First", "Second", "Third"]);
 });
 
 test("pictures and the level of thinking reach the model, and a retry does not double them", async () => {
   const { open, ask, requests } = setUp([{ error: "out of memory" }, { text: "red" }, { text: "fine" }, { text: "usual" }, { text: "toggled" }]);
-  const conversation = open();
+  const session = open();
   const pictures = [{ type: "image/png", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" }];
-  await expect(ask(conversation, "What is this?", {}, { pictures, thinking: "xhigh" })).rejects.toThrow("out of memory");
-  expect(await ask(conversation, "What is this?", {}, { pictures, thinking: "xhigh", isRetry: true })).toBe("red");
+  await expect(ask(session, "What is this?", {}, { pictures, thinking: "xhigh" })).rejects.toThrow("out of memory");
+  expect(await ask(session, "What is this?", {}, { pictures, thinking: "xhigh", isRetry: true })).toBe("red");
   const partsIn = (request: any) => request.messages.filter(({ role }: any) => role === "user").flatMap(({ content }: any) => content);
   expect(partsIn(requests[1])).toEqual([
     { type: "text", text: "What is this?" },
@@ -191,11 +191,11 @@ test("pictures and the level of thinking reach the model, and a retry does not d
   ]);
   expect(requests.slice(0, 2).map((request) => request.reasoning_effort)).toEqual(["xhigh", "xhigh"]);
   expect(requests[1].messages[0].role).toBe("system"); // Many servers do not know "developer".
-  await ask(conversation, "Quickly", {}, { thinking: "off" });
+  await ask(session, "Quickly", {}, { thinking: "off" });
   expect(requests[2].reasoning_effort).toBe("none");
-  await ask(conversation, "As you like");
+  await ask(session, "As you like");
   expect(requests[3]).not.toHaveProperty("reasoning_effort");
-  await ask(conversation, "Think", {}, { thinking: "on" });
+  await ask(session, "Think", {}, { thinking: "on" });
   expect(requests[4].reasoning_effort).toBe("medium");
 });
 
@@ -203,12 +203,12 @@ test("an answer can be stopped while a person is asked", async () => {
   const { open, ask } = setUp([{ tool: "bash", args: { command: "echo hi" } }, { text: "Later" }]);
   const abort = new AbortController();
   const allow = () => new Promise<void>((_, reject) => abort.signal.addEventListener("abort", () => reject(new Error("stopped"))));
-  const conversation = open();
-  const asking = ask(conversation, "Run", { ownTools: "ask" }, { allow, signal: abort.signal }).catch(() => "stopped");
+  const session = open();
+  const asking = ask(session, "Run", { ownTools: "ask" }, { allow, signal: abort.signal }).catch(() => "stopped");
   await Bun.sleep(300);
   abort.abort();
   await asking;
-  expect(await ask(conversation, "Again", { ownTools: "ask" })).toBe("Later");
+  expect(await ask(session, "Again", { ownTools: "ask" })).toBe("Later");
 });
 
 const TOOL = `import { Type } from "typebox";
@@ -229,23 +229,23 @@ test("it can extend itself, and the change is used from the next question", asyn
     { tool: "dice" },
     { text: "Rolled" },
   ]);
-  const conversation = open();
+  const session = open();
   mkdirSync(join(config, "extensions"), { recursive: true });
   const access = { ownTools: "on" as const };
   writeFileSync(join(config, "AGENTS.md"), "Always answer in Danish");
-  await ask(conversation, "Hello", access);
+  await ask(session, "Hello", access);
   expect(systemIn(requests[0])).toContain("Always answer in Danish");
   expect(toolsIn(requests[0])).not.toContain("dice");
 
-  // A mistake is told, and does not stop the conversation.
+  // A mistake is told, and does not stop the session.
   writeFileSync(join(config, "extensions", "dice.ts"), "export default function ( {");
-  expect(await ask(conversation, "Try it", access)).toBe("Still here");
+  expect(await ask(session, "Try it", access)).toBe("Still here");
   expect(told[0]).toContain("Read Pi's configuration again failed: ");
   expect(told[0]).toContain("dice.ts");
 
   writeFileSync(join(config, "extensions", "dice.ts"), TOOL);
   answers.push("20");
-  expect(await ask(conversation, "Roll", access)).toBe("Rolled");
+  expect(await ask(session, "Roll", access)).toBe("Rolled");
   expect(toolsIn(requests.at(-1))).toContain("dice");
   expect(asked).toEqual([{ title: "How many sides?", options: ["6", "20"], needsSystem: true }]);
   expect(told).toContain("dice: 20 sides");
@@ -253,12 +253,12 @@ test("it can extend itself, and the change is used from the next question", asyn
 
 test("the model can check the configuration", async () => {
   const { open, ask, config, told } = setUp([{ tool: "pi_check_config" }, { text: "ok" }, { tool: "pi_check_config" }, { text: "bad" }]);
-  const conversation = open();
-  await ask(conversation, "Check", { ownTools: "ask" });
+  const session = open();
+  await ask(session, "Check", { ownTools: "ask" });
   expect(told).toContainEqual(expect.stringContaining("pi_check_config: Everything can be read"));
   const wrong = join(config, "settings.json");
   writeFileSync(wrong, "{ wrong");
-  await ask(conversation, "Check", { ownTools: "ask" });
+  await ask(session, "Check", { ownTools: "ask" });
   expect(told).toContainEqual(expect.stringMatching(/pi_check_config failed: .*settings/));
   expect(readFileSync(wrong, "utf8")).toBe("{ wrong");
 });
@@ -305,8 +305,8 @@ test("an agent without files can read its skills, and nothing else", async () =>
   mkdirSync(join(config, "skills", "own"), { recursive: true });
   writeFileSync(join(config, "skills", "own", "SKILL.md"), "---\nname: own\ndescription: Of Pi\n---\nx");
   writeFileSync(join(config, "settings.json"), "{}");
-  const conversation = open();
-  expect(await ask(conversation, "Tea?", { tools: [lamp], skills: [tea] })).toBe("Two");
+  const session = open();
+  expect(await ask(session, "Tea?", { tools: [lamp], skills: [tea] })).toBe("Two");
   expect(toolsIn(requests[0]).sort()).toEqual(["mixion_set", "read"]);
   expect(systemIn(requests[0])).toContain("When somebody wants tea");
   expect(systemIn(requests[0])).not.toContain("Of Pi");
@@ -317,9 +317,9 @@ test("an agent without files can read its skills, and nothing else", async () =>
 
   // A change is used from the next question, and so is a skill that is taken away.
   writeFileSync(join(tea.folder, "SKILL.md"), "---\nname: tea\ndescription: When somebody is thirsty\n---\nx");
-  await ask(conversation, "More?", { tools: [lamp], skills: [tea] });
+  await ask(session, "More?", { tools: [lamp], skills: [tea] });
   expect(systemIn(requests[3])).toContain("When somebody is thirsty");
-  await ask(conversation, "More?", { tools: [lamp] });
+  await ask(session, "More?", { tools: [lamp] });
   expect(systemIn(requests[4])).not.toContain("thirsty");
   expect(toolsIn(requests[4])).toEqual(["mixion_set"]);
 });
@@ -335,16 +335,16 @@ test("an agent with files has Pi's own skills too, and looks in folders without 
   const own = join(config, "skills", "own");
   mkdirSync(own, { recursive: true });
   writeFileSync(join(own, "SKILL.md"), "---\nname: own\ndescription: Of Pi\n---\nx");
-  const conversation = open();
+  const session = open();
   // One that Pi has anyway can also have been chosen.
   const access = { ownTools: "ask" as const, skills: [tea, { name: "own", folder: own }] };
-  await ask(conversation, "Look", access);
+  await ask(session, "Look", access);
   expect(systemIn(requests[0])).toContain("When somebody wants tea");
   expect(systemIn(requests[0]).split("Of Pi")).toHaveLength(2);
   expect(told).toContainEqual(expect.stringContaining("SKILL.md"));
   expect(told.filter((text) => text.includes("failed"))).toEqual([]);
   expect(asked).toEqual([]);
   writeFileSync(join(config, "AGENTS.md"), "Be quick");
-  await ask(conversation, "Again", access);
+  await ask(session, "Again", access);
   expect(toolsIn(requests[3])).toContain("ls"); // Also after Pi has read its configuration again.
 });

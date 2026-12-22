@@ -41,7 +41,7 @@ function gguf(values: Record<string, string | number | string[]>, extra = 0): Bu
 const model = (architecture: string, context = 1000, extra = 0) =>
   gguf({ "general.architecture": architecture, "general.type": "model", [`${architecture}.context_length`]: context }, extra);
 
-test("a model file tells its kind and its longest conversation", () => {
+test("a model file tells its kind and its context length", () => {
   expect(readModelFile(write("a.gguf", model("qwen4exp", 256000)))).toEqual({ architecture: "qwen4exp", context: 256000 });
   // What is needed can come after long lists, which are larger than what is read at a time.
   const words = Array.from({ length: 200_000 }, (_, i) => `word ${i}`);
@@ -79,9 +79,9 @@ test("models are found once, with those that Seppia is known to run first", () =
   expect(found[0]).toEqual({
     value: join(root, "one", "Big-00001-of-00002.gguf"),
     label: "Big",
-    detail: `4 MB, conversations of up to 1,048,576 tokens, in ${join(root, "one")}`,
+    detail: `4 MB, a context of up to 1,048,576 tokens, in ${join(root, "one")}`,
   });
-  expect(found[1]!.detail).toStartWith("2 MB, conversations of up to 8,000 tokens");
+  expect(found[1]!.detail).toStartWith("2 MB, a context of up to 8,000 tokens");
   expect(found[2]!.warning).toContain("alien");
 });
 

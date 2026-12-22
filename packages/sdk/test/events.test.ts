@@ -1,4 +1,4 @@
-// Events that set an in, and the call `toggle` (DESIGN 9).
+// Events that set an input, and the call `toggle` (DESIGN 9).
 
 import { afterEach, expect, test } from "bun:test";
 import { cleanUp, connect, createBroker, errorCode, settle, until } from "./helpers";
@@ -28,7 +28,7 @@ async function setUp() {
   return { broker, buttons, a, b, owner, lamp, told, user, latest };
 }
 
-test("any number of events can set an in, also one that follows a value", async () => {
+test("any number of events can set an input, also one that follows a value", async () => {
   const { a, b, lamp, told, user, latest } = await setUp();
   const follow = await user.link(a.outs.level, lamp.ins.brightness);
   const first = await user.link(a.events.turned, lamp.ins.brightness);
@@ -61,7 +61,7 @@ test("any number of events can set an in, also one that follows a value", async 
   expect(lamp.ins.brightness.value).toBe(40);
 });
 
-test("the source of an event going away does not make the in stale", async () => {
+test("the source of an event going away does not make the input stale", async () => {
   const { buttons, b, lamp, user } = await setUp();
   const link = await user.link(b.events.turned, lamp.ins.brightness);
   b.events.turned.emit({ to: 20 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Something that a conversation asks a person, such as whether it may run a command.
+// Something that a session asks a person, such as whether it may run a command.
 import { ref } from "vue";
 import CodeRequest from "./CodeRequest.vue";
 import type { Request } from "./logic";

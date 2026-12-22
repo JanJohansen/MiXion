@@ -269,7 +269,7 @@ try {
     await page.goto(`${HOST}/apps/chat/`);
     await page.getByLabel("Name").first().fill("House");
     await page.getByRole("button", { name: "Create" }).click();
-    await page.getByRole("link", { name: "New conversation" }).click();
+    await page.getByRole("link", { name: "New session" }).click();
     await picture("chat-new");
     wordMs = 300;
     await talk(question);

@@ -72,7 +72,7 @@ test("removing a node also removes its links", () => {
   expect(result.layout).toEqual({ lamp: [0, 0] });
 });
 
-test("a new link replaces the old one, unless the in can have several", () => {
+test("a new link replaces the old one, unless the input can have several", () => {
   expect(after(connect(flow, "and.output", "not.input", around)).links).toEqual({
     l2: { from: "ghost.x", to: "and.input" },
     l3: { from: "and.output", to: "not.input" },
@@ -127,7 +127,7 @@ test("the ports of a function can be changed in a form", () => {
   expect(portsOfRows([{ name: "x", kind: "string" }, { name: "x", kind: "number" }])).toContain('"x"');
 });
 
-test("an event is added to an in, and does not replace what it follows", () => {
+test("an event is added to an input, and does not replace what it follows", () => {
   const start: FlowContent = {
     nodes: { lamp: { object: "lamp" }, send: { create: "logic.Send@1" }, not: { create: "logic.Not@1" } },
     links: { l1: { from: "not.output", to: "lamp.on" } },
