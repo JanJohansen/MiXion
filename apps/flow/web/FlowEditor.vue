@@ -266,7 +266,7 @@ function show(place: string) {
         and may do the same as that.
       </p>
       <section v-if="errors && Object.keys(errors).length > 0">
-        <h3>Problems</h3>
+        <h3>Errors</h3>
         <ul>
           <li v-for="(text, place) in errors" :key="place">
             <button type="button" class="quiet" @click="show(String(place))">

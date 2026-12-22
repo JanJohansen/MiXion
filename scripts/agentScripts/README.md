@@ -23,7 +23,7 @@ node pi.mjs              a test
 |---|---|---|---|---|
 | `pi.mjs` | Pi: a lamp, a command, a tool that it makes itself, a restart | `tools`, `extend`, `restart`, `trust` | `connectors/pi`, `packages/agent`, `apps/chat` | pretended |
 | `chat.mjs` | pictures and levels of thinking in Chat, with Pi and with Basic, after a restart, and as on a phone | | `apps/chat`, `apps/basic`, `connectors/pi`, `packages/agent` | pretended |
-| `upgrade.mjs` | data from an earlier version. First `node copy.mjs <version> old` | | what is stored by `packages/hub`, `packages/agent` or `apps/chat` | pretended |
+| `upgrade.mjs` | data from the version before the refactoring of 2026-12-22: that it is refused, converted with `bun mixion convert`, and that everything in it can be used. First `node copy.mjs 7b7407f old`. `old-data.mjs` makes that data, and `old-data.ts` tells what is in it | | what is stored by any part of MiXion, `convert.ts` and `backup.ts` in `packages/host` | pretended |
 | `folders.mjs` | the tree of flows: folders, dragging, and other names | | `apps/flow` | none |
 | `icons.mjs` | the icons and colours of nodes, choosing an icon for a function, and the size of nodes | | `apps/flow`, `apps/explorer`, `TypeIcon.vue` and `IconPicker.vue` in `packages/ui`, `icon` in `packages/core` | none |
 | `dashboards.mjs` | a dashboard and a group with scenes: made, moved by pointer and keys, in a grid, free and in a panel, and used, also in a flow and as on a phone | | `apps/dashboard`, `FormDialog.vue` in `packages/ui` | none |
@@ -43,7 +43,7 @@ node pi.mjs              a test
 | `streams.mjs` | streams in the Explorer, the Recorder and a flow | `explorer`, `recorder`, `flow` | streams in `packages/core`, `packages/hub` and `packages/sdk`, `apps/explorer`, `apps/recorder` | none |
 | `camera.mjs` | a camera from a pretended Home Assistant, in the Explorer, on a dashboard and in the flow from `examples/flows`, then a pretended RTSP camera with H.264 and sound in the plugin Cameras | `explorer`, `dashboard`, `flow`, `h264` | `connectors/homeassistant`, `connectors/cameras`, `operators/video`, video in `packages/core`, `packages/sdk` and `packages/ui` | none |
 | `flowtools.mjs` | a flow as a tool for Pi, a flow that asks an agent, no internet, and where keys are | `tool`, `ask`, `restart` | `operators/ai`, `apps/flow`, `packages/agent`, `connectors/pi` | pretended |
-| `outside.mjs` | a program outside MiXion that uses MCP: Pi, started by itself | `asking`, `token` | `connectors/mcp`, `packages/agent` | pretended, or real with `MODEL_URL` |
+| `mcp.mjs` | an MCP client: Pi, started by itself | `asking`, `token` | `connectors/mcp`, `packages/agent` | pretended, or real with `MODEL_URL` |
 | `talk.mjs` | the microphone and the speaker of a browser: Settings, the button on every page, one voice at a time, a new conversation, its tile on a dashboard, two tabs, and a user on a page as narrow as a phone | | `apps/home`, `apps/dashboard`, `talk.ts`, `voice.ts`, `one-voice.ts` and `station.ts` in `packages/ui`, profiles in `packages/core` | pretended, also for speech |
 | `voice.mjs` | the app Audio, voices, talking in Chat and in the flow from `examples/flows`. The models for speech are real, see the top of the file | `audio`, `voices`, `chat`, `flow` | `apps/audio`, `packages/speech`, `connectors/sherpa`, `connectors/omnivoice`, `connectors/kyutai`, sound in `packages/ui` | pretended |
 | `real-pi.mjs` | how a real model uses the tools, takes a no, and extends itself | | `connectors/pi`, what models are told | real |

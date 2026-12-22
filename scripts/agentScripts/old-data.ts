@@ -123,6 +123,8 @@ const nodes = {
   tool: { create: "ai.Tool@1", ins: { name: "door", description: "Opens the door" } },
   screen: { create: "video.Screen@1" },
   isFailed: { create: "logic.Equals@1", ins: { b: "failed" } },
+  cleaner: { object: "plugin-sherpa/dpdfnet" },
+  isCleanerFailed: { create: "logic.Equals@1", ins: { b: "failed" } },
   isWorkerFailed: { create: "logic.Equals@1", ins: { b: "failed" } },
   log: { create: "logic.Log@1" },
   double: { create: "flow.Double@1", ins: { input: 3 } },
@@ -135,6 +137,7 @@ const links = {
   answer: { from: "conversation.writing", to: "mouth.text" },
   interrupt: { from: "ear.began", to: "mouth.stop" },
   state: { from: "ear.state", to: "watch.input" },
+  cleanerState: { from: "cleaner.state", to: "isCleanerFailed.a" },
   sessionState: { from: "conversation.state", to: "isFailed.a" },
   workerState: { from: "worker.state", to: "isWorkerFailed.a" },
   workerHeard: { from: "worker.heard", to: "ask.ask" },
@@ -145,6 +148,7 @@ const typeOf = async (name: string) => (await read(admin, "plugin-flow/Functions
 nodes.double.create = await until("the function has a type", () => typeOf("Double"));
 nodes.watch.create = await until("the script has a type", () => typeOf("Watch"));
 for (const { create } of Object.values(nodes) as { create?: string }[]) if (create) await isOffered(create);
+await object("plugin-sherpa/dpdfnet");
 await flow.ins.draft.set({ nodes, links, layout: {} });
 await Bun.sleep(300);
 const problems = Object.entries((await read(admin, flow.id, "outs.problems")) ?? {});
@@ -180,7 +184,7 @@ const { session: broken } = await manager.calls.start({ agent: agent.id, text: "
 await until("the session has failed", async () => (await read(admin, broken, "outs.state")) === "failed");
 
 const outside = await create("OutsideAgent@1", { key: "claude", name: "Old outside agent", ins: { tools: { lamps: { select: { type: "Lamp" }, access: "ask" } } } });
-await outside.calls.newToken({});
+const { token } = await outside.calls.newToken({});
 
 // --- A voice ---
 
@@ -238,8 +242,9 @@ await history.ins.rules.set({
   ears: { select: { object: ear.id, port: "outs.state" } },
   heard: { select: { object: ear.id, port: "events.heard" } },
   worker: { select: { object: worker.id, port: "outs.problem" } },
+  flows: { select: { type: "Flow", port: "outs.problems" } },
 });
-await until("the ports are recorded", async () => (await read(admin, history.id, "outs.ports")) >= 4).catch(async (error) => {
+await until("the ports are recorded", async () => (await read(admin, history.id, "outs.ports")) >= 5).catch(async (error) => {
   console.log(await read(admin, history.id, "outs.rules"), await read(admin, history.id, "outs.ports"));
   throw error;
 });
@@ -253,6 +258,6 @@ await until("the Recorder has written", async () => {
   return entries.length >= 3;
 });
 await Bun.sleep(1500); // The hub and the Recorder write together, up to a second later.
-console.log(JSON.stringify({ keys: kept, agent: agent.id, session, broken, outside: outside.id, voice, group, dashboard: dashboard.id, flow: flow.id, ear: ear.id, lamp: lamp.id }));
+console.log(JSON.stringify({ keys: kept, agent: agent.id, session, broken, outside: outside.id, token, voice, group, dashboard: dashboard.id, flow: flow.id, ear: ear.id, lamp: lamp.id, worker: worker.id }));
 console.log(READY);
 process.exit(0);
