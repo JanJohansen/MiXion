@@ -14,6 +14,10 @@ import OutView from "./OutView.vue";
 const props = defineProps<{
   controls: Controls;
   item: ObjectItem | undefined;
+  /** Nothing is received while nobody can see the node. */
+  isSeen: boolean;
+  /** The diagram is so large on the screen that the entries of a log can be read. */
+  isReadable: boolean;
   /** Height for those that can use it, besides what they have. */
   extra: number;
 }>();
@@ -88,9 +92,11 @@ function submit(place: ControlPlace) {
         <InPort :object="item.object" :name="place.name" :type="place.type as Port" :online="isOnline" />
       </div>
       <div v-else-if="place.kind === 'log' && isOnline" class="large" @pointerdown.stop @wheel.stop>
-        <LogView :key="item!.descriptor.id" :object="item!.object" port="ins.input" />
+        <!-- All entries are received, so not while many logs are shown and none can be read. The earlier ones come back. -->
+        <p v-if="!isReadable" class="dim">Zoom in to see the entries.</p>
+        <LogView v-else-if="isSeen" :key="item!.descriptor.id" :object="item!.object" port="ins.input" />
       </div>
-      <OutView v-else-if="place.kind === 'out' && item" :object="item.object" :place />
+      <OutView v-else-if="place.kind === 'out' && item" :object="item.object" :place :is-seen />
       <p v-else class="dim">Not running</p>
     </div>
     <div v-if="controls.buttons.length > 0" class="control buttons">

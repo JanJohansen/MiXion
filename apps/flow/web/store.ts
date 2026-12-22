@@ -1,11 +1,12 @@
 // What all parts of the editor use.
 
 import { applyPatch, diff, isEqual, isStream, type Json } from "@mixion/core";
-import type { DefinitionOf, Hub, RemoteObject, ValueOf } from "@mixion/sdk";
+import type { DefinitionOf, Hub, Readable, RemoteObject, ValueOf } from "@mixion/sdk";
+import { whileSeen } from "@mixion/sdk/controls";
 import { useValue } from "@mixion/sdk/vue";
 import type { PluginControls } from "@mixion/ui/controls";
 import { createLists, type ObjectItem } from "@mixion/ui/lists";
-import { computed, inject, type InjectionKey, onScopeDispose, ref, shallowRef, watch } from "vue";
+import { computed, inject, type InjectionKey, onScopeDispose, type Ref, ref, shallowRef, watch } from "vue";
 import { EMPTY_FLOW, type FlowContent, type FlowNode, type Surroundings } from "../shared/flow";
 import { type CodeContent, type CodeKind, codeType, contentOf, type KnownCode, type pluginsFor } from "./files";
 import { type Change, splitType } from "./logic";
@@ -130,6 +131,39 @@ export function valuePort(store: Store, object: RemoteObject, port: string) {
   const type = store.around.type(object.descriptor.type);
   if (type && (!Object.hasOwn(type[kind], name) || isStream(type[kind][name]!))) return undefined;
   return object.port(port as `outs.${string}`);
+}
+
+// --- Values on nodes. A flow can have many ports, and some change all the time (DESIGN 11.11). ---
+
+/** Updates each second, for all ports that are shown, and for the one that somebody points at. */
+const USUAL_HZ = 2;
+const NEAR_HZ = 10;
+
+/** Whether an element can be seen, also when others or the edge of the diagram can cover it. */
+export function useSeen(element: Ref<HTMLElement | null>): Readonly<Ref<boolean>> {
+  const isSeen = ref(false);
+  watch(element, (found, _, onCleanup) => {
+    if (found) onCleanup(whileSeen(found, (value) => (isSeen.value = value)));
+  }, { flush: "post", immediate: true });
+  return isSeen;
+}
+
+/** Like `useValue`, but it keeps the latest value while the rate changes, and while `port` gives nothing. */
+export function useShownValue(port: () => Readable<Json> | undefined, isNear: () => boolean) {
+  const value = shallowRef<Json | null>(null);
+  const stale = ref(false);
+  let latest: Readable<Json> | undefined;
+  watch([port, isNear], ([port, isNear], _, onCleanup) => {
+    if (!port) return;
+    if (port !== latest) [value.value, stale.value] = [null, false];
+    latest = port;
+    const stop = port.subscribe((newValue, info) => {
+      value.value = newValue;
+      stale.value = info.stale;
+    }, { maxHz: isNear ? NEAR_HZ : USUAL_HZ });
+    onCleanup(stop);
+  }, { immediate: true });
+  return { value, stale };
 }
 
 const MOST_UNDO = 100;

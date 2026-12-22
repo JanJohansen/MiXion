@@ -133,6 +133,8 @@ The terms, with definitions and drawings in [OVERVIEW.md](OVERVIEW.md). [REFACTO
 - **An approved program or browser is a client,** and a device is a physical device. `Devices@1` becomes `Clients@1`.
 - **`OutsideAgent` becomes `McpClient`,** and the input `tools` of agents and MCP clients becomes `accessRules`.
 - **Each kind of port has a shape and a colour** in the flow editor. While a link is drawn, compatible inputs take the colour of the output.
+- **The type of a port is in its popup, and the node shows the value.** Values that change fast and values that are large must be available when they are needed, but must not burden the connection when many ports are shown.
+- **The look of a link does not depend on its value,** since a boolean is only one special case of a value.
 - **Call outputs come later,** and need a design first.
 - **An agent is configuration, a session is a log, and a harness does the work.** All three are objects. The terms "agent definition" and "agent instance" are not used, and the types `Agent` and `Session` keep their names.
 - **A session has no calls and no status.** They move to the harness, which is an object that is instantiated for one session. The session manager owns the sessions, and a harness adds entries through it. All harness types use one type of session.

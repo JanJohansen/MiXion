@@ -74,7 +74,7 @@ Use a computer, since flows are hard to draw on a phone.
 
 - **An input with a tip** on its left side accepts events. A purple input is a call. An input that is a circle without a tip combines several states, such as the input of And.
 - **If two ports cannot be linked,** the editor tells why, and what to do instead. [How MiXion fits together](../OVERVIEW.md#links-how-one-object-affects-another) has the whole list.
-- **A port shows its value,** or its type while there is no value, such as `boolean`.
+- **A node shows the values of its states.** Put the mouse over a port to see what the port is for, its type, and the whole value. A port with a large value shows "…" until then.
 - **A stale value** is the last one that was known, such as when a sensor has lost its connection. The node Fallback can replace it.
 
 If no node does what you need, "New function" and "New script" let you write one. A function computes its outputs each time an input changes. A script can also remember, wait, send events and handle calls.

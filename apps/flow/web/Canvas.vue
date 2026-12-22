@@ -30,7 +30,6 @@ import {
   type Size,
   sizeOf,
   toGrid,
-  typeNameOf,
   versionText,
   withPosition,
 } from "./logic";
@@ -93,8 +92,7 @@ const nodes = computed(() =>
       id,
       size: sizeOf(id, resized.value?.id === id ? { ...props.draft, layout: { [id]: resized.value.entry } } : props.draft, around),
       least: limitsOf(id, props.draft, around),
-      hint: (port: string) => hintOf(type, port),
-      typeName: (port: string) => (type && port ? typeNameOf(linkTypes.value, { object: id, type, port }) : ""),
+      hint: (port: string) => hintOf(type, port, type && port ? linkTypes.value.typeOf({ object: id, type, port }) : undefined),
       controls: controlsOf(type),
       body: type && store.controls.bodies.value.get(type.id),
       details: type ? detailsOf(id, props.draft, type) : [],
@@ -140,7 +138,6 @@ const links = computed(() =>
       to,
       label: `${source?.title ?? "?"}, ${splitEnd(from).name} → ${target?.title ?? "?"}, ${splitEnd(to).name}`,
       kind: kindOfEnd(props.draft, from, "from", around),
-      source: real ? start : undefined,
       isOverridden: real?.overridden ?? false,
       problem: problemAt(`links.${id}`),
     };
@@ -151,6 +148,8 @@ const links = computed(() =>
 
 const canvas = ref<HTMLElement>();
 const view = reactive({ x: 40, y: 40, scale: 1 });
+/** The values of ports cannot be read below this, so they are not received either. */
+const READABLE_SCALE = 0.5;
 const limit = (scale: number) => Math.min(2, Math.max(0.25, scale));
 
 function toFlow(event: { clientX: number; clientY: number }): Point {
@@ -426,6 +425,7 @@ function drop(event: DragEvent) {
         :key="node.id"
         :style="{ left: `${placeOf(node.id).x}px`, top: `${placeOf(node.id).y}px` }"
         :is-selected="selection.nodes.includes(node.id)"
+        :is-readable="view.scale >= READABLE_SCALE"
         :linked
         :targets
         :start="drawing && portKey(drawing.side, drawing.end)"

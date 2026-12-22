@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { applyPatch, type Json, TypeRegistry } from "@mixion/core";
+import { applyPatch, type Json, type PortType, TypeRegistry } from "@mixion/core";
 import logic from "@mixion/node-types-logic";
 import math from "@mixion/node-types-math";
 import time from "@mixion/node-types-time";
@@ -17,6 +17,8 @@ import {
   hintOf,
   heightOf,
   isDeployed,
+  isLargeType,
+  isLargeValue,
   isShownSetting,
   linkedPorts,
   newerType,
@@ -32,7 +34,6 @@ import {
   showSetting,
   sizeOf,
   symbolOf,
-  typeNameOf,
   withPosition,
   updateNodes,
   versionText,
@@ -235,17 +236,23 @@ test("a port says what it is for, and what fits it", () => {
   expect([hintOf(undefined, ""), hintOf(type, "ins.gone"), hintOf(type, "name.x")]).toEqual(["", "", ""]);
 });
 
-test("a port shows the name of its type, with what the links have decided", () => {
-  const content: FlowContent = {
-    nodes: { lamp: { object: "lamp" }, select: { create: "logic.Select@1" }, send: { create: "logic.Send@1" }, start: { create: "logic.Start@1" } },
-    links: {},
+test("a port tells the type that the links have decided", () => {
+  const content: FlowContent = { nodes: { lamp: { object: "lamp" }, select: { create: "logic.Select@1" }, send: { create: "logic.Send@1" } }, links: {} };
+  const hint = (node: string, port: string, flow = content) => {
+    const type = typeOfNode(flow.nodes![node]!, around)!;
+    return hintOf(type, port, linkTypesOf(flow, around).typeOf({ object: node, type, port }));
   };
-  const nameOf = (node: string, port: string, flow = content) =>
-    typeNameOf(linkTypesOf(flow, around), { object: node, type: typeOfNode(flow.nodes![node]!, around)!, port });
-  expect([nameOf("lamp", "outs.on"), nameOf("select", "ins.yes")]).toEqual(["boolean", "$T"]);
-  expect([nameOf("send", "events.sent"), nameOf("start", "events.started"), nameOf("start", "calls.start")]).toEqual(["$T", "", ""]);
-  const linked = { ...content, links: { l: { from: "lamp.brightness", to: "select.yes" } } };
-  expect(["ins.yes", "ins.no", "outs.output"].map((port) => nameOf("select", port, linked))).toEqual(["number", "number", "number"]);
+  expect(hint("select", "ins.no")).toEndWith("no: state input, $T, decided by links");
+  expect(hint("send", "calls.send")).toEndWith("Send: call input");
+  const linked = { ...content, links: { a: { from: "lamp.on", to: "select.yes" }, b: { from: "select.output", to: "send.value" } } };
+  expect(hint("select", "ins.no", linked)).toEndWith("no: state input, boolean");
+  expect(hint("send", "events.sent", linked)).toEndWith("sent: event output, { value: boolean }");
+});
+
+test("a large value is one that is long, or is of a type that often is", () => {
+  expect([null, 7, "short", { a: 1 }].some(isLargeValue)).toBe(false);
+  expect(["x".repeat(2000), Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`k${i}`, i]))].every(isLargeValue)).toBe(true);
+  expect(["list", "map", "struct", "string", "any"].map((type) => isLargeType({ type } as PortType))).toEqual([true, true, false, false, false]);
 });
 
 test("an input has the colour of its links, unless they are of different kinds", () => {

@@ -116,14 +116,15 @@ The renames are done in this order, one or more commits for each. The number of 
 ## Step 3: the flow editor
 
 - Ports and links get the shapes and colours of [terms.html](mockups/terms.html), also while a link is drawn. The colour of a linked input comes last.
-- Each port shows its type with the name from the code.
+- The popup of each port shows its type with the name from the code.
 - A refused link tells why, and what to do instead. The texts are in one place, which the flow server uses too.
 - The palette gets the groups Logic, Values, Events, Time and Display.
 
 **Finished on 2026-12-22,** with the colour of a linked input too. [DESIGN 11.11](design/flows.md) tells how ports and links look, and `ports.mjs` tests it in a browser. These choices were not in the plan, and were made while it was built:
 
-- **A port shows either its value or its type,** since there is not room for both. While a link is drawn, all ports show their types.
-- **The line of a state that is `true` is no longer green.** It is stronger, since the colour now tells the kind of the port.
+- **A node shows values, and the popup of a port shows its type.** The user chose this instead of types on the node.
+- **A link looks the same whatever value it carries.** The line of a state that is `true` is no longer green.
+- **The editor limits which values it receives,** so that values that change all the time do not burden the connection.
 - **The category and the kind "show" are called "display",** also in the code, so that the palette and the code use the same term.
 - **Two more refused links have a text:** a stream output to a call input, and ports whose value types differ.
 

@@ -1,5 +1,5 @@
-// Ports and links in the flow editor: the groups of the palette, the symbols and their colours, the names of the
-// types, and what a refused link tells.
+// Ports and links in the flow editor: the groups of the palette, the symbols and their colours, what the popup of a
+// port tells, what a refused link tells, and how much is received for values that change all the time.
 import { execSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -9,7 +9,7 @@ const data = mkdtempSync(`${here}/data-`);
 const errors = [];
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 let out = "";
-let browser, page;
+let browser, page, counters;
 const mixion = spawn("bun", ["mixion", "start", "--port", "7498", "--hub-port", "7499", "--data", data], {
   cwd: root,
   env: { ...process.env, MIXION_KEYS: `${data}/keys` },
@@ -48,7 +48,9 @@ const link = async (from, to) => {
   await press("from", from);
   await press("to", to);
 };
-const typeOf = (side, end) => dot(side, end).locator("xpath=..").locator(".type-name").innerText();
+const row = (side, end) => dot(side, end).locator("xpath=..");
+/** The last line of the popup, which has the kind and the type. */
+const popupOf = async (side, end) => (await row(side, end).getAttribute("title")).split("\n").at(-1);
 const lineOf = (name) =>
   page.locator(`svg[aria-label="Links"] g[aria-label="${name}"] .line`).evaluate((line) => {
     const { strokeWidth, strokeDasharray } = getComputedStyle(line);
@@ -95,7 +97,10 @@ try {
     const shapes = await Promise.all(["not.input", "show.input", "and.input"].map((end) => dot("to", end).locator("path").getAttribute("d")));
     return [shapes[0] === shapes[1], shapes[0] === shapes[2]];
   }, [true, false]);
-  await expect("types have the names from the code", async () => [await typeOf("from", "textBox.text"), await typeOf("to", "textToSpeech.text"), await typeOf("to", "show.input")], ["string", "text", "$T"]);
+  await expect("the popup of a port has its kind and its type", async () => [await popupOf("from", "textBox.text"), await popupOf("to", "textToSpeech.text"), await popupOf("to", "show.input")], [
+    "text: state output, string", "text: stream input, text", "input: state input, $T, decided by links",
+  ]);
+  await expect("the node itself does not have the types", async () => /string|boolean|\$T/.test((await page.locator("section.node").allInnerTexts()).join(" ")), false);
   await page.screenshot({ path: `${here}/ports-1.png` });
 
   // --- 2. While a link is drawn ---
@@ -134,7 +139,7 @@ try {
   await expect("a linked input is filled with the colour of its link", looks("send.send", "show.input", "and.input", "speechToText.audio", "not.input"), {
     "send.send": "event filled", "show.input": "event filled", "and.input": "state filled", "speechToText.audio": "stream filled", "not.input": "state outline",
   });
-  await expect("the link has decided a type", () => typeOf("to", "show.input"), "string");
+  await expect("the link has decided a type", () => popupOf("to", "show.input"), "input: state input, string");
   await expect("a state has a thin line", () => lineOf("Not, output → And, input"), "state 2px none");
   await expect("an event has a dashed one", () => lineOf("Text box, entered → Send, send"), "event 2px 6px, 4px");
   await expect("a stream has a thick one", () => lineOf("Text to speech, audio → Speech to text, audio"), "stream 5px none");
@@ -158,6 +163,95 @@ try {
   await page.emulateMedia({ colorScheme: "dark" });
   await sleep(400);
   await page.screenshot({ path: `${here}/ports-dark.png` });
+
+  // --- Values that change all the time ---
+  counters = spawn("bun", ["scripts/agentScripts/counters.ts"], { cwd: root, env: { ...process.env, MIXION_KEYS: `${data}/keys`, MIXION_URL: "ws://127.0.0.1:7499" } });
+  await page.goto("http://localhost:7498/");
+  await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Administration" }).click();
+  await page.getByRole("link", { name: /Clients/ }).click();
+  await page.getByRole("button", { name: "Approve", exact: true }).first().click();
+  /** How many values came for each port, and how many characters. */
+  let received = {};
+  page.on("websocket", (socket) => socket.on("framereceived", ({ payload }) => {
+    if (typeof payload !== "string") return;
+    const [, port] = /"port":"(?:outs|ins)\.(fast|lines|essay|input)"/.exec(payload) ?? [];
+    if (!port || !/"op":"(value|patch|event)"/.test(payload)) return;
+    received[port] ??= { times: 0, size: 0 };
+    received[port].times++;
+    received[port].size += payload.length;
+  }));
+  await page.goto("http://localhost:7498/apps/flow/");
+  await page.getByRole("button", { name: "New flow" }).click();
+  await page.getByPlaceholder("Name of the flow").fill("Counters");
+  await page.keyboard.press("Enter");
+  await page.getByRole("heading", { name: "Counters", exact: true }).waitFor();
+  await page.getByLabel("Find a node").fill("Counters");
+  await palette.locator(".item > button:first-child").filter({ hasText: "Counters" }).click();
+  // Nothing is selected, since the right pane shows all values of a node that is.
+  await page.mouse.click(330, 900);
+  await dot("from", "counters.fast").waitFor();
+  const during = async (ms = 3000) => {
+    await sleep(700); // What was on its way before.
+    received = {};
+    await sleep(ms);
+    console.log("     ", JSON.stringify(received));
+    return received;
+  };
+  const isBetween = (value = { times: 0 }, least, most) => value.times >= least && value.times <= most;
+  const check = (what, isTrue) => {
+    if (!isTrue) throw new Error(what);
+    console.log("ok  ", what);
+  };
+  let got = await during();
+  check("a value that changes 100 times a second comes about twice a second", isBetween(got.fast, 4, 8));
+  check("a list and a long text do not come by themselves", !got.lines && !got.essay);
+  await expect("and are shown as …", async () => [await row("from", "counters.lines").locator(".value").innerText(), await row("from", "counters.essay").locator(".value").innerText()], ["…", "…"]);
+  await row("from", "counters.fast").locator(".name").hover();
+  got = await during();
+  check("it comes about 10 times a second under the mouse", isBetween(got.fast, 20, 34));
+  await row("from", "counters.lines").locator(".name").hover();
+  await expect("a list comes under the mouse", () => row("from", "counters.lines").locator(".value").innerText(), "200 entries");
+  await row("from", "counters.essay").locator(".name").hover();
+  await expect("and so does a long text", async () => /^\d+ and so on/.test(await row("from", "counters.essay").locator(".value").innerText()), true);
+  await page.screenshot({ path: `${here}/ports-values.png` });
+  await page.mouse.move(330, 900);
+  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Zoom out" }).click();
+  got = await during(2000);
+  check("nothing comes when the values are too small to read", Object.keys(got).length === 0);
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
+  got = await during(2000);
+  check("it comes again when they can be read", isBetween(got.fast, 2, 6));
+  await page.mouse.move(330, 850);
+  await page.mouse.down();
+  await page.mouse.move(330, 60, { steps: 5 });
+  await page.mouse.up();
+  await page.mouse.move(330, 850);
+  await page.mouse.down();
+  await page.mouse.move(330, 60, { steps: 5 });
+  await page.mouse.up();
+  got = await during(2000);
+  check("nothing comes for a node that is out of view", Object.keys(got).length === 0);
+
+  // --- A log, which receives every entry ---
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
+  await page.getByLabel("Find a node").fill("Log");
+  await palette.locator(".item > button:first-child").filter({ hasText: /^\s*Log/ }).click();
+  await link("counters.fast", "log.input");
+  await page.getByRole("button", { name: "Deploy", exact: true }).click();
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
+  await page.mouse.click(330, 900); // The right pane has a log too, of a node that is selected.
+  const entries = page.locator("section.node").getByLabel("Log").locator("li");
+  const hasMany = async () => (await entries.count()) > 20;
+  await expect("a log shows its entries", hasMany, true);
+  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Zoom out" }).click();
+  await expect("a log that is too small to read tells it", () => page.getByText("Zoom in to see the entries.").count(), 1);
+  got = await during(1000);
+  check("and receives no entries", !got.input);
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
+  await expect("the earlier entries come back", hasMany, true);
+  got = await during(1000);
+  check("and all new ones come too", isBetween(got.input, 50, 130));
+  await page.screenshot({ path: `${here}/ports-log.png` });
 } catch (error) {
   console.log("FAILED", error.message, out.slice(-300));
   await page?.screenshot({ path: `${here}/failed.png` });
@@ -165,6 +259,7 @@ try {
 } finally {
   console.log("page errors:", errors);
   await browser?.close();
+  counters?.kill();
   execSync(process.platform === "win32" ? `taskkill /PID ${mixion.pid} /T /F` : `kill ${mixion.pid}`, { stdio: "ignore" });
   await sleep(1000);
   rmSync(data, { recursive: true, force: true, maxRetries: 5 });

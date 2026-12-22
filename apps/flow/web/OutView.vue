@@ -1,17 +1,18 @@
 <script setup lang="ts">
 // The value of an output, on a node: large if it can be long, and a countdown for a time to come.
-import type { Json, PortType } from "@mixion/core";
+import type { PortType } from "@mixion/core";
 import type { RemoteObject } from "@mixion/sdk";
-import { useHub, useValue } from "@mixion/sdk/vue";
+import { useHub } from "@mixion/sdk/vue";
 import ValueView from "@mixion/ui/ValueView.vue";
 import { computed, onScopeDispose, ref, watch } from "vue";
 import { type ControlPlace, formatRemaining, typeOfValue } from "./logic";
-import { useStore, valuePort } from "./store";
+import { useShownValue, useStore, valuePort } from "./store";
 
-const props = defineProps<{ object: RemoteObject; place: ControlPlace }>();
+const props = defineProps<{ object: RemoteObject; place: ControlPlace; isSeen: boolean }>();
 const store = useStore();
 const hub = useHub();
-const { value, stale } = useValue<Json>(() => valuePort(store, props.object, props.place.port), { maxHz: 10 });
+const isNear = ref(false);
+const { value, stale } = useShownValue(() => (props.isSeen ? valuePort(store, props.object, props.place.port) : undefined), () => isNear.value);
 const type = computed(() => typeOfValue(props.place.type as PortType, value.value));
 
 const now = ref(hub.now());
@@ -34,10 +35,10 @@ onScopeDispose(() => clearInterval(timer));
 </script>
 
 <template>
-  <div v-if="place.isLarge" class="large" :class="{ stale }" @pointerdown.stop @wheel.stop>
+  <div v-if="place.isLarge" class="large" :class="{ stale }" @pointerdown.stop @wheel.stop @mouseenter="isNear = true" @mouseleave="isNear = false">
     <ValueView :type :value />
   </div>
-  <div v-else class="small" :class="{ stale }">
+  <div v-else class="small" :class="{ stale }" @mouseenter="isNear = true" @mouseleave="isNear = false">
     <span class="dim">{{ place.type.label ?? place.name }}</span>
     <strong v-if="remaining > 0" role="timer">{{ formatRemaining(remaining) }}</strong>
     <ValueView v-else :type :value />

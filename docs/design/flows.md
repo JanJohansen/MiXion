@@ -241,14 +241,22 @@ MCP clients (14.10) do not have these tools yet.
 | Event | diamond | a dashed line |
 | Call | square with a tip | none, until there are call outputs |
 
-- **A link has the colour of the output that it begins at.** The line of a state is stronger while its value is `true`, such as from a motion sensor. The colour does not change, since the colour always tells the kind.
+- **A link has the colour of the output that it begins at.** A link looks the same whatever value it carries. A boolean is only one special case of a value, so a look for `true` could not become a general rule.
 - **A link that is overridden** (9) is dotted. A link with an error is red, and a selected link has a wide edge.
 - **A linked output is filled,** and keeps the colour of its own kind.
 - **While a link is drawn from an input,** the outputs that fit are filled with their own colours, and the others fade.
 - **A port of a device that is not known** is a grey circle, since its kind is not known either.
-- **Each port shows the name of its type as in the code,** such as `string` for a state and `text` for a stream. There is not room for both the type and the value, so a port shows its value when it has one, and otherwise its type. While a link is drawn, all ports show their types.
-- **A type that links decide** is `$T` until a link has decided it, and is then the type itself (5.3).
-- **An event or a call** shows nothing if it has no values, the type of the value if there is one, and `struct` if there are several.
-- **The text when the mouse is over a port** has the description, the kind and direction such as "state input", and the whole type with its range and unit.
+- **A node shows the values of its state ports.** Streams, events and calls show no value.
+- **The popup of a port,** which is shown when the mouse is over the port, has the description, the kind and direction such as "state input", and the whole type with its range and unit. For a state whose value is received, the popup also has the value. The node itself does not show types.
+- **A type that links decide** is `$T` in the popup until a link has decided it, and is then the type itself (5.3).
+
+**The editor limits which values it receives,** since a flow can have many ports, and some of them change all the time:
+
+- **A port receives values only while they can be read:** its node is in view, the page is visible, and the zoom is at least 50 %.
+- **A port receives at most 2 values each second,** and at most 10 while the mouse is over it. The hub leaves out the values between, and the latest one always comes.
+- **A large value is only received while the mouse is over its port,** and the node shows "…" the rest of the time. A list, a map, and any value of more than 1000 characters are large.
+- **A node that displays a value, such as Show,** receives it while the node is in view, also a large one, with the same limits for each second.
+- **The node Log receives its entries only while it is in view** and the zoom is at least 50 %. It then receives every value, without the limit for each second, since a log should not leave any out. When it can be read again, it gets the earlier entries from the history of its input, which has the latest 1000.
+- **The Inspector shows all values of the node that is selected,** also the large ones, and each at most 10 times a second. The log of a selected node Log has every value there too.
 
 The colours are `--port-state`, `--port-stream`, `--port-event` and `--port-call` in [look.md](look.md).

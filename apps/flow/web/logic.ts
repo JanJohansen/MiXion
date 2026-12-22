@@ -1,6 +1,6 @@
 // The parts of the editor that can be tested without a browser.
 
-import { checkValue, isEqual, isPlainObject, type Json, type LinkTypes, own, type Port, type PortRef, type PortType, type ResolvedType } from "@mixion/core";
+import { checkValue, isEqual, isPlainObject, type Json, own, type Port, type PortType, type ResolvedType } from "@mixion/core";
 import { describeType, newId } from "@mixion/ui/text";
 import {
   findPort,
@@ -18,8 +18,11 @@ export * from "../shared/layout";
 export { newKey } from "../shared/flow";
 export { portKind, type PortKind } from "../shared/refusals";
 
-/** What a port is for, and what fits it, such as "How long it runs" and "number". */
-export function hintOf(type: ResolvedType | undefined, port: string): string {
+/**
+ * What a port is for, its kind and its type, such as "How long it runs" and "seconds: state input, number".
+ * `decided` is the type that the links have given it.
+ */
+export function hintOf(type: ResolvedType | undefined, port: string, decided?: PortType): string {
   const at = port.indexOf(".");
   const [kind, name] = [port.slice(0, at), port.slice(at + 1)];
   if (!type || !["ins", "outs", "events", "calls"].includes(kind)) return "";
@@ -28,19 +31,11 @@ export function hintOf(type: ResolvedType | undefined, port: string): string {
   // Events and calls have a struct with their values.
   const fields = kind === "events" ? (type.events[name]!.data ?? {}) : kind === "calls" ? type.calls[name]!.args : undefined;
   const isEmpty = fields && Object.keys(fields).length === 0;
-  const values = isEmpty ? "" : describeType(fields ? { type: "struct", fields } : found);
+  const values = isEmpty ? "" : describeType(decided ?? (fields ? { type: "struct", fields } : found));
   const what = `${portKind(port, found)} ${kind === "outs" || kind === "events" ? "output" : "input"}`;
   const isCombining = kind === "ins" && found.multi;
   const text = [`${what}${isCombining ? " that combines several outputs" : ""}`, values].filter(Boolean).join(", ");
   return [found.description, `${found.label ?? name}: ${text}`].filter(Boolean).join("\n");
-}
-
-/** The name of the type of a port as in the code, with what the links have decided (DESIGN 11.11). */
-export function typeNameOf(types: LinkTypes, ref: PortRef): string {
-  const type = types.typeOf(ref);
-  if (!type || ref.port.startsWith("ins.") || ref.port.startsWith("outs.")) return type?.type ?? "";
-  const values = type.type === "struct" ? Object.values(type.fields) : [];
-  return values.length > 1 ? "struct" : (values[0]?.type ?? "");
 }
 
 /** The outline of the symbol of a port, around the point where links end. */
@@ -105,6 +100,12 @@ export function formatRemaining(ms: number): string {
   if (seconds < 60) return `${seconds} s`;
   return hours > 0 ? `${hours}:${two(minutes)}:${two(seconds % 60)}` : `${minutes}:${two(seconds % 60)}`;
 }
+
+/** Longer than this, as JSON, a value is only received on a node while somebody points at its port. */
+const LARGE_VALUE = 1000;
+export const isLargeValue = (value: Json | null): boolean => value !== null && JSON.stringify(value).length > LARGE_VALUE;
+/** These are often long, so not even the first value is received. */
+export const isLargeType = (type: PortType | undefined): boolean => type?.type === "list" || type?.type === "map";
 
 /** How to show a value whose port can have any type. */
 export function typeOfValue(type: PortType | undefined, value: Json | undefined): PortType {

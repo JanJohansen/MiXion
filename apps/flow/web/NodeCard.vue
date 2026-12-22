@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // One node in the diagram. The sizes must be the same as in logic.ts.
 import type { Json, ResolvedType } from "@mixion/core";
-import { useValue } from "@mixion/sdk/vue";
 import type { Body } from "@mixion/sdk/controls";
 import { kindOf } from "@mixion/ui/kinds";
 import type { ObjectItem } from "@mixion/ui/lists";
@@ -9,10 +8,11 @@ import PluginArea from "@mixion/ui/PluginArea.vue";
 import { shortText } from "@mixion/ui/text";
 import TypeIcon from "@mixion/ui/TypeIcon.vue";
 import type { FlowNode } from "../shared/flow";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { colorOf, type Controls, type Detail, HEADER_HEIGHT, heightOf, type Limits, type NodePorts, portKey, type PortKind, portKind, type PortPlace, ROW_HEIGHT, type Side, type Size, splitType, symbolOf } from "./logic";
 import NodeControls from "./NodeControls.vue";
 import PortValue from "./PortValue.vue";
+import { useSeen, useShownValue } from "./store";
 
 const props = defineProps<{
   id: string;
@@ -38,8 +38,8 @@ const props = defineProps<{
   isSelected: boolean;
   isChanged: boolean;
   problem: string | undefined;
-  /** The name of the type of a port, see `typeNameOf`. */
-  typeName: (port: string) => string;
+  /** The diagram is so large on the screen that the values of ports can be read. */
+  isReadable: boolean;
   /** The ports with a link, see `linkedPorts`. */
   linked: ReadonlyMap<string, PortKind | undefined>;
   /** While a link is being drawn: the ports that it can go to. */
@@ -60,9 +60,15 @@ const emit = defineEmits<{
   message: [text: string];
 }>();
 
+const card = ref<HTMLElement | null>(null);
+const isSeen = useSeen(card);
+/** The port that somebody points at, see `portKey`. Its value comes more often, also if it is large. */
+const near = ref<string | null>(null);
+
 /** Its icon is filled while it is on. */
-const { value: on } = useValue<Json>(() =>
-  props.item?.descriptor.online && props.type?.outs.on?.type === "boolean" ? (props.item.object.port("outs.on") as never) : undefined,
+const { value: on } = useShownValue(
+  () => (isSeen.value && props.item?.descriptor.online && props.type?.outs.on?.type === "boolean" ? (props.item.object.port("outs.on") as never) : undefined),
+  () => false,
 );
 
 /** Those with a link are always there. */
@@ -106,14 +112,14 @@ const labelOf = (side: Side, port: PortPlace) =>
   `${side === "from" ? "Link from" : "Link to"} ${props.title}, ${port.name}, ${kindOfPort(port) ?? "unknown"} ${side === "from" ? "output" : "input"}`;
 
 /** The setting of an input without a link, for while the flow does not run. */
-function setting(side: Side, port: PortPlace): Json | undefined {
-  if (side === "from" || !props.node.create || !port.type || props.linked.has(keyOf(side, port))) return undefined;
-  return (props.node.ins?.[port.name] as Json | undefined) ?? (port.type as { default?: Json }).default;
+function setting({ name, type }: PortPlace): Json | undefined {
+  return (props.node.ins?.[name] as Json | undefined) ?? (type as { default?: Json } | undefined)?.default;
 }
 </script>
 
 <template>
   <section
+    ref="card"
     class="node"
     :class="[`kind-${kindOf(type, category)}`, { selected: isSelected, wrong: problem, offline: node.object && !item?.descriptor.online }]"
     :style="{ width: `${size.width}px`, height: `${size.height}px` }"
@@ -124,7 +130,7 @@ function setting(side: Side, port: PortPlace): Json | undefined {
     @keydown.self="onKey"
   >
     <header :style="{ height: `${HEADER_HEIGHT}px` }">
-      <TypeIcon class="type" :type :category :filled="on === true" />
+      <TypeIcon class="type" :type :category :filled="item?.descriptor.online && on === true" />
       <strong>{{ title }}</strong>
       <small>
         {{ kind }}
@@ -136,7 +142,7 @@ function setting(side: Side, port: PortPlace): Json | undefined {
       <span v-else-if="isChanged" class="mark" title="Not deployed yet" />
     </header>
     <div v-for="side in SIDES" :key="side" class="ports" :class="[side, { alone: ports[side === 'to' ? 'from' : 'to'].length === 0 }]">
-      <div v-for="port in ports[side]" :key="port.name" class="port" :style="{ height: `${ROW_HEIGHT}px` }" :title="hint(port.port)">
+      <div v-for="port in ports[side]" :key="port.name" class="port" :style="{ height: `${ROW_HEIGHT}px` }" :title="hint(port.port)" @mouseenter="near = keyOf(side, port)" @mouseleave="near = null">
         <button
           type="button"
           class="dot"
@@ -152,10 +158,19 @@ function setting(side: Side, port: PortPlace): Json | undefined {
           <svg viewBox="-12 -12 24 24" aria-hidden="true"><path :d="symbolOf(side, port)" /></svg>
         </button>
         <span class="name">{{ port.name }}</span>
-        <!-- There is only room for one of them, and the types are what matters while a link is drawn. -->
-        <PortValue v-if="port.type && item?.descriptor.online" :object="item.object" :port :type-name="typeName(port.port)" :only-type="start !== null" />
-        <span v-else-if="!start && (setting(side, port) ?? null) !== null" class="value">{{ shortText(port.type, setting(side, port)) }}</span>
-        <span v-else class="type-name">{{ typeName(port.port) }}</span>
+        <template v-if="kindOfPort(port) === 'state'">
+          <PortValue
+            v-if="item?.descriptor.online"
+            :object="item.object"
+            :port
+            :hint="hint(port.port)"
+            :is-shown="isSeen && isReadable"
+            :is-near="near === keyOf(side, port)"
+          />
+          <span v-else-if="side === 'to' && node.create && !linked.has(keyOf(side, port))" class="value">
+            {{ shortText(port.type, setting(port)) }}
+          </span>
+        </template>
       </div>
     </div>
     <div class="below" :style="{ top: `${heightOf(ports)}px` }">
@@ -170,7 +185,7 @@ function setting(side: Side, port: PortPlace): Json | undefined {
       >
         {{ hidden.length > 0 ? `${hidden.length} more` : "fewer" }}
       </button>
-      <NodeControls v-if="hasControls" :controls :item :extra="body ? 0 : extra" @message="$emit('message', $event)" />
+      <NodeControls v-if="hasControls" :controls :item :is-seen :is-readable :extra="body ? 0 : extra" @message="$emit('message', $event)" />
       <div v-if="body" class="own" @pointerdown="onArea">
         <PluginArea v-if="item?.descriptor.online" :body :object="item.object" :extra />
         <p v-else class="dim" :style="{ height: `${body.height + extra}px` }">It is shown when the flow has been deployed and runs.</p>
@@ -342,8 +357,7 @@ header small {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.port :deep(.value),
-.port :deep(.type-name) {
+.port :deep(.value) {
   flex: none;
   max-width: 62px;
   overflow: hidden;
@@ -352,13 +366,6 @@ header small {
   color: var(--dim);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-}
-.port :deep(.type-name) {
-  /* The name of the port matters more, so the type is the one that is cut off. */
-  flex: 0 1000 auto;
-  min-width: 0;
-  font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
-  font-size: 10px;
 }
 /* The button of a symbol, whose middle is where links end. */
 .dot {
