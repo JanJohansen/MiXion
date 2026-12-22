@@ -54,6 +54,19 @@ The steps, with what each should do and how it was tested, are in [archive/STEPS
 
 ## Larger things
 
+### How values are transported
+
+**To be discussed,** as the user asked on 2026-12-22. The user may have an idea for how one subscription can serve many subscribers.
+
+1. **Write the missing section of the design first,** as 13.8 in [network.md](design/network.md): what the hub keeps in memory, how it finds an object, a port, a subscriber and a link, and what one update costs. Today only the code tells this, in `packages/core/src/broker.ts` and `feeds.ts`, and for the SDK in `packages/sdk/src/remote.ts`. [DESIGN.md](DESIGN.md) and [README.md](README.md) must lead to the section.
+2. **Measure** with `scripts/load-test.ts` before anything is changed: many subscribers to one port, many subscriptions from one page, and many links.
+3. **Then discuss these places,** which were found by reading the code:
+
+- **In the SDK,** listeners share a subscription only if they use the same handle and no `maxHz`. Each `discover`, `hub.object` and `create` makes handles of its own, so two components that show the same port usually have two subscriptions, and the value is sent twice on the same connection.
+- **In the hub,** each subscription compares and serializes the value by itself, also when many of them send the same.
+- **Links are found by going through all links,** for each `set`, for example. There is no index by port or by object.
+- **A link between two nodes of the same flow** goes from the flow server to the hub and back.
+
 ### Behind a reverse proxy
 
 A proxy such as Nginx Proxy Manager or Caddy, on a server at home, gets certificates for all servers there. Devices then need no file for MiXion, and no port in the address. MiXion does not work behind one yet: pages are told to find the hub at port 7421, where the proxy is not.
