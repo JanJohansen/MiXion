@@ -1,4 +1,4 @@
-// Makes samples of 16 bits from the sound of a camera (DESIGN 14.15), so that flows and speech models can
+// Makes samples of 16 bits from the sound of a camera (DESIGN 14.15), so that flows and audio models can
 // use it. AAC is decoded with FAAD2, which has the licence GPL-2.0, and G.711 here.
 
 import type { Sound } from "@mixion/core";

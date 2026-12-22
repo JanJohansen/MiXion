@@ -9,7 +9,7 @@ import { mono, readWav, writeWav } from "./wav";
 import { ModelWorker, type WorkerVoice } from "./worker";
 
 export interface ModelOptions {
-  type: "SpeechToTextModel@1" | "TextToSpeechModel@1" | "SoundCleaner@1";
+  type: "SpeechToTextModel@1" | "TextToSpeechModel@1" | "NoiseSuppressionModel@1";
   key: string;
   name: string;
   runsOn: "processor" | "graphics";
@@ -37,7 +37,7 @@ export interface ModelOptions {
   lookMs?: number;
 }
 
-export interface SpeechModel {
+export interface AudioModel {
   stop(): Promise<void>;
 }
 
@@ -50,7 +50,7 @@ const SAMPLE = /^[0-9a-f]{64}$/;
 
 type Shared = OwnedObject<DefinitionOf<"TextToSpeechModel@1">>;
 
-export async function serveModel(hub: Hub, options: ModelOptions): Promise<SpeechModel> {
+export async function serveModel(hub: Hub, options: ModelOptions): Promise<AudioModel> {
   const { type, key, name, data, install, whyNot = async () => "", log = console.log } = options;
   // The hub gives up on a call after 30 seconds.
   const { minuteMs = 60_000, prepareMs = 20_000, lookMs = 5000 } = options;
@@ -223,7 +223,7 @@ export async function serveModel(hub: Hub, options: ModelOptions): Promise<Speec
           const { text } = await worker!.ask({ op: "hear", sampleRate }, { bytes, signal: request.signal });
           return Response.json({ text: String(text ?? "").trim() });
         }
-        if (pathname === "/clean" && type === "SoundCleaner@1") {
+        if (pathname === "/clean" && type === "NoiseSuppressionModel@1") {
           const { sampleRate, samples } = mono(readWav(await request.bytes()));
           await start();
           const bytes = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);

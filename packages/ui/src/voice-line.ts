@@ -51,7 +51,7 @@ export class VoiceLine {
     };
     this.#stops.push(
       watch(soundVolume, (volume) => void station.object.ins.volume.set(volume)),
-      ear.events.heard.subscribe(({ text }) => onHeard(text)),
+      ear.events.transcribed.subscribe(({ text }) => onHeard(text)),
       ear.outs.status.subscribe((value) => (state.ear = value ?? "idle")),
       ear.outs.error.subscribe((problem) => tell("ear", problem)),
       ear.outs.delay.subscribe((delay) => (state.heardAfter = delay ?? 0)),

@@ -206,7 +206,7 @@ try {
     await picture.waitFor();
     check("it goes on when the page is seen again", (await askedDuring(1000)) >= 3);
     const voice = (await page.locator('[data-node="mouth"]').innerText()).replace(/\s+/g, " ");
-    console.log("       the node that speaks, without a model for speech:", voice);
+    console.log("       the node that speaks, without an audio model:", voice);
   });
 
   await part("h264", async () => {

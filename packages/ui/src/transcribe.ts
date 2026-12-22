@@ -20,7 +20,7 @@ export async function transcribe(hub: Hub, sound: Sound): Promise<string> {
     const { audio } = source.outs;
     const text = new Promise<string>((resolve, reject) => {
       setTimeout(() => reject(new Error("Writing the text takes too long")), LONGEST_MS);
-      events.heard.subscribe(({ text }) => resolve(text));
+      events.transcribed.subscribe(({ text }) => resolve(text));
       outs.error.subscribe((problem) => problem && reject(new Error(problem)));
     });
     text.catch(() => {});

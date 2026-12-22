@@ -2,9 +2,9 @@
 
 import { defineNodeType } from "@mixion/sdk/node-type";
 
-const Screen = defineNodeType(
+const VideoPlayer = defineNodeType(
   {
-    name: "video.Screen",
+    name: "video.VideoPlayer",
     version: 1,
     description: "Shows what a camera sees, and plays its sound. The camera only works while the node is on and somebody can see it",
     icon: "monitor-play",
@@ -15,7 +15,7 @@ const Screen = defineNodeType(
     },
   },
   // The page receives the pictures and the sound itself. If this did, the camera would always run.
-  { label: "Screen", category: "Show", run: () => {} },
+  { label: "Video player", category: "Show", run: () => {} },
 );
 
-export default [Screen];
+export default [VideoPlayer];

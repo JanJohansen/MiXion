@@ -6,7 +6,7 @@ import { useValue } from "@mixion/sdk/vue";
 import { computed, ref } from "vue";
 
 const { object, descriptor } = defineProps<{
-  object: RemoteObject<DefinitionOf<"SpeechToTextModel@1" | "TextToSpeechModel@1" | "SoundCleaner@1">>;
+  object: RemoteObject<DefinitionOf<"SpeechToTextModel@1" | "TextToSpeechModel@1" | "NoiseSuppressionModel@1">>;
   descriptor: Descriptor;
 }>();
 const { value: status } = useValue(() => object.outs.status);

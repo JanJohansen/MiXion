@@ -17,12 +17,12 @@
     },
     "links": {
       "microphone": { "from": "station.audio", "to": "ear.audio" },
-      "question": { "from": "ear.heard", "to": "conversation.send" },
+      "question": { "from": "ear.transcribed", "to": "conversation.send" },
       "who": { "from": "agent.agent", "to": "conversation.agent" },
       "answer": { "from": "conversation.writing", "to": "mouth.text" },
       "speaker": { "from": "mouth.audio", "to": "station.audio" },
-      "interrupt": { "from": "ear.began", "to": "mouth.stop" },
-      "interruptAnswer": { "from": "ear.began", "to": "conversation.stop" }
+      "interrupt": { "from": "ear.speechStarted", "to": "mouth.stop" },
+      "interruptAnswer": { "from": "ear.speechStarted", "to": "conversation.stop" }
     },
     "layout": {
       "station": [0, 120],

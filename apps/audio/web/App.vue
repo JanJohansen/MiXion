@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Voices, and the models for speech (DESIGN 14.11).
+// Voices, and the audio models (DESIGN 14.11).
 import { ApprovalGate, useStatus } from "@mixion/sdk/vue";
 import { SETTINGS_URL } from "@mixion/ui/frame";
 import Icon from "@mixion/ui/Icon.vue";

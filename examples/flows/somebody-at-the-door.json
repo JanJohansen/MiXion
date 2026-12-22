@@ -7,7 +7,7 @@
       "bell": { "object": "plugin-homeassistant/binary_sensor.doorbell_visitor" },
       "camera": { "object": "plugin-homeassistant/camera.doorbell_fluent" },
       "aMinute": { "create": "time.OffDelay@1", "ins": { "seconds": 60 } },
-      "screen": { "create": "video.Screen@1", "ins": { "on": false } },
+      "screen": { "create": "video.VideoPlayer@1", "ins": { "on": false } },
       "rings": { "create": "logic.OnChange@1" },
       "words": { "create": "logic.Text@1", "ins": { "text": "Somebody is at the door." } },
       "mouth": { "create": "TextToSpeech@1" },

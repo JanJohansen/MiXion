@@ -85,7 +85,7 @@ async function playTones() {
         speaker to {{ sources.join(", ") || "nothing" }}.
       </p>
     </template>
-    <p class="dim">Voices, and the models for speech, are in <a href="#/audio">Audio</a>.</p>
+    <p class="dim">Voices, and the audio models, are in <a href="#/audio">Audio</a>.</p>
   </section>
 </template>
 

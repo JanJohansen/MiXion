@@ -1,4 +1,4 @@
-// Pretended models for speech, for talk.mjs: whatever is said, the text in a file was heard, and
+// Pretended audio models, for talk.mjs: whatever is said, the text in a file was heard, and
 // everything is read aloud as a tone.
 //
 //   bun scripts/agentScripts/speech.ts <folder>     the text is in heard.txt there

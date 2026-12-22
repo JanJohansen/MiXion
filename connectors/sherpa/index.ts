@@ -10,6 +10,6 @@ const hub = createHub({
   uid: process.env.MIXION_UID ?? "plugin-sherpa",
   name: process.env.MIXION_NAME ?? "Speech on the processor",
   key: process.env.MIXION_KEY,
-  wants: { share: ["SpeechToTextModel", "TextToSpeechModel", "SoundCleaner"] },
+  wants: { share: ["SpeechToTextModel", "TextToSpeechModel", "NoiseSuppressionModel"] },
 });
 await startConnector(hub, { folder: folder.trim() ? resolve(folder.trim()) : join(data, "models"), data, threads });

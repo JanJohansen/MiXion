@@ -1,5 +1,5 @@
 // Pictures and the level of thinking in Chat, with Pi and with Basic. The model is pretended, and tells
-// what it got. Reading aloud is tried in voice.mjs, with real models for speech.
+// what it got. Reading aloud is tried in voice.mjs, with real audio models.
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";

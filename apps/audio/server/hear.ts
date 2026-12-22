@@ -64,7 +64,7 @@ class Listener {
     this.#isListening = true;
     this.node.outs.error.set("");
     this.#show();
-    this.node.events.began.emit();
+    this.node.events.speechStarted.emit();
     // It can start while somebody speaks.
     this.models.use(this.node.ins.model.value).catch(() => {});
   }
@@ -111,7 +111,7 @@ class Listener {
       if (!/[\p{L}\p{N}]/u.test(text)) throw new Error("No words were heard");
       outs.delay.set(Math.round(performance.now() - ended) / 1000);
       outs.text.set(text);
-      events.heard.emit({ text });
+      events.transcribed.emit({ text });
     } catch (error) {
       if (!this.#closing.signal.aborted) outs.error.set((error as Error).message);
     }

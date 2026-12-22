@@ -4,11 +4,11 @@ import type { Json, Sound } from "@mixion/core";
 import type { DefinitionOf, Discovery, Hub, RemoteObject } from "@mixion/sdk";
 import { readWav, writeWav } from "./wav";
 
-type Kind = "SpeechToTextModel@1" | "TextToSpeechModel@1" | "SoundCleaner@1";
+type Kind = "SpeechToTextModel@1" | "TextToSpeechModel@1" | "NoiseSuppressionModel@1";
 const DOES: Record<Kind, string> = {
   "SpeechToTextModel@1": "turn speech into text",
   "TextToSpeechModel@1": "turn text into speech",
-  "SoundCleaner@1": "remove noise",
+  "NoiseSuppressionModel@1": "remove noise",
 };
 type Remote = RemoteObject<DefinitionOf<"TextToSpeechModel@1">>;
 

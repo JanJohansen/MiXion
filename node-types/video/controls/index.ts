@@ -4,17 +4,17 @@ import { defineControls, type Picture, type Sound, Speaker, showVideo, whileSeen
 const MOST_BEHIND = 0.5;
 
 const STYLE = `
-  .mx-screen-text { position: absolute; inset: 0; display: grid; place-content: center; padding: 0 1rem; font-size: 13px;
+  .mx-player-text { position: absolute; inset: 0; display: grid; place-content: center; padding: 0 1rem; font-size: 13px;
     text-align: center; color: var(--dim); }
-  .mx-screen-time { position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; font-size: 12px; border-radius: 5px;
+  .mx-player-time { position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; font-size: 12px; border-radius: 5px;
     font-variant-numeric: tabular-nums; color: #fff; background: rgb(0 0 0 / 60%); }
-  .mx-screen-sound { position: absolute; left: 6px; bottom: 6px; padding: 1px 8px; font: inherit; font-size: 12px; cursor: pointer;
+  .mx-player-sound { position: absolute; left: 6px; bottom: 6px; padding: 1px 8px; font: inherit; font-size: 12px; cursor: pointer;
     border: 0; border-radius: 5px; color: #fff; background: rgb(0 0 0 / 60%); }
-  .mx-screen-sound[aria-pressed="true"] { background: var(--accent); color: var(--back); }
+  .mx-player-sound[aria-pressed="true"] { background: var(--accent); color: var(--back); }
 `;
 
 export default defineControls({
-  "video.Screen@1": {
+  "video.VideoPlayer@1": {
     body: {
       height: 240,
       width: 380,
@@ -26,8 +26,8 @@ export default defineControls({
           return element;
         };
         add("style", "").textContent = STYLE;
-        const text = add("div", "mx-screen-text");
-        const time = add("div", "mx-screen-time");
+        const text = add("div", "mx-player-text");
+        const time = add("div", "mx-player-time");
         let taken = 0;
         const view = showVideo(
           area,
@@ -40,7 +40,7 @@ export default defineControls({
           (why) => (text.textContent = why),
         );
         area.append(time);
-        const button = add("button", "mx-screen-sound") as HTMLButtonElement;
+        const button = add("button", "mx-player-sound") as HTMLButtonElement;
         button.type = "button";
 
         let [isOn, isSeen] = [false, false];

@@ -38,7 +38,7 @@ export class Voices {
   constructor(
     readonly hub: Hub,
     readonly data: string,
-    readonly cleaners: ModelList,
+    readonly noiseSuppressors: ModelList,
   ) {}
 
   async start(): Promise<void> {
@@ -78,7 +78,7 @@ export class Voices {
   async #clean(base64: string): Promise<{ wav: string; by: string }> {
     const sound = readBase64(base64);
     if (secondsOf(sound) > LONGEST_TO_CLEAN) throw invalid(`The recording is longer than ${LONGEST_TO_CLEAN} seconds`);
-    const model = await this.cleaners.use(null);
+    const model = await this.noiseSuppressors.use(null);
     return { wav: Buffer.from(writeWav(await model.clean(sound))).toString("base64"), by: model.name };
   }
 

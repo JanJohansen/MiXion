@@ -685,7 +685,7 @@ export const STANDARD_TYPES = [
     },
   },
   {
-    name: "SpeechModel",
+    name: "AudioModel",
     version: 1,
     description: "A model that works with speech, such as one that turns it into text. If there are several, the one with the highest priority that works is used",
     icon: "waveform",
@@ -727,21 +727,21 @@ export const STANDARD_TYPES = [
   {
     name: "SpeechToTextModel",
     version: 1,
-    extends: "SpeechModel@1",
+    extends: "AudioModel@1",
     description: "A model that turns speech into text",
     icon: "ear",
   },
   {
-    name: "SoundCleaner",
+    name: "NoiseSuppressionModel",
     version: 1,
-    extends: "SpeechModel@1",
+    extends: "AudioModel@1",
     description: "A model that removes noise from speech, such as from the sample of a voice",
     icon: "broom",
   },
   {
     name: "TextToSpeechModel",
     version: 1,
-    extends: "SpeechModel@1",
+    extends: "AudioModel@1",
     description: "A model that turns text into speech, with a voice like that in a short sample",
     icon: "chat-text",
     outs: {
@@ -833,8 +833,8 @@ export const STANDARD_TYPES = [
       delay: { type: "number", default: 0, unit: "s", detail: true, description: "From the end of the latest speech until its text" },
     },
     events: {
-      began: { description: "Somebody begins to speak. Link it to `stop` of what speaks, so that it can be interrupted" },
-      heard: { data: { text: "string" } },
+      speechStarted: { description: "Somebody begins to speak. Link it to `stop` of what speaks, so that it can be interrupted" },
+      transcribed: { data: { text: "string" } },
     },
   },
   {

@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Hub } from "@mixion/sdk";
-import { serveModel, type SpeechModel } from "@mixion/speech";
+import { serveModel, type AudioModel } from "@mixion/speech";
 import { type Card, readCard, reasonAgainst } from "./card";
 import { findPlace, install, MODEL, NEEDS, type Place } from "./install";
 
@@ -19,7 +19,7 @@ export interface Options {
   extra?: string[];
 }
 
-export async function startConnector(hub: Hub, { python, freeMemory, data, log, card = readCard, extra = [] }: Options): Promise<SpeechModel> {
+export async function startConnector(hub: Hub, { python, freeMemory, data, log, card = readCard, extra = [] }: Options): Promise<AudioModel> {
   const own = join(data, "python");
   mkdirSync(data, { recursive: true });
   // With a Python of somebody else, the model is found or fetched by OmniVoice itself.

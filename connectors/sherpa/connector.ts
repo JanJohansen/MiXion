@@ -57,7 +57,7 @@ export async function startConnector(hub: Hub, { folder, data, threads, log }: O
     }),
     serveModel(hub, {
       ...common(DPDFNET, "clean.ts"),
-      type: "SoundCleaner@1",
+      type: "NoiseSuppressionModel@1",
       key: "dpdfnet",
       name: "DPDFNet",
       priority: 50,

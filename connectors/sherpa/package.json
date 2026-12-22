@@ -16,7 +16,7 @@
     "icon": "./icon.svg",
     "server": "./index.ts",
     "permissions": {
-      "share": ["SpeechToTextModel", "TextToSpeechModel", "SoundCleaner"]
+      "share": ["SpeechToTextModel", "TextToSpeechModel", "NoiseSuppressionModel"]
     },
     "settings": {
       "folder": {

@@ -91,8 +91,8 @@ test("speech is written, also from two channels", async () => {
 
 test("noise is removed, and the answer has one channel", async () => {
   const { serve, list } = setUp();
-  await serve("broom", { type: "SoundCleaner@1" });
-  const model = await list("SoundCleaner@1").use(null);
+  await serve("broom", { type: "NoiseSuppressionModel@1" });
+  const model = await list("NoiseSuppressionModel@1").use(null);
   const cleaned = await model.clean({ sampleRate: 8000, channels: 2, samples: Int16Array.from([1000, 3000, -400, -400]) });
   expect(cleaned).toEqual({ sampleRate: 8000, channels: 1, samples: Int16Array.from([1000, -200]) });
   expect(await problemOf(model.clean({ sampleRate: 8000, channels: 1, samples: Int16Array.from([1]) }))).toBe("broom: Too short");

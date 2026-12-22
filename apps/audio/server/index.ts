@@ -9,8 +9,8 @@ const hub = createHub({
   key: process.env.MIXION_KEY,
   wants: {
     share: ["Voice", "Voices", "SpeechToText", "TextToSpeech"],
-    read: ["SpeechModel", "AudioStation"],
-    use: ["SpeechModel"],
+    read: ["AudioModel", "AudioStation"],
+    use: ["AudioModel"],
   },
 });
 await startServer(hub, process.env.MIXION_DATA ?? join(import.meta.dir, "../data"));

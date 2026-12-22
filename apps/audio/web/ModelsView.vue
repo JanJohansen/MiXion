@@ -3,7 +3,7 @@
 import ModelPanel from "./ModelPanel.vue";
 import { useAudio } from "./store";
 
-const { writers, speakers, cleaners } = useAudio();
+const { writers, speakers, noiseSuppressors } = useAudio();
 </script>
 
 <template>
@@ -20,8 +20,8 @@ const { writers, speakers, cleaners } = useAudio();
     <ModelPanel v-for="{ id, object, descriptor } in writers" :key="id" :object :descriptor />
     <p v-if="writers.length === 0">There is none. Approve "Speech on the processor" in Administration.</p>
     <h2>Removing noise from samples of voices</h2>
-    <ModelPanel v-for="{ id, object, descriptor } in cleaners" :key="id" :object :descriptor />
-    <p v-if="cleaners.length === 0">
+    <ModelPanel v-for="{ id, object, descriptor } in noiseSuppressors" :key="id" :object :descriptor />
+    <p v-if="noiseSuppressors.length === 0">
       Only the simple one that every page has. For a better one, approve "Speech on the processor" in Administration.
     </p>
   </article>

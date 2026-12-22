@@ -26,7 +26,7 @@ async function until(isTrue: () => unknown, withinMs = 5000): Promise<void> {
   }
 }
 
-const NAMES = { "SpeechToTextModel@1": "Ear", "TextToSpeechModel@1": "Mouth", "SoundCleaner@1": "Broom" };
+const NAMES = { "SpeechToTextModel@1": "Ear", "TextToSpeechModel@1": "Mouth", "NoiseSuppressionModel@1": "Broom" };
 async function setUp(models: (keyof typeof NAMES)[], options: Partial<ModelOptions> = {}) {
   const broker = new Broker({ onWarning: () => {} });
   const warnings: string[] = [];
@@ -89,8 +89,8 @@ test("what is said while the button is held becomes a text", async () => {
   await user.link(station.outs.audio, node.ins.audio);
   await until(() => station.outs.audio.isActive);
   const events: string[] = [];
-  node.events.began.subscribe(() => events.push("began"));
-  node.events.heard.subscribe(({ text }) => events.push(`heard ${text.length}`));
+  node.events.speechStarted.subscribe(() => events.push("speechStarted"));
+  node.events.transcribed.subscribe(({ text }) => events.push(`transcribed ${text.length}`));
   const { audio } = station.outs;
   await Bun.sleep(20);
 
@@ -99,7 +99,7 @@ test("what is said while the button is held becomes a text", async () => {
   await waitFor(node.outs.status, "listening");
   audio.write(pieceOf(...SECOND.slice(0, 100)), { end: true });
   await until(() => events.length === 2);
-  expect(events).toEqual(["began", `heard ${"8000".length + 4100 * " 100".length}`]);
+  expect(events).toEqual(["speechStarted", `transcribed ${"8000".length + 4100 * " 100".length}`]);
   await waitFor(node.outs.status, "idle");
   expect(await node.outs.usedModel.get()).toBe("Ear");
   expect(await node.outs.delay.get()).toBeGreaterThan(0);
@@ -109,7 +109,7 @@ test("what is said while the button is held becomes a text", async () => {
   await until(() => events.length === 3);
   audio.write(pieceOf(...SECOND.map(() => 3)), { start: true, end: true });
   await waitFor(node.outs.error, "The microphone gives no sound. It may be turned off");
-  expect(events.slice(2)).toEqual(["began", "began"]);
+  expect(events.slice(2)).toEqual(["speechStarted", "speechStarted"]);
 
   await node.remove();
   await until(() => !station.outs.audio.isActive);
@@ -386,7 +386,7 @@ test("a node is removed if its page was closed while this program was away", asy
 
 test("a recording is cleaned by a model, and it is told why if there is none", async () => {
   const seconds = (count: number) => Buffer.from(writeWav(pieceOf(...Array.from({ length: count }, () => SECOND).flat()))).toString("base64");
-  const { user } = await setUp(["SoundCleaner@1"]);
+  const { user } = await setUp(["NoiseSuppressionModel@1"]);
   const { clean } = user.object("plugin-audio/voices", "Voices@1").calls;
   const { wav, by } = await clean({ wav: seconds(1) });
   expect(by).toBe("Broom");

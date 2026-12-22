@@ -28,8 +28,8 @@
     "web": "./web/dist",
     "permissions": {
       "share": ["Voice", "Voices", "SpeechToText", "TextToSpeech"],
-      "read": ["SpeechModel", "AudioStation"],
-      "use": ["SpeechModel"]
+      "read": ["AudioModel", "AudioStation"],
+      "use": ["AudioModel"]
     }
   }
 }
