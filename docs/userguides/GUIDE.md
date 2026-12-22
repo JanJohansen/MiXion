@@ -1,6 +1,6 @@
 # How to use MiXion
 
-MiXion connects the devices at home, so that you can see and control them in a browser, make them work together, and ask an AI agent for help.
+MiXion connects the devices at home, so that you can see and control them in a browser, make them work together, and ask an AI agent for help. [How MiXion fits together](../OVERVIEW.md) explains objects, inputs, outputs, links and the other terms that this guide uses.
 
 ## Begin
 

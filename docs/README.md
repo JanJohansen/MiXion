@@ -4,6 +4,7 @@ Each thing is told in one place. The others refer to it.
 
 | To find out | Read |
 |---|---|
+| how the parts of MiXion fit together, and what each term means | [OVERVIEW.md](OVERVIEW.md), with its drawings in [drawings/](drawings/) |
 | how to use MiXion | [userguides/GUIDE.md](userguides/GUIDE.md) |
 | where the work stopped, and what is next | [STARTFROMHERE.md](STARTFROMHERE.md) |
 | what MiXion is, and how a part of it works | [DESIGN.md](DESIGN.md), and the file in [design/](design/) that it names |
@@ -20,6 +21,7 @@ Each thing is told in one place. The others refer to it.
 | What | Where |
 |---|---|
 | how something works, or is going to | its section in `design/`, before or together with the code |
+| a term, or a relation between the parts | OVERVIEW.md, and nowhere else |
 | a choice that somebody has made | the end of DECISIONS.md, with the date |
 | something for later, or that has not been tried | PLAN.md. It is removed when it is done |
 | a number, or a lesson from a test | MEASUREMENTS.md |

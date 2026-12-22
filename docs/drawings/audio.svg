@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 1024 299" role="img" aria-label="Audio streams from the audio station to Speech to text. The event transcribed makes the call send of the harness. The stream writing goes to Text to speech, whose audio goes to the audio station. The event speechStarted makes the call stop of both. The harness input agent follows the output of the agent.">
+<title>Audio streams from the audio station to Speech to text. The event transcribed makes the call send of the harness. The stream writing goes to Text to speech, whose audio goes to the audio station. The event speechStarted makes the call stop of both. The harness input agent follows the output of the agent.</title>
+<style>
+  svg { --surface: #ffffff; --raised: #eef1f6; --line: #d5dbe5; --text: #141923; --dim: #525e72; --value: #2563eb; --event: #b45309; --stream: #0f766e; --call: #7e22ce; font: 13px "Inter", "Segoe UI", system-ui, sans-serif; }
+  @media (prefers-color-scheme: dark) { svg { --surface: #171b23; --raised: #1d222c; --line: #303745; --text: #e6eaf2; --dim: #98a2b3; --value: #5890ff; --event: #f5b942; --stream: #3ecfb8; --call: #c08cff; } }
+  text { fill: var(--text); } .t { font-weight: 600; font-size: 14px; } .s { fill: var(--dim); font-size: 12px; } .c { font-weight: 700; font-size: 13px; fill: var(--value); }
+  .back { fill: var(--surface); } .box { fill: var(--raised); stroke: var(--line); } .a { fill: none; stroke: var(--dim); stroke-width: 1.5; marker-end: url(#tip); }
+  .v { stroke: var(--value); } .e { stroke: var(--event); } .m { stroke: var(--stream); }
+  .fv { fill: var(--value); } .fe { fill: var(--event); } .fm { fill: var(--stream); } .fk { fill: var(--call); }
+  .l { fill: none; stroke-width: 2; } .l.e { stroke-dasharray: 6 4; } .l.m { stroke-width: 5; }
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--dim)"/></marker></defs>
+<rect class="back" x="-12" y="-12" width="1024" height="299" rx="8"/>
+<g class="box">
+<rect x="10" y="45" width="160" height="106" rx="6"/>
+<rect x="215" y="45" width="160" height="106" rx="6"/>
+<rect x="420" y="45" width="160" height="106" rx="6"/>
+<rect x="625" y="45" width="160" height="106" rx="6"/>
+<rect x="830" y="45" width="160" height="106" rx="6"/>
+<rect x="215" y="190" width="160" height="66" rx="6"/>
+</g>
+<text class="t" x="22" y="67">Audio station</text>
+<text class="t" x="227" y="67">Speech to text</text>
+<text class="t" x="432" y="67">Harness</text>
+<text class="t" x="637" y="67">Text to speech</text>
+<text class="t" x="842" y="67">Audio station</text>
+<text class="t" x="227" y="212">Agent</text>
+<path class="l m" d="M170 116H215M580 116H625M785 116H830"/>
+<path class="l e" d="M375 116H420M375 92H420"/>
+<path class="l e" d="M375 92C402 92 392 22 425 22H592C616 22 602 92 625 92"/>
+<path class="l v" d="M375 238C405 238 392 140 420 140"/>
+<text x="158" y="120" text-anchor="end">audio</text>
+<text x="227" y="120">audio</text>
+<text x="363" y="96" text-anchor="end">speechStarted</text>
+<text x="363" y="120" text-anchor="end">transcribed</text>
+<text x="432" y="96">stop</text>
+<text x="432" y="120">send</text>
+<text x="432" y="144">agent</text>
+<text x="568" y="120" text-anchor="end">writing</text>
+<text x="637" y="96">stop</text>
+<text x="637" y="120">text</text>
+<text x="773" y="120" text-anchor="end">audio</text>
+<text x="842" y="120">audio</text>
+<text x="363" y="242" text-anchor="end">agent</text>
+<path class="l v" d="M560 205H600"/>
+<text x="612" y="209">state</text>
+<path class="l e" d="M680 205H720"/>
+<text x="732" y="209">event, linked to a call</text>
+<path class="l m" d="M560 238H600"/>
+<text x="612" y="242">stream</text>
+</svg>

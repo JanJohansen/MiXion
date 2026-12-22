@@ -1,12 +1,14 @@
 # MiXion design
 
-What MiXion is, and how it works. This file has the overview and the vocabulary. The rest is in `design/`, one file for each subject. [DECISIONS.md](DECISIONS.md) tells what was chosen and when, and [PLAN.md](PLAN.md) what is not built.
+**Read [OVERVIEW.md](OVERVIEW.md) first.** It tells how MiXion fits together, and defines each term.
+
+What MiXion is, and how it works. This file has the purpose and the parts. The rest is in `design/`, one file for each subject. [DECISIONS.md](DECISIONS.md) tells what was chosen and when, and [PLAN.md](PLAN.md) what is not built.
 
 **The sections keep their numbers,** also when they are moved, since the code and the other documents refer to them, such as "DESIGN 12.6". A new section gets a number that has not been used.
 
 | Section | Subject | File |
 |---|---|---|
-| 1 to 3 | purpose, parts, vocabulary | below |
+| 1 to 3 | purpose and parts, and where the vocabulary is | below |
 | 4, 5 | how a type is written, inheritance, versions, value types, what may be linked to what | [types.md](design/types.md) |
 | 6 | values and changes, stale values, long lists, history, the Recorder | [values.md](design/values.md) |
 | 7, 8, 9 | objects, offers, persistent objects, the API of the SDK, links | [objects.md](design/objects.md) |
@@ -70,19 +72,4 @@ Typical systems built on it are home automation and AI agents with voice and ima
 
 ## 3. Vocabulary
 
-| Term | Meaning |
-|---|---|
-| **Type** | A named, versioned definition, such as `Lamp@1` |
-| **Object** | A live instance of a type, belonging to one client. Shown as a node in a flow |
-| **Port** | A named connection point on an object: an in, out, event or call |
-| **Value type** | What a port carries: `number`, `boolean`, `audio` and so on |
-| **Link** | A lasting connection from one object's port to another's |
-| **Offer** | A client's promise that it can create new objects of a type on request |
-| **Flow** | A saved set of nodes and links that together do a job |
-| **Operator** | A node that computes something, such as AND, Compare or Delay |
-| **Plugin** | An installable package with a background program, a web app, operators, or any mix of them |
-| **Host** | The program that installs and runs plugins |
-| **History** | Earlier values or events from a port |
-| **Recorder** | The app that stores history for selected ports |
-| **Device** | An identity known to the hub: an ESP32, a browser or a program |
-| **User** | A person with their own permissions; comes after version 1 |
+The vocabulary is in [OVERVIEW.md](OVERVIEW.md#vocabulary), so that each term is defined once.

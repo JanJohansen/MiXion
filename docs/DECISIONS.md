@@ -122,7 +122,7 @@ What was chosen, with the newest at the end. [DESIGN.md](DESIGN.md) tells how it
 
 ## 2026-12-22
 
-The terms, with definitions and drawings in [terms.html](mockups/terms.html). Nothing of this is built yet.
+The terms, with definitions and drawings in [OVERVIEW.md](OVERVIEW.md). [REFACTORING.md](REFACTORING.md) tells what is built.
 
 - **The UI, the documents and the code use the same term, without aliases,** since the users are technical. A term in the code that is wrong or unclear is changed in the code too. A session is a session, and never a "conversation".
 - **State, event and stream** are the three behaviours, and the content is always a value. Ports are inputs and outputs, and the code keeps `ins` and `outs`. There is no event input: a state input keeps the value of an event.

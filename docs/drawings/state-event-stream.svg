@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 984 274" role="img" aria-label="A client that subscribes late gets the current value at once, no earlier events, and only the later values of a stream.">
+<title>A client that subscribes late gets the current value at once, no earlier events, and only the later values of a stream.</title>
+<style>
+  svg { --surface: #ffffff; --raised: #eef1f6; --line: #d5dbe5; --text: #141923; --dim: #525e72; --value: #2563eb; --event: #b45309; --stream: #0f766e; --call: #7e22ce; font: 13px "Inter", "Segoe UI", system-ui, sans-serif; }
+  @media (prefers-color-scheme: dark) { svg { --surface: #171b23; --raised: #1d222c; --line: #303745; --text: #e6eaf2; --dim: #98a2b3; --value: #5890ff; --event: #f5b942; --stream: #3ecfb8; --call: #c08cff; } }
+  text { fill: var(--text); } .t { font-weight: 600; font-size: 14px; } .s { fill: var(--dim); font-size: 12px; } .c { font-weight: 700; font-size: 13px; fill: var(--value); }
+  .back { fill: var(--surface); } .box { fill: var(--raised); stroke: var(--line); } .a { fill: none; stroke: var(--dim); stroke-width: 1.5; marker-end: url(#tip); }
+  .v { stroke: var(--value); } .e { stroke: var(--event); } .m { stroke: var(--stream); }
+  .fv { fill: var(--value); } .fe { fill: var(--event); } .fm { fill: var(--stream); } .fk { fill: var(--call); }
+  .l { fill: none; stroke-width: 2; } .l.e { stroke-dasharray: 6 4; } .l.m { stroke-width: 5; }
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--dim)"/></marker></defs>
+<rect class="back" x="-12" y="-12" width="984" height="274" rx="8"/>
+<path d="M400 14V232" style="stroke:var(--dim)" stroke-dasharray="3 4"/>
+<text class="s" x="408" y="24">a client subscribes here</text>
+<text class="t" x="16" y="70">State</text>
+<text class="s" x="16" y="88">temperature</text>
+<path class="l v" d="M150 85H240V60H345V74H500V48H640"/>
+<text x="680" y="62">The client gets the current value at once</text>
+<text class="s" x="680" y="80">A slow client may miss values in between</text>
+<text class="t" x="16" y="140">Event</text>
+<text class="s" x="16" y="158">button pressed</text>
+<path d="M150 145H640" style="stroke:var(--line)"/>
+<g class="fe">
+<circle cx="205" cy="145" r="7"/>
+<circle cx="330" cy="145" r="7"/>
+<circle cx="460" cy="145" r="7"/>
+<circle cx="590" cy="145" r="7"/>
+</g>
+<text x="680" y="136">The client gets only later events</text>
+<text class="s" x="680" y="154">Events are never skipped or combined</text>
+<text class="t" x="16" y="210">Stream</text>
+<text class="s" x="16" y="228">microphone</text>
+<path d="M150 215H640" style="stroke:var(--stream)" stroke-width="16" stroke-dasharray="14 3" opacity=".9"/>
+<text x="680" y="206">The client gets only later values</text>
+<text class="s" x="680" y="224">The source runs only while it has a receiver</text>
+</svg>

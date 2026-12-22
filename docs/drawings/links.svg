@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 984 354" role="img" aria-label="State output to state input: The input follows the output. Event output to state input: The event sets the input once. Event output to call input: The event makes the call. Call output to call input: The output makes the call, and gets the result (planned). Stream output to stream input: The input receives each value.">
+<title>State output to state input: The input follows the output. Event output to state input: The event sets the input once. Event output to call input: The event makes the call. Call output to call input: The output makes the call, and gets the result (planned). Stream output to stream input: The input receives each value.</title>
+<style>
+  svg { --surface: #ffffff; --raised: #eef1f6; --line: #d5dbe5; --text: #141923; --dim: #525e72; --value: #2563eb; --event: #b45309; --stream: #0f766e; --call: #7e22ce; font: 13px "Inter", "Segoe UI", system-ui, sans-serif; }
+  @media (prefers-color-scheme: dark) { svg { --surface: #171b23; --raised: #1d222c; --line: #303745; --text: #e6eaf2; --dim: #98a2b3; --value: #5890ff; --event: #f5b942; --stream: #3ecfb8; --call: #c08cff; } }
+  text { fill: var(--text); } .t { font-weight: 600; font-size: 14px; } .s { fill: var(--dim); font-size: 12px; } .c { font-weight: 700; font-size: 13px; fill: var(--value); }
+  .back { fill: var(--surface); } .box { fill: var(--raised); stroke: var(--line); } .a { fill: none; stroke: var(--dim); stroke-width: 1.5; marker-end: url(#tip); }
+  .v { stroke: var(--value); } .e { stroke: var(--event); } .m { stroke: var(--stream); }
+  .fv { fill: var(--value); } .fe { fill: var(--event); } .fm { fill: var(--stream); } .fk { fill: var(--call); }
+  .l { fill: none; stroke-width: 2; } .l.e { stroke-dasharray: 6 4; } .l.m { stroke-width: 5; }
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--dim)"/></marker></defs>
+<rect class="back" x="-12" y="-12" width="984" height="354" rx="8"/>
+<g class="box">
+<rect x="16" y="10" width="150" height="46" rx="6"/>
+<rect x="290" y="10" width="150" height="46" rx="6"/>
+</g>
+<path d="M166 33H290" style="fill:none;stroke:var(--value);stroke-width:2"/>
+<circle cx="166" cy="33" r="7" style="fill:var(--value);stroke:var(--value);stroke-width:2"/>
+<path d="M290 26A7 7 0 0 1 290 40L280 33z" stroke-linejoin="round" style="fill:var(--value);stroke:var(--value);stroke-width:2"/>
+<text class="t" x="30" y="38">State output</text>
+<text class="t" x="310" y="38">State input</text>
+<text class="t" x="480" y="30">The input follows the output</text>
+<text class="s" x="480" y="48">The input gets the current value at once, and then each new value.</text>
+<g class="box">
+<rect x="16" y="74" width="150" height="46" rx="6"/>
+<rect x="290" y="74" width="150" height="46" rx="6"/>
+</g>
+<path d="M166 97H290" style="fill:none;stroke:var(--event);stroke-width:2;stroke-dasharray:6 4"/>
+<path d="M166 88L175 97 166 106 157 97z" style="fill:var(--event);stroke:var(--event);stroke-width:2"/>
+<path d="M290 90A7 7 0 0 1 290 104L280 97z" stroke-linejoin="round" style="fill:var(--event);stroke:var(--event);stroke-width:2"/>
+<text class="t" x="30" y="102">Event output</text>
+<text class="t" x="310" y="102">State input</text>
+<text class="t" x="480" y="94">The event sets the input once</text>
+<text class="s" x="480" y="112">The event is over, and the input keeps the value as its state.</text>
+<g class="box">
+<rect x="16" y="138" width="150" height="46" rx="6"/>
+<rect x="290" y="138" width="150" height="46" rx="6"/>
+</g>
+<path d="M166 161H290" style="fill:none;stroke:var(--event);stroke-width:2;stroke-dasharray:6 4"/>
+<path d="M166 152L175 161 166 170 157 161z" style="fill:var(--event);stroke:var(--event);stroke-width:2"/>
+<path d="M288 154H297V168H288L280 161z" stroke-linejoin="round" style="fill:var(--event);stroke:var(--event);stroke-width:2"/>
+<text class="t" x="30" y="166">Event output</text>
+<text class="t" x="310" y="166">Call input</text>
+<text class="t" x="480" y="158">The event makes the call</text>
+<text class="s" x="480" y="176">The values of the event become the arguments. The result is discarded.</text>
+<g class="box">
+<rect x="16" y="202" width="150" height="46" rx="6"/>
+<rect x="290" y="202" width="150" height="46" rx="6"/>
+</g>
+<path d="M166 222H290M166 228H290" style="fill:none;stroke:var(--call);stroke-width:2"/>
+<rect x="159" y="218" width="14" height="14" style="fill:var(--call);stroke:var(--call);stroke-width:2"/>
+<path d="M288 218H297V232H288L280 225z" stroke-linejoin="round" style="fill:var(--call);stroke:var(--call);stroke-width:2"/>
+<text class="t" x="30" y="230">Call output</text>
+<text class="t" x="310" y="230">Call input</text>
+<text class="t" x="480" y="222">The output makes the call, and gets the result (planned)</text>
+<text class="s" x="480" y="240">A call output is linked to exactly one call input.</text>
+<g class="box">
+<rect x="16" y="266" width="150" height="46" rx="6"/>
+<rect x="290" y="266" width="150" height="46" rx="6"/>
+</g>
+<path d="M166 289H290" style="fill:none;stroke:var(--stream);stroke-width:5"/>
+<rect x="161" y="278" width="10" height="22" rx="3" style="fill:var(--stream);stroke:var(--stream);stroke-width:2"/>
+<rect x="285" y="278" width="10" height="22" rx="3" style="fill:var(--stream);stroke:var(--stream);stroke-width:2"/>
+<text class="t" x="30" y="294">Stream output</text>
+<text class="t" x="310" y="294">Stream input</text>
+<text class="t" x="480" y="286">The input receives each value</text>
+<text class="s" x="480" y="304">The source runs only while it has a receiver.</text>
+</svg>
