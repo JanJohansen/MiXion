@@ -16,7 +16,7 @@
     "permissions": {
       "share": ["basic.*", "Session", "Harness"],
       "read": ["Agent", "ModelProvider"],
-      "control": ["ModelProvider"]
+      "use": ["ModelProvider"]
     }
   }
 }

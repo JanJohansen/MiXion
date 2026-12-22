@@ -6,9 +6,9 @@ import { cleanUp, type Flow, Setup, until } from "./helpers";
 
 afterEach(cleanUp);
 
-const DEVELOPER: Partial<Permissions> = { read: ["*"], control: ["*"], edit: ["*"], create: ["*"] };
+const DEVELOPER: Partial<Permissions> = { read: ["*"], use: ["*"], edit: ["*"], create: ["*"] };
 /** May make flows, but only with lamps. */
-const GUEST: Partial<Permissions> = { read: ["*"], control: ["Lamp", "Flow"], edit: ["Flow"], create: ["Flow", "logic.*"] };
+const GUEST: Partial<Permissions> = { read: ["*"], use: ["Lamp", "Flow"], edit: ["Flow"], create: ["Flow", "logic.*"] };
 
 const FLOW = (lamp: string, lock = "") => ({
   nodes: {
@@ -88,7 +88,7 @@ test("deploying needs the permission for everything that the flow does", async (
   await flow.ins.draft.set(FLOW(lamp.id, lock.id));
   const error = await flow.calls.deploy().catch((error) => error);
   expect(error.code).toBe("denied");
-  expect(error.message).toContain("links.l3: Whoever deploys it needs the permission to control lock");
+  expect(error.message).toContain("links.l3: Whoever deploys it needs the permission to use lock");
   sensor.outs.on.set(false);
   await until(() => lamp.told.at(-1) === true);
   expect(lock.told).toEqual([]);
@@ -121,7 +121,7 @@ test("a flow loses what its deployer loses, also after a restart, and an ended m
   await (await flow()).calls.deploy();
   await until(() => lamp.told.at(-1) === true);
 
-  setup.permit("user", { ...DEVELOPER, control: ["Flow"] });
+  setup.permit("user", { ...DEVELOPER, use: ["Flow"] });
   await statusIs(await flow(), "problem");
   expect(await (await flow()).outs.problems.get()).toEqual({ "links.l2": "user, who made it, no longer has permission. It works again when somebody who may do it deploys the flow" });
   sensor.outs.on.set(true);
@@ -192,7 +192,7 @@ test("a link that two flows want has the permissions of one that still wants it"
   const behind = () => setup.broker.snapshot().links.map(({ createdBy, mandate }) => [createdBy.client, mandate]);
   expect(behind()).toEqual([["user", "flow/a"]]);
   // The other one may still do it.
-  setup.permit("user", { ...DEVELOPER, control: ["Flow"] });
+  setup.permit("user", { ...DEVELOPER, use: ["Flow"] });
   await until(() => behind()[0]?.[0] === "guest");
   await statusIs(second, "running");
   setup.permit("user", DEVELOPER);

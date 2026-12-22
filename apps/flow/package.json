@@ -37,7 +37,7 @@
     "permissions": {
       "share": ["*", "Functions"],
       "read": ["*"],
-      "control": ["*"],
+      "use": ["*"],
       "edit": ["*"],
       "create": ["*"],
       "act": ["*"]

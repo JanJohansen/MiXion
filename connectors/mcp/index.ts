@@ -9,6 +9,6 @@ const hub = createHub({
   uid: process.env.MIXION_UID ?? "plugin-mcp",
   name: process.env.MIXION_NAME ?? "Outside agents",
   key: process.env.MIXION_KEY,
-  wants: { share: ["OutsideAgent"], read: ["*"], control: ["*"] },
+  wants: { share: ["OutsideAgent"], read: ["*"], use: ["*"] },
 });
 await startConnector(hub, { folder: process.env.MIXION_DATA ?? join(import.meta.dir, "data"), port });

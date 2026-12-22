@@ -29,16 +29,16 @@ test("the address of the page leads to what an app shows, and back", () => {
 
 test("permissions are described in words", () => {
   expect(describePermissions(NOTHING)).toBe("nothing");
-  expect(describePermissions({ ...NOTHING, share: ["Lamp", "x.*"], read: ["*"], control: ["*"] })).toBe(
-    "share Lamp, x.*; read and control everything",
+  expect(describePermissions({ ...NOTHING, share: ["Lamp", "x.*"], read: ["*"], use: ["*"] })).toBe(
+    "share Lamp, x.*; read and use everything",
   );
   expect(describePermissions(EVERYTHING)).toBe(
-    "share, read, control, edit and create everything; act for others with everything; record history; approve clients and plugins",
+    "share, read, use, edit and create everything; act for others with everything; record history; approve clients and plugins",
   );
 });
 
 test("a profile is recognised by its permissions, and keeps what a client shares", () => {
-  const wants = { ...NOTHING, share: ["AudioStation"], read: ["*"], control: ["*"], create: ["SpeechToText", "TextToSpeech"] };
+  const wants = { ...NOTHING, share: ["AudioStation"], read: ["*"], use: ["*"], create: ["SpeechToText", "TextToSpeech"] };
   expect(profileOf(wants)).toBe("user"); // What a browser asks for.
   for (const name of ["user", "developer"] as const) {
     expect(withProfile(name, wants)).toMatchObject({ share: ["AudioStation"], admin: false });

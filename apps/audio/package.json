@@ -29,7 +29,7 @@
     "permissions": {
       "share": ["Voice", "Voices", "SpeechToText", "TextToSpeech"],
       "read": ["SpeechModel", "AudioStation"],
-      "control": ["SpeechModel"]
+      "use": ["SpeechModel"]
     }
   }
 }

@@ -22,7 +22,7 @@
     "permissions": {
       "share": ["OutsideAgent"],
       "read": ["*"],
-      "control": ["*"]
+      "use": ["*"]
     },
     "settings": {
       "port": {

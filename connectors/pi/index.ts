@@ -13,7 +13,7 @@ const hub = createHub({
   uid: process.env.MIXION_UID ?? "plugin-pi",
   name: process.env.MIXION_NAME ?? "Pi",
   key: process.env.MIXION_KEY,
-  wants: { share: ["pi.*", "Session", "Harness", "Skill"], read: ["*"], control: ["ModelProvider"], act: ["*"] },
+  wants: { share: ["pi.*", "Session", "Harness", "Skill"], read: ["*"], use: ["ModelProvider"], act: ["*"] },
 });
 
 // What an agent runs inherits the environment, so MiXion's keys must not be in it.

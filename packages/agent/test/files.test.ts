@@ -123,7 +123,7 @@ test("a folder that may not be changed, and a skill without the permission `code
   const gate = {
     enter: (session: Session) => session.admit({ client: session.uid }),
     leave: () => {},
-    permissionsOf: ({ client }: { client: string }) => (client === "user" ? { ...NOTHING, read: ["*"], control: ["*"] } : EVERYTHING),
+    permissionsOf: ({ client }: { client: string }) => (client === "user" ? { ...NOTHING, read: ["*"], use: ["*"] } : EVERYTHING),
   } as unknown as Gate;
   const broker = new Broker({ onWarning: () => {}, gate });
   const { put, begin, user, folder } = await setUp({}, broker);

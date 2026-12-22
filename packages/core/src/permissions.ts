@@ -10,11 +10,11 @@ import type { Identity } from "./protocol";
 import type { TypeId } from "./types";
 import { isPlainObject } from "./util";
 
-export const ACTIONS = ["share", "read", "control", "edit", "create", "act"] as const;
+export const ACTIONS = ["share", "read", "use", "edit", "create", "act"] as const;
 export type Action = (typeof ACTIONS)[number];
 
 /**
- * `control` is to use something, and `edit` to change what it is. `act` is to do any of this for
+ * `use` is to set the inputs of something and to make calls, and `edit` to change what it is. `act` is to do any of this for
  * somebody who has asked for it, and who may do it.
  */
 export interface Permissions extends Record<Action, string[]> {
@@ -38,7 +38,7 @@ export type Wants = Partial<Permissions>;
 export const NOTHING: Permissions = {
   share: [],
   read: [],
-  control: [],
+  use: [],
   edit: [],
   create: [],
   act: [],
@@ -50,7 +50,7 @@ export const NOTHING: Permissions = {
 export const EVERYTHING: Permissions = {
   share: ["*"],
   read: ["*"],
-  control: ["*"],
+  use: ["*"],
   edit: ["*"],
   create: ["*"],
   act: ["*"],
@@ -63,8 +63,8 @@ export const EVERYTHING: Permissions = {
 /** Named sets of permissions, for people (DESIGN 12.4). Only the permissions count, and not the name. */
 export const PROFILES = {
   // The two nodes for speech let somebody talk with an agent (DESIGN 14.11).
-  user: { ...NOTHING, read: ["*"], control: ["*"], create: ["SpeechToText", "TextToSpeech"] },
-  developer: { ...NOTHING, read: ["*"], control: ["*"], edit: ["*"], create: ["*"], code: true },
+  user: { ...NOTHING, read: ["*"], use: ["*"], create: ["SpeechToText", "TextToSpeech"] },
+  developer: { ...NOTHING, read: ["*"], use: ["*"], edit: ["*"], create: ["*"], code: true },
   administrator: { ...EVERYTHING, act: [] },
 } as const satisfies Record<string, Permissions>;
 
@@ -174,7 +174,7 @@ export function joinPermissions(a: Permissions, b: Permissions): Permissions {
   return {
     share: join("share"),
     read: join("read"),
-    control: join("control"),
+    use: join("use"),
     edit: join("edit"),
     create: join("create"),
     act: join("act"),
@@ -185,9 +185,9 @@ export function joinPermissions(a: Permissions, b: Permissions): Permissions {
   };
 }
 
-/** Permissions as they were stored, perhaps by an older version. `edit` was a part of `control` then. */
+/** Permissions as they were stored, perhaps by an older version. `edit` was a part of `use` then. */
 export function completePermissions(stored: Wants = {}): Permissions {
-  return { ...NOTHING, edit: stored.control ?? [], ...stored };
+  return { ...NOTHING, edit: stored.use ?? [], ...stored };
 }
 
 /** What `wanted` has that `given` does not mention. It compares texts, and not their meaning. */
@@ -197,7 +197,7 @@ export function permissionsBeyond(wanted: Permissions, given: Permissions): Perm
   return {
     share: rest("share"),
     read: rest("read"),
-    control: rest("control"),
+    use: rest("use"),
     edit: rest("edit"),
     create: rest("create"),
     act: rest("act"),

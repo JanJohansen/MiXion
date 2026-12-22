@@ -42,7 +42,7 @@
         "Session",
         "OutsideAgent"
       ],
-      "control": [
+      "use": [
         "Session"
       ],
       "create": [

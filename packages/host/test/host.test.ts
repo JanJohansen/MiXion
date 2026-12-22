@@ -275,7 +275,7 @@ test("plugins are found while everything runs, and only administrators can do so
   const { key } = await user.object("hub/clients", "Clients@1").calls.add({
     uid: "guest",
     name: "Guest",
-    permissions: { ...NOTHING, read: ["*"], control: ["*"], create: ["*"], code: true },
+    permissions: { ...NOTHING, read: ["*"], use: ["*"], create: ["*"], code: true },
   });
   const guest = createHub({ url: server.url, uid: "guest", key, keys: memoryKey() });
   const found = guest.discover("*");

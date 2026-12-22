@@ -35,7 +35,7 @@ export interface HubOptions {
   name?: string;
   /**
    * What this program wants to do. An administrator sees it when the program connects for the
-   * first time: { share: ["acme.Lamp"], control: ["Switchable"] }
+   * first time: { share: ["acme.Lamp"], use: ["Switchable"] }
    */
   wants?: Wants;
   /** Proves the uid, for programs that are given a key when they start. */

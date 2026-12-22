@@ -8,7 +8,7 @@ const hub = createHub({
   uid: process.env.MIXION_UID ?? "plugin-basic",
   name: process.env.MIXION_NAME ?? "Basic",
   key: process.env.MIXION_KEY,
-  wants: { share: ["basic.*", "Session", "Harness"], read: ["Agent", "ModelProvider"], control: ["ModelProvider"] },
+  wants: { share: ["basic.*", "Session", "Harness"], read: ["Agent", "ModelProvider"], use: ["ModelProvider"] },
 });
 const folder = process.env.MIXION_DATA ?? join(import.meta.dir, "../data");
 await offerSessions(hub, { name: "Basic", type: "basic.Session", program: basic, folder });

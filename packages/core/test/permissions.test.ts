@@ -56,7 +56,7 @@ describe("a permission for a type", () => {
     ["Switchable", "evil.Both@1", true],
     ["Sensor", "acme.Sensor@1", false],
   ])("%p: %p is %p", (pattern, type, isAllowed) => {
-    for (const action of ["read", "control", "create", "share"] as const) {
+    for (const action of ["read", "use", "create", "share"] as const) {
       expect([action, may(action, [pattern], type)]).toEqual([action, isAllowed]);
     }
   });
@@ -68,8 +68,8 @@ describe("a permission for a type", () => {
     expect(may("share", ["evil.Lock"], "evil.Lock@1")).toBeFalse();
     expect(may("share", ["evil.Lock", "acme.DoorLock"], "evil.Lock@1")).toBeFalse();
     expect(may("share", ["evil.Lock", "acme.DoorLock", "Switchable"], "evil.Lock@1")).toBeTrue();
-    // It may be seen and controlled by those who may use evil.*
-    expect(may("control", ["evil.*"], "evil.Lock@1")).toBeTrue();
+    // It may be seen and used by those who may use evil.*
+    expect(may("use", ["evil.*"], "evil.Lock@1")).toBeTrue();
 
     const missing = (share: string[], type: string) =>
       missingToShare({ ...NOTHING, share }, registry.get(type)!.lineage, registry);
@@ -82,7 +82,7 @@ describe("a permission for a type", () => {
   test("only administrators can approve clients and plugins", () => {
     for (const type of ["Clients@1", "Plugins@1", "Network@1"]) {
       const { lineage } = registry.get(type)!;
-      for (const action of ["read", "control", "share", "create"] as const) {
+      for (const action of ["read", "use", "share", "create"] as const) {
         expect(isPermitted({ ...EVERYTHING, admin: false }, action, lineage, registry)).toBeFalse();
         expect(isPermitted({ ...NOTHING, admin: true }, action, lineage, registry)).toBeTrue();
       }
@@ -91,7 +91,7 @@ describe("a permission for a type", () => {
 
   test("code needs a permission of its own, which administrators have", () => {
     const { lineage } = registry.get("Functions@1")!;
-    for (const action of ["read", "control"] as const) {
+    for (const action of ["read", "use"] as const) {
       expect(isPermitted({ ...EVERYTHING, admin: false, code: false }, action, lineage, registry)).toBeFalse();
       expect(isPermitted({ ...NOTHING, code: true }, action, lineage, registry)).toBeTrue();
       expect(isPermitted({ ...NOTHING, admin: true }, action, lineage, registry)).toBeTrue();
@@ -107,11 +107,11 @@ describe("a permission for a type", () => {
   test("a program that shares such a type must ask for it by name", () => {
     const { lineage } = registry.get("Functions@1")!;
     const given = { ...EVERYTHING, admin: false, code: false };
-    const named = { ...given, share: ["*", "Functions"], read: ["Functions"], control: ["Functions"] };
+    const named = { ...given, share: ["*", "Functions"], read: ["Functions"], use: ["Functions"] };
     expect(isPermitted(given, "share", lineage, registry)).toBeFalse();
     expect(isPermitted(named, "share", lineage, registry)).toBeTrue();
     expect(isPermitted(named, "read", lineage, registry)).toBeFalse();
-    expect(isPermitted(named, "control", lineage, registry)).toBeFalse();
+    expect(isPermitted(named, "use", lineage, registry)).toBeFalse();
   });
 });
 
@@ -219,7 +219,7 @@ describe("a client cannot", () => {
   test("do anything beyond its permissions", async () => {
     const { connect, gate, permit, broker } = setUp({
       owner: { share: ["*"] },
-      user: { read: ["Lamp"], control: [], share: ["Lamp"] },
+      user: { read: ["Lamp"], use: [], share: ["Lamp"] },
     });
     const owner = connect("owner");
     const user = connect("user");
@@ -239,7 +239,7 @@ describe("a client cannot", () => {
     expect(await user.ask({ op: "describe", object: "owner/lock" })).toBe("denied");
     expect(await user.ask({ op: "describe", type: "acme.DoorLock@1" })).toBe("ok"); // types are free
 
-    // control
+    // use
     const actions = [
       { op: "set", object: "owner/lamp", port: "ins.on", value: true },
       { op: "call", object: "owner/lamp", call: "identify" },
@@ -264,7 +264,7 @@ describe("a client cannot", () => {
     expect(await user.ask({ op: "set", object: "user/a", port: "ins.on", value: true })).toBe("ok");
 
     // With permission, all of it works at once.
-    permit("user", { read: ["*"], control: ["*"], create: ["*"] });
+    permit("user", { read: ["*"], use: ["*"], create: ["*"] });
     broker.permissionsChanged("user");
     for (const action of actions) expect([action.op, await user.ask(action)]).toEqual([action.op, "ok"]);
     expect(await user.ask({ op: "create", type: "Lamp@1", key: "new" })).toBe("ok");
@@ -309,7 +309,7 @@ test("removing objects and links needs permission", async () => {
 
   owner.session.close();
   expect(await user.ask({ op: "remove", object: "owner/a" })).toBe("denied");
-  permit("user", { read: ["*"], control: ["Lamp"] });
+  permit("user", { read: ["*"], use: ["Lamp"] });
   expect(await user.ask(unlink)).toBe("ok");
   expect(await user.ask({ op: "remove", object: "owner/a" })).toBe("ok");
 });
@@ -317,7 +317,7 @@ test("removing objects and links needs permission", async () => {
 test("a change of permissions applies at once", async () => {
   const { connect, permit, broker } = setUp({
     owner: { share: ["*"] },
-    user: { read: ["*"], control: ["*"], create: ["*"] },
+    user: { read: ["*"], use: ["*"], create: ["*"] },
   });
   const [owner, user] = [connect("owner"), connect("user")];
   await owner.ask({ op: "type.define", def: LOCK });
@@ -339,7 +339,7 @@ test("a change of permissions applies at once", async () => {
   expect(await problems()).toEqual([null]);
 
   user.log.length = 0;
-  permit("user", { read: ["Lamp"], control: ["Lamp"] });
+  permit("user", { read: ["Lamp"], use: ["Lamp"] });
   broker.permissionsChanged("user");
   const seen = user.log.map(({ op, object, offer, link, port }) =>
     [op, object?.id ?? (offer ? "offer" : link ? "link" : port)].join(" "),
@@ -358,7 +358,7 @@ test("a change of permissions applies at once", async () => {
   owner.session.receive({ op: "value", sub: upstream.id, port: "outs.on", seq: 2, time: 2, value: true });
   expect(user.log).toEqual([]);
 
-  permit("user", { read: ["*"], control: ["*"] });
+  permit("user", { read: ["*"], use: ["*"] });
   broker.permissionsChanged("user");
   expect(user.log.map(({ op }) => op)).toContain("added");
   // The value is the same as before, so it is only no longer stale.
@@ -380,7 +380,7 @@ test("a change of permissions applies at once", async () => {
 test("a user is another kind of identity, and the checks are the same", async () => {
   const { connect, gate, audit } = setUp({
     owner: { share: ["*"] },
-    "tablet/anna": { read: ["*"], control: ["Lamp"] },
+    "tablet/anna": { read: ["*"], use: ["Lamp"] },
     "tablet/bo": { read: ["*"] },
   });
   const owner = connect("owner");
@@ -397,7 +397,7 @@ test("a user is another kind of identity, and the checks are the same", async ()
   expect(audit).toEqual(["anna set owner/lamp#ins.on"]);
 });
 
-test("an administrator can remove any object that is offline, and the others only what they may control", async () => {
+test("an administrator can remove any object that is offline, and the others only what they may use", async () => {
   const { connect, broker, permit } = setUp({
     owner: { share: ["*"] },
     user: { read: ["*"] },
@@ -420,7 +420,7 @@ test("an administrator can remove any object that is offline, and the others onl
     expect(await remove(user, key)).toBe("denied");
     expect(await remove(admin, key)).toBe("ok");
   }
-  permit("user", { read: ["*"], control: ["Lamp"] });
+  permit("user", { read: ["*"], use: ["Lamp"] });
   expect(await remove(user, "b")).toBe("ok");
   expect(found()).toEqual([]);
 });
@@ -470,7 +470,7 @@ test("a client that has not been let in cannot do anything", async () => {
 const BOARD = { name: "acme.Board", version: 1, ins: { page: "number", tiles: { type: "string", edit: true } }, calls: { press: {}, rename: { edit: true } } };
 
 test("to use something and to change it are two permissions", async () => {
-  const { connect, permit, broker } = setUp({ owner: { share: ["*"] }, user: { read: ["*"], control: ["*"] } });
+  const { connect, permit, broker } = setUp({ owner: { share: ["*"] }, user: { read: ["*"], use: ["*"] } });
   const [owner, user] = [connect("owner"), connect("user")];
   await owner.ask({ op: "type.define", def: BOARD });
   const derived = { name: "acme.Office", version: 1, extends: ["acme.Board@1"] };
@@ -504,9 +504,9 @@ describe("a program that acts for whoever asks", () => {
     const all = setUp({
       owner: { share: ["*"] },
       harness: { share: ["*"], read: ["*"], act: ["Lamp", "acme.*"] },
-      user: { read: ["*"], control: ["*"] },
-      maker: { read: ["*"], control: ["*"], edit: ["*"], create: ["*"], admin: true },
-      guest: { read: ["Lamp"], control: ["Lamp"] },
+      user: { read: ["*"], use: ["*"] },
+      maker: { read: ["*"], use: ["*"], edit: ["*"], create: ["*"], admin: true },
+      guest: { read: ["Lamp"], use: ["Lamp"] },
     });
     const [owner, harness, user, maker, guest] = ["owner", "harness", "user", "maker", "guest"].map((uid) => all.connect(uid)) as Client[];
     await owner!.ask({ op: "type.define", def: BOARD });
@@ -568,7 +568,7 @@ describe("a program that acts for whoever asks", () => {
     expect(await owner.ask({ ...on, pass })).toBe("denied"); // It belongs to the harness.
     permit("user", { read: ["*"] });
     expect(await harness.ask({ ...on, pass })).toBe("denied");
-    permit("user", { control: ["Lamp"] });
+    permit("user", { use: ["Lamp"] });
     expect(await harness.ask({ ...on, pass })).toBe("ok");
     harness.session.receive({ op: "pass.end", pass });
     expect(await harness.ask({ ...on, pass })).toBe("denied");
@@ -624,7 +624,7 @@ describe("a program that acts for whoever asks", () => {
       expect(links()).toMatchObject([{ createdBy: { client: "user" }, through: { client: "harness" }, mandate: "harness/session" }]);
       permit("user", { read: ["*"] });
       expect(problem()).toBe("denied");
-      permit("user", { read: ["*"], control: ["*"] });
+      permit("user", { read: ["*"], use: ["*"] });
       expect(problem()).toBeUndefined();
 
       await mandate(guest);
@@ -695,6 +695,6 @@ describe("a program that acts for whoever asks", () => {
 });
 
 test("permissions from before `edit` was one of its own can still be read", () => {
-  const { edit, act, ...old } = { ...NOTHING, read: ["*"], control: ["Lamp"] };
-  expect(completePermissions(old)).toEqual({ ...NOTHING, read: ["*"], control: ["Lamp"], edit: ["Lamp"] });
+  const { edit, act, ...old } = { ...NOTHING, read: ["*"], use: ["Lamp"] };
+  expect(completePermissions(old)).toEqual({ ...NOTHING, read: ["*"], use: ["Lamp"], edit: ["Lamp"] });
 });

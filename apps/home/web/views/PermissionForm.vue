@@ -10,7 +10,7 @@ const emit = defineEmits<{ submit: [permissions: Permissions]; cancel: [] }>();
 const TEXTS = {
   share: ["Share", "share objects of these types, or offer them"],
   read: ["Read", "see them, and their values and events"],
-  control: ["Control", "use them: set their ins, and make calls"],
+  use: ["Use", "set their inputs, and make calls"],
   edit: ["Edit", "change what they are, such as the tiles of a dashboard or the nodes of a flow"],
   create: ["Create", "create them from an offer"],
   act: ["Act", "do all this for whoever asks, if they may do it themselves. For programs that run agents"],

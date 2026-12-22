@@ -80,7 +80,7 @@ export class Approvals {
 const TEXTS = {
   share: "share or offer",
   read: "read",
-  control: "control",
+  use: "use",
   edit: "change what these are",
   create: "create",
   act: "do all this for whoever asks, if they may do it themselves",

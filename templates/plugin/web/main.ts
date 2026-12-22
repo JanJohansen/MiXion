@@ -6,6 +6,6 @@ import App from "./App.vue";
 const hub = createHub({
   url: await findHub(),
   name: "Example page",
-  wants: { read: ["example.*"], control: ["example.*"] },
+  wants: { read: ["example.*"], use: ["example.*"] },
 });
 createApp(App).use(mixion(hub)).mount(document.body);

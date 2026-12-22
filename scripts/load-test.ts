@@ -59,7 +59,7 @@ let measure = (): void => {};
 let report = (): Partial<Report> => ({});
 
 if (options.role === "hub") {
-  const all = { share: ["*"], read: ["*"], control: ["*"], edit: ["*"], create: ["*"], act: [], record: true, code: true, system: true, admin: true };
+  const all = { share: ["*"], read: ["*"], use: ["*"], edit: ["*"], create: ["*"], act: [], record: true, code: true, system: true, admin: true };
   startHub({
     port: PORT,
     file: join(options.folder, "hub.sqlite"),

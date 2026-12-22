@@ -10,7 +10,7 @@ const PERMISSIONS = {
   fields: {
     share: { type: "list", items: "string", default: [] },
     read: { type: "list", items: "string", default: [] },
-    control: { type: "list", items: "string", default: [] },
+    use: { type: "list", items: "string", default: [] },
     edit: { type: "list", items: "string", default: [] },
     create: { type: "list", items: "string", default: [] },
     act: { type: "list", items: "string", default: [] },
@@ -352,7 +352,7 @@ export const STANDARD_TYPES = [
     },
     events: {
       audit: {
-        description: "Somebody has controlled, linked, created or approved something",
+        description: "Somebody has used, linked, created or approved something",
         data: { by: "string", action: "string", target: "string", detail: { type: "string", default: "" }, through: { type: "string", default: "" }, agent: { type: "string", default: "" } },
       },
     },
@@ -1055,7 +1055,7 @@ export const STANDARD_TYPES = [
     version: 1,
     description: "Makes groups with scenes, and decides what belongs to them",
     icon: "palette",
-    // Whoever uses it can put any object into a group, and control it that way.
+    // Whoever uses it can put any object into a group, and use it that way.
     tags: ["system"],
     calls: {
       make: {

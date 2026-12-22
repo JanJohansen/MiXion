@@ -2,7 +2,7 @@
   "name": "@mixion/explorer",
   "version": "0.1.0",
   "private": true,
-  "description": "Browse, control and link objects",
+  "description": "Browse, use and link objects",
   "type": "module",
   "scripts": {
     "dev": "vite web",
@@ -25,7 +25,7 @@
     "web": "./web/dist",
     "permissions": {
       "read": ["*"],
-      "control": ["*"],
+      "use": ["*"],
       "create": ["*"]
     }
   }

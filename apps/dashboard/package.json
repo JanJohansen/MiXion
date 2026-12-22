@@ -29,7 +29,7 @@
     "permissions": {
       "share": ["Dashboard", "Dashboards", "Scenes", "ScenesMaker"],
       "read": ["*"],
-      "control": ["*"]
+      "use": ["*"]
     }
   }
 }

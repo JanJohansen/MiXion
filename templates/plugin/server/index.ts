@@ -10,7 +10,7 @@ const hub = createHub({
   name: process.env.MIXION_NAME ?? "Example",
   key: process.env.MIXION_KEY,
   // The same as in package.json, for when it runs on another machine and must be approved there.
-  wants: { share: ["example.*"], read: ["example.*"], control: ["example.*"] },
+  wants: { share: ["example.*"], read: ["example.*"], use: ["example.*"] },
 });
 await shareCounter(hub);
 console.log("The counter is shared");

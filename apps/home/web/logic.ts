@@ -16,7 +16,7 @@ export function withProfile(name: Profile, { share }: Permissions): Permissions 
   return { ...PROFILES[name], share: PROFILES[name].share.length > 0 ? PROFILES[name].share : share };
 }
 
-/** Such as "share Lamp; read and control everything". */
+/** Such as "share Lamp; read and use everything". */
 export function describePermissions(permissions: Permissions): string {
   const groups = new Map<string, string[]>();
   for (const action of ACTIONS) {

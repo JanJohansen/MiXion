@@ -12,7 +12,7 @@ const FIXTURES = join(import.meta.dir, "fixtures");
 const ALL: Permissions = {
   share: ["*"],
   read: ["*"],
-  control: ["*"],
+  use: ["*"],
   edit: ["*"],
   create: ["*"],
   act: [],
@@ -21,7 +21,7 @@ const ALL: Permissions = {
   system: false,
   admin: false,
 };
-const NOTHING: Permissions = { ...ALL, share: [], read: [], control: [], edit: [], create: [] };
+const NOTHING: Permissions = { ...ALL, share: [], read: [], use: [], edit: [], create: [] };
 
 const cleanUps: (() => unknown)[] = [];
 let folder: string;

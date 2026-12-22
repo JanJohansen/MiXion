@@ -186,7 +186,7 @@ export class House {
       describe: ({ text }) => `Use ${title}${text ? `: ${shortJson(text)}` : ""}`,
       run: async ({ text = "" }, allow) => {
         const given = typeof text === "string" ? text : JSON.stringify(text);
-        await this.#allow(right, object, "control", `Use ${title}${given ? `: ${shortJson(given)}` : ""}?`, allow);
+        await this.#allow(right, object, "use", `Use ${title}${given ? `: ${shortJson(given)}` : ""}?`, allow);
         return (await this.#flows.use(object.id, given, right.asker)) || "Done.";
       },
     }));
@@ -224,7 +224,7 @@ export class House {
     const type = own(ins, port);
     if (!type) throw new Error(`${object.name} has no "${port}" that can be set. It has: ${Object.keys(ins).join(", ") || "none"}`);
     const fitting = fitValue(type, value);
-    await this.#allow(right, object, type.edit ? "edit" : "control", `Set ${object.name}: ${port} = ${shortJson(fitting)}?`, allow);
+    await this.#allow(right, object, type.edit ? "edit" : "use", `Set ${object.name}: ${port} = ${shortJson(fitting)}?`, allow);
     await (actingOn(object, right).port(`ins.${port}`) as { set(value: Json): Promise<void> }).set(fitting);
     return `Done. ${object.name} was told: ${port} = ${JSON.stringify(fitting)}`;
   }
@@ -237,18 +237,18 @@ export class House {
     if (!call) throw new Error(`${object.name} has no call "${port}". It has: ${Object.keys(calls).join(", ") || "none"}`);
     const fitting = fitValue({ type: "struct", fields: call.args }, args ?? {}) as Record<string, Json>;
     const shown = Object.keys(fitting).length > 0 ? ` ${shortJson(fitting)}` : "";
-    await this.#allow(right, object, call.edit ? "edit" : "control", `Call ${object.name}: ${port}${shown}?`, allow);
+    await this.#allow(right, object, call.edit ? "edit" : "use", `Call ${object.name}: ${port}${shown}?`, allow);
     const result = (await actingOn(object, right).calls[port]!(fitting)) as Record<string, Json> | undefined;
     return `Done. ${Object.keys(result ?? {}).length > 0 ? JSON.stringify(result) : ""}`.trim();
   }
 
   /** To change what something is, it asks first, whatever its rules say. */
-  async #allow(right: Right, object: RemoteObject, action: "control" | "edit", title: string, allow: Allow): Promise<void> {
+  async #allow(right: Right, object: RemoteObject, action: "use" | "edit", title: string, allow: Allow): Promise<void> {
     const { id, name } = object;
     const access = accessTo(object.descriptor, right.rules);
     if (access === "read") throw new Error(`You may only read ${name}`);
     if ((await permitted(right, action, [object])).length === 0) {
-      throw new Error(`Whoever asks you may not ${action === "edit" ? "change what is in" : "control"} ${name}, so you may not do it for them`);
+      throw new Error(`Whoever asks you may not ${action === "edit" ? "change what is in" : "use"} ${name}, so you may not do it for them`);
     }
     if (access === "ask" || action === "edit") await allow({ title, text: id, kind: `${action === "edit" ? "edit" : "object"} ${id}`, needsSystem: false });
   }
@@ -269,7 +269,7 @@ export class House {
     const isFree = await Promise.all(all.map(({ descriptor }) => this.#isFree(descriptor)));
     const accessOf = ({ descriptor }: RemoteObject) => accessTo(descriptor, right.rules);
     const seen = await permitted(right, "read", all.filter((object, index) => isFree[index] && accessOf(object) !== "none"));
-    const changing = new Set(await permitted(right, "control", seen));
+    const changing = new Set(await permitted(right, "use", seen));
     return seen.map((object) => ({ object, canChange: accessOf(object) !== "read" && changing.has(object) }));
   }
 
@@ -333,7 +333,7 @@ export class House {
 }
 
 /** Those with which whoever asks may do this themselves. */
-async function permitted({ asker }: Right, action: "read" | "control" | "edit", objects: RemoteObject[]): Promise<RemoteObject[]> {
+async function permitted({ asker }: Right, action: "read" | "use" | "edit", objects: RemoteObject[]): Promise<RemoteObject[]> {
   if (!asker) return objects;
   const ids = await asker.may(action, objects.map(({ id }) => id));
   return objects.filter(({ id }) => ids.has(id));

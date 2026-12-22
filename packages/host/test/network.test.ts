@@ -91,7 +91,7 @@ test("a certificate that was given at the start is not changed here, and only ad
   await expect(calls.close()).rejects.toThrow("--cert");
   expect(readFileSync(given.certFile, "utf8")).toBe(before);
 
-  const permissions = { ...NOTHING, read: ["*"], control: ["*"], edit: ["*"], create: ["*"], code: true };
+  const permissions = { ...NOTHING, read: ["*"], use: ["*"], edit: ["*"], create: ["*"], code: true };
   const { key } = await user.object("hub/clients", "Clients@1").calls.add({ uid: "guest", name: "Guest", permissions });
   const guest = createHub({ url: server.url, uid: "guest", key, keys: memoryKey() });
   const found = guest.discover("*");

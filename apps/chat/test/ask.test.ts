@@ -25,7 +25,7 @@ async function until(condition: () => unknown | Promise<unknown>): Promise<void>
 async function setUp({ withHarness = true } = {}) {
   // Somebody without the permission `system`.
   const gate = {
-    permissionsOf: ({ client }: { client: string }) => (client === "child" ? { ...NOTHING, read: ["*"], control: ["*"] } : EVERYTHING),
+    permissionsOf: ({ client }: { client: string }) => (client === "child" ? { ...NOTHING, read: ["*"], use: ["*"] } : EVERYTHING),
     ask: () => "denied",
     enter: (session: Session) => session.admit({ client: session.uid }),
     leave: () => {},

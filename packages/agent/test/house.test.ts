@@ -184,7 +184,7 @@ async function until(condition: () => unknown | Promise<unknown>): Promise<void>
 
 /** A harness that does what the test says, and people with different permissions. */
 async function setUp(act: (question: Question) => Promise<void>, { usesTools = true, ins = {} } = {}) {
-  const may: Record<string, Partial<Permissions>> = { child: { read: ["*"], control: ["*"] }, flow: { read: ["*"], control: ["*"] }, guest: { read: ["Session", "Lamp"], control: ["Session"] } };
+  const may: Record<string, Partial<Permissions>> = { child: { read: ["*"], use: ["*"] }, flow: { read: ["*"], use: ["*"] }, guest: { read: ["Session", "Lamp"], use: ["Session"] } };
   /** Agents with permissions of their own. */
   const own: Record<string, Partial<Permissions>> = {};
   const gate = {
@@ -415,20 +415,20 @@ test("each question has its own asker, also in the same conversation", async () 
   await guest.calls.send({ text: "Light" });
   await session.calls.send({ text: "Light" });
   await until(() => results.length === 2);
-  expect(results).toEqual([expect.stringContaining("may not control Desk lamp"), expect.stringContaining("Done. Desk lamp")]);
+  expect(results).toEqual([expect.stringContaining("may not use Desk lamp"), expect.stringContaining("Done. Desk lamp")]);
 });
 
 test("an agent with permissions of its own has those, whoever asks", async () => {
   const results: string[] = [];
   const { broker, session, own } = await setUp(trial(results, "mixion_set", { object: "ha/desk", name: "on", value: true }), USE);
   const guest = connect(broker, "guest").object(session.id, "Session@1");
-  own["owner/agent"] = { read: ["*"], control: ["Lamp"] };
+  own["owner/agent"] = { read: ["*"], use: ["Lamp"] };
   await guest.calls.send({ text: "Light" });
   await until(() => results.length === 1);
   own["owner/agent"] = { read: ["*"] };
   await session.calls.send({ text: "Light" });
   await until(() => results.length === 2);
-  expect(results).toEqual([expect.stringContaining("Done. Desk lamp"), expect.stringContaining("may not control Desk lamp")]);
+  expect(results).toEqual([expect.stringContaining("Done. Desk lamp"), expect.stringContaining("may not use Desk lamp")]);
 });
 
 test("an agent does not tell about what the one who asks may not see", async () => {

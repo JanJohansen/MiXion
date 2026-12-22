@@ -13,6 +13,6 @@ const url = new URLSearchParams(location.search).get("hub");
 const hub = createHub(url ? {
         url,
         name: "Demo page",
-        wants: { share: ["Lamp"], read: ["Switchable"], control: ["Switchable"] },
+        wants: { share: ["Lamp"], read: ["Switchable"], use: ["Switchable"] },
       } : {});
 createApp(App).use(mixion(hub)).mount(document.body);

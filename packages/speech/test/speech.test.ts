@@ -178,7 +178,7 @@ test("it stops when it has not been used for a while, and always runs with `on`"
 });
 
 test("what is missing is installed by somebody who may, and told about", async () => {
-  const gate = { enter: () => {}, leave: () => {}, permissionsOf: ({ client }: { client: string }) => ({ ...NOTHING, share: ["*"], read: ["*"], control: ["*"], create: ["*"], system: client === "user" }) };
+  const gate = { enter: () => {}, leave: () => {}, permissionsOf: ({ client }: { client: string }) => ({ ...NOTHING, share: ["*"], read: ["*"], use: ["*"], create: ["*"], system: client === "user" }) };
   const { serve, list, data, connect } = setUp(gate as unknown as Gate);
   const file = join(data, "model.bin");
   let problem = "No internet";

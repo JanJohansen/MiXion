@@ -721,7 +721,7 @@ export class Broker {
     }
     if (!entry.session) {
       // Others may also remove an object that is offline, to clean up.
-      const needed = entry.descriptor.created ? "create" : "control";
+      const needed = entry.descriptor.created ? "create" : "use";
       if (through || !this.permissionsOf(by).admin) this.#requireActor(actor, needed, entry.descriptor);
       this.audit(by, "remove", id, undefined, through);
     }
@@ -1876,7 +1876,7 @@ function optional<T>(
 export function actionFor(type: Pick<ResolvedType, "ins" | "calls"> | undefined, port: string): Action {
   const name = port.slice(port.indexOf(".") + 1);
   const found = type && (port.startsWith("calls.") ? own(type.calls, name) : own(type.ins, name));
-  return found?.edit ? "edit" : "control";
+  return found?.edit ? "edit" : "use";
 }
 
 function hasPort(type: ResolvedType, port: string): boolean {

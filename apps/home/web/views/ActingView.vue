@@ -96,7 +96,7 @@ const reset = (agent: string) => attempt(() => clientCalls.resetAgent({ agent })
           <PermissionForm
             v-if="edited === id"
             is-agent
-            :permissions="own ?? { ...NOTHING, read: ['*'], control: ['*'] }"
+            :permissions="own ?? { ...NOTHING, read: ['*'], use: ['*'] }"
             button="Save"
             @submit="change(id, $event)"
             @cancel="edited = ''"

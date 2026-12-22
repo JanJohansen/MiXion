@@ -21,7 +21,7 @@ async function until(condition: () => unknown, ms = 8000): Promise<void> {
   }
 }
 
-const NOTHING: Permissions = { share: [], read: [], control: [], edit: [], create: [], act: [], record: false, code: false, system: false, admin: false };
+const NOTHING: Permissions = { share: [], read: [], use: [], edit: [], create: [], act: [], record: false, code: false, system: false, admin: false };
 const KEYS = ["recorder", "sensors", "user", "guest"];
 const keyOf = (uid: string) => uid.padEnd(32, "-");
 
@@ -32,7 +32,7 @@ function setUp(options: HubServerOptions = {}) {
   const permissions: Record<string, Partial<Permissions>> = {
     recorder: { share: ["Recorder"], read: ["*"], record: true },
     sensors: { share: ["*"] },
-    user: { read: ["*"], control: ["*"], edit: ["*"], share: ["*"] },
+    user: { read: ["*"], use: ["*"], edit: ["*"], share: ["*"] },
     guest: { read: ["Lamp"] },
   };
   let server: HubServer;

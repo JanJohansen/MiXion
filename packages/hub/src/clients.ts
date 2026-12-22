@@ -186,9 +186,9 @@ export class Clients implements Gate {
   }
 
   /** Some things are never for agents, since a text from a device can fool a model. */
-  setAgent(by: Identity, id: string, { read, control, edit, create, code, system, admin }: Permissions): void {
+  setAgent(by: Identity, id: string, { read, use, edit, create, code, system, admin }: Permissions): void {
     if (admin) throw new MixionError("denied", "An agent cannot have the permission `admin`");
-    const agent = { id, permissions: { ...NOTHING, read, control, edit, create, code, system }, time: Date.now() };
+    const agent = { id, permissions: { ...NOTHING, read, use, edit, create, code, system }, time: Date.now() };
     this.#agents.set(id, agent);
     this.#store.saveAgent(agent);
     this.broker.audit(by, "change permissions", id);

@@ -18,7 +18,7 @@
     "permissions": {
       "share": ["pi.*", "Session", "Harness", "Skill"],
       "read": ["*"],
-      "control": ["ModelProvider"],
+      "use": ["ModelProvider"],
       "act": ["*"]
     },
     "settings": {

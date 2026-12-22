@@ -36,7 +36,7 @@
     "permissions": {
       "share": ["example.*"],
       "read": ["example.*"],
-      "control": ["example.*"]
+      "use": ["example.*"]
     }
   }
 }

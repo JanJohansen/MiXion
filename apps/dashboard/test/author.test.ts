@@ -16,9 +16,9 @@ afterEach(() => {
 const ALL: Rules = { all: { access: "use" }, lock: { select: { object: "home/lock" }, access: "none" } };
 const MAY: Record<string, Partial<Permissions>> = {
   pi: { share: ["*"], read: ["*"], act: ["*"] },
-  developer: { read: ["*"], control: ["*"], edit: ["*"], create: ["*"] },
-  editor: { read: ["*"], control: ["*"], edit: ["*"] },
-  guest: { read: ["*"], control: ["*"] },
+  developer: { read: ["*"], use: ["*"], edit: ["*"], create: ["*"] },
+  editor: { read: ["*"], use: ["*"], edit: ["*"] },
+  guest: { read: ["*"], use: ["*"] },
 };
 type Request = Parameters<Allow>[0];
 
