@@ -173,19 +173,21 @@ test("a key is never shown, and only this program uses it", async () => {
   const answer = await ask("chat/completions", token);
   expect(answer.headers.get("content-type")).toBe("text/event-stream");
   expect(await answer.text()).toBe("data: {}\n\n");
-  expect(server.requests.at(-1)).toEqual({ path: "/v1/chat/completions", key: `Bearer ${KEY}`, body: "{}" });
+  /** The connector also asks for the models now and then, without a body, which can come in between. */
+  const passedOn = () => server.requests.filter(({ body }) => body !== "");
+  expect(passedOn().at(-1)).toEqual({ path: "/v1/chat/completions", key: `Bearer ${KEY}`, body: "{}" });
 
-  const before = server.requests.filter(({ path }) => path !== "/v1/models").length;
+  const before = passedOn().length;
   expect((await ask("chat/completions", "guess")).status).toBe(401);
   expect((await ask("credits", token)).status).toBe(404);
   expect((await ask("chat/../credits", token)).status).toBe(404);
   expect((await ask("..%2fcredits", token)).status).toBe(404);
-  expect(server.requests.filter(({ path }) => path !== "/v1/models")).toHaveLength(before);
+  expect(passedOn()).toHaveLength(before);
 });
 
 test("the gateway does not follow to other addresses, and its tokens end", async () => {
-  const other = serve({ "/v1/models": list("a") });
-  const moved = serve({ "/v1/models": () => Response.redirect(`${other.address}/v1/models`) });
+  const other = serve({ "/v1/moved": list("a") });
+  const moved = serve({ "/v1/models": () => Response.redirect(`${other.address}/v1/moved`) });
   const gateway = startGateway(new Map([["x", { base: `${moved.address}/v1`, key: "secret" }]]), { tokenMs: 150 });
   cleanUps.push(gateway.stop);
   const ask = (token: string) => fetch(`${gateway.urlOf("x")}/models`, { headers: { authorization: `Bearer ${token}` } });
@@ -193,7 +195,8 @@ test("the gateway does not follow to other addresses, and its tokens end", async
   const answer = await ask(token);
   expect(answer.status).toBe(502);
   expect(await answer.text()).not.toContain("secret");
-  expect(other.requests).toEqual([]);
+  // A connector in another test may ask for `/v1/models` at a port that was its own before.
+  expect(other.requests.filter(({ path }) => path === "/v1/moved")).toEqual([]);
   await Bun.sleep(250);
   expect((await ask(token)).status).toBe(401);
 });

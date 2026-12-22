@@ -86,7 +86,8 @@ async function temperatures(user: Hub, object = "sensors/hall"): Promise<unknown
 
 test("there is a gap for the time when the Recorder was stopped", async () => {
   const { connect, record } = setUp();
-  const sensor = await connect("sensors").share("TemperatureSensor@1", { key: "hall" });
+  const sensors = connect("sensors");
+  const sensor = await sensors.share("TemperatureSensor@1", { key: "hall" });
   sensor.outs.temperature.set(20);
   const first = await record();
   const user = connect("user");
@@ -100,7 +101,8 @@ test("there is a gap for the time when the Recorder was stopped", async () => {
   sensor.outs.temperature.set(22);
   await Bun.sleep(50);
   sensor.outs.temperature.set(23);
-  const missed = Date.now();
+  // The owner gives the value its time, by its own estimate of the hub's clock.
+  const missed = sensors.now();
   const second = await record();
   await until(async () => (await temperatures(user)).includes(23));
   expect(await temperatures(user)).toEqual([20, 21, "gap", 23]);

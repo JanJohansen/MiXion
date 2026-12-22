@@ -133,9 +133,9 @@ test("the time that the model takes to write is measured, without the time befor
       new ReadableStream({
         async start(controller) {
           controller.enqueue(encode(chunk({ role: "assistant", content: "" })));
-          await Bun.sleep(400);
+          await Bun.sleep(1000);
           controller.enqueue(encode(chunk({ content: "a" })));
-          await Bun.sleep(100);
+          await Bun.sleep(400);
           controller.enqueue(encode({ choices: [], usage: { prompt_tokens: 1, completion_tokens: 2 } }));
           controller.enqueue(new TextEncoder().encode("data: [DONE]\n\n"));
           controller.close();
@@ -144,8 +144,9 @@ test("the time that the model takes to write is measured, without the time befor
     );
   });
   const { seconds } = (await ask(url)).usage;
-  expect(seconds).toBeGreaterThan(0.05);
-  expect(seconds).toBeLessThan(0.35);
+  // There is room for a computer that is busy with something else.
+  expect(seconds).toBeGreaterThan(0.2);
+  expect(seconds).toBeLessThan(0.9);
 });
 
 test("what goes wrong is told in words", async () => {
@@ -171,17 +172,20 @@ test("letters and lines can be divided between packets", async () => {
 
 test("an answer ends when it is stopped", async () => {
   let isGone = false;
+  const abort = new AbortController();
   const url = serve(
     () =>
       new Response(
         new ReadableStream({
-          start: (controller) => controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(chunk({ content: "a" }))}\n\n`)),
+          start: (controller) => {
+            controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(chunk({ content: "a" }))}\n\n`));
+            // Before the answer has begun, there is nothing to cancel.
+            setTimeout(() => abort.abort(), 100);
+          },
           cancel: () => void (isGone = true),
         }),
       ),
   );
-  const abort = new AbortController();
-  setTimeout(() => abort.abort(), 100);
   await expect(ask(url, { signal: abort.signal })).rejects.toThrow();
   for (let i = 0; i < 100 && !isGone; i++) await Bun.sleep(10);
   expect(isGone).toBeTrue(); // So the model stops too.

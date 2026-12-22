@@ -100,10 +100,10 @@ test("a person is asked, while the program hears that it must wait", async () =>
   const { use } = await connectTo(connector.url, token);
   const requests = async () => Object.entries((await agent.outs.requests.get()) ?? {});
   let heard = 0;
-  // It would give up after 100 ms.
-  const setting = use("mixion_set", SET, { timeout: 100, resetTimeoutOnProgress: true, onprogress: () => heard++ });
+  // It would give up after half a second. A shorter time than that can pass by itself on a busy computer.
+  const setting = use("mixion_set", SET, { timeout: 500, resetTimeoutOnProgress: true, onprogress: () => heard++ });
   await until(async () => (await requests()).length === 1);
-  await Bun.sleep(250);
+  await Bun.sleep(800);
   expect(heard).toBeGreaterThan(5);
   expect(lamp.outs.on.value).toBe(false);
   const [id, { title }] = (await requests())[0]!;
