@@ -159,6 +159,7 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 
 **Plugins**
 - A plugin browser: find plugins in a list, and see what they are before they are installed. Implement a plugin registry somehow - maybe on github?
+- **The Host should try again when Windows refuses to replace a file for a moment.** On 2026-12-22, a browser test failed once because `plugins.json.new` could not be renamed (`EPERM`), probably since another program had the file open. The Host then starts no plugins until MiXion is restarted
 - Management of plugins in the browser: install from an address, update and remove, also with the settings and stored values of the plugin
 - Publishing: a way to offer locally developed plugins, with versions that can be checked, and the SDK on npm
 - A plugin for MQTT, for any device or program that uses it

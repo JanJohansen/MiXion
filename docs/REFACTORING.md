@@ -2,7 +2,7 @@
 
 This document tells how the terms and the model that were agreed on 2026-12-22 are carried out in the code, the stored data, the tests and the documents. [terms.html](mockups/terms.html) has the terms, and [DECISIONS.md](DECISIONS.md) has what was chosen. When a step is finished, it is marked here. When all steps are finished, this file moves to `archive/`.
 
-**Status:** agreed on 2026-12-22. Step 0 has begun: the documents are committed, and the full check passed on the old code (commit `7b7407f`, 1044 tests). The browser tests have not been run on it yet, and the old data folder has not been made. No code has been changed.
+**Status:** agreed on 2026-12-22. Steps 0, 1 and 2 are finished. Step 3 is next. The stored data of the user has not been converted yet, see [STARTFROMHERE.md](STARTFROMHERE.md).
 
 ## Rules for every step
 
@@ -32,9 +32,13 @@ MiXion cannot be used from when step 2 begins until it is finished. Each later s
 
 - The documents that have been changed since 2026-12-20 are committed.
 - The full check and all browser tests are run on the old code, and the result is saved. A test that fails later can then be compared with it.
-- **A data folder from the old version is made for tests.** It has at least one of everything that is stored: approved clients, plugins, links, flows with earlier versions, a function, a script, shared values, agents with rules, sessions, an outside agent, a voice, a dashboard, a group with scenes, Recorder rules and history. `upgrade.mjs` makes a small one already, from another version of the repository: `node copy.mjs 7b7407f old`.
+- **A data folder from the old version is made for tests.** It has at least one of everything that is stored: approved clients, plugins, links, flows with earlier versions, a function, a script, shared values, agents with rules, sessions, an outside agent, a voice, a dashboard, a group with scenes, Recorder rules and history. `old-data.mjs` makes it, in a copy of that version of the repository: `node copy.mjs 7b7407f old`.
+
+**Finished on 2026-12-22.** On the old code (commit `7b7407f`), the full check passed with 1044 tests, and all browser tests passed except `real-pi`, `skills` and `upgrade`: the first two need a real model, and `upgrade` was written again in step 2. `old-data.mjs` makes the data folder with the old version, and `old-data.ts` tells what is in it.
 
 ## Step 1: the overview and the vocabulary
+
+**Finished on 2026-12-22.**
 
 - [terms.html](mockups/terms.html) becomes `docs/OVERVIEW.md`, "How MiXion fits together". The drawings become SVG files. They use colours from the style of `terms.html`, so each file needs its own, for light and dark. GitHub shows Markdown as a page, but shows an HTML file as source code.
 - The comparisons between "today" and "agreed" are left out. `terms.html` moves to `archive/` when step 7 is finished, since the later steps use it.
@@ -71,6 +75,16 @@ The renames are done in this order, one or more commits for each. The number of 
 - **`ins`, `outs`, `events` and `calls` stay in the code.** Texts for people say "input" and "output".
 
 **A new check, `bun run check:terms`,** fails when an old term is used in code, in texts of the UI or in documents. It has a list of the terms, and a list of exceptions with a reason, such as "device" for a lamp. It becomes a part of `bun run check`, so that old terms do not come back.
+
+**Finished on 2026-12-22,** with 1066 tests. What differs from the table, or was not in it:
+
+- **`Flows@1` had an output `kinds`,** with the types that nodes can have. It is now `nodeTypes`, and so is the key in what the tool `flow_nodes` returns.
+- **`VideoSource@1` has no `formats`,** since a child type may not change an inherited port (DESIGN 4.3). Each camera tells its format in the description.
+- **Exported flows have version 2.** The editor refuses version 1, and tells which command converts the file.
+- **In the protocol, each value of any stream is sent in a frame** (DESIGN 13.3). Elsewhere, a frame is one value of audio or video.
+- **These names stay, with a reason:** the ports `state`, `problem` and `uses`, and the event `piece`, of `Session@1`, the `state` in the lists of the session manager and in `uses` of `McpClient@1` (step 5), the class `Session` in `packages/core`, the output `clients` of `Hub@1`, `problem` of a link in the protocol, the keys `mixion-sound` and `mixion-sound-name` that browsers have stored, the folder `conversations` of Pi on the disk, and `devices` in the file of a flow, which has the objects that a person must replace.
+
+`scripts/flow-models` and `scripts/dashboard-models` have not been run with the new terms yet, since they need a real model.
 
 ## Stored data
 
