@@ -1,6 +1,6 @@
 # Start from here
 
-**When something is finished, write `/wrapup` in Claude Code.** It cleans up, compares this file with what was done and corrects it, runs the full check, commits, and pushes `main` to GitHub. Then it shows what it has checked. The steps are in [wrapup](../.claude/skills/wrapup/SKILL.md), which other agents can follow too. A new session must be able to go on from this file alone.
+**When something is finished, write `/wrapup` in Claude Code, or ask for it.** It cleans up, compares this file with what was done and corrects it, runs the full check, commits, and pushes `main` to GitHub. Then it shows what it has checked. The steps are in [wrapup](../.claude/skills/wrapup/SKILL.md), which other agents can follow too. A new session must be able to go on from this file alone.
 
 **To continue, write `/clear` or open Claude Code in this folder, and write:**
 
@@ -15,22 +15,22 @@ Last updated 2026-12-22. [README.md](README.md) tells what is in the other docum
 - **Built and used at home:** devices, flows, the Recorder, agents in Chat, voice, graphs, and the doorbell with video and audio. Since 2026-12-19 also a tablet with Android, with MiXion's own certificate, talking with an agent, and MiXion as an app.
 - **Built in the last days, and hardly used yet:** the new look, shared values, flows and dashboards that an agent makes, dashboards with scenes, permissions that follow the person who asks, and certificates from Let's Encrypt.
 - **Built last:** two looks. The **Workbench v2** is in all apps except the canvas of Flows, with Ctrl+K, an overview in the Explorer, and plugins that are one line each. **Dashboards** have one of their own, for a finger and for reading across a room, with the apps hidden if somebody wants that. See [design/look.md](design/look.md). Both have been tried in browser tests, and not yet used at home. The panels on dashboards, and the slider that turns a lamp on and off, have not been used with real lamps either.
-- **Half finished: the refactoring of terms, sessions and calls.** All terms were agreed on 2026-12-22, and [OVERVIEW.md](OVERVIEW.md) defines them. [REFACTORING.md](REFACTORING.md) is the plan. Steps 0 to 5 are finished: the names everywhere, the stored data, the flow editor, the descriptions, and sessions and harnesses. The real data of the user was converted after step 2 and again after step 5, and MiXion has not been started with it since. Steps 6 and 7 are left.
-- **The code** is committed on `main`. On 2026-12-22, after step 5, the full check passed with 1123 tests, and so did all browser tests. Flows and dashboards were measured with a real model after step 5, and it works as well as before, see [MEASUREMENTS.md](MEASUREMENTS.md). In one of two runs of `real-pi`, the session became larger than the context, and the last messages failed. That problem is older than step 5, see question 6. The new look of the flow editor, and sessions as they are since step 5, have not been used at home yet.
+- **Half finished: the refactoring of terms, sessions and calls.** All terms were agreed on 2026-12-22, and [OVERVIEW.md](OVERVIEW.md) defines them. [REFACTORING.md](REFACTORING.md) is the plan. Steps 0 to 5 are finished: the names everywhere, the stored data, the flow editor, the descriptions, and sessions and harnesses. The real data of the user was converted after step 2 and again after step 5. MiXion ran with it afterwards on the same day, but whether everything works is for the user to say. Steps 6 and 7 are left.
+- **The code** is committed on `main`. On 2026-12-22, the full check passed with 1131 tests, and all browser tests have passed since step 5. Flows and dashboards were measured with a real model after step 5, and it works as well as before, see [MEASUREMENTS.md](MEASUREMENTS.md). Two problems that were found on the way have been corrected: a session with Pi can now go on when it has become larger than the context (DESIGN 14.9), and a script that forgets `.value` gets an error (DESIGN 11.4). Neither has been tried with a real model. The user has not said yet how the new look of the flow editor, and sessions as they are since step 5, work at home.
 
 ## Next tasks, in this order
 
 1. **Use the tablet in the kitchen.** It is let in, has the certificate, and has talked with an agent. MiXion is an app on it. The dashboard has been tried in a pretended kitchen, at the size of the tablet and with touch (`tablet.mjs`). Left is the real one, which the user makes: a group with the lamps and a scene, and a dashboard with the group, the temperature, the humidity and an agent, and maybe a panel with a slider for each lamp, see the [guide](userguides/GUIDE.md). Then maybe a kiosk browser, see [PLAN.md](PLAN.md).
 
-Then choose from [PLAN.md](PLAN.md).
+Then go on with step 6 in [REFACTORING.md](REFACTORING.md), call outputs, which begins with a design to agree on, or choose from [PLAN.md](PLAN.md).
 
 ## For the user, once
 
-1. **Start MiXion after the conversion for step 5,** which was done on 2026-12-22. Agents, voices, flows, dashboards and approvals were kept, and the old sessions were left out.
-   - Run `bun mixion start`, and load the page again on each tablet and in each browser.
+1. **See that everything works after the conversion for step 5,** which was done on 2026-12-22. Agents, voices, flows, dashboards and approvals were kept, and the old sessions were left out.
+   - Start MiXion with `bun mixion start`, and load the page again on each tablet and in each browser.
    - Flows that were exported to files before must be converted too, with `bun mixion convert <file>`.
    - Remove `backups/2026-12-22-before-step-5-files` when everything works, since it has keys and passwords. It has the three files from before this conversion. **The way back** is the commit `72d5a0f` together with these files.
-   - `plugins/pi/conversations`, `plugins/pi/pictures` and `plugins/basic/pictures` in the data folder have what is left of the old sessions. They can be removed.
+   - `plugins/pi/conversations` and `plugins/basic/pictures` in the data folder have what is left of the old sessions. They can be removed.
 2. **Clean up after the first conversion:**
    - Remove `backups/2026-12-22-before-convert-files` when everything works, since it has keys and passwords. It has the three files from before the conversion. **The way back** is the commit `7b7407f` together with these files.
    - Remove `backups/2026-12-22-074808.unfinished` too. It is the backup that was stopped.
@@ -47,6 +47,5 @@ The rest of what could be tried is in the [guide](userguides/GUIDE.md) now.
 3. When should we discuss how values are transported, before or after step 6? The user may have an idea for subscriptions, see [PLAN.md](PLAN.md). It begins with a section of the design that is missing.
 4. Should `flow_draft` tell an agent which nodes have no links? Suggested: yes, since a flow without them does nothing and has no errors. This is small, see Agents in [PLAN.md](PLAN.md).
 5. Should `bun mixion convert` only copy the files that it changes, instead of making a backup of the whole data folder? Suggested: yes. The audio models can be downloaded again, and the backup of 2026-12-22 was stopped since it took too long. DESIGN 13.7 must then be changed.
-6. Should these two problems be corrected before step 6? Suggested: yes, both are small. A session with Pi that becomes larger than the context cannot be continued with Seppia, see Agents in [PLAN.md](PLAN.md). A script that forgets `.value` does nothing and reports no error, see Flows there.
 
 A reverse proxy and Let's Encrypt wait until they have been explained and there is time, see the [plan](PLAN.md).

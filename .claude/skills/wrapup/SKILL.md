@@ -1,7 +1,6 @@
 ---
 name: wrapup
 description: Ends a piece of work in MiXion - cleans up, brings the start page up to date and shows that it is, commits and pushes, so that a new session can go on from docs/STARTFROMHERE.md alone.
-disable-model-invocation: true
 ---
 
 # Wrap up
