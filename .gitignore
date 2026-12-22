@@ -8,6 +8,9 @@ dist/
 # Plugins from other repositories (DESIGN 14.3)
 /plugins/
 /data/
+# What "bun mixion restore --replace" and "bun mixion convert" keep. It has keys and passwords.
+/data-before-*/
+/data.unfinished/
 /backups/
 
 # What the trials leave
