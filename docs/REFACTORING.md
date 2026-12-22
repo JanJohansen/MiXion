@@ -178,9 +178,7 @@ The renames are done in this order, one or more commits for each. The number of 
 
 ## Step 7: functions, scripts and property editors
 
-The design covers the interface for plugins that add other languages, property editors, the shared code editor, and "New function" and "New script" in the palette. See Flows in [PLAN.md](PLAN.md).
-
-**Proposed on 2026-12-22, and not yet designed:** when a person saves a function or a script, the editor offers to update all nodes with that type at once. Today, saving makes a new version that only the node it was opened from gets, and the person then updates the others with "everywhere" ([DESIGN 11](design/flows.md), "Versions").
+This step has not been begun. [PLAN.md](PLAN.md#functions-scripts-and-property-editors) has what it contains, together with all other next steps.
 
 ## The tests
 

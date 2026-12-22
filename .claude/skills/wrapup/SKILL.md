@@ -26,8 +26,8 @@ git log --stat $(git log -1 --format=%H -- docs/STARTFROMHERE.md)..HEAD
 
 For each of them, and for what was said in this session, see that it is told in the right place, as `docs/README.md` says:
 
-- **`docs/STARTFROMHERE.md`:** where the work stopped, the next tasks in order, what the user must do, and open questions. Read every sentence that is there, and correct or remove what is no longer true. At most one page, about 45 lines. Change the date.
-- **`docs/PLAN.md`:** what is done or has been tried is removed, and what is left is added.
+- **`docs/STARTFROMHERE.md`:** where the work stopped, and how to go on: either the user chooses from the plan, or what the user has chosen already. Read every sentence that is there, and correct or remove what is no longer true. At most one page, about 45 lines. Change the date.
+- **`docs/PLAN.md`:** all next steps, what the user must do, and open questions. What is done or has been tried is removed, and what is left is added. "Choose what is next" has the steps that can be begun now.
 - **`docs/DECISIONS.md`:** what the user has decided.
 - **`docs/design/` and `docs/userguides/`:** what works in another way than they tell.
 - **`docs/DEVELOPMENT.md`:** what cost time, and can do so again.
@@ -62,4 +62,4 @@ Short, with a table, so that the user can see that it is up to date and need not
 | Left running or lying around | nothing, or what |
 | Could not be checked | such as what only the user can see |
 
-Then the next task in one sentence, and: "Write `/clear`, and then: Read docs/STARTFROMHERE.md and continue with the next task."
+Then what is next in one sentence, and: "Write `/clear`, and then: " followed by the line that the start page says to write.

@@ -2,7 +2,7 @@
 
 Read these before changing anything:
 
-- [docs/STARTFROMHERE.md](docs/STARTFROMHERE.md): where the work stopped, and what is next. Keep it at one page, and
+- [docs/STARTFROMHERE.md](docs/STARTFROMHERE.md): where the work stopped, and how to go on. Keep it at one page, and
   bring it up to date when something is finished, as [wrapup](.claude/skills/wrapup/SKILL.md) tells.
 - [docs/OVERVIEW.md](docs/OVERVIEW.md): how the parts of MiXion fit together, and the vocabulary. Use its terms, and no
   others, in the code, the UI and the documents.

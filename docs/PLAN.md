@@ -1,6 +1,44 @@
 # MiXion plan
 
-What is left to build and to try. [STARTFROMHERE.md](STARTFROMHERE.md) tells what is next.
+All next steps are here: what can be chosen now, what the user does, what must be decided, what nobody has tried, and what comes later. [STARTFROMHERE.md](STARTFROMHERE.md) tells where the work stopped.
+
+## Choose what is next
+
+Nothing here has been begun. The user chooses, and each row can be done without the others.
+
+| Number | What | What it needs first | More |
+|---|---|---|---|
+| 1 | **The tablet in the kitchen:** a real dashboard with lamps, a scene, the temperature, the humidity and an agent | the user, at the tablet. Help can be given meanwhile | [What the user does](#what-the-user-does) |
+| 2 | **How values are transported:** what the hub does with each value, and whether one subscription can serve many subscribers | a missing section of the design, then a discussion. The user may have an idea | [How values are transported](#how-values-are-transported) |
+| 3 | **Functions, scripts and property editors,** the last step of the refactoring | a design to agree on | [Functions, scripts and property editors](#functions-scripts-and-property-editors) |
+| 4 | **Try the newest parts with a real model:** call outputs, long sessions with Pi, and scripts that forget `.value` | the graphics card, so ask the user before a model is loaded | [Not tried yet](#not-tried-yet) |
+| 5 | **Small improvements,** each done in one session | the answers to the questions | [Questions to be answered](#questions-to-be-answered) |
+| 6 | **Something larger,** such as a reverse proxy, users and groups, or films | a design to agree on | [Later: larger things](#later-larger-things) |
+
+Before all steps were gathered here, the agreed order was 1, 2 and 3.
+
+## What the user does
+
+1. **Make the dashboard for the tablet in the kitchen.** The tablet is let in, has the certificate, and has talked with an agent, and MiXion is an app on it. The dashboard has been tried in a pretended kitchen, at the size of the tablet and with touch (`tablet.mjs`). Left is the real one: a group with the lamps and a scene, and a dashboard with the group, the temperature, the humidity and an agent, and maybe a panel with a slider for each lamp, see the [guide](userguides/GUIDE.md).
+2. **See that everything works after the conversion for step 5,** which was done on 2026-12-22. Agents, voices, flows, dashboards and approvals were kept, and the old sessions were left out.
+   - Start MiXion with `bun mixion start`, and load the page again on each tablet and in each browser.
+   - Flows that were exported to files before must be converted too, with `bun mixion convert <file>`.
+   - Remove `backups/2026-12-22-before-step-5-files` when everything works, since it has keys and passwords. It has the three files from before this conversion. **The way back** is the commit `72d5a0f` together with these files.
+   - `plugins/pi/conversations` and `plugins/basic/pictures` in the data folder have what is left of the old sessions. They can be removed.
+3. **Update flows with the node Tool,** if there are any. The node shows an error since step 6. Choose the node, press "Update this node", remove the link to `answer`, and link `run` to what gives the answer, such as `send` of Text. Then deploy the flow.
+4. **Clean up after the first conversion:**
+   - Remove `backups/2026-12-22-before-convert-files` when everything works, since it has keys and passwords. It has the three files from before the conversion. **The way back** is the commit `7b7407f` together with these files.
+   - Remove `backups/2026-12-22-074808.unfinished` too. It is the backup that was stopped.
+5. **Approve Pi again** in Administration, if it has not been done since 2026-12-19. It asks for a permission to act for whoever asks. Until then, its agents do not answer.
+6. **Turn on the microphone and the speaker** in Settings, in each browser that flows use or that you want to talk with. A flow that speaks in a browser is silent until then. If it is denied, approve the browser again.
+7. **Deploy the flows again,** one by one. Those from before 2026-12-19 may do everything. After a deploy, a flow may do what the person who deployed it may do.
+
+## Questions to be answered
+
+1. Should a person be able to write a description where the name of an object is changed, such as for a flow, a dashboard or an agent? The owner of an object can set a description (DESIGN 7.1), but the UI has no field for it, and the calls `rename` of our own types only take a name.
+2. Should `flow_draft` tell an agent which nodes have no links? Suggested: yes. A draft that lacks links has no errors, so a model deploys a flow that does nothing. Three of the four wrong flows after steps 2 and 4 of the refactoring were made like that, see [MEASUREMENTS.md](MEASUREMENTS.md). The same tool also shows a wrong name when a link has a node without a port: `bedroom-window` becomes `bedroom-windo`, since `splitEnd` in `packages/agent/src/flow-content.ts` expects a dot.
+3. Should `bun mixion convert` only copy the files that it changes, instead of making a backup of the whole data folder? Suggested: yes. The audio models can be downloaded again, and the backup of 2026-12-22 was stopped since it took too long. DESIGN 13.7 must then be changed.
+4. Should there be a theme editor, where somebody chooses colours, first of all the yellow of lamps that are on (`--lit`)?
 
 ## What is built
 
@@ -27,9 +65,12 @@ The steps, with what each should do and how it was tested, are in [archive/STEPS
 - **MiXion as an app** on an iPad. Does it need an approval of its own? On Android it works, also with an address at home
 - **A kiosk browser** on a tablet. Does it open MiXion without a warning? Chrome on Android does, with the certificate, and can talk with an agent. Step 11D is done when a tablet in the kitchen can choose a scene, change its brightness and colour temperature, show the temperature and the humidity, and talk with an agent
 - **The real Let's Encrypt,** and the steps for UniFi in its guide. Only a pretended authority has been used
-- **Dashboards** with real lamps, and one made by a real model in a browser
+- **Dashboards** with real lamps, also the panels and the slider that turns a lamp on and off, and one made by a real model in a browser
+- **The new look** of the apps, of dashboards and of the flow editor, and sessions as they are since step 5, in daily use at home. The user has not said yet how they work
+- **Call outputs** at home, and with a real model
+- **A session with Pi that has become larger than the context** (DESIGN 14.9), and **a script that forgets `.value`** (DESIGN 11.4), with a real model. Both were corrected on 2026-12-22
 - **A picture** to a real language model from Chat, and how much such a model thinks
-- **Agents and sessions as nodes** with a real model, and `AskAgent` and `ai.Tool` too
+- **Agents and harnesses as nodes** with a real model, and `AskAgent` and `ai.Tool` too
 - **MCP** with Claude Code or a real model
 - **OpenRouter** with a key, chatting through Ollama, logins, and Linux
 - **The guide,** followed from the start by somebody else
@@ -52,7 +93,18 @@ The steps, with what each should do and how it was tested, are in [archive/STEPS
 - Nodes whose ports depend on a setting. Their program decides that, not the page
 - The same controls on dashboards
 
-## Larger things
+## Later: larger things
+
+### Functions, scripts and property editors
+
+This is step 7 of the [refactoring](REFACTORING.md), agreed on 2026-12-22, and it needs a design first:
+
+- "New function" and "New script" are node types in the palette, instead of two buttons. Each function or script stays a node type of its own, which is then offered in the palette
+- An interface through which the flow editor asks a plugin to create, change and remove node types from source code, such as for Python. The flow server implements it for TypeScript
+- A property editor for a type, as an optional part of a plugin's `controls` next to `body`. It is shown in the right pane of the flow editor and in the Explorer, together with the standard form for the settings that it does not handle
+- A shared code editor with IntelliSense, based on Monaco and served once by the Host. Python also needs a language server, which the plugin runs
+- Scripts can mark their outputs as stale. Today a script can see that an input is stale, but its outputs look as if they were new. A function does this by itself
+- **Proposed on 2026-12-22, and not yet agreed:** when a person saves a function or a script, the editor offers to update all nodes with that type at once. Today, saving makes a new version that only the node it was opened from gets, unless the person chooses "Update all nodes with …, in all flows" in the form ([DESIGN 11](design/flows.md), "Versions")
 
 ### How values are transported
 
@@ -123,19 +175,9 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 
 **Done when** a real board can be approved and controlled, and recovers after power and Wi-Fi loss.
 
-## Smaller things
-
-**Types and objects**
-- **A field for the description where a person can change the name of an object,** such as a flow, a dashboard or an agent. The owner of an object can give it a description (DESIGN 7.1), but the calls `rename` of our own types only take a name
+## Later: smaller things
 
 **Flows**
-- The tasks here that were agreed on 2026-12-22 are carried out in the order that [REFACTORING.md](REFACTORING.md) has
-- **Functions and scripts are refactored** (agreed on 2026-12-22), and need a design first:
-  - "New function" and "New script" are node types in the palette, instead of two buttons. Each function or script stays a node type of its own, which is then offered in the palette
-  - An interface through which the flow editor asks a plugin to create, change and remove node types from source code, such as for Python. The flow server implements it for TypeScript
-  - A property editor for a type, as an optional part of a plugin's `controls` next to `body`. It is shown in the right pane of the flow editor and in the Explorer, together with the standard form for the settings that it does not handle
-  - A shared code editor with IntelliSense, based on Monaco and served once by the Host. Python also needs a language server, which the plugin runs
-  - Scripts can mark their outputs as stale. Today a script can see that an input is stale, but its outputs look as if they were new. A function does this by itself
 - Finding where an object is used: the Explorer shows the flows in which the object is represented by a node, and jumps to that node in the flow editor
 - Drawing flows on a phone. A computer needs a proper place to work first, and maybe a tablet
 - Flows as nodes in other flows, and several flows open as tabs
@@ -149,15 +191,11 @@ A small client that connects, asks for approval, and shares a lamp and a sensor.
 - Rules that several agents share, and a way to choose them by type or room in Chat. Today there is one choice for everything, and others are written in the Explorer
 - A limit on how many sessions work at the same time, for each model provider, and on how many model requests one message may lead to
 - Skills that are linked in a flow, other names for instructions and skills, and skills for a harness on another machine
-- **`flow_draft` tells which nodes have no links** (proposed on 2026-12-22). A draft that lacks links has no errors, so a model deploys a flow that does nothing. Three of the four wrong flows after steps 2 and 4 of the refactoring were made like that, see [MEASUREMENTS.md](MEASUREMENTS.md). The same tool also shows a wrong name when a link has a node without a port: `bedroom-window` becomes `bedroom-windo`, since `splitEnd` in `packages/agent/src/flow-content.ts` expects a dot
 - An agent that makes whole plugins
 
 **Dashboards**
 - Panels that an agent makes, and tiles that it moves in and out of them
 - Whether a camera fills its tile or shows the whole picture, saved as a setting of the tile
-
-**The look**
-- A theme editor, where somebody chooses colours, first of all the yellow of lamps that are on (`--lit`)
 
 **Audio, video and phones**
 - Talking through the doorbell
