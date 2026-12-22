@@ -87,6 +87,16 @@ A node can also have `shown`, a list of what the editor shows on it besides the 
 
 A node type is an ordinary type that somebody offers, so a node of it represents an ordinary object. The flow server offers the ones that come in packages, such as logic, math, time and ai, and their types are named after the package: `time.Delay`. The built-in packages have the same format as those from plugins. The first set is: Constant, Compare, Equals, And, Or, Not, Select, Delay, OffDelay, Timer, Time of day, OnChange, Scale, Convert, Fallback, Initial, Start, Send, Text, Text box, Show, Collect and Log. `ai.Tool` came later (14.7).
 
+**The palette shows node types in groups,** which are the categories that the types are offered with. Shared values (11.9) come first, and then the built-in groups in the order below. Other groups, such as AI and those of plugins, come after them by name. The objects that exist come last.
+
+| Group | Node types |
+|---|---|
+| Logic | And, Or, Not, Equals, Compare, Select |
+| Values | Constant, Initial, Fallback, Convert, Scale, Collect, Text |
+| Events | Start, Send, On change |
+| Time | Delay, Off delay, Timer, Time of day |
+| Display | Show, Log, Text box, Graph, Video player |
+
 **Collect** keeps the latest values in a list, for a graph or a calculation. Its output `points` has the time of each value, and `values` has the values alone. The setting `most` is how many there can be, and the oldest one goes first. A value is added each time it changes, or with `every` after a number of seconds. The list is empty after a restart. The whole list is sent each time, which suits sensors, but not many values in a second.
 
 **Time of day** is on between two times, such as from 22:00 to 6:00, every day, on weekdays or at weekends. A night belongs to the day that it begins on. It uses the clock and time zone of the machine that the flow server runs on.

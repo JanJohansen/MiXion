@@ -1,7 +1,5 @@
 import { computeOuts, defineNodeType } from "@mixion/sdk/node-type";
 
-const category = "Logic";
-
 const Constant = defineNodeType(
   {
     name: "logic.Constant",
@@ -11,7 +9,7 @@ const Constant = defineNodeType(
     ins: { value: { type: "$T", setting: true, description: "The value to have" } },
     outs: { value: { type: "$T", description: "The same value, from when the flow starts" } },
   },
-  { label: "Constant", category, compute: ({ value }) => ({ value }) },
+  { label: "Constant", category: "Values", compute: ({ value }) => ({ value }) },
 );
 
 const Not = defineNodeType(
@@ -23,7 +21,7 @@ const Not = defineNodeType(
     ins: { input: { type: "boolean", description: "What to turn around" } },
     outs: { output: { type: "boolean", description: "The opposite of the input" } },
   },
-  { label: "Not", category, compute: ({ input }) => ({ output: !input }) },
+  { label: "Not", category: "Logic", compute: ({ input }) => ({ output: !input }) },
 );
 
 const And = defineNodeType(
@@ -35,7 +33,7 @@ const And = defineNodeType(
     ins: { input: { type: "boolean", multi: true, description: "Any number of links" } },
     outs: { output: { type: "boolean", description: "On when all of them are on" } },
   },
-  { label: "And", category, compute: ({ input }) => ({ output: input.every(Boolean) }) },
+  { label: "And", category: "Logic", compute: ({ input }) => ({ output: input.every(Boolean) }) },
 );
 
 const Or = defineNodeType(
@@ -47,7 +45,7 @@ const Or = defineNodeType(
     ins: { input: { type: "boolean", multi: true, description: "Any number of links" } },
     outs: { output: { type: "boolean", description: "On when at least one of them is on" } },
   },
-  { label: "Or", category, compute: ({ input }) => ({ output: input.some(Boolean) }) },
+  { label: "Or", category: "Logic", compute: ({ input }) => ({ output: input.some(Boolean) }) },
 );
 
 const Equals = defineNodeType(
@@ -59,7 +57,7 @@ const Equals = defineNodeType(
     ins: { a: { type: "$T", description: "One value" }, b: { type: "$T", description: "The value to compare it with, of the same type" } },
     outs: { output: { type: "boolean", description: "On while they are the same" } },
   },
-  { label: "Equals", category, compute: ({ a, b }) => ({ output: toKey(a) === toKey(b) }) },
+  { label: "Equals", category: "Logic", compute: ({ a, b }) => ({ output: toKey(a) === toKey(b) }) },
 );
 
 const Select = defineNodeType(
@@ -75,7 +73,7 @@ const Select = defineNodeType(
     },
     outs: { output: { type: "$T", description: "The value that was chosen" } },
   },
-  { label: "Select", category, compute: (ins) => ({ output: ins.condition ? ins.yes : ins.no }) },
+  { label: "Select", category: "Logic", compute: (ins) => ({ output: ins.condition ? ins.yes : ins.no }) },
 );
 
 const Fallback = defineNodeType(
@@ -93,7 +91,7 @@ const Fallback = defineNodeType(
   },
   {
     label: "Fallback",
-    category,
+    category: "Values",
     run({ ins, outs }) {
       let missingSince: number | null = null;
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -131,7 +129,7 @@ const Initial = defineNodeType(
   },
   {
     label: "Initial",
-    category,
+    category: "Values",
     run({ ins, outs }) {
       let hasValue = false;
       const update = () => {
@@ -156,7 +154,7 @@ const Start = defineNodeType(
     events: { started: { description: "The flow has started. Not sent when changes are deployed to a flow that runs" } },
     calls: { start: { label: "Start", control: true, description: "Send the event now" } },
   },
-  { label: "Start", category, run: ({ calls, events }) => calls.start.handle(() => events.started.emit()) },
+  { label: "Start", category: "Events", run: ({ calls, events }) => calls.start.handle(() => events.started.emit()) },
 );
 
 const Send = defineNodeType(
@@ -171,7 +169,7 @@ const Send = defineNodeType(
   },
   {
     label: "Send",
-    category,
+    category: "Events",
     run({ ins, events, calls }) {
       calls.send.handle(() => {
         const { value } = ins.value;
@@ -201,7 +199,7 @@ const Text = defineNodeType(
   },
   {
     label: "Text",
-    category,
+    category: "Values",
     run(node) {
       computeOuts(node, (ins) => ({
         // Only the values that are in the text are read, so that the others are not needed.
@@ -228,7 +226,7 @@ const TextBox = defineNodeType(
   },
   {
     label: "Text box",
-    category,
+    category: "Display",
     run: ({ outs, events, calls }) =>
       calls.enter.handle(({ text }) => {
         outs.text.set(text);
@@ -246,7 +244,7 @@ const Show = defineNodeType(
     ins: { input: { type: "$T", description: "What to show" } },
     outs: { output: { type: "$T", control: true, description: "The same value, for the next node" } },
   },
-  { label: "Show", category, compute: ({ input }) => ({ output: input }) },
+  { label: "Show", category: "Display", compute: ({ input }) => ({ output: input }) },
 );
 
 const OnChange = defineNodeType(
@@ -264,7 +262,7 @@ const OnChange = defineNodeType(
   },
   {
     label: "On change",
-    category,
+    category: "Events",
     run({ ins, events }) {
       let previous = ins.input.value;
       ins.input.onChange((value) => {
@@ -295,7 +293,7 @@ const Convert = defineNodeType(
   },
   {
     label: "Convert",
-    category,
+    category: "Values",
     compute: ({ input }) => ({ number: toNumber(input), text: toText(input), boolean: toBoolean(input) }),
   },
 );
@@ -308,7 +306,7 @@ const Log = defineNodeType(
     icon: "list-dashes",
     ins: { input: { type: "any", description: "The value to remember, each time that it changes" } },
   },
-  { label: "Log", category, keep: { "ins.input": 1000 }, run: () => {} },
+  { label: "Log", category: "Display", keep: { "ins.input": 1000 }, run: () => {} },
 );
 
 const Collect = defineNodeType(
@@ -330,7 +328,7 @@ const Collect = defineNodeType(
   },
   {
     label: "Collect",
-    category,
+    category: "Values",
     run: ({ ins, outs, calls }) => {
       let points: { time: number; value: any }[] = [];
       let timer: ReturnType<typeof setInterval> | undefined;

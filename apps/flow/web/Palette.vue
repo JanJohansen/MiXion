@@ -6,7 +6,7 @@ import { groupByClient, matchesText } from "@mixion/ui/text";
 import TypeIcon from "@mixion/ui/TypeIcon.vue";
 import { computed, ref } from "vue";
 import { type FlowNode, isShared } from "../shared/flow";
-import { newestOnly } from "./logic";
+import { compareCategories, newestOnly } from "./logic";
 import { useStore } from "./store";
 
 export interface PaletteItem {
@@ -56,7 +56,7 @@ const groups = computed(() => {
         node: { object: id },
       })),
     },
-    ...[...nodeTypes].sort(([a], [b]) => a.localeCompare(b)).map(([title, items]) => ({ title, items })),
+    ...[...nodeTypes].sort(([a], [b]) => compareCategories(a, b)).map(([title, items]) => ({ title, items })),
     ...groupByClient(devices.filter((item) => !isOurs(item))).map(({ client, items }) => ({
       title: client,
       items: items.map(({ descriptor: { id, name, type, lineage, labels } }): PaletteItem => ({

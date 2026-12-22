@@ -1,7 +1,5 @@
 import { defineNodeType } from "@mixion/sdk/node-type";
 
-const category = "Math";
-
 const Compare = defineNodeType(
   {
     name: "math.Compare",
@@ -17,7 +15,7 @@ const Compare = defineNodeType(
   },
   {
     label: "Compare",
-    category,
+    category: "Logic",
     compute: ({ value, is, limit }) => ({
       output:
         is === "above"
@@ -49,7 +47,7 @@ const Scale = defineNodeType(
   },
   {
     label: "Scale",
-    category,
+    category: "Values",
     compute({ input, fromMin, fromMax, toMin, toMax, limit }) {
       if (fromMin === fromMax) return { output: null };
       const output = toMin + ((input - fromMin) / (fromMax - fromMin)) * (toMax - toMin);

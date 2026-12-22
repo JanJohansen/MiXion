@@ -1,12 +1,14 @@
 import { expect, test } from "bun:test";
 import { applyPatch, type Json, TypeRegistry } from "@mixion/core";
 import logic from "@mixion/node-types-logic";
+import math from "@mixion/node-types-math";
 import time from "@mixion/node-types-time";
 import { newId } from "@mixion/ui/text";
 import type { FlowContent, Surroundings } from "../shared/flow";
 import {
   addNode,
   anchor,
+  compareCategories,
   connect,
   controlsOf,
   detailsOf,
@@ -117,6 +119,13 @@ test("moving a node does not need a deploy", () => {
 test("only the newest version of a type is for new nodes", () => {
   const offers = ["a.X@2", "a.X@10", "a.Y@1"].map((type) => ({ type }));
   expect(newestOnly(offers).map(({ type }) => type)).toEqual(["a.X@10", "a.Y@1"]);
+});
+
+test("the palette has the built-in groups first, and then the others by name", () => {
+  const groups = Object.groupBy([...logic, ...math, ...time], ({ category }) => category);
+  expect(Object.keys(groups).sort(compareCategories)).toEqual(["Logic", "Values", "Events", "Time", "Display"]);
+  expect(groups.Logic!.map(({ label }) => label).sort()).toEqual(["And", "Compare", "Equals", "Not", "Or", "Select"]);
+  expect(["Voice", "Time", "AI", "Logic"].sort(compareCategories)).toEqual(["Logic", "Time", "AI", "Voice"]);
 });
 
 test("the ports of a function can be changed in a form", () => {

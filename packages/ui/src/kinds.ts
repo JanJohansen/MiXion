@@ -16,7 +16,8 @@ const ICONS: Record<Kind, string> = {
 
 const BY_CATEGORY: Record<string, Kind> = {
   Logic: "logic",
-  Math: "logic",
+  Values: "logic",
+  Events: "logic",
   Time: "time",
   AI: "ai",
   Voice: "ai",

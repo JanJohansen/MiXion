@@ -171,6 +171,14 @@ export function newestOnly<T extends { type: string }>(offers: readonly T[]): T[
   return offers.filter(({ type }) => newest.get(splitType(type).name) === splitType(type).version);
 }
 
+/** The categories of the built-in node types, in the order of the palette. Others come after them. */
+const CATEGORIES = ["Logic", "Values", "Events", "Time", "Display"];
+
+export function compareCategories(a: string, b: string): number {
+  const placeOf = (category: string) => (CATEGORIES.includes(category) ? CATEGORIES.indexOf(category) : CATEGORIES.length);
+  return placeOf(a) - placeOf(b) || a.localeCompare(b);
+}
+
 /** The newest type that a node could be updated to, or undefined if it has that already. */
 export function newerType(type: string, offers: readonly { type: string }[]): string | undefined {
   const { name, version } = splitType(type);

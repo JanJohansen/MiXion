@@ -48,7 +48,7 @@ try {
   const palette = page.getByLabel("Palette");
   const item = (name) => palette.locator(".item > button:first-child").filter({ has: page.getByText(name, { exact: true }) });
   const node = (name) => page.locator("section.node", { hasText: name });
-  for (const [name, icon, kind] of [["Off delay", "hourglass-medium", "time"], ["Text box", "textbox", "logic"], ["Graph", "chart-line", "display"], ["Tool", "wrench", "ai"]]) {
+  for (const [name, icon, kind] of [["Off delay", "hourglass-medium", "time"], ["Text box", "textbox", "display"], ["Send", "paper-plane-tilt", "logic"], ["Graph", "chart-line", "display"], ["Tool", "wrench", "ai"]]) {
     await page.getByLabel("Find a node").fill(name);
     await expect(`${name} has its icon in the palette`, () => iconIn(item(name)), icon);
     await expect(`${name} has the colour of its kind`, () => kindIn(item(name)), kind);

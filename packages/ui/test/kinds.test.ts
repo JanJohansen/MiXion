@@ -9,7 +9,7 @@ const type = (id: string, ...parents: string[]) => ({ id, lineage: [id, ...paren
 
 test("a kind comes from the category, and what nobody offers to make is a device", () => {
   expect(kindOf(type("time.Delay@1"), "Time")).toBe("time");
-  expect(kindOf(type("math.Scale@1"), "Math")).toBe("logic");
+  expect(kindOf(type("math.Scale@1"), "Values")).toBe("logic");
   expect(kindOf(type("function.Sum@1"), "Functions")).toBe("own");
   expect(kindOf(type("shared.Home@1"))).toBe("shared");
   expect(kindOf(type("seppia.Server@2", "ModelProvider@1"))).toBe("ai");
